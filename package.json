@@ -1,0 +1,13 @@
+{
+  "name": "coop-puzzle-table-game",
+  "version": "1.0.0",
+  "description": "線上多人共同協力解謎桌遊",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
