@@ -4268,3 +4268,811 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+
+/* ==========================================================================
+   v2 升級：手機橫向鎖定遮罩、大字體可讀性優化、看圖縮放旋轉、
+   鬧鐘滾輪時間選擇器、GM 免開房預覽與轉移、費氏時鐘模擬器
+   ========================================================================== */
+
+/* 1. 手機橫向防誤轉提示遮罩（僅手機橫向觸發，不影響桌機與電視大螢幕記分板） */
+.landscape-lock-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 20, 32, 0.96);
+  backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.landscape-lock-box {
+  background: #1b2436;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 16px;
+  padding: 24px 28px;
+  max-width: 340px;
+  color: #f8fafc;
+}
+
+.landscape-lock-icon {
+  font-size: 44px;
+  margin-bottom: 10px;
+  animation: tiltPortrait 1.8s ease-in-out infinite;
+}
+
+@keyframes tiltPortrait {
+  0%, 100% { transform: rotate(90deg); }
+  50% { transform: rotate(0deg); }
+}
+
+.landscape-lock-box h3 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+
+.landscape-lock-box p {
+  font-size: 14px;
+  color: #cbd5e1;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  body:not(.board-mode) .landscape-lock-overlay {
+    display: flex;
+  }
+}
+
+/* 2. 全面放大字體（在鎖定 100dvh 許可範圍內提升閱讀舒適度，且防 iOS 輸入框縮放） */
+input[type="text"],
+input[type="search"],
+input[type="number"],
+select,
+textarea {
+  font-size: 16px !important;
+}
+
+.btn {
+  font-size: 15px;
+}
+
+.btn-sm {
+  font-size: 14px;
+  padding: 8px 13px;
+}
+
+.btn-xs {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+.muted-text {
+  font-size: 14px;
+}
+
+.dc-puzzle-text,
+.dc-note-item,
+.dc-prop-item,
+.dc-clue-text,
+.pm-puzzle-text,
+.clue-item,
+.puzzle-body {
+  font-size: 16.5px !important;
+  line-height: 1.58 !important;
+}
+
+.dc-title,
+.dc-char-name,
+.card-title {
+  font-size: 19px !important;
+}
+
+.dc-mission-title {
+  font-size: 17px !important;
+}
+
+.dc-trait,
+.dc-section-label,
+.puzzle-body-label {
+  font-size: 13.5px !important;
+}
+
+.hand-card-pill {
+  font-size: 14px !important;
+  padding: 6px 12px !important;
+}
+
+/* GM 遊戲中隱藏多餘的「桌面共享區」 */
+body.is-gm-playing #shared-section {
+  display: none !important;
+}
+
+/* 3. GM 3 分頁與免開房預覽牌庫 */
+.gm-portal-tabs-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.preview-toolbar input[type="text"] {
+  flex: 1;
+  min-width: 150px;
+}
+
+.gm-preview-list {
+  max-height: 440px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+}
+
+.gm-preview-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gm-preview-card.has-mission {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+.gm-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gm-preview-ans {
+  display: inline-block;
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gm-preview-notes {
+  font-size: 14px;
+  color: #cbd5e1;
+  padding-left: 16px;
+}
+
+/* GM 單張轉移牌卡列 */
+.gm-transfer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.gm-transfer-select {
+  width: auto !important;
+  min-width: 130px;
+  padding: 5px 8px !important;
+  font-size: 14px !important;
+}
+
+/* 4. 道具看圖器：移動看圖（雙指縮放旋轉）＋畫筆模式切換 */
+.pv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pv-mode-switch,
+.pv-transform-tools,
+.pv-draw-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pv-draw-bar {
+  width: 100%;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.pv-stage {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.pv-stage.draw-mode {
+  cursor: crosshair;
+}
+
+.pv-stage.panning {
+  cursor: grabbing;
+}
+
+.pv-canvas-wrap {
+  transform-origin: center center;
+  will-change: transform;
+}
+
+/* 5. 手機鬧鐘手感滾輪時間選擇器（CSS Scroll Snap） */
+.time-wheel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.time-wheel-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 132px;
+  background: rgba(15, 20, 32, 0.85);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 12px;
+  overflow: hidden;
+  user-select: none;
+}
+
+.time-wheel-highlight {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+  background: rgba(245, 158, 11, 0.18);
+  border-top: 1px solid rgba(245, 158, 11, 0.55);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.55);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.time-wheel-col {
+  position: relative;
+  z-index: 1;
+  width: 78px;
+  height: 132px;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.time-wheel-col::-webkit-scrollbar {
+  display: none;
+}
+
+.time-wheel-spacer {
+  height: 44px;
+}
+
+.time-wheel-item {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  scroll-snap-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.42);
+  cursor: pointer;
+  transition: color 0.12s ease, transform 0.12s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-wheel-item.active {
+  color: #fef08a;
+  transform: scale(1.12);
+}
+
+.time-wheel-colon {
+  position: relative;
+  z-index: 1;
+  font-size: 24px;
+  font-weight: 800;
+  color: #f59e0b;
+}
+
+/* 6. 費氏時鐘互動模擬器（手撥傳統時鐘 ＋ 5 格費氏正方形） */
+.fib-modal-content {
+  max-width: 440px !important;
+  width: 95% !important;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fib-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 4px 10px;
+}
+
+.fib-analog-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.fib-analog-svg {
+  width: 220px;
+  height: 220px;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.fib-clock-face {
+  fill: #fffdf6;
+  stroke: #b45309;
+  stroke-width: 5;
+}
+
+.fib-tick-line {
+  stroke: #78350f;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.fib-tick-num {
+  fill: #451a03;
+  font-size: 16px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.fib-hand-hour {
+  stroke: #1e293b;
+  stroke-width: 7;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.fib-hand-min {
+  stroke: #d97706;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.fib-hand-knob {
+  fill: rgba(217, 119, 6, 0.25);
+  stroke: #d97706;
+  stroke-width: 2.5;
+  cursor: grab;
+}
+
+.fib-clock-center {
+  fill: #78350f;
+}
+
+.fib-time-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.fib-digital-time {
+  font-size: 24px;
+  letter-spacing: 1px;
+  color: #fef08a;
+  min-width: 82px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fib-grid-wrap {
+  width: 100%;
+  max-width: 340px;
+  padding: 8px;
+  background: #1e293b;
+  border: 2px solid #94a3b8;
+  border-radius: 10px;
+}
+
+.fib-squares-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  aspect-ratio: 8 / 5;
+  width: 100%;
+  gap: 3px;
+  background: #0f172a;
+}
+
+.fib-sq {
+  border-radius: 3px;
+  transition: background-color 0.16s ease;
+  background: #ffffff;
+}
+
+/* 費氏數列 8×5 標準幾何配置：左2×2、中兩格1×1、左下3×3、右5×5 */
+.fib-sq-2  { grid-column: 1 / 3; grid-row: 1 / 3; }
+.fib-sq-1a { grid-column: 3 / 4; grid-row: 1 / 2; }
+.fib-sq-1b { grid-column: 3 / 4; grid-row: 2 / 3; }
+.fib-sq-3  { grid-column: 1 / 4; grid-row: 3 / 6; }
+.fib-sq-5  { grid-column: 4 / 9; grid-row: 1 / 6; }
+
+.fib-sq.c-white { background: #ffffff; }
+.fib-sq.c-red   { background: #dc2626; }
+.fib-sq.c-green { background: #16a34a; }
+.fib-sq.c-blue  { background: #2563eb; }
+
+
+/* ==========================================================================
+   v2.1 升級：GM 開房固定高度不跳動、看圖虛擬道具舞台、
+   GM 玩家視角預覽佈局、物理慣性無限循環時間滾輪（含滑鼠 ▲▼ 按鈕）
+   ========================================================================== */
+
+/* GM 開房頁固定頂部對齊與統一高度，切分頁絕不上下跳動 */
+#view-home.active {
+  align-items: flex-start !important;
+  padding-top: clamp(20px, 6vh, 56px) !important;
+}
+
+.gm-ptab-pane {
+  min-height: 295px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.preview-launch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+}
+
+/* GM 免開房玩家視角預覽模式：純粹顯示繪本卡牌舞台 */
+body.is-gm-preview .top-bar,
+body.is-gm-preview #shared-section,
+body.is-gm-preview .side-column,
+body.is-gm-preview .mobile-bottom-nav,
+body.is-gm-preview #gm-console-section {
+  display: none !important;
+}
+
+body.is-gm-preview .game-layout {
+  grid-template-columns: 1fr !important;
+  max-width: 520px !important;
+  padding: 10px 10px 16px !important;
+}
+
+/* 看圖燈箱內的虛擬道具舞台（如費氏時鐘模擬器） */
+.pv-virtual-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px;
+  background: radial-gradient(circle at top, #1f2937 0%, #0f1420 75%);
+  overflow-y: auto;
+}
+
+/* 物理慣性無限循環時間滾輪（手機觸控甩動慣性 ＋ 電腦滑鼠滾輪／拖曳／▲▼ 按鈕） */
+.tw-wheel-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 10px;
+  background: rgba(15, 20, 32, 0.88);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tw-col-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.tw-step-btn {
+  width: 72px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease;
+}
+
+.tw-step-btn:hover {
+  background: rgba(245, 158, 11, 0.28);
+}
+
+.tw-viewport {
+  position: relative;
+  width: 76px;
+  height: 120px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 8px;
+}
+
+.tw-viewport:active {
+  cursor: grabbing;
+}
+
+.tw-center-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  height: 40px;
+  background: rgba(245, 158, 11, 0.2);
+  border-top: 1px solid rgba(245, 158, 11, 0.6);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.6);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.tw-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.tw-item {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  font-weight: 800;
+  color: rgba(226, 232, 240, 0.36);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transition: color 0.08s ease, transform 0.08s ease;
+}
+
+.tw-item.active {
+  color: #fef08a;
+  transform: scale(1.12);
+}
+
+.tw-colon {
+  font-size: 26px;
+  font-weight: 900;
+  color: #f59e0b;
+  margin-top: 0;
+}
+
+
+/* ==========================================================================
+   v2.2 升級：可旋轉四洞卡虛擬道具 ＋ 5 種幾何圖案按鈕作答
+   ========================================================================== */
+
+/* 可旋轉四洞卡 */
+.fhc-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.fhc-stage {
+  position: relative;
+  width: min(82vw, 330px);
+  height: min(82vw, 330px);
+  background: #fffdf8;
+  border: 3px solid #1e1b18;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+.fhc-char-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+}
+
+.fhc-char-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #cbd5e1;
+  font-size: clamp(20px, 5.5vw, 26px);
+  font-weight: 800;
+  color: #18181b;
+  user-select: none;
+}
+
+.fhc-mask-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.fhc-mask-cell {
+  background: rgba(24, 34, 56, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.fhc-mask-cell.hole {
+  background: radial-gradient(circle, transparent 58%, rgba(24, 34, 56, 0.88) 62%);
+  box-shadow: inset 0 0 0 2.5px #3b82f6;
+}
+
+.fhc-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* 國王 5 種幾何圖案按鈕作答區 */
+.shape-seq-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shape-slots-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.shape-slots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.shape-slot {
+  flex: 1;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(15, 20, 32, 0.85);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fef08a;
+}
+
+.shape-slot-label {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.shape-palette {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.shape-btn {
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.shape-btn:hover {
+  background: #334155;
+}
+
+.shape-btn:active {
+  transform: scale(0.94);
+}
+
+
+/* ==========================================================================
+   v2.3 升級：卡片左右滑順過場（無閃現）＋ 可手動撥四洞卡
+   ========================================================================== */
+.single-card-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.swipe-ghost-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cardSlideInFromRight {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
+}
+
+@keyframes cardSlideInFromLeft {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(0); }
+}
+
+.anim-swipe-next {
+  animation: cardSlideInFromRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.anim-swipe-prev {
+  animation: cardSlideInFromLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.fhc-stage {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fhc-stage:active {
+  cursor: grabbing;
+}
+
+.fhc-mask-overlay.dragging {
+  transition: none !important;
+}

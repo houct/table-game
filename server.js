@@ -57,6 +57,8 @@ function normalizeDeck(rawDeck) {
         ? {
             ...c.mission,
             verifyType: c.mission.verifyType || 'text',
+            minuteStep: c.mission.minuteStep || 1,
+            tool: c.mission.tool || null,
             answers: Array.isArray(c.mission.answers) ? c.mission.answers : [],
             hint: c.mission.hint || '',
             onSolveNotice: c.mission.onSolveNotice || '',
@@ -100,6 +102,9 @@ function normalizeDeck(rawDeck) {
     return {
       ...c,
       type: c.type || 'text',
+      verifyType: c.verifyType || 'text',
+      minuteStep: c.minuteStep || 1,
+      tool: c.tool || null,
       minigame: c.minigame || null,
       requiredClues,
     };
@@ -154,6 +159,13 @@ function getDeckById(deckId) {
 // 取得劇本清單 API（供大廳下拉選單使用）
 app.get('/api/decks', (req, res) => {
   res.json(getDeckSummaries());
+});
+
+// GM 專用：免開房預覽完整劇本卡片與答案
+app.get('/api/gm/deck/:deckId', (req, res) => {
+  const deck = getDeckById(req.params.deckId);
+  if (!deck) return res.status(404).json({ error: '找不到指定的劇本' });
+  res.json(deck);
 });
 
 // 房間狀態儲存（記憶體內）
@@ -231,7 +243,8 @@ function getActiveMissions(room) {
       type: c.type || 'text',
       puzzle: c.puzzle,
       answers: c.answers || (c.answer ? [c.answer] : []),
-      verifyType: 'text',
+      verifyType: c.verifyType || 'text',
+      tool: c.tool || null,
       hint: c.hint || '',
       onSolveNotice: '',
     }));
@@ -248,6 +261,7 @@ function getActiveMissions(room) {
       puzzle: c.mission.puzzle,
       answers: c.mission.answers || [],
       verifyType: c.mission.verifyType || 'text',
+      tool: c.mission.tool || null,
       hint: c.mission.hint || '',
       onSolveNotice: c.mission.onSolveNotice || '',
     }))
@@ -387,6 +401,8 @@ function buildClientState(room, playerToken) {
                 title: m.title || c.character,
                 puzzle: m.puzzle,
                 verifyType: m.verifyType || 'text',
+                minuteStep: m.minuteStep || 1,
+                tool: m.tool || null,
                 solved: !!mProgress.solved,
                 solvedBy: mProgress.solvedBy || null,
                 hintRevealed: !!mProgress.hintRevealed,
@@ -409,6 +425,9 @@ function buildClientState(room, playerToken) {
         isBadge: false,
         title: c.title || c.code,
         type: c.type || 'text',
+        verifyType: c.verifyType || 'text',
+        minuteStep: c.minuteStep || 1,
+        tool: c.tool || null,
         minigame: c.minigame || null,
         puzzle: c.puzzle,
         propImages: c.propImages || [],
@@ -452,6 +471,8 @@ function buildClientState(room, playerToken) {
                 title: m.title || c.character,
                 puzzle: m.puzzle,
                 verifyType: m.verifyType || 'text',
+                minuteStep: m.minuteStep || 1,
+                tool: m.tool || null,
                 solved: !!mProgress.solved,
                 solvedBy: mProgress.solvedBy || null,
                 hintRevealed: !!mProgress.hintRevealed,
@@ -467,6 +488,9 @@ function buildClientState(room, playerToken) {
         isBadge: false,
         title: c.title || c.code,
         type: c.type || 'text',
+        verifyType: c.verifyType || 'text',
+        minuteStep: c.minuteStep || 1,
+        tool: c.tool || null,
         minigame: c.minigame || null,
         puzzle: c.puzzle,
         propImages: c.propImages || [],
@@ -1551,6 +1575,40 @@ io.on('connection', (socket) => {
       `🔄 已收回離線玩家「${target.name}」的 ${orphanCards.length} 張卡牌，並平均重新分配給在線隊友。`
     );
     callback?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  // GM 專用：遊戲中將單張卡牌轉移給指定玩家
+  socket.on('gm:transferCard', ({ cardCode, targetPlayerId }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.id !== room.hostId && player.role !== 'gm') {
+      return callback?.({ error: '只有主持人可以轉移卡牌' });
+    }
+    if (room.status !== 'playing') return callback?.({ error: '僅在遊戲進行中可用' });
+
+    const target = room.players.find((p) => p.id === targetPlayerId && p.role !== 'gm');
+    if (!target) return callback?.({ error: '找不到目標玩家' });
+
+    const card = room.deck.cards.find((c) => c.code === cardCode);
+    if (!card) return callback?.({ error: '找不到該張卡牌' });
+
+    const currentOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(cardCode));
+    if (currentOwner && currentOwner.id === target.id) {
+      return callback?.({ error: '這張牌已經在這位玩家手上了' });
+    }
+
+    if (currentOwner) {
+      currentOwner.hand = currentOwner.hand.filter((c) => c !== cardCode);
+    }
+    if (!target.hand.includes(cardCode)) {
+      target.hand.push(cardCode);
+      target.hand.sort();
+    }
+
+    const label = card.character ? `${card.character}（${card.code}）` : card.code;
+    addSystemMessage(room, `🔄 ${label} 已移交給 ${target.name}。`);
+    callback?.({ ok: true, cardCode, targetName: target.name });
     broadcastRoomState(room);
   });
 

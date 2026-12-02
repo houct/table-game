@@ -10,12 +10,21 @@
   <!-- 全域 Toast 通知 -->
   <div id="toast-container" class="toast-container"></div>
 
+  <!-- 手機橫向防誤轉提示遮罩（僅手機橫向觸發，不影響桌機與大螢幕） -->
+  <div id="landscape-lock-overlay" class="landscape-lock-overlay" aria-hidden="true">
+    <div class="landscape-lock-box">
+      <div class="landscape-lock-icon">📱</div>
+      <h3>請將手機轉回直向</h3>
+      <p>直向瀏覽獲得最佳解謎體驗</p>
+    </div>
+  </div>
+
   <!-- 畫面一：首頁（依網址 / 或 /gm 自動切換玩家加入頁／主持人開房頁） -->
   <section id="view-home" class="view active">
     <div class="home-card home-card-compact">
-      <div id="home-brand-badge" class="brand-badge">CO-OP PUZZLE TABLETOP</div>
-      <h1 id="home-title">🧩 共同協力解謎桌遊</h1>
-      <p id="home-subtitle" class="subtitle">輸入暱稱與 4 碼房號，或直接掃描主持人的 QR Code 加入房間！</p>
+      <div id="home-brand-badge" class="brand-badge">CO-OP PUZZLE</div>
+      <h1 id="home-title">🧩 共同協力解謎</h1>
+      <p id="home-subtitle" class="subtitle hidden"></p>
 
       <div id="reconnect-banner" class="reconnect-banner hidden">
         <div>
@@ -43,56 +52,58 @@
 
       <!-- 玩家加入面板（/ 顯示） -->
       <div id="panel-player-join" class="panel-box">
-        <h3>🚪 加入遊戲房間</h3>
         <div class="form-group">
-          <label for="input-room-id">輸入 4 碼房號</label>
-          <input id="input-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
+          <label for="input-room-id">4 碼房號</label>
+          <input id="input-room-id" type="text" maxlength="6" placeholder="輸入房號（如 ABCD）" style="text-transform: uppercase;" autocomplete="off" />
         </div>
-        <p class="muted-text">向主持人索取 4 碼房號，或直接掃描現場 QR Code 進入。</p>
         <button id="btn-join-room" class="btn btn-primary btn-lg btn-full">🚪 加入房間</button>
-        <div class="portal-switch">
-          <a href="/gm" class="portal-link">🎙️ 我是主持人（前往 GM 開房專頁）</a>
-        </div>
       </div>
 
-      <!-- 主持人開房／雙機連線面板（/gm 顯示） -->
+      <!-- 主持人開房／預覽牌庫／雙機連線面板（/gm 顯示） -->
       <div id="panel-gm-create" class="panel-box hidden">
-        <div class="gm-portal-tabs">
-          <button type="button" class="gm-ptab active" data-gm-ptab="create">🏠 建立新房間</button>
-          <button type="button" class="gm-ptab" data-gm-ptab="connect">📺 記分板／雙機同步</button>
+        <div class="gm-portal-tabs gm-portal-tabs-3">
+          <button type="button" class="gm-ptab active" data-gm-ptab="create">🏠 開房</button>
+          <button type="button" class="gm-ptab" data-gm-ptab="preview">👀 預覽牌庫</button>
+          <button type="button" class="gm-ptab" data-gm-ptab="connect">📺 記分板</button>
         </div>
 
-        <!-- 子分頁 A：建立新房間 -->
+        <!-- 子分頁 A：建立新房間（預設即為 GM 控場，降低新手困惑） -->
         <div id="gm-ptab-create" class="gm-ptab-pane active">
           <div class="form-group">
-            <label for="select-deck">選擇謎題劇本</label>
+            <label for="select-deck">選擇劇本</label>
             <select id="select-deck"></select>
           </div>
-          <p id="deck-desc-preview" class="muted-text" style="margin-bottom: 10px;"></p>
-          <label class="checkbox-label gm-mode-toggle">
-            <input id="checkbox-gm-mode" type="checkbox" checked />
-            <span>🎙️ 擔任主持人（GM）控場（不拿手牌，可看答案／發提示／強制過關）</span>
-          </label>
+          <p id="deck-desc-preview" class="muted-text" style="margin-bottom: 12px;"></p>
+          <input id="checkbox-gm-mode" type="checkbox" checked class="hidden" />
           <button id="btn-create-room" class="btn btn-primary btn-lg btn-full">🏠 建立房間並顯示 QR Code</button>
         </div>
 
-        <!-- 子分頁 B：連線現有房間（電視記分板 / 第二台控場手機） -->
-        <div id="gm-ptab-connect" class="gm-ptab-pane hidden">
+        <!-- 子分頁 B：免開房預覽牌庫（進入玩家真實視角操作卡片） -->
+        <div id="gm-ptab-preview" class="gm-ptab-pane hidden">
           <div class="form-group">
-            <label for="input-gm-room-id">輸入 4 碼房號</label>
-            <input id="input-gm-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
+            <label for="select-preview-deck">選擇要預覽的劇本</label>
+            <select id="select-preview-deck"></select>
           </div>
-          <button id="btn-join-board" class="btn btn-primary btn-lg btn-full" style="margin-bottom: 14px;">📺 投放大螢幕記分板（免密碼・不洩漏答案）</button>
-          <div class="gm-sync-divider"><span>或：同步第二台控場裝置</span></div>
-          <div class="form-group" style="margin-top: 10px;">
-            <label for="input-gm-pin">輸入 4 碼 GM 同步碼（顯示於原主持人畫面）</label>
-            <input id="input-gm-pin" type="text" maxlength="6" inputmode="numeric" placeholder="例如：4829" autocomplete="off" />
+          <p id="preview-deck-desc" class="muted-text" style="margin-bottom: 14px;"></p>
+          <div class="preview-launch-actions">
+            <button type="button" id="btn-launch-preview-missions" class="btn btn-primary btn-lg btn-full">👀 預覽任務卡（玩家視角）</button>
+            <button type="button" id="btn-launch-preview-all" class="btn btn-secondary btn-full">🃏 預覽全部牌卡（含線索卡）</button>
           </div>
-          <button id="btn-sync-gm" class="btn btn-secondary btn-full">🎙️ 同步成為主持人控場裝置</button>
         </div>
 
-        <div class="portal-switch">
-          <a href="/" class="portal-link">🚪 返回玩家加入頁</a>
+        <!-- 子分頁 C：連線現有房間（電視記分板 / 第二台控場手機） -->
+        <div id="gm-ptab-connect" class="gm-ptab-pane hidden">
+          <div class="form-group">
+            <label for="input-gm-room-id">4 碼房號</label>
+            <input id="input-gm-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
+          </div>
+          <button id="btn-join-board" class="btn btn-primary btn-lg btn-full" style="margin-bottom: 14px;">📺 投放大螢幕記分板</button>
+          <div class="gm-sync-divider"><span>或：第二台裝置同步控場</span></div>
+          <div class="form-group" style="margin-top: 10px;">
+            <label for="input-gm-pin">4 碼 GM 同步碼</label>
+            <input id="input-gm-pin" type="text" maxlength="6" inputmode="numeric" placeholder="例如：4829" autocomplete="off" />
+          </div>
+          <button id="btn-sync-gm" class="btn btn-secondary btn-full">🎙️ 同步控場</button>
         </div>
       </div>
     </div>
@@ -136,37 +147,27 @@
 
         <div class="lobby-controls">
           <div id="host-deck-switcher" class="form-group hidden">
-            <label for="lobby-select-deck">更換劇本（主持人／房主專用）</label>
+            <label for="lobby-select-deck">更換劇本</label>
             <select id="lobby-select-deck"></select>
           </div>
           <div class="lobby-card-summary">
             <span class="badge" id="lobby-selected-summary">本局挑選：0 / 0 張</span>
-            <span class="muted-text small">🛡️ 防斷鏈保護：開局自動將所選謎題的線索掛載到其他玩家手牌</span>
-          </div>
-          <div class="rule-summary">
-            <h4>📖 遊戲規則簡介</h4>
-            <ul>
-              <li>系統會將已挑選的卡牌<strong>平均分配</strong>給非主持人的在線玩家，彼此看不到別人的手牌。</li>
-              <li>每張牌的解題線索會在開局時動態分配到隊友手牌上，可透過口頭、聊天室或「桌面共享槽」交流。</li>
-              <li>若有人中途斷線，重整網頁即可無縫拿回身分與手牌；跳車時可一鍵收回重發。</li>
-            </ul>
           </div>
           <button id="btn-start-game" class="btn btn-primary btn-lg btn-full hidden">🚀 開始遊戲並發牌</button>
-          <p id="waiting-host-msg" class="muted-text center-text hidden">等待主持人／房主挑選牌卡並開始遊戲...</p>
+          <p id="waiting-host-msg" class="muted-text center-text hidden">等待主持人開始遊戲...</p>
           <button id="btn-leave-lobby" class="btn btn-ghost btn-sm" style="margin-top: 8px;">離開房間</button>
         </div>
       </div>
 
-      <!-- 開場選牌與發牌設定（主持人／房主專用，可折疊降低學習成本） -->
+      <!-- 開場選牌與發牌設定（主持人專用，預設全選隨機） -->
       <details id="lobby-card-picker" class="lobby-card-picker hidden">
         <summary class="picker-summary">
-          <span>⚙️ 進階設定：挑選本局牌卡 ＆ 指定發牌方式（預設已全選＋隨機平均發牌，點此展開微調）</span>
+          <span>⚙️ 進階：自選題卡 ＆ 指定發牌（預設全選隨機）</span>
         </summary>
         <div class="picker-inner">
           <div class="picker-header">
             <div>
-              <h3>🃏 開場挑選牌卡（防斷鏈動態掛載）</h3>
-              <p class="muted-text small">勾選本局要遊玩的題目；不論挑幾張，系統都會在開局自動確保每題所需線索分散在隊友手上！</p>
+              <h3>🃏 挑選本局牌卡</h3>
             </div>
             <div class="picker-actions">
               <button type="button" id="btn-pick-all" class="btn btn-secondary btn-xs">全選</button>
@@ -328,6 +329,16 @@
             </div>
             <!-- 水平手牌膠囊切換列 -->
             <div id="hand-card-pills" class="hand-card-pills"></div>
+            <!-- GM 免開房預覽模式專屬列 -->
+            <div id="gm-preview-bar" class="debug-hand-bar hidden">
+              <span class="tag tag-host">👀 GM 預覽</span>
+              <label class="debug-chk">
+                <input id="gm-preview-only-missions" type="checkbox" />
+                <span>只看任務</span>
+              </label>
+              <button type="button" id="btn-gm-preview-answer" class="btn btn-secondary btn-xs">🔑 看答案</button>
+              <button type="button" id="btn-gm-preview-exit" class="btn btn-danger btn-xs">↩️ 返回</button>
+            </div>
             <!-- Debug 模式工具列（僅網址含 ?debug=1 時顯示） -->
             <div id="debug-hand-bar" class="debug-hand-bar hidden">
               <label class="debug-chk">
@@ -514,25 +525,83 @@
         <button id="btn-close-pv" class="btn btn-ghost btn-sm" aria-label="關閉">✕</button>
       </div>
 
-      <div class="pv-toolbar">
-        <div class="pv-colors" role="group" aria-label="畫筆顏色">
-          <button type="button" class="pv-color-btn active" data-color="#1e1b18" style="background:#1e1b18;" title="黑色"></button>
-          <button type="button" class="pv-color-btn" data-color="#d62828" style="background:#d62828;" title="紅色"></button>
-          <button type="button" class="pv-color-btn" data-color="#1d4ed8" style="background:#1d4ed8;" title="藍色"></button>
-          <button type="button" class="pv-color-btn" data-color="#15803d" style="background:#15803d;" title="綠色"></button>
-          <button type="button" class="pv-color-btn" data-color="#d97706" style="background:#d97706;" title="橘色"></button>
+      <div id="pv-toolbar" class="pv-toolbar">
+        <div class="pv-mode-switch" role="group" aria-label="操作模式">
+          <button type="button" id="btn-pv-mode-pan" class="btn btn-primary btn-xs active">✋ 移動看圖</button>
+          <button type="button" id="btn-pv-mode-draw" class="btn btn-ghost btn-xs">✏️ 畫筆</button>
         </div>
-        <div class="pv-tools">
-          <button type="button" id="btn-pv-undo" class="btn btn-ghost btn-xs">↩️ 復原</button>
-          <button type="button" id="btn-pv-clear" class="btn btn-ghost btn-xs">🧹 清空</button>
-          <button type="button" id="btn-pv-toggle-ink" class="btn btn-ghost btn-xs">👁️ 隱藏</button>
+        <div class="pv-transform-tools" role="group" aria-label="縮放與旋轉">
+          <button type="button" id="btn-pv-zoom-out" class="btn btn-ghost btn-xs" title="縮小">➖</button>
+          <button type="button" id="btn-pv-zoom-in" class="btn btn-ghost btn-xs" title="放大">➕</button>
+          <button type="button" id="btn-pv-rotate" class="btn btn-ghost btn-xs" title="順時針旋轉 90°">↻ 90°</button>
+          <button type="button" id="btn-pv-reset-view" class="btn btn-ghost btn-xs" title="重設縮放與角度">↺</button>
+        </div>
+        <div id="pv-draw-bar" class="pv-draw-bar hidden">
+          <div class="pv-colors" role="group" aria-label="畫筆顏色">
+            <button type="button" class="pv-color-btn active" data-color="#1e1b18" style="background:#1e1b18;" title="黑色"></button>
+            <button type="button" class="pv-color-btn" data-color="#d62828" style="background:#d62828;" title="紅色"></button>
+            <button type="button" class="pv-color-btn" data-color="#1d4ed8" style="background:#1d4ed8;" title="藍色"></button>
+            <button type="button" class="pv-color-btn" data-color="#15803d" style="background:#15803d;" title="綠色"></button>
+            <button type="button" class="pv-color-btn" data-color="#d97706" style="background:#d97706;" title="橘色"></button>
+          </div>
+          <div class="pv-tools">
+            <button type="button" id="btn-pv-undo" class="btn btn-ghost btn-xs">↩️</button>
+            <button type="button" id="btn-pv-clear" class="btn btn-ghost btn-xs">🧹</button>
+            <button type="button" id="btn-pv-toggle-ink" class="btn btn-ghost btn-xs">👁️</button>
+          </div>
         </div>
       </div>
 
       <div id="pv-stage" class="pv-stage">
         <div id="pv-canvas-wrap" class="pv-canvas-wrap">
-          <img id="pv-img" alt="道具圖片" />
+          <img id="pv-img" alt="道具圖片" draggable="false" />
           <canvas id="pv-canvas"></canvas>
+        </div>
+      </div>
+
+      <!-- 虛擬道具舞台：費氏時鐘互動模擬器（整合於看圖頁籤中） -->
+      <div id="pv-virtual-fib" class="pv-virtual-stage hidden">
+        <div class="fib-body">
+          <div class="fib-analog-wrap">
+            <svg id="fib-analog-svg" class="fib-analog-svg" viewBox="0 0 240 240" aria-label="可手撥傳統時鐘">
+              <circle cx="120" cy="120" r="108" class="fib-clock-face" />
+              <g id="fib-clock-ticks"></g>
+              <line id="fib-hour-hand" x1="120" y1="120" x2="120" y2="62" class="fib-hand-hour" />
+              <line id="fib-min-hand" x1="120" y1="120" x2="120" y2="34" class="fib-hand-min" />
+              <circle id="fib-min-knob" cx="120" cy="34" r="11" class="fib-hand-knob" />
+              <circle cx="120" cy="120" r="6" class="fib-clock-center" />
+            </svg>
+            <div class="fib-time-bar">
+              <button type="button" id="btn-fib-minus" class="btn btn-secondary btn-sm">◀ -5分</button>
+              <strong id="fib-digital-time" class="fib-digital-time">12:00</strong>
+              <button type="button" id="btn-fib-plus" class="btn btn-secondary btn-sm">+5分 ▶</button>
+            </div>
+          </div>
+
+          <div class="fib-grid-wrap">
+            <div class="fib-squares-board" id="fib-squares-board">
+              <div class="fib-sq fib-sq-2" data-idx="2"></div>
+              <div class="fib-sq fib-sq-1a" data-idx="0"></div>
+              <div class="fib-sq fib-sq-1b" data-idx="1"></div>
+              <div class="fib-sq fib-sq-3" data-idx="3"></div>
+              <div class="fib-sq fib-sq-5" data-idx="4"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 虛擬道具舞台：冰雪女王 25 字可旋轉四洞卡 -->
+      <div id="pv-virtual-four-hole" class="pv-virtual-stage hidden">
+        <div class="fhc-body">
+          <div class="fhc-stage">
+            <div id="fhc-char-grid" class="fhc-char-grid"></div>
+            <div id="fhc-mask-overlay" class="fhc-mask-overlay"></div>
+          </div>
+          <div class="fhc-controls">
+            <button type="button" id="btn-fhc-ccw" class="btn btn-secondary btn-sm">⟲ 逆轉 90°</button>
+            <span id="fhc-angle-badge" class="badge">0°</span>
+            <button type="button" id="btn-fhc-cw" class="btn btn-primary btn-sm">↻ 順轉 90°</button>
+          </div>
         </div>
       </div>
     </div>

@@ -270,6 +270,7 @@ function showToast(msg, type = 'info') {
 }
 
 function switchView(name) {
+  document.body.classList.toggle('board-mode', name === 'board');
   Object.entries(views).forEach(([key, node]) => {
     node.classList.toggle('active', key === name);
   });
@@ -487,6 +488,8 @@ function renderDeckSelectors() {
 
   el.selectDeck.innerHTML = optionsHtml;
   el.lobbySelectDeck.innerHTML = optionsHtml;
+  const previewSelect = document.getElementById('select-preview-deck');
+  if (previewSelect) previewSelect.innerHTML = optionsHtml;
   updateDeckPreview();
 }
 
@@ -495,16 +498,197 @@ function updateDeckPreview() {
   el.deckDescPreview.textContent = deck ? deck.description : '';
 }
 
+// ===== GM 免開房玩家視角預覽 =====
+let isGmPreviewMode = false;
+let gmPreviewRawDeck = null;
+
+function updatePreviewDeckDesc() {
+  const sel = document.getElementById('select-preview-deck');
+  const desc = document.getElementById('preview-deck-desc');
+  if (!sel || !desc) return;
+  const deck = decksList.find((d) => d.deckId === sel.value);
+  desc.textContent = deck ? deck.description : '';
+}
+
+function normalizeLocalAnswer(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\u3000/g, ' ')
+    .trim()
+    .replace(/\s+/g, '')
+    .toUpperCase();
+}
+
+function buildGmPreviewState(deck, onlyMissions) {
+  const isBadge = deck.deckMode === 'badge';
+  const rawCards = (deck.cards || []).filter((c) => {
+    if (!onlyMissions) return true;
+    return isBadge ? !!c.mission : true;
+  });
+
+  const myCards = rawCards.map((c) => {
+    if (isBadge) {
+      const m = c.mission;
+      return {
+        code: c.code,
+        isBadge: true,
+        character: c.character,
+        title: c.character,
+        trait: c.trait || '',
+        props: c.props || [],
+        propImages: c.propImages || [],
+        notes: c.notes || [],
+        isShared: false,
+        solved: false,
+        clues: [],
+        mission: m
+          ? {
+              code: m.code,
+              title: m.title || c.character,
+              puzzle: m.puzzle,
+              verifyType: m.verifyType || 'text',
+              minuteStep: m.minuteStep || 1,
+              answers: m.answers || [],
+              solved: false,
+              solvedBy: null,
+              hintRevealed: false,
+              hint: m.hint || null,
+            }
+          : null,
+      };
+    }
+    return {
+      code: c.code,
+      isBadge: false,
+      title: c.title || c.code,
+      type: c.type || 'text',
+      verifyType: c.verifyType || 'text',
+      minuteStep: c.minuteStep || 1,
+      puzzle: c.puzzle,
+      answers: c.answers || [],
+      propImages: c.propImages || [],
+      requiredClueCount: (c.requiredClues || []).length,
+      receivedClues: [],
+      clues: (c.requiredClues || []).map((text, idx) => ({
+        id: `pv_${c.code}_${idx}`,
+        targetCode: c.code,
+        text,
+        delivered: false,
+      })),
+      solved: false,
+      solvedBy: null,
+      hintRevealed: false,
+      hint: c.hint || null,
+      isShared: false,
+    };
+  });
+
+  return {
+    isPreview: true,
+    roomId: `PREVIEW_${deck.deckId}`,
+    status: 'playing',
+    deckId: deck.deckId,
+    deckMode: deck.deckMode || 'puzzle',
+    deckTitle: deck.title,
+    me: { id: 'gm-preview', name: 'GM 預覽', isGM: false, isHost: false },
+    players: [],
+    myCards,
+    sharedCards: [],
+    overview: [],
+    chat: [],
+    sharedNotes: '',
+  };
+}
+
+async function launchGmPlayerPreview(onlyMissions) {
+  const sel = document.getElementById('select-preview-deck');
+  const deckId = sel?.value || el.selectDeck.value;
+  if (!deckId) return showToast('請先選擇劇本', 'error');
+
+  try {
+    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}`);
+    if (!res.ok) throw new Error('讀取劇本失敗');
+    gmPreviewRawDeck = await res.json();
+    isGmPreviewMode = true;
+    document.body.classList.add('is-gm-preview');
+    document.getElementById('gm-preview-bar')?.classList.remove('hidden');
+    const chk = document.getElementById('gm-preview-only-missions');
+    if (chk) chk.checked = !!onlyMissions;
+
+    currentState = buildGmPreviewState(gmPreviewRawDeck, onlyMissions);
+    activeHandCardCode = currentState.myCards[0]?.code || null;
+    switchView('game');
+    renderMyCards(currentState);
+    showToast(`已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`, 'success');
+  } catch {
+    showToast('載入劇本失敗，請稍後再試', 'error');
+  }
+}
+
+function exitGmPlayerPreview() {
+  isGmPreviewMode = false;
+  gmPreviewRawDeck = null;
+  currentState = null;
+  document.body.classList.remove('is-gm-preview');
+  document.getElementById('gm-preview-bar')?.classList.add('hidden');
+  switchView('home');
+}
+
+function verifyPreviewAnswer(cardCode, answer) {
+  if (!currentState || !currentState.isPreview) return null;
+  const card = currentState.myCards.find((c) => (c.isBadge ? c.mission?.code === cardCode : c.code === cardCode));
+  if (!card) return { error: '找不到此題目' };
+  const target = card.isBadge ? card.mission : card;
+  const valid = (target.answers || []).map(normalizeLocalAnswer);
+  const userNorm = normalizeLocalAnswer(answer);
+  if (valid.includes(userNorm)) {
+    target.solved = true;
+    card.solved = true;
+    renderMyCards(currentState);
+    return { ok: true, correct: true };
+  }
+  return { ok: true, correct: false, message: `「${answer}」不正確（可按上方「🔑 看答案」核對）` };
+}
+
 // ===== 事件綁定：首頁 =====
 el.selectDeck.addEventListener('change', updateDeckPreview);
 
-// /gm 首頁子分頁切換（建立新房間 / 記分板＆雙機同步）
+const previewDeckSelect = document.getElementById('select-preview-deck');
+if (previewDeckSelect) {
+  previewDeckSelect.addEventListener('change', updatePreviewDeckDesc);
+}
+document.getElementById('btn-launch-preview-missions')?.addEventListener('click', () => launchGmPlayerPreview(true));
+document.getElementById('btn-launch-preview-all')?.addEventListener('click', () => launchGmPlayerPreview(false));
+document.getElementById('btn-gm-preview-exit')?.addEventListener('click', exitGmPlayerPreview);
+document.getElementById('gm-preview-only-missions')?.addEventListener('change', (e) => {
+  if (!isGmPreviewMode || !gmPreviewRawDeck) return;
+  currentState = buildGmPreviewState(gmPreviewRawDeck, e.target.checked);
+  activeHandCardCode = currentState.myCards[0]?.code || null;
+  renderMyCards(currentState);
+});
+document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () => {
+  if (!currentState || !currentState.isPreview) return;
+  const card = currentState.myCards.find((c) => c.code === activeHandCardCode) || currentState.myCards[0];
+  if (!card) return;
+  const target = card.isBadge ? card.mission : card;
+  if (!target) return showToast('此張為純線索／道具角色，沒有謎題答案', 'info');
+  if (target.verifyType === 'gm-approve') {
+    showToast(`📦 ${target.code} 為實體成品，由 GM 審核過關`, 'info');
+  } else {
+    showToast(`🔑 ${target.code} 標準答案：${(target.answers || []).join(' / ')}`, 'success');
+  }
+});
+
+// /gm 首頁子分頁切換（開房 / 免開房預覽牌庫 / 記分板＆雙機同步）
 document.querySelectorAll('.gm-ptab').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.gmPtab;
     document.querySelectorAll('.gm-ptab').forEach((b) => b.classList.toggle('active', b === btn));
     document.getElementById('gm-ptab-create').classList.toggle('hidden', target !== 'create');
+    document.getElementById('gm-ptab-preview')?.classList.toggle('hidden', target !== 'preview');
     document.getElementById('gm-ptab-connect').classList.toggle('hidden', target !== 'connect');
+    if (target === 'preview') updatePreviewDeckDesc();
   });
 });
 
@@ -804,33 +988,55 @@ el.inputFilterCode.addEventListener('input', () => {
   renderMyCards(currentState);
 });
 
-el.btnPrevCard.addEventListener('click', () => {
+function performCardSwipe(dir) {
   if (!currentState) return;
   const list = getVisibleHandCards(currentState);
-  if (list.length === 0) return;
-  lastCardSwipeDir = 'prev';
-  selectedHandIndex = (selectedHandIndex - 1 + list.length) % list.length;
-  renderMyCards(currentState);
-});
+  if (list.length <= 1) return;
 
-el.btnNextCard.addEventListener('click', () => {
-  if (!currentState) return;
-  const list = getVisibleHandCards(currentState);
-  if (list.length === 0) return;
-  lastCardSwipeDir = 'next';
-  selectedHandIndex = (selectedHandIndex + 1) % list.length;
-  renderMyCards(currentState);
-});
+  const oldCard = el.myCardsContainer.querySelector('.detective-card');
+  let ghost = null;
+  if (oldCard) {
+    ghost = document.createElement('div');
+    ghost.className = 'swipe-ghost-layer';
+    const clone = oldCard.cloneNode(true);
+    clone.style.transition = 'none';
+    clone.style.transform = oldCard.style.transform || '';
+    clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+    ghost.appendChild(clone);
+  }
 
-// 手機左右滑動翻牌（避開輸入框，觸發靈敏並附帶滑入動畫）
+  lastCardSwipeDir = dir;
+  selectedHandIndex =
+    dir === 'next' ? (selectedHandIndex + 1) % list.length : (selectedHandIndex - 1 + list.length) % list.length;
+  renderMyCards(currentState);
+
+  if (ghost) {
+    el.myCardsContainer.appendChild(ghost);
+    void ghost.offsetWidth;
+    ghost.style.transform = dir === 'next' ? 'translateX(-105%)' : 'translateX(105%)';
+    setTimeout(() => ghost.remove(), 280);
+  }
+}
+
+el.btnPrevCard.addEventListener('click', () => performCardSwipe('prev'));
+el.btnNextCard.addEventListener('click', () => performCardSwipe('next'));
+
+// 手機跟手左右拖曳翻牌（避開時間滾輪與輸入框，消除閃現）
 let touchStartX = 0;
 let touchStartY = 0;
 let touchIgnored = false;
+let touchDraggingHoriz = false;
+let lastTouchDx = 0;
+
 el.myCardsContainer.addEventListener(
   'touchstart',
   (e) => {
-    const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
-    touchIgnored = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    const target = e.target;
+    const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
+    const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills'));
+    touchIgnored = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || inWheel;
+    touchDraggingHoriz = false;
+    lastTouchDx = 0;
     if (!touchIgnored && e.touches.length === 1) {
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
@@ -838,6 +1044,37 @@ el.myCardsContainer.addEventListener(
   },
   { passive: true }
 );
+
+el.myCardsContainer.addEventListener(
+  'touchmove',
+  (e) => {
+    if (touchIgnored || !currentState || !currentState.myCards || currentState.myCards.length <= 1) return;
+    if (e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - touchStartX;
+    const dy = e.touches[0].clientY - touchStartY;
+
+    if (!touchDraggingHoriz) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) {
+        touchIgnored = true;
+        return;
+      }
+      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        touchDraggingHoriz = true;
+      }
+    }
+
+    if (touchDraggingHoriz) {
+      lastTouchDx = dx;
+      const cardEl = el.myCardsContainer.querySelector('.detective-card');
+      if (cardEl) {
+        cardEl.style.transition = 'none';
+        cardEl.style.transform = `translate3d(${dx * 0.85}px, 0, 0)`;
+      }
+    }
+  },
+  { passive: true }
+);
+
 el.myCardsContainer.addEventListener(
   'touchend',
   (e) => {
@@ -845,10 +1082,23 @@ el.myCardsContainer.addEventListener(
     if (e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      if (dx < 0) el.btnNextCard.click();
-      else el.btnPrevCard.click();
+    const cardEl = el.myCardsContainer.querySelector('.detective-card');
+
+    if (touchDraggingHoriz && Math.abs(dx) > 52) {
+      performCardSwipe(dx < 0 ? 'next' : 'prev');
+    } else if (cardEl && touchDraggingHoriz) {
+      cardEl.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+      cardEl.style.transform = 'translate3d(0, 0, 0)';
+      setTimeout(() => {
+        if (cardEl) {
+          cardEl.style.transition = '';
+          cardEl.style.transform = '';
+        }
+      }, 230);
+    } else if (!touchDraggingHoriz && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      performCardSwipe(dx < 0 ? 'next' : 'prev');
     }
+    touchDraggingHoriz = false;
   },
   { passive: true }
 );
@@ -930,7 +1180,7 @@ if (IS_DEBUG_MODE && el.debugHandBar) {
   });
 }
 
-// ===== 道具圖片檢視器 ＋ 5 色觸控畫筆 =====
+// ===== 道具圖片檢視器 ＋ 雙指/滑鼠縮放旋轉 ＋ 5 色觸控畫筆 =====
 const pvState = {
   items: [],
   activeIdx: 0,
@@ -940,7 +1190,58 @@ const pvState = {
   currentStroke: null,
   drawing: false,
   inkVisible: true,
+  mode: 'pan', // 'pan'（移動看圖/縮放旋轉） | 'draw'（畫筆）
+  scale: 1,
+  rotation: 0,
+  tx: 0,
+  ty: 0,
+  pointers: new Map(),
+  gestureStart: null,
+  spacePanning: false,
 };
+
+const pvStageEl = document.getElementById('pv-stage');
+const btnPvModePan = document.getElementById('btn-pv-mode-pan');
+const btnPvModeDraw = document.getElementById('btn-pv-mode-draw');
+const pvDrawBar = document.getElementById('pv-draw-bar');
+const btnPvZoomIn = document.getElementById('btn-pv-zoom-in');
+const btnPvZoomOut = document.getElementById('btn-pv-zoom-out');
+const btnPvRotate = document.getElementById('btn-pv-rotate');
+const btnPvResetView = document.getElementById('btn-pv-reset-view');
+
+function applyPvTransform() {
+  el.pvCanvasWrap.style.transform = `translate(${pvState.tx}px, ${pvState.ty}px) scale(${pvState.scale}) rotate(${pvState.rotation}deg)`;
+}
+
+function resetPvTransform() {
+  pvState.scale = 1;
+  pvState.rotation = 0;
+  pvState.tx = 0;
+  pvState.ty = 0;
+  applyPvTransform();
+}
+
+function setPvMode(mode) {
+  pvState.mode = mode;
+  pvState.pointers.clear();
+  pvState.gestureStart = null;
+  pvState.drawing = false;
+  pvState.currentStroke = null;
+  if (btnPvModePan) {
+    btnPvModePan.classList.toggle('btn-primary', mode === 'pan');
+    btnPvModePan.classList.toggle('btn-ghost', mode !== 'pan');
+  }
+  if (btnPvModeDraw) {
+    btnPvModeDraw.classList.toggle('btn-primary', mode === 'draw');
+    btnPvModeDraw.classList.toggle('btn-ghost', mode !== 'draw');
+  }
+  if (pvDrawBar) {
+    pvDrawBar.classList.toggle('hidden', mode !== 'draw');
+  }
+  if (pvStageEl) {
+    pvStageEl.classList.toggle('draw-mode', mode === 'draw');
+  }
+}
 
 function getInkStorageKey() {
   if (!currentState) return null;
@@ -1000,33 +1301,56 @@ function redrawPvCanvas() {
 }
 
 function setupPvSlide() {
-  const hasImg = pvState.items.length > 0;
-  pvState.inkVisible = true;
-  el.btnPvToggleInk.textContent = '👁️ 隱藏';
-  loadPvStrokes();
+  const hasItems = pvState.items.length > 0;
+  const activeItem = hasItems ? pvState.items[pvState.activeIdx] : null;
+  const vTool = activeItem?.virtualTool || null;
+  const isVirtualFib = vTool === 'fib-clock';
+  const isVirtualFourHole = vTool === 'four-hole-card';
+  const isVirtual = isVirtualFib || isVirtualFourHole;
 
-  if (hasImg) {
-    const item = pvState.items[pvState.activeIdx];
-    el.pvCanvasWrap.classList.remove('blank-pad');
-    el.pvImg.classList.remove('hidden');
-    el.pvImg.onload = () => {
-      el.pvCanvas.width = el.pvImg.naturalWidth || 900;
-      el.pvCanvas.height = el.pvImg.naturalHeight || 650;
-      redrawPvCanvas();
-    };
-    el.pvImg.src = item.url;
-    if (el.pvImg.complete && el.pvImg.naturalWidth) {
-      el.pvCanvas.width = el.pvImg.naturalWidth;
-      el.pvCanvas.height = el.pvImg.naturalHeight;
+  const toolbarEl = document.getElementById('pv-toolbar');
+  const virtualFibEl = document.getElementById('pv-virtual-fib');
+  const virtualFhcEl = document.getElementById('pv-virtual-four-hole');
+
+  if (toolbarEl) toolbarEl.classList.toggle('hidden', isVirtual);
+  if (pvStageEl) pvStageEl.classList.toggle('hidden', isVirtual);
+  if (virtualFibEl) virtualFibEl.classList.toggle('hidden', !isVirtualFib);
+  if (virtualFhcEl) virtualFhcEl.classList.toggle('hidden', !isVirtualFourHole);
+
+  if (isVirtualFib) {
+    initFibClockTicks();
+    renderFibClock();
+  } else if (isVirtualFourHole) {
+    initFourHoleCard();
+  } else {
+    pvState.inkVisible = true;
+    el.btnPvToggleInk.textContent = '👁️';
+    resetPvTransform();
+    setPvMode(hasItems ? 'pan' : 'draw');
+    loadPvStrokes();
+
+    if (hasItems) {
+      el.pvCanvasWrap.classList.remove('blank-pad');
+      el.pvImg.classList.remove('hidden');
+      el.pvImg.onload = () => {
+        el.pvCanvas.width = el.pvImg.naturalWidth || 900;
+        el.pvCanvas.height = el.pvImg.naturalHeight || 650;
+        redrawPvCanvas();
+      };
+      el.pvImg.src = activeItem.url;
+      if (el.pvImg.complete && el.pvImg.naturalWidth) {
+        el.pvCanvas.width = el.pvImg.naturalWidth;
+        el.pvCanvas.height = el.pvImg.naturalHeight;
+        redrawPvCanvas();
+      }
+    } else {
+      el.pvCanvasWrap.classList.add('blank-pad');
+      el.pvImg.classList.add('hidden');
+      el.pvImg.removeAttribute('src');
+      el.pvCanvas.width = 900;
+      el.pvCanvas.height = 1100;
       redrawPvCanvas();
     }
-  } else {
-    el.pvCanvasWrap.classList.add('blank-pad');
-    el.pvImg.classList.add('hidden');
-    el.pvImg.removeAttribute('src');
-    el.pvCanvas.width = 900;
-    el.pvCanvas.height = 1100;
-    redrawPvCanvas();
   }
 
   el.pvTabs.innerHTML = pvState.items
@@ -1051,40 +1375,180 @@ window.switchPvTab = (idx) => {
   setupPvSlide();
 };
 
+// 透過中心點逆旋轉與逆縮放，無論任意縮放／旋轉／平移皆精準對齊原圖座標 (0..1)
 function getNormalizedCanvasPoint(e) {
-  const rect = el.pvCanvas.getBoundingClientRect();
-  const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+  const rect = el.pvCanvasWrap.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const dx = e.clientX - cx;
+  const dy = e.clientY - cy;
+
+  const rad = (-pvState.rotation * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const ux = (dx * cos - dy * sin) / pvState.scale;
+  const uy = (dx * sin + dy * cos) / pvState.scale;
+
+  const baseW = el.pvCanvasWrap.offsetWidth || 1;
+  const baseH = el.pvCanvasWrap.offsetHeight || 1;
+  const x = Math.max(0, Math.min(1, ux / baseW + 0.5));
+  const y = Math.max(0, Math.min(1, uy / baseH + 0.5));
   return [Number(x.toFixed(4)), Number(y.toFixed(4))];
 }
 
-el.pvCanvas.addEventListener('pointerdown', (e) => {
-  if (!pvState.inkVisible) {
-    pvState.inkVisible = true;
-    el.btnPvToggleInk.textContent = '👁️ 隱藏';
+function initPvGestureSnapshot() {
+  const pts = [...pvState.pointers.values()];
+  if (pts.length === 1) {
+    pvState.gestureStart = {
+      type: 'single',
+      x: pts[0].x,
+      y: pts[0].y,
+      tx: pvState.tx,
+      ty: pvState.ty,
+    };
+  } else if (pts.length >= 2) {
+    const [p1, p2] = pts;
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+    const angle = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    pvState.gestureStart = {
+      type: 'pinch',
+      dist,
+      angle,
+      mx,
+      my,
+      scale: pvState.scale,
+      rotation: pvState.rotation,
+      tx: pvState.tx,
+      ty: pvState.ty,
+    };
   }
-  el.pvCanvas.setPointerCapture(e.pointerId);
-  pvState.drawing = true;
-  pvState.currentStroke = { color: pvState.color, pts: [getNormalizedCanvasPoint(e)] };
-  pvState.strokes.push(pvState.currentStroke);
-  redrawPvCanvas();
-});
-
-el.pvCanvas.addEventListener('pointermove', (e) => {
-  if (!pvState.drawing || !pvState.currentStroke) return;
-  pvState.currentStroke.pts.push(getNormalizedCanvasPoint(e));
-  redrawPvCanvas();
-});
-
-function endPvStroke() {
-  if (!pvState.drawing) return;
-  pvState.drawing = false;
-  pvState.currentStroke = null;
-  savePvStrokes();
 }
 
-el.pvCanvas.addEventListener('pointerup', endPvStroke);
-el.pvCanvas.addEventListener('pointercancel', endPvStroke);
+if (pvStageEl) {
+  pvStageEl.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  pvStageEl.addEventListener('pointerdown', (e) => {
+    const isRightClickPan = e.pointerType === 'mouse' && e.button === 2;
+    const usePan = pvState.mode === 'pan' || isRightClickPan || pvState.spacePanning;
+
+    if (usePan) {
+      pvStageEl.setPointerCapture(e.pointerId);
+      pvStageEl.classList.add('panning');
+      pvState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      initPvGestureSnapshot();
+      return;
+    }
+
+    // 畫筆模式
+    if (!pvState.inkVisible) {
+      pvState.inkVisible = true;
+      el.btnPvToggleInk.textContent = '👁️';
+    }
+    pvStageEl.setPointerCapture(e.pointerId);
+    pvState.drawing = true;
+    pvState.currentStroke = { color: pvState.color, pts: [getNormalizedCanvasPoint(e)] };
+    pvState.strokes.push(pvState.currentStroke);
+    redrawPvCanvas();
+  });
+
+  pvStageEl.addEventListener('pointermove', (e) => {
+    if (pvState.pointers.has(e.pointerId)) {
+      pvState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pts = [...pvState.pointers.values()];
+      const gs = pvState.gestureStart;
+      if (!gs) return;
+
+      if (pts.length === 1 && gs.type === 'single') {
+        pvState.tx = gs.tx + (pts[0].x - gs.x);
+        pvState.ty = gs.ty + (pts[0].y - gs.y);
+        applyPvTransform();
+      } else if (pts.length >= 2 && gs.type === 'pinch') {
+        const [p1, p2] = pts;
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+        const angle = (Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180) / Math.PI;
+        const mx = (p1.x + p2.x) / 2;
+        const my = (p1.y + p2.y) / 2;
+        pvState.scale = Math.max(0.5, Math.min(4.5, gs.scale * (dist / gs.dist)));
+        pvState.rotation = gs.rotation + (angle - gs.angle);
+        pvState.tx = gs.tx + (mx - gs.mx);
+        pvState.ty = gs.ty + (my - gs.my);
+        applyPvTransform();
+      }
+      return;
+    }
+
+    if (!pvState.drawing || !pvState.currentStroke) return;
+    pvState.currentStroke.pts.push(getNormalizedCanvasPoint(e));
+    redrawPvCanvas();
+  });
+
+  const endPvInteraction = (e) => {
+    if (pvState.pointers.has(e.pointerId)) {
+      pvState.pointers.delete(e.pointerId);
+      if (pvState.pointers.size === 0) {
+        pvState.gestureStart = null;
+        pvStageEl.classList.remove('panning');
+      } else {
+        initPvGestureSnapshot();
+      }
+    }
+    if (pvState.drawing) {
+      pvState.drawing = false;
+      pvState.currentStroke = null;
+      savePvStrokes();
+    }
+  };
+
+  pvStageEl.addEventListener('pointerup', endPvInteraction);
+  pvStageEl.addEventListener('pointercancel', endPvInteraction);
+
+  // 滑鼠滾輪縮放
+  pvStageEl.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.15 : 0.87;
+      pvState.scale = Math.max(0.5, Math.min(4.5, Number((pvState.scale * factor).toFixed(3))));
+      applyPvTransform();
+    },
+    { passive: false }
+  );
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && !el.modalPropViewer.classList.contains('hidden')) {
+    pvState.spacePanning = true;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') pvState.spacePanning = false;
+});
+
+if (btnPvModePan) btnPvModePan.addEventListener('click', () => setPvMode('pan'));
+if (btnPvModeDraw) btnPvModeDraw.addEventListener('click', () => setPvMode('draw'));
+if (btnPvZoomIn) {
+  btnPvZoomIn.addEventListener('click', () => {
+    pvState.scale = Math.min(4.5, Number((pvState.scale * 1.25).toFixed(3)));
+    applyPvTransform();
+  });
+}
+if (btnPvZoomOut) {
+  btnPvZoomOut.addEventListener('click', () => {
+    pvState.scale = Math.max(0.5, Number((pvState.scale / 1.25).toFixed(3)));
+    applyPvTransform();
+  });
+}
+if (btnPvRotate) {
+  btnPvRotate.addEventListener('click', () => {
+    pvState.rotation = Math.round(pvState.rotation / 90) * 90 + 90;
+    applyPvTransform();
+  });
+}
+if (btnPvResetView) {
+  btnPvResetView.addEventListener('click', resetPvTransform);
+}
 
 document.querySelectorAll('.pv-color-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -1109,12 +1573,643 @@ el.btnPvClear.addEventListener('click', () => {
 
 el.btnPvToggleInk.addEventListener('click', () => {
   pvState.inkVisible = !pvState.inkVisible;
-  el.btnPvToggleInk.textContent = pvState.inkVisible ? '👁️ 隱藏' : '👁️ 顯示';
+  el.btnPvToggleInk.textContent = pvState.inkVisible ? '👁️' : '🙈';
   redrawPvCanvas();
 });
 
 el.btnClosePv.addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
 el.modalPropViewer.querySelector('.modal-backdrop').addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
+
+// ===== 費氏時鐘互動模擬器（手撥傳統圓形時鐘 → 即時顯示 5 格費氏正方形顏色） =====
+const fibModal = document.getElementById('modal-fib-clock');
+const fibSvg = document.getElementById('fib-analog-svg');
+const fibHourHand = document.getElementById('fib-hour-hand');
+const fibMinHand = document.getElementById('fib-min-hand');
+const fibMinKnob = document.getElementById('fib-min-knob');
+const fibDigital = document.getElementById('fib-digital-time');
+const fibBoard = document.getElementById('fib-squares-board');
+const fibState = {
+  totalMins: 720, // 0..719 (720 = 12:00)
+  dragging: false,
+  lastAngle: 0,
+};
+
+function initFibClockTicks() {
+  const ticksGroup = document.getElementById('fib-clock-ticks');
+  if (!ticksGroup || ticksGroup.childElementCount > 0) return;
+  let html = '';
+  for (let i = 1; i <= 12; i++) {
+    const deg = i * 30 - 90;
+    const rad = (deg * Math.PI) / 180;
+    const x1 = 120 + Math.cos(rad) * 95;
+    const y1 = 120 + Math.sin(rad) * 95;
+    const x2 = 120 + Math.cos(rad) * 104;
+    const y2 = 120 + Math.sin(rad) * 104;
+    const nx = 120 + Math.cos(rad) * 82;
+    const ny = 120 + Math.sin(rad) * 82;
+    html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="fib-tick-line" />`;
+    html += `<text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" class="fib-tick-num">${i}</text>`;
+  }
+  ticksGroup.innerHTML = html;
+}
+
+// 將 0..12 拆解為費氏權重 [1, 1, 2, 3, 5] 的 5 位元旗標（由大到小貪婪拆解）
+function decomposeFib(val) {
+  const weights = [1, 1, 2, 3, 5];
+  const flags = [false, false, false, false, false];
+  let rem = val;
+  for (let i = 4; i >= 0; i--) {
+    if (rem >= weights[i]) {
+      flags[i] = true;
+      rem -= weights[i];
+    }
+  }
+  return flags;
+}
+
+function renderFibClock() {
+  const norm = ((Math.round(fibState.totalMins / 5) * 5) % 720 + 720) % 720;
+  const hRaw = Math.floor(norm / 60);
+  const hour = hRaw === 0 ? 12 : hRaw;
+  const minute = norm % 60;
+
+  // 更新指針角度
+  const minDeg = minute * 6 - 90;
+  const hourDeg = ((hour % 12) + minute / 60) * 30 - 90;
+  const minRad = (minDeg * Math.PI) / 180;
+  const hourRad = (hourDeg * Math.PI) / 180;
+
+  const mx = 120 + Math.cos(minRad) * 76;
+  const my = 120 + Math.sin(minRad) * 76;
+  const hx = 120 + Math.cos(hourRad) * 52;
+  const hy = 120 + Math.sin(hourRad) * 52;
+
+  if (fibMinHand) {
+    fibMinHand.setAttribute('x2', mx.toFixed(1));
+    fibMinHand.setAttribute('y2', my.toFixed(1));
+  }
+  if (fibMinKnob) {
+    fibMinKnob.setAttribute('cx', mx.toFixed(1));
+    fibMinKnob.setAttribute('cy', my.toFixed(1));
+  }
+  if (fibHourHand) {
+    fibHourHand.setAttribute('x2', hx.toFixed(1));
+    fibHourHand.setAttribute('y2', hy.toFixed(1));
+  }
+  if (fibDigital) {
+    fibDigital.textContent = `${hour}:${String(minute).padStart(2, '0')}`;
+  }
+
+  // 更新 5 格費氏正方形顏色：紅=時、綠=分(÷5)、藍=時+分、白=無
+  if (fibBoard) {
+    const hFlags = decomposeFib(hour);
+    const mFlags = decomposeFib(minute / 5);
+    fibBoard.querySelectorAll('.fib-sq').forEach((sq) => {
+      const idx = Number(sq.dataset.idx);
+      const isH = hFlags[idx];
+      const isM = mFlags[idx];
+      sq.classList.remove('c-white', 'c-red', 'c-green', 'c-blue');
+      if (isH && isM) sq.classList.add('c-blue');
+      else if (isH) sq.classList.add('c-red');
+      else if (isM) sq.classList.add('c-green');
+      else sq.classList.add('c-white');
+    });
+  }
+}
+
+window.openFibClockModal = () => {
+  if (!fibModal) return;
+  initFibClockTicks();
+  fibModal.classList.remove('hidden');
+  renderFibClock();
+};
+
+function getSvgClockAngle(e) {
+  const rect = fibSvg.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
+  if (deg < 0) deg += 360;
+  return deg;
+}
+
+if (fibSvg) {
+  fibSvg.addEventListener('pointerdown', (e) => {
+    fibSvg.setPointerCapture(e.pointerId);
+    fibState.dragging = true;
+    const angle = getSvgClockAngle(e);
+    fibState.lastAngle = angle;
+    // 點擊鐘面直接將分針吸附到該 5 分鐘位置
+    const snappedMin = Math.round(angle / 30) * 5;
+    const currentHourBlock = Math.floor((((fibState.totalMins % 720) + 720) % 720) / 60) * 60;
+    fibState.totalMins = currentHourBlock + (snappedMin % 60);
+    renderFibClock();
+  });
+
+  fibSvg.addEventListener('pointermove', (e) => {
+    if (!fibState.dragging) return;
+    const angle = getSvgClockAngle(e);
+    let delta = angle - fibState.lastAngle;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    fibState.lastAngle = angle;
+    // 每 6 度 = 1 分鐘，連續轉動自動跨越小時
+    fibState.totalMins = ((fibState.totalMins + delta / 6) % 720 + 720) % 720;
+    renderFibClock();
+  });
+
+  const endFibDrag = () => {
+    if (!fibState.dragging) return;
+    fibState.dragging = false;
+    fibState.totalMins = ((Math.round(fibState.totalMins / 5) * 5) % 720 + 720) % 720;
+    renderFibClock();
+  };
+  fibSvg.addEventListener('pointerup', endFibDrag);
+  fibSvg.addEventListener('pointercancel', endFibDrag);
+}
+
+document.getElementById('btn-fib-minus')?.addEventListener('click', () => {
+  fibState.totalMins = ((Math.round(fibState.totalMins / 5) * 5 - 5) % 720 + 720) % 720;
+  renderFibClock();
+});
+document.getElementById('btn-fib-plus')?.addEventListener('click', () => {
+  fibState.totalMins = ((Math.round(fibState.totalMins / 5) * 5 + 5) % 720 + 720) % 720;
+  renderFibClock();
+});
+document.getElementById('btn-close-fib')?.addEventListener('click', () => fibModal?.classList.add('hidden'));
+fibModal?.querySelector('.modal-backdrop')?.addEventListener('click', () => fibModal.classList.add('hidden'));
+
+// ===== 冰雪女王 25 字可旋轉四洞卡虛擬道具 =====
+const FHC_CHARS = [
+  '保', '鄉', '？', '猜', '所',
+  '始', '寺', '？', '從', '密',
+  '參', '字', '妻', '大', '這',
+  '玲', '造', '開', '出', '奈',
+  '山', '害', '兩', '為', '馬',
+];
+const FHC_HOLES = new Set([5, 8, 14, 17]); // (1,0), (1,3), (2,4), (3,2)
+let fhcAngle = 0;
+let fhcDragging = false;
+let fhcLastPointerAngle = 0;
+
+function renderFourHoleAngle(showRaw = false) {
+  const maskEl = document.getElementById('fhc-mask-overlay');
+  const badgeEl = document.getElementById('fhc-angle-badge');
+  if (maskEl) maskEl.style.transform = `rotate(${fhcAngle}deg)`;
+  if (badgeEl) {
+    const displayDeg = showRaw ? Math.round(fhcAngle) : Math.round(fhcAngle / 90) * 90;
+    badgeEl.textContent = `${((displayDeg % 360) + 360) % 360}°`;
+  }
+}
+
+function getFhcPointerAngle(stageEl, e) {
+  const rect = stageEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  return (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+}
+
+function initFourHoleCard() {
+  const charGrid = document.getElementById('fhc-char-grid');
+  const maskEl = document.getElementById('fhc-mask-overlay');
+  const stageEl = document.querySelector('.fhc-stage');
+
+  if (charGrid && charGrid.childElementCount === 0) {
+    charGrid.innerHTML = FHC_CHARS.map((ch) => `<div class="fhc-char-cell">${escapeHtml(ch)}</div>`).join('');
+  }
+  if (maskEl && maskEl.childElementCount === 0) {
+    maskEl.innerHTML = Array.from({ length: 25 }, (_, i) =>
+      `<div class="fhc-mask-cell ${FHC_HOLES.has(i) ? 'hole' : ''}"></div>`
+    ).join('');
+  }
+
+  if (stageEl && !stageEl.dataset.dragBound) {
+    stageEl.dataset.dragBound = '1';
+    stageEl.addEventListener('pointerdown', (e) => {
+      stageEl.setPointerCapture(e.pointerId);
+      fhcDragging = true;
+      fhcLastPointerAngle = getFhcPointerAngle(stageEl, e);
+      document.getElementById('fhc-mask-overlay')?.classList.add('dragging');
+    });
+
+    stageEl.addEventListener('pointermove', (e) => {
+      if (!fhcDragging) return;
+      const curAngle = getFhcPointerAngle(stageEl, e);
+      let delta = curAngle - fhcLastPointerAngle;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      fhcLastPointerAngle = curAngle;
+      fhcAngle += delta;
+      renderFourHoleAngle(true);
+    });
+
+    const endFhcDrag = () => {
+      if (!fhcDragging) return;
+      fhcDragging = false;
+      document.getElementById('fhc-mask-overlay')?.classList.remove('dragging');
+      // 放開後自動平滑磁吸對齊最接近的 90° 倍數
+      fhcAngle = Math.round(fhcAngle / 90) * 90;
+      renderFourHoleAngle(false);
+    };
+    stageEl.addEventListener('pointerup', endFhcDrag);
+    stageEl.addEventListener('pointercancel', endFhcDrag);
+  }
+
+  fhcAngle = 0;
+  renderFourHoleAngle();
+}
+
+document.getElementById('btn-fhc-cw')?.addEventListener('click', () => {
+  fhcAngle += 90;
+  renderFourHoleAngle();
+});
+document.getElementById('btn-fhc-ccw')?.addEventListener('click', () => {
+  fhcAngle -= 90;
+  renderFourHoleAngle();
+});
+
+// ===== 國王 5 種幾何圖案按鈕作答（A、B、C 三個位置） =====
+const SHAPE_DEFS = [
+  { key: '圈', symbol: '○', label: '圓形' },
+  { key: '角', symbol: '△', label: '三角形' },
+  { key: '方', symbol: '□', label: '正方形' },
+  { key: '五', symbol: '⬠', label: '五邊形' },
+  { key: '六', symbol: '⬡', label: '六邊形' },
+];
+const shapeSeqSelection = {};
+
+function getShapeSeq(code) {
+  if (!shapeSeqSelection[code]) shapeSeqSelection[code] = [];
+  return shapeSeqSelection[code];
+}
+
+function buildShapeSeqHtml(code) {
+  const seq = getShapeSeq(code);
+  const labels = ['A', 'B', 'C'];
+  const slotsHtml = labels
+    .map((lb, idx) => {
+      const def = SHAPE_DEFS.find((d) => d.key === seq[idx]);
+      return `<div class="shape-slot"><span class="shape-slot-label">${lb}</span><span>${def ? def.symbol : '？'}</span></div>`;
+    })
+    .join('');
+
+  const paletteHtml = SHAPE_DEFS.map(
+    (d) =>
+      `<button type="button" class="shape-btn" title="${d.label}" onclick="pickShapeSeq('${escapeHtml(code)}', '${d.key}')">${d.symbol}</button>`
+  ).join('');
+
+  return `
+    <div class="shape-seq-wrap" id="shape-seq-${escapeHtml(code)}">
+      <div class="shape-slots-row">
+        <div class="shape-slots">${slotsHtml}</div>
+        <button type="button" class="btn btn-ghost btn-xs" onclick="backspaceShapeSeq('${escapeHtml(code)}')" title="退回">⌫</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="submitShapeSeqAnswer('${escapeHtml(code)}')">🔓 解鎖</button>
+      </div>
+      <div class="shape-palette">${paletteHtml}</div>
+      <div id="inline-fb-${escapeHtml(code)}" class="answer-feedback hidden"></div>
+    </div>`;
+}
+
+function refreshShapeSeqSlots(code) {
+  const wrap = document.getElementById(`shape-seq-${code}`);
+  if (!wrap) return;
+  const seq = getShapeSeq(code);
+  const labels = ['A', 'B', 'C'];
+  const slotsEl = wrap.querySelector('.shape-slots');
+  if (slotsEl) {
+    slotsEl.innerHTML = labels
+      .map((lb, idx) => {
+        const def = SHAPE_DEFS.find((d) => d.key === seq[idx]);
+        return `<div class="shape-slot"><span class="shape-slot-label">${lb}</span><span>${def ? def.symbol : '？'}</span></div>`;
+      })
+      .join('');
+  }
+}
+
+window.pickShapeSeq = (code, key) => {
+  const seq = getShapeSeq(code);
+  if (seq.length >= 3) seq.shift();
+  seq.push(key);
+  refreshShapeSeqSlots(code);
+};
+
+window.backspaceShapeSeq = (code) => {
+  const seq = getShapeSeq(code);
+  if (seq.length > 0) seq.pop();
+  refreshShapeSeqSlots(code);
+};
+
+window.submitShapeSeqAnswer = (cardCode) => {
+  const seq = getShapeSeq(cardCode);
+  const fbEl = document.getElementById(`inline-fb-${cardCode}`);
+  if (seq.length < 3) {
+    if (fbEl) {
+      fbEl.textContent = '請依序點選 A、B、C 三個圖案';
+      fbEl.className = 'answer-feedback error';
+      fbEl.classList.remove('hidden');
+    }
+    return;
+  }
+  const answer = seq.join('');
+
+  if (currentState && currentState.isPreview) {
+    const res = verifyPreviewAnswer(cardCode, answer);
+    if (res?.correct) {
+      showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
+    } else if (fbEl) {
+      fbEl.textContent = res?.message || '圖案組合不正確';
+      fbEl.className = 'answer-feedback error';
+      fbEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
+    if (res.error) {
+      if (fbEl) {
+        fbEl.textContent = res.error;
+        fbEl.className = 'answer-feedback error';
+        fbEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (res.correct) {
+      showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
+    } else if (fbEl) {
+      fbEl.textContent = res.message || `「${answer}」不正確，請再試試`;
+      fbEl.className = 'answer-feedback error';
+      fbEl.classList.remove('hidden');
+    }
+  });
+};
+
+// ===== 物理慣性無限循環時間滾輪（手機觸控甩動慣性 ＋ 電腦滑鼠滾輪／拖曳／▲▼ 按鈕） =====
+const timeWheelSelection = {};
+const TW_ITEM_H = 40;
+
+function getTimeWheelValue(code, minuteStep = 1) {
+  if (!timeWheelSelection[code]) {
+    timeWheelSelection[code] = { h: 12, m: 0, step: minuteStep };
+  }
+  timeWheelSelection[code].step = minuteStep;
+  return timeWheelSelection[code];
+}
+
+function getMinuteValues(step) {
+  const s = Math.max(1, Number(step) || 1);
+  const arr = [];
+  for (let m = 0; m < 60; m += s) arr.push(m);
+  return arr;
+}
+
+function buildTimeWheelHtml(code, minuteStep = 1) {
+  const sel = getTimeWheelValue(code, minuteStep);
+  const hours = Array.from({ length: 12 }, (_, i) => i + 1);
+  const mins = getMinuteValues(minuteStep);
+  const tripleHours = [...hours, ...hours, ...hours];
+  const tripleMins = [...mins, ...mins, ...mins];
+
+  return `
+    <div class="time-wheel-wrap" data-wheel-code="${escapeHtml(code)}" data-minute-step="${minuteStep}">
+      <div class="tw-wheel-picker">
+        <div class="tw-col-group">
+          <button type="button" class="tw-step-btn" data-step-dir="-1" data-step-part="h" aria-label="小時減一">▲</button>
+          <div class="tw-viewport" data-part="h" data-code="${escapeHtml(code)}" data-step="1">
+            <div class="tw-center-band"></div>
+            <div class="tw-track">
+              ${tripleHours.map((h) => `<div class="tw-item" data-val="${h}">${String(h).padStart(2, '0')}</div>`).join('')}
+            </div>
+          </div>
+          <button type="button" class="tw-step-btn" data-step-dir="1" data-step-part="h" aria-label="小時加一">▼</button>
+        </div>
+
+        <span class="tw-colon">:</span>
+
+        <div class="tw-col-group">
+          <button type="button" class="tw-step-btn" data-step-dir="-1" data-step-part="m" aria-label="分鐘減少">▲</button>
+          <div class="tw-viewport" data-part="m" data-code="${escapeHtml(code)}" data-step="${minuteStep}">
+            <div class="tw-center-band"></div>
+            <div class="tw-track">
+              ${tripleMins.map((m) => `<div class="tw-item" data-val="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
+            </div>
+          </div>
+          <button type="button" class="tw-step-btn" data-step-dir="1" data-step-part="m" aria-label="分鐘增加">▼</button>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-full" onclick="submitTimeWheelAnswer('${escapeHtml(code)}')">🔓 送出時間</button>
+      <div id="inline-fb-${escapeHtml(code)}" class="answer-feedback hidden"></div>
+    </div>`;
+}
+
+function bindTimeWheelsInContainer(container) {
+  if (!container) return;
+  container.querySelectorAll('.time-wheel-wrap').forEach((wrap) => {
+    const code = wrap.dataset.wheelCode;
+    const controllers = {};
+
+    wrap.querySelectorAll('.tw-viewport').forEach((vp) => {
+      const part = vp.dataset.part;
+      const step = Number(vp.dataset.step) || 1;
+      const values = part === 'h' ? Array.from({ length: 12 }, (_, i) => i + 1) : getMinuteValues(step);
+      const count = values.length;
+      const cycleH = count * TW_ITEM_H;
+      const track = vp.querySelector('.tw-track');
+      const items = [...track.querySelectorAll('.tw-item')];
+      const sel = getTimeWheelValue(code, part === 'm' ? step : timeWheelSelection[code]?.step || 1);
+
+      let initialIdx = values.indexOf(sel[part]);
+      if (initialIdx < 0) initialIdx = 0;
+
+      let offset = initialIdx * TW_ITEM_H;
+      let velocity = 0;
+      let rafId = null;
+      let targetOffset = null;
+      let dragging = false;
+      let lastY = 0;
+      let lastTime = 0;
+
+      const wrapOffset = (val) => ((val % cycleH) + cycleH) % cycleH;
+
+      const renderTrack = () => {
+        const w = wrapOffset(offset);
+        // 永遠停在中間組（第 2 組），上下各保留完整一組緩衝，無線循環完全不斷裂
+        const translateY = TW_ITEM_H - (w + cycleH);
+        track.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
+
+        const activeIdx = Math.round(w / TW_ITEM_H) % count;
+        timeWheelSelection[code][part] = values[activeIdx];
+        const centerGlobalIdx = count + activeIdx;
+        items.forEach((it, i) => it.classList.toggle('active', i === centerGlobalIdx));
+      };
+
+      const stopAnim = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        targetOffset = null;
+      };
+
+      const animateToNearest = () => {
+        const nearest = Math.round(offset / TW_ITEM_H) * TW_ITEM_H;
+        targetOffset = nearest;
+        const stepSnap = () => {
+          if (targetOffset === null) return;
+          const diff = targetOffset - offset;
+          if (Math.abs(diff) < 0.4) {
+            offset = wrapOffset(targetOffset);
+            targetOffset = null;
+            rafId = null;
+            renderTrack();
+            return;
+          }
+          offset += diff * 0.24;
+          renderTrack();
+          rafId = requestAnimationFrame(stepSnap);
+        };
+        rafId = requestAnimationFrame(stepSnap);
+      };
+
+      const startInertia = () => {
+        let prevTs = performance.now();
+        const tick = (ts) => {
+          const dt = Math.min(32, Math.max(8, ts - prevTs));
+          prevTs = ts;
+          offset += velocity * dt;
+          velocity *= Math.pow(0.92, dt / 16);
+          renderTrack();
+          if (Math.abs(velocity) < 0.05) {
+            velocity = 0;
+            animateToNearest();
+            return;
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const stepBy = (deltaSteps) => {
+        const base = targetOffset !== null ? targetOffset : Math.round(offset / TW_ITEM_H) * TW_ITEM_H;
+        stopAnim();
+        targetOffset = base + deltaSteps * TW_ITEM_H;
+        const stepSmooth = () => {
+          if (targetOffset === null) return;
+          const diff = targetOffset - offset;
+          if (Math.abs(diff) < 0.4) {
+            offset = wrapOffset(targetOffset);
+            targetOffset = null;
+            rafId = null;
+            renderTrack();
+            return;
+          }
+          offset += diff * 0.28;
+          renderTrack();
+          rafId = requestAnimationFrame(stepSmooth);
+        };
+        rafId = requestAnimationFrame(stepSmooth);
+      };
+
+      // 手指與滑鼠左鍵拖曳（皆具物理甩動慣性）
+      vp.addEventListener('pointerdown', (e) => {
+        vp.setPointerCapture(e.pointerId);
+        stopAnim();
+        dragging = true;
+        velocity = 0;
+        lastY = e.clientY;
+        lastTime = performance.now();
+      });
+
+      vp.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const now = performance.now();
+        const dy = lastY - e.clientY;
+        const dt = Math.max(1, now - lastTime);
+        offset += dy;
+        // 指數平滑速度估計，讓甩動手感自然不暴衝
+        const instantV = dy / dt;
+        velocity = velocity * 0.55 + instantV * 0.45;
+        lastY = e.clientY;
+        lastTime = now;
+        renderTrack();
+      });
+
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        const idleMs = performance.now() - lastTime;
+        if (idleMs > 90 || Math.abs(velocity) < 0.08) {
+          velocity = 0;
+          animateToNearest();
+        } else {
+          velocity = Math.max(-2.6, Math.min(2.6, velocity));
+          startInertia();
+        }
+      };
+
+      vp.addEventListener('pointerup', endDrag);
+      vp.addEventListener('pointercancel', endDrag);
+
+      // 滑鼠滾輪精準逐格跳轉並帶平滑動畫
+      vp.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const dir = e.deltaY > 0 ? 1 : -1;
+          stepBy(dir);
+        },
+        { passive: false }
+      );
+
+      controllers[part] = { stepBy };
+      renderTrack();
+    });
+
+    // 上下 ▲▼ 箭頭微調按鈕
+    wrap.querySelectorAll('.tw-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const part = btn.dataset.stepPart;
+        const dir = Number(btn.dataset.stepDir) || 1;
+        controllers[part]?.stepBy(dir);
+      });
+    });
+  });
+}
+
+window.submitTimeWheelAnswer = (cardCode) => {
+  const sel = getTimeWheelValue(cardCode);
+  const answer = `${sel.h}:${String(sel.m).padStart(2, '0')}`;
+  const fbEl = document.getElementById(`inline-fb-${cardCode}`);
+
+  if (currentState && currentState.isPreview) {
+    const res = verifyPreviewAnswer(cardCode, answer);
+    if (res?.correct) {
+      showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
+    } else if (fbEl) {
+      fbEl.textContent = res?.message || '答案不正確';
+      fbEl.className = 'answer-feedback error';
+      fbEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
+    if (res.error) {
+      if (fbEl) {
+        fbEl.textContent = res.error;
+        fbEl.className = 'answer-feedback error';
+        fbEl.classList.remove('hidden');
+      }
+      return;
+    }
+    if (res.correct) {
+      showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
+    } else if (fbEl) {
+      fbEl.textContent = res.message || `「${answer}」不正確，請再試試`;
+      fbEl.className = 'answer-feedback error';
+      fbEl.classList.remove('hidden');
+    }
+  });
+};
 
 el.answerForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1623,6 +2718,7 @@ function renderLobbyCardPicker(state) {
 
 function renderGame(state) {
   const isGM = !!(state.me && state.me.isGM);
+  document.body.classList.toggle('is-gm-playing', isGM);
 
   el.gameRoomId.textContent = state.roomId;
   el.gmModeBadge.classList.toggle('hidden', !isGM);
@@ -1800,7 +2896,7 @@ function renderGmPlayersHands(state) {
         ? codes
             .map(
               (code) =>
-                `<span class="gm-hand-chip ${solvedSet.has(code) ? 'solved' : ''}">${escapeHtml(code)}</span>`
+                `<button type="button" class="gm-hand-chip ${solvedSet.has(code) ? 'solved' : ''}" title="點擊移交此牌給其他玩家" onclick="promptGmTransferCard('${escapeHtml(code)}', '${escapeHtml(p.name)}')">${escapeHtml(code)} ⇄</button>`
             )
             .join('')
         : `<span class="muted-text small">（無手牌）</span>`;
@@ -1871,8 +2967,18 @@ function renderGmCards(state) {
     return;
   }
 
+  const normalPlayers = state.players.filter((p) => !p.isGM);
+
   el.gmCardsContainer.innerHTML = filtered
     .map((c) => {
+      const transferCardCode = c.cardCode || c.code;
+      const transferOptions = normalPlayers
+        .map(
+          (p) =>
+            `<option value="${escapeHtml(p.id)}" ${p.id === c.ownerId ? 'selected' : ''}>${escapeHtml(p.name)}${p.online ? '' : '（離線）'}</option>`
+        )
+        .join('');
+
       const clueLocHtml =
         c.requiredClueLocations && c.requiredClueLocations.length
           ? c.requiredClueLocations
@@ -1915,7 +3021,7 @@ function renderGmCards(state) {
           </div>
 
           <div class="gm-card-actions">
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
               ${
                 !c.solved
                   ? `<button class="btn btn-secondary btn-xs" onclick="gmPushHint('${escapeHtml(c.code)}')">💡 推提示</button>
@@ -1923,15 +3029,52 @@ function renderGmCards(state) {
                      <button class="btn ${c.verifyType === 'gm-approve' ? 'btn-primary' : 'btn-danger'} btn-xs" onclick="gmForceSolve('${escapeHtml(c.code)}')">${c.verifyType === 'gm-approve' ? '✅ 審核過關' : '⚡ 強制過關'}</button>`
                   : ''
               }
+              ${
+                normalPlayers.length > 1
+                  ? `<div class="gm-transfer-row">
+                       <span class="muted-text small">🔄 移交：</span>
+                       <select class="gm-transfer-select" onchange="gmTransferCard('${escapeHtml(transferCardCode)}', this.value, this)">
+                         ${transferOptions}
+                       </select>
+                     </div>`
+                  : ''
+              }
             </div>
-            <button class="btn ${c.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(c.cardCode || c.code)}')">
-              ${c.isShared ? '📥 收回桌面' : '📤 放桌面'}
-            </button>
           </div>
         </article>`;
     })
     .join('');
 }
+
+window.gmTransferCard = (cardCode, targetPlayerId, selectEl) => {
+  if (!targetPlayerId) return;
+  socket.emit('gm:transferCard', { cardCode, targetPlayerId }, (res) => {
+    if (res.error) {
+      showToast(res.error, 'error');
+      if (currentState) renderGmCards(currentState);
+    } else {
+      showToast(`🔄 已將 ${cardCode} 移交給 ${res.targetName}`, 'success');
+    }
+  });
+};
+
+window.promptGmTransferCard = (cardCode, currentOwnerName) => {
+  if (!currentState) return;
+  const candidates = currentState.players.filter((p) => !p.isGM && p.name !== currentOwnerName);
+  if (candidates.length === 0) {
+    showToast('目前沒有其他玩家可移交', 'info');
+    return;
+  }
+  const listText = candidates.map((p, i) => `${i + 1}. ${p.name}${p.online ? '' : '（離線）'}`).join('\n');
+  const pick = prompt(`要將「${cardCode}」（目前：${currentOwnerName}）移交給哪位玩家？請輸入編號：\n${listText}`);
+  if (!pick) return;
+  const idx = Number(pick.trim()) - 1;
+  if (Number.isNaN(idx) || !candidates[idx]) {
+    showToast('編號無效', 'error');
+    return;
+  }
+  window.gmTransferCard(cardCode, candidates[idx].id);
+};
 
 function renderSharedCards(state) {
   el.sharedCountBadge.textContent = `${state.sharedCards.length} / ${state.maxSharedSlots}`;
@@ -2168,6 +3311,10 @@ function renderMyCards(state) {
         actionZoneHtml = `<div class="fc-solved-line">✨ 任務 ${escapeHtml(m.code)} 已達成！</div>`;
       } else if (m.verifyType === 'gm-approve') {
         actionZoneHtml = `<div class="fc-approve-line">📦 實體成品完成後交給主持人審核過關</div>`;
+      } else if (m.verifyType === 'time') {
+        actionZoneHtml = buildTimeWheelHtml(m.code, m.minuteStep || 1);
+      } else if (m.verifyType === 'shape-seq') {
+        actionZoneHtml = buildShapeSeqHtml(m.code);
       } else {
         actionZoneHtml = `
           <form class="dc-inline-answer" onsubmit="submitInlineAnswer(event, '${escapeHtml(m.code)}')">
@@ -2228,6 +3375,7 @@ function renderMyCards(state) {
         <!-- 區 4：作答區（固定貼底高度） -->
         <div class="fc-zone-action">${actionZoneHtml}</div>
       </article>`;
+    bindTimeWheelsInContainer(el.myCardsContainer);
     scrollActiveHandPillIntoView();
     return;
   }
@@ -2259,6 +3407,10 @@ function renderMyCards(state) {
         <button type="button" class="btn btn-primary btn-full" onclick="openPuzzleModal('${escapeHtml(card.code)}')">
           🎮 開啟互動機關解謎
         </button>`;
+    } else if (card.verifyType === 'time') {
+      answerAreaHtml = buildTimeWheelHtml(card.code, card.minuteStep || 1);
+    } else if (card.verifyType === 'shape-seq') {
+      answerAreaHtml = buildShapeSeqHtml(card.code);
     } else {
       answerAreaHtml = `
         <form class="dc-inline-answer" onsubmit="submitInlineAnswer(event, '${escapeHtml(card.code)}')">
@@ -2345,6 +3497,7 @@ function renderMyCards(state) {
 
       <div class="dc-fixed-bottom">${answerAreaHtml}</div>
     </article>`;
+  bindTimeWheelsInContainer(el.myCardsContainer);
   scrollActiveHandPillIntoView();
 }
 
@@ -2580,6 +3733,22 @@ window.submitInlineAnswer = (e, cardCode) => {
   if (!input) return;
   const answer = input.value.trim();
   if (!answer) return;
+
+  if (currentState && currentState.isPreview) {
+    const res = verifyPreviewAnswer(cardCode, answer);
+    if (res?.correct) {
+      showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
+      input.value = '';
+    } else {
+      if (fb) {
+        fb.textContent = res?.message || '答案不正確！';
+        fb.className = 'answer-feedback error';
+        fb.classList.remove('hidden');
+      }
+      triggerAnim(input, 'anim-shake');
+    }
+    return;
+  }
 
   socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
     if (res.error) {

@@ -216,6 +216,13 @@
         "[P04] 有迷宮森林地圖左半部",
         "[P05] 有迷宮森林地圖右半部"
       ],
+      "propImages": [
+        {
+          "code": "P04",
+          "label": "P04/P05 迷宮森林地圖",
+          "url": "/images/props/p04-maze.png"
+        }
+      ],
       "notes": [],
       "mission": {
         "code": "B1",
@@ -234,6 +241,13 @@
       "trait": "賣火柴",
       "props": [
         "[P06] 有一張魔法世界的地圖。"
+      ],
+      "propImages": [
+        {
+          "code": "P06",
+          "label": "P06 魔法世界四色地圖",
+          "url": "/images/props/p06-four-color-map.png"
+        }
       ],
       "notes": [
         "魔法世界的地圖只能用 4 個顏色，橘、紅、綠、藍。"
@@ -267,6 +281,18 @@
       "props": [
         "[P07] 有一張 25 字卡+四洞卡"
       ],
+      "propImages": [
+        {
+          "code": "P07",
+          "label": "P07 25 字卡+四洞卡",
+          "url": "/images/props/p07-25char-4hole.png"
+        },
+        {
+          "code": "P07_SIM",
+          "label": "🔄 可旋轉四洞卡",
+          "virtualTool": "four-hole-card"
+        }
+      ],
       "notes": [
         "四洞卡要順時針旋轉 4 次"
       ],
@@ -288,7 +314,7 @@
       "props": [],
       "notes": [
         "告訴冰雪女王「打」+「要」+「肆」=「到」。",
-        "「呼」+「眼」+「貳」=「韓」。"
+        "告訴冰雪女王「呼」+「眼」+「貳」=「韓」。"
       ],
       "mission": null
     },
@@ -337,12 +363,12 @@
       "mission": {
         "code": "D1",
         "title": "小白兔：特殊時鐘的時間",
-        "puzzle": "解開特殊時鐘的時間（格式如 5:24）。",
+        "puzzle": "解開特殊時鐘的時間。",
         "answers": [
           "5:24",
           "05:24"
         ],
-        "verifyType": "text",
+        "verifyType": "time",
         "hint": "利用時針與分針的夾角與比例關係推算正確的 12 點位置與時間。"
       }
     },
@@ -384,7 +410,12 @@
         {
           "code": "P12",
           "label": "P12 費氏時鐘提示卡",
-          "url": "/images/props/p12-fib-hint.jpg"
+          "url": "/images/props/p12-fib-hint.png"
+        },
+        {
+          "code": "FIB",
+          "label": "🕰️ 費氏鐘模擬器",
+          "virtualTool": "fib-clock"
         }
       ],
       "notes": [
@@ -393,12 +424,13 @@
       "mission": {
         "code": "D5",
         "title": "睡美人：費氏時鐘的時間",
-        "puzzle": "解出費氏時鐘的時間，告訴奧茲魔法師（格式如 8:50）。",
+        "puzzle": "解出費氏時鐘的時間，告訴奧茲魔法師。",
         "answers": [
           "8:50",
           "08:50"
         ],
-        "verifyType": "text",
+        "verifyType": "time",
+        "minuteStep": 5,
         "hint": "收集芭雷舞者（時）、國王（分）與放羊的孩子（白色不用）的規則，套用費氏數列 1,1,2,3,5 計算時間。"
       }
     },
@@ -545,6 +577,13 @@
       "props": [
         "[P17] 有一張奧茲門口的拓印圖。"
       ],
+      "propImages": [
+        {
+          "code": "P17",
+          "label": "P17 奧茲門口按鈕拓印圖",
+          "url": "/images/props/p17-king-buttons.png"
+        }
+      ],
       "notes": [
         "費氏時鐘有兩個顏色代表時間的?分。"
       ],
@@ -555,7 +594,7 @@
         "answers": [
           "方方圈"
         ],
-        "verifyType": "text",
+        "verifyType": "shape-seq",
         "hint": "搭配裁縫 1 號（只有 5 種圖案）與碗豆公主（順時針順序）觀察拓印圖規律。"
       }
     },
