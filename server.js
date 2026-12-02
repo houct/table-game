@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
 
 const app = express();
 const server = http.createServer(app);
@@ -13,6 +14,104 @@ const PORT = process.env.PORT || 3000;
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+// 主持人專屬入口路由（與玩家入口 / 分離）
+app.get('/gm', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// 內建 QR Code SVG 生成端點（免外部 CDN，現場連線與 Render 皆穩定可用）
+app.get('/api/qrcode', async (req, res) => {
+  const text = String(req.query.text || '').trim();
+  if (!text || text.length > 500) {
+    return res.status(400).send('Invalid QR text');
+  }
+  try {
+    const svg = await QRCode.toString(text, {
+      type: 'svg',
+      margin: 2,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(svg);
+  } catch (err) {
+    res.status(500).send('QR generation failed');
+  }
+});
+
+// 正規化劇本：支援 'puzzle'（傳統一卡一題）與 'badge'（角色識別證多卡對應多任務）
+function normalizeDeck(rawDeck) {
+  const deckMode = rawDeck.deckMode === 'badge' ? 'badge' : 'puzzle';
+
+  if (deckMode === 'badge') {
+    const cards = rawDeck.cards.map((c) => ({
+      ...c,
+      title: c.character || c.title || c.code,
+      character: c.character || c.title || c.code,
+      trait: c.trait || '',
+      props: Array.isArray(c.props) ? c.props : [],
+      notes: Array.isArray(c.notes) ? c.notes : [],
+      mission: c.mission
+        ? {
+            ...c.mission,
+            verifyType: c.mission.verifyType || 'text',
+            answers: Array.isArray(c.mission.answers) ? c.mission.answers : [],
+            hint: c.mission.hint || '',
+            onSolveNotice: c.mission.onSolveNotice || '',
+          }
+        : null,
+    }));
+
+    return {
+      ...rawDeck,
+      deckMode: 'badge',
+      maxSharedSlots: rawDeck.maxSharedSlots || 3,
+      missionCount: cards.filter((c) => c.mission).length,
+      cards,
+    };
+  }
+
+  const legacyRequiredMap = new Map();
+  for (const card of rawDeck.cards) {
+    if (Array.isArray(card.clues)) {
+      for (const cl of card.clues) {
+        if (cl && cl.targetCode && cl.text) {
+          if (!legacyRequiredMap.has(cl.targetCode)) {
+            legacyRequiredMap.set(cl.targetCode, []);
+          }
+          legacyRequiredMap.get(cl.targetCode).push(cl.text);
+        }
+      }
+    }
+  }
+
+  const cards = rawDeck.cards.map((c) => {
+    let requiredClues = [];
+    if (Array.isArray(c.requiredClues)) {
+      requiredClues = c.requiredClues.filter((t) => typeof t === 'string' && t.trim());
+    } else if (typeof c.requiredClues === 'string' && c.requiredClues.trim()) {
+      requiredClues = [c.requiredClues.trim()];
+    } else if (legacyRequiredMap.has(c.code)) {
+      requiredClues = legacyRequiredMap.get(c.code);
+    }
+
+    return {
+      ...c,
+      type: c.type || 'text',
+      minigame: c.minigame || null,
+      requiredClues,
+    };
+  });
+
+  return {
+    ...rawDeck,
+    deckMode: 'puzzle',
+    maxSharedSlots: rawDeck.maxSharedSlots || 3,
+    missionCount: cards.length,
+    cards,
+  };
+}
 
 // 讀取 puzzles 資料夾內所有 JSON 劇本
 function loadDecks() {
@@ -24,7 +123,7 @@ function loadDecks() {
       const raw = fs.readFileSync(path.join(PUZZLES_DIR, file), 'utf-8');
       const data = JSON.parse(raw);
       if (data.deckId && Array.isArray(data.cards)) {
-        decks.push(data);
+        decks.push(normalizeDeck(data));
       }
     } catch (err) {
       console.error(`讀取劇本失敗 (${file}):`, err.message);
@@ -34,13 +133,17 @@ function loadDecks() {
 }
 
 function getDeckSummaries() {
-  return loadDecks().map((d) => ({
-    deckId: d.deckId,
-    title: d.title,
-    description: d.description || '',
-    cardCount: d.cards.length,
-    maxSharedSlots: d.maxSharedSlots || 3,
-  }));
+  return loadDecks()
+    .map((d) => ({
+      deckId: d.deckId,
+      deckMode: d.deckMode || 'puzzle',
+      title: d.title,
+      description: d.description || '',
+      cardCount: d.cards.length,
+      missionCount: d.missionCount || d.cards.length,
+      maxSharedSlots: d.maxSharedSlots || 3,
+    }))
+    .sort((a, b) => (a.deckId === 'oz-fairytale' ? -1 : b.deckId === 'oz-fairytale' ? 1 : 0));
 }
 
 function getDeckById(deckId) {
@@ -68,6 +171,10 @@ function generateToken() {
   return crypto.randomBytes(12).toString('hex');
 }
 
+function generateGmPin() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
 function shuffle(array) {
   const arr = [...array];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -88,25 +195,158 @@ function normalizeAnswer(str) {
     .toUpperCase();
 }
 
+function nowTimeStr() {
+  return new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
+}
+
 function addSystemMessage(room, text) {
   room.chat.push({
     id: crypto.randomBytes(6).toString('hex'),
     type: 'system',
     sender: '系統',
     text,
-    time: new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+    time: nowTimeStr(),
   });
   if (room.chat.length > 150) {
     room.chat.shift();
   }
 }
 
-// 組裝「該玩家專屬」的安全狀態（嚴格隔離手牌，絕對不外洩答案）
+function getActiveCards(room) {
+  if (!room.deck) return [];
+  const selectedSet = new Set(room.selectedCardCodes || []);
+  return room.deck.cards.filter((c) => selectedSet.has(c.code));
+}
+
+// 取得本局所有「任務清單」（puzzle 模式為全部已選卡；badge 模式為有 mission 的識別證，依任務代號排序）
+function getActiveMissions(room) {
+  const activeCards = getActiveCards(room);
+  if (!room.deck || room.deck.deckMode !== 'badge') {
+    return activeCards.map((c) => ({
+      missionCode: c.code,
+      cardCode: c.code,
+      character: c.title || c.code,
+      title: c.title || c.code,
+      type: c.type || 'text',
+      puzzle: c.puzzle,
+      answers: c.answers || (c.answer ? [c.answer] : []),
+      verifyType: 'text',
+      hint: c.hint || '',
+      onSolveNotice: '',
+    }));
+  }
+
+  return activeCards
+    .filter((c) => c.mission)
+    .map((c) => ({
+      missionCode: c.mission.code,
+      cardCode: c.code,
+      character: c.character,
+      title: c.mission.title || c.character,
+      type: 'text',
+      puzzle: c.mission.puzzle,
+      answers: c.mission.answers || [],
+      verifyType: c.mission.verifyType || 'text',
+      hint: c.mission.hint || '',
+      onSolveNotice: c.mission.onSolveNotice || '',
+    }))
+    .sort((a, b) => a.missionCode.localeCompare(b.missionCode));
+}
+
+// 防斷鏈核心：開局或重發時，將每張已選卡牌的 0~3 條 requiredClues 動態分散掛載到「其他玩家、不同牌卡」上
+function mountCluesForActiveCards(room) {
+  const activeCards = getActiveCards(room);
+  const runtimeClues = {};
+  for (const c of activeCards) {
+    runtimeClues[c.code] = [];
+  }
+
+  // 建立每張牌目前的持有人對照表
+  const ownerByCard = new Map();
+  for (const p of room.players) {
+    if (p.role === 'gm') continue;
+    for (const code of p.hand) {
+      ownerByCard.set(code, p.id);
+    }
+  }
+
+  const allCodes = activeCards.map((c) => c.code);
+  const shuffledCards = shuffle(activeCards);
+
+  for (const card of shuffledCards) {
+    const cluesToMount = card.requiredClues || [];
+    const cardOwner = ownerByCard.get(card.code);
+    const usedCarriersForCard = new Set();
+    const usedOwnersForCard = new Set();
+
+    cluesToMount.forEach((text, idx) => {
+      // 優先序 1：不同玩家、且該玩家與該牌尚未承載此題的線索（多條線索盡量分散不同人）
+      let candidates = allCodes.filter(
+        (code) =>
+          code !== card.code &&
+          ownerByCard.get(code) !== cardOwner &&
+          !usedCarriersForCard.has(code) &&
+          !usedOwnersForCard.has(ownerByCard.get(code))
+      );
+      // 優先序 2：不同玩家、且不同張牌卡
+      if (candidates.length === 0) {
+        candidates = allCodes.filter(
+          (code) =>
+            code !== card.code &&
+            ownerByCard.get(code) !== cardOwner &&
+            !usedCarriersForCard.has(code)
+        );
+      }
+      // 優先序 3：不同玩家
+      if (candidates.length === 0) {
+        candidates = allCodes.filter((code) => code !== card.code && ownerByCard.get(code) !== cardOwner);
+      }
+      // 優先序 4：不同張牌（單人測試模式）
+      if (candidates.length === 0) {
+        candidates = allCodes.filter((code) => code !== card.code && !usedCarriersForCard.has(code));
+      }
+      if (candidates.length === 0) {
+        candidates = allCodes.filter((code) => code !== card.code);
+      }
+      // 優先序 5：僅 1 人 1 牌時掛在自己身上確保可解
+      if (candidates.length === 0) {
+        candidates = [card.code];
+      }
+
+      // 挑目前承載線索數最少的牌卡（同數量隨機挑選，讓分配均勻）
+      let minCount = Infinity;
+      for (const code of candidates) {
+        const len = runtimeClues[code].length;
+        if (len < minCount) minCount = len;
+      }
+      const leastLoaded = candidates.filter((code) => runtimeClues[code].length === minCount);
+      const chosenCarrier = leastLoaded[Math.floor(Math.random() * leastLoaded.length)];
+
+      usedCarriersForCard.add(chosenCarrier);
+      if (ownerByCard.has(chosenCarrier)) {
+        usedOwnersForCard.add(ownerByCard.get(chosenCarrier));
+      }
+
+      runtimeClues[chosenCarrier].push({
+        id: `clue_${card.code}_${idx}`,
+        targetCode: card.code,
+        text,
+      });
+    });
+  }
+
+  room.runtimeClues = runtimeClues;
+}
+
+// 組裝「該玩家專屬」的安全狀態（嚴格隔離手牌，絕對不外洩答案給一般玩家；僅 GM 可收到完整控場資料）
 function buildClientState(room, playerToken) {
   const me = room.players.find((p) => p.token === playerToken);
+  const isGM = !!(me && me.role === 'gm');
   const deck = room.deck;
+  const isBadgeDeck = !!(deck && deck.deckMode === 'badge');
+  const activeCards = getActiveCards(room);
+  const activeMissions = getActiveMissions(room);
 
-  const myHandCodes = me ? me.hand : [];
   const cardMap = new Map();
   if (deck) {
     for (const c of deck.cards) {
@@ -114,21 +354,68 @@ function buildClientState(room, playerToken) {
     }
   }
 
-  // 我的完整手牌（不含 answers）
+  const getEffectiveHint = (hintText, progress) => {
+    if (progress.customHint) return progress.customHint;
+    return hintText || '此題沒有額外提示';
+  };
+
+  // 我的完整手牌（不含 answers；GM 手牌為空）
+  const myHandCodes = me && !isGM ? me.hand : [];
   const myCards = myHandCodes
     .map((code) => {
       const c = cardMap.get(code);
       if (!c) return null;
+      if (isBadgeDeck) {
+        const m = c.mission;
+        const mProgress = m ? room.cardProgress[m.code] || {} : {};
+        return {
+          code: c.code,
+          isBadge: true,
+          character: c.character,
+          title: c.character,
+          trait: c.trait || '',
+          props: c.props || [],
+          notes: c.notes || [],
+          isShared: room.sharedSlots.includes(c.code),
+          solved: m ? !!mProgress.solved : false,
+          clues: [],
+          mission: m
+            ? {
+                code: m.code,
+                title: m.title || c.character,
+                puzzle: m.puzzle,
+                verifyType: m.verifyType || 'text',
+                solved: !!mProgress.solved,
+                solvedBy: mProgress.solvedBy || null,
+                hintRevealed: !!mProgress.hintRevealed,
+                hint: mProgress.hintRevealed ? getEffectiveHint(m.hint, mProgress) : null,
+              }
+            : null,
+        };
+      }
+
       const progress = room.cardProgress[code] || {};
+      const carriedClues = (room.runtimeClues[c.code] || []).map((cl) => {
+        const deliveredList = (room.deliveredClues && room.deliveredClues[cl.targetCode]) || [];
+        return {
+          ...cl,
+          delivered: deliveredList.some((d) => d.id === cl.id),
+        };
+      });
       return {
         code: c.code,
+        isBadge: false,
         title: c.title || c.code,
+        type: c.type || 'text',
+        minigame: c.minigame || null,
         puzzle: c.puzzle,
-        clues: c.clues || [],
+        requiredClueCount: (c.requiredClues || []).length,
+        receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
+        clues: carriedClues,
         solved: !!progress.solved,
         solvedBy: progress.solvedBy || null,
         hintRevealed: !!progress.hintRevealed,
-        hint: progress.hintRevealed ? c.hint || '此題沒有額外提示' : null,
+        hint: progress.hintRevealed ? getEffectiveHint(c.hint, progress) : null,
         isShared: room.sharedSlots.includes(c.code),
       };
     })
@@ -139,52 +426,168 @@ function buildClientState(room, playerToken) {
     .map((code) => {
       const c = cardMap.get(code);
       if (!c) return null;
-      const owner = room.players.find((p) => p.hand.includes(code));
+      const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(code));
+      if (isBadgeDeck) {
+        const m = c.mission;
+        const mProgress = m ? room.cardProgress[m.code] || {} : {};
+        return {
+          code: c.code,
+          isBadge: true,
+          character: c.character,
+          title: c.character,
+          trait: c.trait || '',
+          props: c.props || [],
+          notes: c.notes || [],
+          ownerName: owner ? owner.name : '未知',
+          ownerId: owner ? owner.id : null,
+          solved: m ? !!mProgress.solved : false,
+          solvedBy: m ? mProgress.solvedBy || null : null,
+          mission: m
+            ? {
+                code: m.code,
+                title: m.title || c.character,
+                puzzle: m.puzzle,
+                verifyType: m.verifyType || 'text',
+                solved: !!mProgress.solved,
+                solvedBy: mProgress.solvedBy || null,
+                hintRevealed: !!mProgress.hintRevealed,
+                hint: mProgress.hintRevealed ? getEffectiveHint(m.hint, mProgress) : null,
+              }
+            : null,
+        };
+      }
+
       const progress = room.cardProgress[code] || {};
       return {
         code: c.code,
+        isBadge: false,
         title: c.title || c.code,
+        type: c.type || 'text',
+        minigame: c.minigame || null,
         puzzle: c.puzzle,
-        clues: c.clues || [],
+        clues: room.runtimeClues[c.code] || [],
         ownerName: owner ? owner.name : '未知',
         ownerId: owner ? owner.id : null,
         solved: !!progress.solved,
         solvedBy: progress.solvedBy || null,
         hintRevealed: !!progress.hintRevealed,
-        hint: progress.hintRevealed ? c.hint || '此題沒有額外提示' : null,
+        hint: progress.hintRevealed ? getEffectiveHint(c.hint, progress) : null,
       };
     })
     .filter(Boolean);
 
-  // 全場進度總覽盤（僅公開代號、標題、持有人、是否已解開、以及已公開的提示）
-  const overview = deck
-    ? deck.cards.map((c) => {
-        const owner = room.players.find((p) => p.hand.includes(c.code));
-        const progress = room.cardProgress[c.code] || {};
-        return {
-          code: c.code,
-          title: c.title || c.code,
-          ownerId: owner ? owner.id : null,
-          ownerName: owner ? owner.name : '未分配',
-          ownerOnline: owner ? owner.online : false,
-          solved: !!progress.solved,
-          solvedBy: progress.solvedBy || null,
-          isShared: room.sharedSlots.includes(c.code),
-          hintRevealed: !!progress.hintRevealed,
-          hint: progress.hintRevealed ? c.hint || '此題沒有額外提示' : null,
-        };
-      })
-    : [];
+  // 全場進度總覽盤（依本局任務清單：puzzle 為題卡；badge 為 A1~D5 任務）
+  const overview = activeMissions.map((m) => {
+    const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
+    const progress = room.cardProgress[m.missionCode] || {};
+    return {
+      code: m.missionCode,
+      cardCode: m.cardCode,
+      title: m.title,
+      type: m.type || 'text',
+      verifyType: m.verifyType || 'text',
+      ownerId: owner ? owner.id : null,
+      ownerName: owner ? owner.name : '未分配',
+      ownerOnline: owner ? owner.online : false,
+      solved: !!progress.solved,
+      solvedBy: progress.solvedBy || null,
+      forceSolved: !!progress.forceSolved,
+      isShared: room.sharedSlots.includes(m.cardCode),
+      hintRevealed: !!progress.hintRevealed,
+      hint: progress.hintRevealed ? getEffectiveHint(m.hint, progress) : null,
+    };
+  });
 
   const solvedCount = overview.filter((o) => o.solved).length;
   const totalCount = overview.length;
 
+  // 大廳選牌清單
+  const deckCards = deck
+    ? deck.cards.map((c) => ({
+        code: c.code,
+        title: isBadgeDeck ? `${c.character}${c.mission ? ` (${c.mission.code})` : ''}` : c.title || c.code,
+        type: c.type || 'text',
+        selected: (room.selectedCardCodes || []).includes(c.code),
+        ...(isGM ? { puzzle: isBadgeDeck ? (c.mission ? c.mission.puzzle : c.trait) : c.puzzle } : {}),
+      }))
+    : [];
+
+  // 僅 GM 可收到的完整中控台資料（含全部任務答案、線索所在位置、以及實體道具發放清單）
+  let gmCards = null;
+  let gmPropChecklist = null;
+  if (isGM) {
+    const clueLocMap = new Map();
+    if (!isBadgeDeck) {
+      for (const [carrierCode, clueList] of Object.entries(room.runtimeClues || {})) {
+        const carrierOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(carrierCode));
+        for (const cl of clueList) {
+          if (!clueLocMap.has(cl.targetCode)) clueLocMap.set(cl.targetCode, []);
+          clueLocMap.get(cl.targetCode).push({
+            carrierCode,
+            carrierOwnerName: carrierOwner ? carrierOwner.name : '未分配',
+            text: cl.text,
+          });
+        }
+      }
+    }
+
+    gmCards = activeMissions.map((m) => {
+      const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
+      const progress = room.cardProgress[m.missionCode] || {};
+      const hostCard = cardMap.get(m.cardCode);
+      return {
+        code: m.missionCode,
+        cardCode: m.cardCode,
+        title: m.title,
+        type: m.type || 'text',
+        verifyType: m.verifyType || 'text',
+        onSolveNotice: m.onSolveNotice || '',
+        props: hostCard && Array.isArray(hostCard.props) ? hostCard.props : [],
+        puzzle: m.puzzle,
+        answers: m.answers || [],
+        hint: m.hint || '',
+        customHint: progress.customHint || '',
+        hintRevealed: !!progress.hintRevealed,
+        solved: !!progress.solved,
+        solvedBy: progress.solvedBy || null,
+        forceSolved: !!progress.forceSolved,
+        isShared: room.sharedSlots.includes(m.cardCode),
+        ownerId: owner ? owner.id : null,
+        ownerName: owner ? owner.name : '未分配',
+        ownerOnline: owner ? owner.online : false,
+        requiredClueLocations: clueLocMap.get(m.missionCode) || [],
+      };
+    });
+
+    if (isBadgeDeck) {
+      gmPropChecklist = activeCards
+        .filter((c) => c.props && c.props.length > 0)
+        .map((c) => {
+          const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(c.code));
+          return {
+            cardCode: c.code,
+            character: c.character,
+            ownerName: owner ? owner.name : '未分配',
+            props: c.props,
+          };
+        });
+    }
+  }
+
   return {
     roomId: room.id,
-    status: room.status, // 'lobby' | 'playing' | 'finished'
+    status: room.status,
+    gmMode: !!room.gmMode,
+    gmPin: isGM ? room.gmPin : null,
     deckId: room.deckId,
+    deckMode: deck ? deck.deckMode || 'puzzle' : 'puzzle',
     deckTitle: deck ? deck.title : '',
     deckDescription: deck ? deck.description : '',
+    deckTotalCards: deck ? deck.cards.length : 0,
+    selectedCardCount: (room.selectedCardCodes || []).length,
+    deckCards,
+    dealMode: room.dealMode || 'random',
+    manualAssignments: me && me.id === room.hostId ? { ...(room.manualAssignments || {}) } : {},
     maxSharedSlots: deck ? deck.maxSharedSlots || 3 : 3,
     hostId: room.hostId,
     startedAt: room.startedAt,
@@ -193,36 +596,119 @@ function buildClientState(room, playerToken) {
     hintsUsed: room.hintsUsed,
     solvedCount,
     totalCount,
+    latestBroadcast: room.latestBroadcast || null,
     me: me
       ? {
           id: me.id,
           name: me.name,
+          role: me.role,
           isHost: me.id === room.hostId,
+          isGM,
         }
       : null,
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
+      role: p.role,
       online: p.online,
       isHost: p.id === room.hostId,
-      cardCount: p.hand.length,
+      isGM: p.role === 'gm',
+      cardCount: p.role === 'gm' ? 0 : p.hand.length,
       solvedCount: p.solvedCount || 0,
+      ...(isGM && p.role !== 'gm' ? { handCodes: [...p.hand] } : {}),
     })),
     myCards,
     sharedCards,
     overview,
+    gmCards,
+    gmPropChecklist,
     sharedNotes: room.sharedNotes,
     chat: room.chat,
   };
 }
 
-// 針對房間內每位在線玩家個別推播屬於他們的畫面狀態
+// 組裝「大螢幕記分板」專用唯讀狀態（絕對不含答案與手牌內容）
+function buildBoardState(room) {
+  const deck = room.deck;
+  const activeMissions = getActiveMissions(room);
+  const overview = activeMissions.map((m) => {
+    const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
+    const progress = room.cardProgress[m.missionCode] || {};
+    return {
+      code: m.missionCode,
+      title: m.title,
+      ownerName: owner ? owner.name : '未分配',
+      solved: !!progress.solved,
+      solvedBy: progress.solvedBy || null,
+      forceSolved: !!progress.forceSolved,
+      isShared: room.sharedSlots.includes(m.cardCode),
+    };
+  });
+
+  const solvedCount = overview.filter((o) => o.solved).length;
+  const totalCount = overview.length;
+
+  const leaderboard = room.players
+    .filter((p) => p.role !== 'gm')
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      online: p.online,
+      cardCount: p.hand.length,
+      solvedCount: p.solvedCount || 0,
+    }))
+    .sort((a, b) => b.solvedCount - a.solvedCount || a.name.localeCompare(b.name));
+
+  const recentEvents = room.chat
+    .filter((m) => m.type === 'system' || m.type === 'gm')
+    .slice(-12)
+    .reverse();
+
+  return {
+    roomId: room.id,
+    status: room.status,
+    deckTitle: deck ? deck.title : '',
+    selectedCardCount: (room.selectedCardCodes || []).length,
+    startedAt: room.startedAt,
+    finishedAt: room.finishedAt,
+    wrongAttempts: room.wrongAttempts,
+    hintsUsed: room.hintsUsed,
+    solvedCount,
+    totalCount,
+    latestBroadcast: room.latestBroadcast || null,
+    overview,
+    leaderboard,
+    recentEvents,
+  };
+}
+
+// 針對房間內每位在線玩家（支援 GM 多裝置）與大螢幕記分板個別推播狀態
 function broadcastRoomState(room) {
   for (const player of room.players) {
-    if (player.online && player.socketId) {
-      const sock = io.sockets.sockets.get(player.socketId);
+    if (!player.online) continue;
+    const targets = player.socketIds && player.socketIds.size > 0
+      ? [...player.socketIds]
+      : player.socketId
+      ? [player.socketId]
+      : [];
+    if (targets.length === 0) continue;
+    const state = buildClientState(room, player.token);
+    for (const sid of targets) {
+      const sock = io.sockets.sockets.get(sid);
       if (sock) {
-        sock.emit('room:state', buildClientState(room, player.token));
+        sock.emit('room:state', state);
+      }
+    }
+  }
+
+  if (room.boardSockets && room.boardSockets.size > 0) {
+    const boardState = buildBoardState(room);
+    for (const sid of room.boardSockets) {
+      const sock = io.sockets.sockets.get(sid);
+      if (sock) {
+        sock.emit('board:state', boardState);
+      } else {
+        room.boardSockets.delete(sid);
       }
     }
   }
@@ -238,10 +724,10 @@ function getRoomAndPlayer(socket) {
 }
 
 io.on('connection', (socket) => {
-  // 建立房間
-  socket.on('room:create', ({ playerName, deckId }, callback) => {
+  // 建立房間（預設為 GM 主持人模式，不拿手牌）
+  socket.on('room:create', ({ playerName, deckId, gmMode = true }, callback) => {
     const name = (playerName || '').trim().slice(0, 16);
-    if (!name) return callback?.({ error: '請輸入玩家暱稱' });
+    if (!name) return callback?.({ error: '請輸入暱稱' });
 
     const decks = loadDecks();
     const deck = decks.find((d) => d.deckId === deckId) || decks[0];
@@ -250,12 +736,15 @@ io.on('connection', (socket) => {
     const roomId = generateRoomId();
     const playerToken = generateToken();
     const playerId = crypto.randomBytes(6).toString('hex');
+    const isGMMode = gmMode !== false;
 
-    const player = {
+    const hostPlayer = {
       id: playerId,
       token: playerToken,
       name,
+      role: isGMMode ? 'gm' : 'player',
       socketId: socket.id,
+      socketIds: new Set([socket.id]),
       online: true,
       hand: [],
       solvedCount: 0,
@@ -265,14 +754,23 @@ io.on('connection', (socket) => {
     const room = {
       id: roomId,
       status: 'lobby',
+      gmMode: isGMMode,
+      gmPin: generateGmPin(),
       deckId: deck.deckId,
       deck,
+      selectedCardCodes: deck.cards.map((c) => c.code),
+      dealMode: 'random',
+      manualAssignments: {},
+      runtimeClues: {},
+      deliveredClues: {},
+      boardSockets: new Set(),
       hostId: playerId,
-      players: [player],
+      players: [hostPlayer],
       cardProgress: {},
       sharedSlots: [],
       sharedNotes: '',
       chat: [],
+      latestBroadcast: null,
       startedAt: null,
       finishedAt: null,
       wrongAttempts: 0,
@@ -283,7 +781,10 @@ io.on('connection', (socket) => {
     socket.join(roomId);
     socket.data = { roomId, playerToken };
 
-    addSystemMessage(room, `${name} 建立了房間（房號 ${roomId}）。`);
+    addSystemMessage(
+      room,
+      `${name} 建立了房間（房號 ${roomId}，${isGMMode ? '主持人控場模式' : '全員協作模式'}）。`
+    );
     callback?.({ ok: true, roomId, playerToken });
     broadcastRoomState(room);
   });
@@ -294,27 +795,33 @@ io.on('connection', (socket) => {
     const room = rooms.get(normalizedRoomId);
     if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
 
-    // 1. 檢查是否為原本玩家斷線重連
+    // 1. 檢查是否為原本玩家（或主持人）斷線重連
     if (playerToken) {
       const existing = room.players.find((p) => p.token === playerToken);
       if (existing) {
         existing.online = true;
         existing.socketId = socket.id;
+        if (!existing.socketIds) existing.socketIds = new Set();
+        if (existing.role === 'gm') {
+          existing.socketIds.add(socket.id);
+        } else {
+          existing.socketIds = new Set([socket.id]);
+        }
         socket.join(room.id);
         socket.data = { roomId: room.id, playerToken: existing.token };
-        addSystemMessage(room, `${existing.name} 重新連線回到房間！`);
+        addSystemMessage(room, `${existing.name}（${existing.role === 'gm' ? '主持人' : '玩家'}）重新連線回到房間！`);
         callback?.({ ok: true, roomId: room.id, playerToken: existing.token, reconnected: true });
         broadcastRoomState(room);
         return;
       }
     }
 
-    // 2. 新玩家加入
+    // 2. 新玩家加入（一般玩家身分）
     const name = (playerName || '').trim().slice(0, 16);
     if (!name) return callback?.({ error: '請輸入玩家暱稱' });
 
     if (room.players.some((p) => p.name === name && p.online)) {
-      return callback?.({ error: '房間內已經有相同暱稱的玩家，請換一個名字' });
+      return callback?.({ error: '房間內已經有相同暱稱的成員，請換一個名字' });
     }
 
     const newToken = generateToken();
@@ -323,7 +830,9 @@ io.on('connection', (socket) => {
       id: playerId,
       token: newToken,
       name,
+      role: 'player',
       socketId: socket.id,
+      socketIds: new Set([socket.id]),
       online: true,
       hand: [],
       solvedCount: 0,
@@ -335,7 +844,7 @@ io.on('connection', (socket) => {
     socket.data = { roomId: room.id, playerToken: newToken };
 
     if (room.status === 'playing') {
-      addSystemMessage(room, `${name} 中途加入房間（目前為協作觀戰狀態，房主可點擊「重新平均發牌」分牌給他）。`);
+      addSystemMessage(room, `${name} 中途加入房間（目前尚未分牌，主持人／房主可點擊「重新平均發牌」分牌給他）。`);
     } else {
       addSystemMessage(room, `${name} 加入了房間。`);
     }
@@ -344,11 +853,101 @@ io.on('connection', (socket) => {
     broadcastRoomState(room);
   });
 
+  // 唯讀大螢幕記分板連線（免密碼、不佔玩家名額、絕對不外洩答案）
+  socket.on('board:join', ({ roomId }, callback) => {
+    const normalizedRoomId = (roomId || '').trim().toUpperCase();
+    const room = rooms.get(normalizedRoomId);
+    if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
+
+    if (!room.boardSockets) room.boardSockets = new Set();
+    room.boardSockets.add(socket.id);
+    socket.join(room.id);
+    socket.data = { ...(socket.data || {}), boardRoomId: room.id };
+
+    callback?.({ ok: true, roomId: room.id });
+    socket.emit('board:state', buildBoardState(room));
+  });
+
+  // 主持人雙裝置同步登入（用房號 + 4 碼 GM 同步碼讓手機與電腦同時控場）
+  socket.on('gm:syncJoin', ({ roomId, gmPin }, callback) => {
+    const normalizedRoomId = (roomId || '').trim().toUpperCase();
+    const room = rooms.get(normalizedRoomId);
+    if (!room) return callback?.({ error: '找不到此房間代碼' });
+    if (!room.gmMode) return callback?.({ error: '此房間不是主持人模式' });
+    if (String(gmPin || '').trim() !== String(room.gmPin)) {
+      return callback?.({ error: '主持人同步碼錯誤，請向原主持人裝置確認 4 碼同步碼' });
+    }
+
+    const gm = room.players.find((p) => p.role === 'gm');
+    if (!gm) return callback?.({ error: '找不到此房間的主持人帳號' });
+
+    gm.online = true;
+    gm.socketId = socket.id;
+    if (!gm.socketIds) gm.socketIds = new Set();
+    gm.socketIds.add(socket.id);
+
+    socket.join(room.id);
+    socket.data = { ...(socket.data || {}), roomId: room.id, playerToken: gm.token };
+
+    callback?.({ ok: true, roomId: room.id, playerToken: gm.token, playerName: gm.name });
+    broadcastRoomState(room);
+  });
+
+  // 現場一鍵交出線索：將我手牌上的「給他人線索」自動抄錄到目標卡牌的「我的謎題提示」槽位
+  socket.on('game:deliverClue', ({ fromCardCode, clueId }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (player.role === 'gm') return callback?.({ error: '主持人無需交付手牌線索' });
+    if (!player.hand.includes(fromCardCode)) {
+      return callback?.({ error: '你並未持有該張卡牌' });
+    }
+
+    const clueList = room.runtimeClues[fromCardCode] || [];
+    const clue = clueList.find((cl) => cl.id === clueId);
+    if (!clue) return callback?.({ error: '找不到該條線索' });
+
+    if (!room.deliveredClues) room.deliveredClues = {};
+    if (!room.deliveredClues[clue.targetCode]) room.deliveredClues[clue.targetCode] = [];
+
+    const already = room.deliveredClues[clue.targetCode].some((d) => d.id === clue.id);
+    if (!already) {
+      room.deliveredClues[clue.targetCode].push({
+        id: clue.id,
+        text: clue.text,
+        fromPlayerName: player.name,
+        fromCardCode,
+        deliveredAt: Date.now(),
+      });
+
+      // 即時通知目標卡牌的持牌人
+      const targetOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(clue.targetCode));
+      if (targetOwner && targetOwner.online) {
+        const targets = targetOwner.socketIds ? [...targetOwner.socketIds] : [targetOwner.socketId];
+        for (const sid of targets) {
+          const sock = io.sockets.sockets.get(sid);
+          if (sock) {
+            sock.emit('room:clueReceived', {
+              targetCode: clue.targetCode,
+              fromPlayerName: player.name,
+              text: clue.text,
+            });
+          }
+        }
+      }
+
+      addSystemMessage(room, `📨 ${player.name} 將一條給 ${clue.targetCode} 的線索抄錄交付給隊友！`);
+      broadcastRoomState(room);
+    }
+
+    callback?.({ ok: true, already });
+  });
+
   // 切換劇本（限大廳 & 房主）
   socket.on('room:selectDeck', ({ deckId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (player.id !== room.hostId) return callback?.({ error: '只有房主可以切換劇本' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以切換劇本' });
     if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法切換劇本' });
 
     const deck = getDeckById(deckId);
@@ -356,70 +955,194 @@ io.on('connection', (socket) => {
 
     room.deckId = deck.deckId;
     room.deck = deck;
-    addSystemMessage(room, `房主將劇本切換為「${deck.title}」。`);
+    room.selectedCardCodes = deck.cards.map((c) => c.code);
+    room.manualAssignments = {};
+    addSystemMessage(room, `劇本已切換為「${deck.title}」（預設全選 ${deck.cards.length} 張牌卡）。`);
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
 
-  // 開始遊戲並平均發牌
-  socket.on('game:start', (_, callback) => {
+  // 開場挑選牌卡（限大廳 & 房主／主持人）
+  socket.on('room:selectCards', ({ cardCodes }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (player.id !== room.hostId) return callback?.({ error: '只有房主可以開始遊戲' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以挑選牌卡' });
+    if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法變更牌卡' });
+    if (!Array.isArray(cardCodes)) return callback?.({ error: '牌卡清單格式錯誤' });
 
-    // 重新從硬碟載入最新劇本，方便開發者改完 JSON 直接重開測試
+    const validSet = new Set(room.deck.cards.map((c) => c.code));
+    const cleaned = [...new Set(cardCodes.filter((code) => validSet.has(code)))];
+    room.selectedCardCodes = cleaned;
+
+    // 清除已取消勾選牌卡的手動指派
+    const cleanedSet = new Set(cleaned);
+    for (const code of Object.keys(room.manualAssignments || {})) {
+      if (!cleanedSet.has(code)) {
+        delete room.manualAssignments[code];
+      }
+    }
+
+    callback?.({ ok: true, count: cleaned.length });
+    broadcastRoomState(room);
+  });
+
+  // 設定發牌模式與手動指派（限大廳 & 房主／主持人）
+  socket.on('room:setDealConfig', ({ dealMode, manualAssignments }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以設定發牌方式' });
+    if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法變更發牌設定' });
+
+    if (dealMode === 'random' || dealMode === 'manual') {
+      room.dealMode = dealMode;
+    }
+
+    if (manualAssignments && typeof manualAssignments === 'object') {
+      const validCardSet = new Set(room.deck.cards.map((c) => c.code));
+      const validPlayerSet = new Set(room.players.filter((p) => p.role !== 'gm').map((p) => p.id));
+      const next = {};
+      for (const [code, pid] of Object.entries(manualAssignments)) {
+        if (validCardSet.has(code) && pid && validPlayerSet.has(pid)) {
+          next[code] = pid;
+        }
+      }
+      room.manualAssignments = next;
+    }
+
+    callback?.({ ok: true, dealMode: room.dealMode });
+    broadcastRoomState(room);
+  });
+
+  // 開始遊戲：支援隨機平均發牌／手動指定發牌 + 動態防斷鏈掛載線索
+  socket.on('game:start', (payload, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以開始遊戲' });
+
+    // 重新從硬碟載入最新劇本
     const latestDeck = getDeckById(room.deckId);
     if (latestDeck) room.deck = latestDeck;
 
-    const activePlayers = room.players.filter((p) => p.online);
-    if (activePlayers.length === 0) return callback?.({ error: '沒有在線玩家' });
+    // 過濾出仍存在於最新劇本中的已選牌卡
+    const validCodeSet = new Set(room.deck.cards.map((c) => c.code));
+    const selectedCodes = (room.selectedCardCodes || []).filter((code) => validCodeSet.has(code));
+    if (selectedCodes.length === 0) {
+      return callback?.({ error: '請至少挑選 1 張牌卡再開始遊戲！' });
+    }
+    room.selectedCardCodes = selectedCodes;
 
-    // 移除大廳中離線的幽靈玩家
-    room.players = activePlayers;
+    // 保留所有在線成員（含 GM），並檢查是否有一般玩家
+    const onlineMembers = room.players.filter((p) => p.online);
+    const activePlayers = onlineMembers.filter((p) => p.role !== 'gm');
+    if (activePlayers.length === 0) {
+      return callback?.({ error: '目前尚無一般玩家加入（主持人不拿手牌），請至少邀請 1 位玩家進入房間！' });
+    }
+
+    // 允許在 start 時附帶最新 dealMode / manualAssignments
+    const effectiveDealMode =
+      payload && (payload.dealMode === 'random' || payload.dealMode === 'manual')
+        ? payload.dealMode
+        : room.dealMode || 'random';
+    room.dealMode = effectiveDealMode;
+
+    const effectiveAssignments =
+      payload && payload.manualAssignments && typeof payload.manualAssignments === 'object'
+        ? payload.manualAssignments
+        : room.manualAssignments || {};
+
+    // 移除大廳中離線的幽靈成員
+    room.players = onlineMembers;
     for (const p of room.players) {
       p.hand = [];
       p.solvedCount = 0;
     }
 
-    // 洗牌並盡量平均發給每位在線玩家
-    const shuffledCodes = shuffle(room.deck.cards.map((c) => c.code));
-    shuffledCodes.forEach((code, idx) => {
-      const targetPlayer = room.players[idx % room.players.length];
-      targetPlayer.hand.push(code);
-    });
+    if (effectiveDealMode === 'manual') {
+      const playerMap = new Map(activePlayers.map((p) => [p.id, p]));
+      const unassigned = [];
+      for (const code of selectedCodes) {
+        const assignedPid = effectiveAssignments[code];
+        const target = assignedPid ? playerMap.get(assignedPid) : null;
+        if (target) {
+          target.hand.push(code);
+        } else {
+          unassigned.push(code);
+        }
+      }
+      // 未手動指定的牌卡，隨機平均補發給目前手牌較少的玩家
+      for (const code of shuffle(unassigned)) {
+        activePlayers.sort((a, b) => a.hand.length - b.hand.length);
+        activePlayers[0].hand.push(code);
+      }
+    } else {
+      // 隨機洗牌並平均發給每位在線一般玩家（GM 不拿牌）
+      const shuffledCodes = shuffle(selectedCodes);
+      shuffledCodes.forEach((code, idx) => {
+        const targetPlayer = activePlayers[idx % activePlayers.length];
+        targetPlayer.hand.push(code);
+      });
+    }
 
-    // 整理每位玩家手牌順序（按代號排序，方便查找）
-    for (const p of room.players) {
+    for (const p of activePlayers) {
       p.hand.sort();
+    }
+
+    // 防斷鏈動態掛載線索（僅 puzzle 模式需要；badge 模式線索已印在識別證上）
+    if (room.deck.deckMode !== 'badge') {
+      mountCluesForActiveCards(room);
+    } else {
+      room.runtimeClues = {};
     }
 
     room.status = 'playing';
     room.cardProgress = {};
+    room.deliveredClues = {};
     room.sharedSlots = [];
+    room.latestBroadcast = null;
     room.startedAt = Date.now();
     room.finishedAt = null;
     room.wrongAttempts = 0;
     room.hintsUsed = 0;
 
+    const modeLabel = effectiveDealMode === 'manual' ? '依主持人指定配置' : '隨機平均分配';
+    const missionTotal = getActiveMissions(room).length;
     addSystemMessage(
       room,
-      `遊戲開始！共 ${room.deck.cards.length} 張卡牌已平均發給 ${room.players.length} 位玩家，請互相交換線索解開所有謎題！`
+      room.deck.deckMode === 'badge'
+        ? `🚀 遊戲開始！共 ${selectedCodes.length} 張角色識別證已${modeLabel}給 ${activePlayers.length} 位玩家，共有 ${missionTotal} 道任務等待聯手破解！`
+        : `🚀 遊戲開始！本次挑選 ${selectedCodes.length} 張牌卡已${modeLabel}給 ${activePlayers.length} 位玩家，所需線索已自動掛載防斷鏈，請聯手解開所有謎題！`
     );
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
 
-  // 提交答案
+  // 提交答案（一般玩家；支援 puzzle 題號與 badge 任務編號如 A1~D5）
   socket.on('game:submitAnswer', ({ cardCode, answer }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (player.role === 'gm') {
+      return callback?.({ error: '主持人無法直接作答，如需幫玩家過關請使用中控台的「審核／強制過關」。' });
+    }
 
-    const card = room.deck.cards.find((c) => c.code === cardCode);
-    if (!card) return callback?.({ error: '找不到該卡牌代號' });
+    const activeMissions = getActiveMissions(room);
+    const mission = activeMissions.find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) {
+      return callback?.({ error: '該任務不在本局範圍內' });
+    }
 
-    if (room.cardProgress[cardCode]?.solved) {
-      return callback?.({ error: `${cardCode} 已經解開過了！` });
+    // 只有擁有該張任務卡牌的玩家本人才能回答
+    if (!player.hand.includes(mission.cardCode)) {
+      return callback?.({ error: '只有持有該張任務卡牌的玩家本人才能作答！' });
+    }
+
+    if (mission.verifyType === 'gm-approve') {
+      return callback?.({ error: '此任務為實體成品驗收題，請完成後直接交給主持人（GM）審核過關！' });
+    }
+
+    const mCode = mission.missionCode;
+    if (room.cardProgress[mCode]?.solved) {
+      return callback?.({ error: `${mCode} 已經解開過了！` });
     }
 
     // 簡易防連點冷卻（2 秒）
@@ -431,60 +1154,204 @@ io.on('connection', (socket) => {
     const userAns = normalizeAnswer(answer);
     if (!userAns) return callback?.({ error: '請輸入答案' });
 
-    const validAnswers = (card.answers || [card.answer]).map(normalizeAnswer);
+    const validAnswers = (mission.answers || []).map(normalizeAnswer);
     const isCorrect = validAnswers.includes(userAns);
 
     if (isCorrect) {
-      room.cardProgress[cardCode] = {
-        ...(room.cardProgress[cardCode] || {}),
+      room.cardProgress[mCode] = {
+        ...(room.cardProgress[mCode] || {}),
         solved: true,
         solvedBy: player.name,
         solvedAt: now,
       };
       player.solvedCount = (player.solvedCount || 0) + 1;
 
-      const totalSolved = Object.values(room.cardProgress).filter((p) => p.solved).length;
+      const totalActive = activeMissions.length;
+      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
       addSystemMessage(
         room,
-        `🎉 ${player.name} 解開了 ${cardCode}（${card.title || ''}）！目前進度 ${totalSolved} / ${room.deck.cards.length}`
+        `🎉 ${player.name} 解開了 ${mCode}（${mission.title || ''}）！目前進度 ${totalSolved} / ${totalActive}`
       );
 
-      // 檢查是否全部通關
-      if (totalSolved >= room.deck.cards.length) {
-        room.status = 'finished';
-        room.finishedAt = now;
-        addSystemMessage(room, `🏆 恭喜全隊！全部 ${room.deck.cards.length} 道謎題已全數解開，挑戰成功！`);
+      if (mission.onSolveNotice) {
+        addSystemMessage(room, mission.onSolveNotice);
+        io.to(room.id).emit('room:gmAlert', {
+          kind: 'broadcast',
+          title: '📦 任務連動道具通知',
+          text: mission.onSolveNotice,
+        });
       }
 
-      callback?.({ ok: true, correct: true, cardCode });
+      if (totalSolved >= totalActive) {
+        room.status = 'finished';
+        room.finishedAt = now;
+        addSystemMessage(room, `🏆 恭喜全隊！本局全部 ${totalActive} 道任務已全數解開，挑戰成功！`);
+      }
+
+      io.to(room.id).emit('board:celebrate', {
+        cardCode: mCode,
+        title: mission.title || mCode,
+        solverName: player.name,
+        solvedCount: totalSolved,
+        totalCount: totalActive,
+        isVictory: totalSolved >= totalActive,
+      });
+
+      callback?.({ ok: true, correct: true, cardCode: mCode });
       broadcastRoomState(room);
     } else {
       room.wrongAttempts += 1;
       player.lastWrongAt = now;
-      callback?.({ ok: true, correct: false, message: `「${answer}」不是 ${cardCode} 的正確答案，請再核對線索！` });
+      io.to(room.id).emit('board:wrong', { cardCode: mCode, playerName: player.name });
+      callback?.({ ok: true, correct: false, message: `「${answer}」不是 ${mCode} 的正確答案，請再核對線索！` });
       broadcastRoomState(room);
     }
   });
 
-  // 開啟某張牌的提示（全隊共享）
-  socket.on('game:revealHint', ({ cardCode }, callback) => {
+  // 取消一般玩家幫全隊開提示功能（統一由主持人透過 gm:pushHint 或現場口頭給予提示）
+  socket.on('game:revealHint', (_, callback) => {
+    return callback?.({ error: '已取消玩家開啟提示功能，需要提示請直接詢問主持人（GM）！' });
+  });
+
+  // GM 專用：手動推送提示（可附帶自訂提示文字，或使用內建提示）
+  socket.on('gm:pushHint', ({ cardCode, customHint }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (player.role !== 'gm') return callback?.({ error: '只有主持人可以執行此操作' });
+    if (room.status !== 'playing') return callback?.({ error: '僅在遊戲進行中可用' });
 
-    const card = room.deck.cards.find((c) => c.code === cardCode);
-    if (!card) return callback?.({ error: '找不到該卡牌' });
+    const mission = getActiveMissions(room).find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) return callback?.({ error: '該任務不在本局範圍內' });
 
-    if (!room.cardProgress[cardCode]?.hintRevealed) {
-      room.cardProgress[cardCode] = {
-        ...(room.cardProgress[cardCode] || {}),
-        hintRevealed: true,
-      };
+    const mCode = mission.missionCode;
+    const trimmedCustom = (customHint || '').trim().slice(0, 300);
+    const alreadyRevealed = !!room.cardProgress[mCode]?.hintRevealed;
+
+    room.cardProgress[mCode] = {
+      ...(room.cardProgress[mCode] || {}),
+      hintRevealed: true,
+      ...(trimmedCustom ? { customHint: trimmedCustom } : {}),
+    };
+
+    if (!alreadyRevealed) {
       room.hintsUsed += 1;
-      addSystemMessage(room, `💡 ${player.name} 開啟了 ${cardCode} 的提示。`);
-      broadcastRoomState(room);
     }
+
+    const hintText = trimmedCustom || room.cardProgress[mCode].customHint || mission.hint || '此題沒有額外提示';
+    addSystemMessage(room, `💡 主持人推送了 ${mCode}（${mission.title || ''}）的提示：${hintText}`);
+    io.to(room.id).emit('room:gmAlert', {
+      kind: 'hint',
+      title: `💡 主持人推送了 ${mCode} 的提示`,
+      text: hintText,
+    });
     callback?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  // GM 專用：審核實體過關／強制過關
+  socket.on('gm:forceSolve', ({ cardCode }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.role !== 'gm') return callback?.({ error: '只有主持人可以執行此操作' });
+    if (room.status !== 'playing') return callback?.({ error: '僅在遊戲進行中可用' });
+
+    const activeMissions = getActiveMissions(room);
+    const mission = activeMissions.find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) return callback?.({ error: '該任務不在本局範圍內' });
+
+    const mCode = mission.missionCode;
+    if (room.cardProgress[mCode]?.solved) return callback?.({ error: `${mCode} 已經解開過了` });
+
+    const now = Date.now();
+    const isPhysicalApprove = mission.verifyType === 'gm-approve';
+    const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(mission.cardCode));
+    const solverLabel = isPhysicalApprove && owner ? `${owner.name}（主持人審核通過）` : '主持人（強制過關）';
+
+    room.cardProgress[mCode] = {
+      ...(room.cardProgress[mCode] || {}),
+      solved: true,
+      solvedBy: solverLabel,
+      forceSolved: !isPhysicalApprove,
+      solvedAt: now,
+    };
+    if (isPhysicalApprove && owner) {
+      owner.solvedCount = (owner.solvedCount || 0) + 1;
+    }
+
+    const totalActive = activeMissions.length;
+    const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+
+    addSystemMessage(
+      room,
+      isPhysicalApprove
+        ? `✅ 主持人已審核通過 ${mCode}（${mission.title || ''}）實體作品！目前進度 ${totalSolved} / ${totalActive}`
+        : `⚡ 主持人將 ${mCode}（${mission.title || ''}）設為強制過關！目前進度 ${totalSolved} / ${totalActive}`
+    );
+
+    if (mission.onSolveNotice) {
+      addSystemMessage(room, mission.onSolveNotice);
+    }
+
+    io.to(room.id).emit('room:gmAlert', {
+      kind: 'forceSolve',
+      title: isPhysicalApprove ? `✅ ${mCode} 實體審核通過` : `⚡ ${mCode} 已由主持人強制過關`,
+      text: mission.onSolveNotice || `${mission.title || mCode} 已標記為完成。`,
+    });
+
+    if (totalSolved >= totalActive) {
+      room.status = 'finished';
+      room.finishedAt = now;
+      addSystemMessage(room, `🏆 本局全部 ${totalActive} 道任務已完成，遊戲結束！`);
+    }
+
+    io.to(room.id).emit('board:celebrate', {
+      cardCode: mCode,
+      title: mission.title || mCode,
+      solverName: solverLabel,
+      solvedCount: totalSolved,
+      totalCount: totalActive,
+      isVictory: totalSolved >= totalActive,
+    });
+
+    callback?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  // GM 專用：發送全場廣播公告
+  socket.on('gm:broadcast', ({ text }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.role !== 'gm') return callback?.({ error: '只有主持人可以發送全場廣播' });
+
+    const clean = (text || '').trim().slice(0, 300);
+    if (!clean) return callback?.({ error: '請輸入廣播內容' });
+
+    const broadcastObj = {
+      id: crypto.randomBytes(6).toString('hex'),
+      text: clean,
+      sender: player.name,
+      time: nowTimeStr(),
+    };
+    room.latestBroadcast = broadcastObj;
+
+    room.chat.push({
+      id: broadcastObj.id,
+      type: 'gm',
+      sender: `📢 主持人 ${player.name}`,
+      text: clean,
+      time: broadcastObj.time,
+    });
+    if (room.chat.length > 150) {
+      room.chat.shift();
+    }
+
+    io.to(room.id).emit('room:gmAlert', {
+      kind: 'broadcast',
+      title: `📢 主持人廣播`,
+      text: clean,
+    });
+    callback?.({ ok: true });
+    broadcastRoomState(room);
   });
 
   // 切換卡牌「放到桌面共享 / 從桌面收回」
@@ -492,13 +1359,13 @@ io.on('connection', (socket) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (!room.selectedCardCodes.includes(cardCode)) return callback?.({ error: '該卡牌不在本局範圍內' });
 
     const idx = room.sharedSlots.indexOf(cardCode);
     if (idx !== -1) {
-      // 持牌人或房主可以收回
       const isOwner = player.hand.includes(cardCode);
-      if (!isOwner && player.id !== room.hostId) {
-        return callback?.({ error: '只有持牌人或房主可以收回這張牌' });
+      if (!isOwner && player.id !== room.hostId && player.role !== 'gm') {
+        return callback?.({ error: '只有持牌人或主持人／房主可以收回這張牌' });
       }
       room.sharedSlots.splice(idx, 1);
       addSystemMessage(room, `📥 ${player.name} 將 ${cardCode} 從桌面共享區收回。`);
@@ -507,8 +1374,8 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // 放到桌面（必須是自己手上的牌）
-    if (!player.hand.includes(cardCode)) {
+    // 放到桌面：一般玩家只能放自己手上的牌；主持人可協助公開任意本局卡牌
+    if (player.role !== 'gm' && !player.hand.includes(cardCode)) {
       return callback?.({ error: '只能將自己手上的卡牌放到桌面共享' });
     }
     const maxSlots = room.deck.maxSharedSlots || 3;
@@ -522,24 +1389,23 @@ io.on('connection', (socket) => {
     broadcastRoomState(room);
   });
 
-  // 房主收回「離線玩家」的手牌並平均分配給在線玩家（防卡死機制）
+  // 房主／主持人收回「離線玩家」的手牌並平均分配給在線一般玩家
   socket.on('room:reclaimOfflineCards', ({ targetPlayerId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (player.id !== room.hostId) return callback?.({ error: '只有房主可以執行此操作' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以執行此操作' });
 
     const target = room.players.find((p) => p.id === targetPlayerId);
     if (!target) return callback?.({ error: '找不到該玩家' });
+    if (target.role === 'gm') return callback?.({ error: '主持人沒有手牌可收回' });
     if (target.online) return callback?.({ error: '該玩家目前仍在線上，無法強制收回手牌' });
 
-    const onlinePlayers = room.players.filter((p) => p.online);
+    const onlinePlayers = room.players.filter((p) => p.online && p.role !== 'gm');
     if (onlinePlayers.length === 0) return callback?.({ error: '沒有其他在線玩家可接收卡牌' });
 
     const orphanCards = [...target.hand];
-    // 先把該玩家移出房間
     room.players = room.players.filter((p) => p.id !== targetPlayerId);
 
-    // 優先分給目前手牌較少的在線玩家
     orphanCards.forEach((code) => {
       onlinePlayers.sort((a, b) => a.hand.length - b.hand.length);
       onlinePlayers[0].hand.push(code);
@@ -548,23 +1414,23 @@ io.on('connection', (socket) => {
 
     addSystemMessage(
       room,
-      `🔄 房主收回了離線玩家「${target.name}」的 ${orphanCards.length} 張卡牌，並已平均重新分配給在線隊友。`
+      `🔄 已收回離線玩家「${target.name}」的 ${orphanCards.length} 張卡牌，並平均重新分配給在線隊友。`
     );
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
 
-  // 房主重新平均發牌給所有在線玩家（適合中途有新玩家補位）
+  // 房主／主持人重新平均發牌給所有在線一般玩家（並重新防斷鏈掛載線索）
   socket.on('room:redistributeAll', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (player.id !== room.hostId) return callback?.({ error: '只有房主可以重新發牌' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以重新發牌' });
     if (room.status !== 'playing') return callback?.({ error: '僅在遊戲進行中可用' });
 
-    const onlinePlayers = room.players.filter((p) => p.online);
-    if (onlinePlayers.length === 0) return callback?.({ error: '沒有在線玩家' });
+    const onlinePlayers = room.players.filter((p) => p.online && p.role !== 'gm');
+    if (onlinePlayers.length === 0) return callback?.({ error: '沒有在線的一般玩家' });
 
-    const allCodes = shuffle(room.deck.cards.map((c) => c.code));
+    const allCodes = shuffle(room.selectedCardCodes);
     for (const p of room.players) {
       p.hand = [];
     }
@@ -573,15 +1439,27 @@ io.on('connection', (socket) => {
     });
     onlinePlayers.forEach((p) => p.hand.sort());
 
-    addSystemMessage(room, `🔀 房主已將全部 ${allCodes.length} 張卡牌重新平均分配給目前的 ${onlinePlayers.length} 位在線玩家（解題進度保留）。`);
+    // 重新掛載防斷鏈線索（僅 puzzle 模式）
+    room.deliveredClues = {};
+    if (room.deck.deckMode !== 'badge') {
+      mountCluesForActiveCards(room);
+    }
+
+    addSystemMessage(
+      room,
+      `🔀 已將本局 ${allCodes.length} 張卡牌重新平均分配給目前的 ${onlinePlayers.length} 位在線玩家並重新掛載線索（解題進度保留）。`
+    );
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
 
-  // 若原房主離線，任一在線玩家可接管房主
+  // 若原房主離線，任一在線玩家可接管房主（僅限非主持人模式，避免外洩答案）
   socket.on('room:claimHost', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (room.gmMode) {
+      return callback?.({ error: '主持人模式中無法由玩家接管主持人權限，請原主持人重新整理網頁歸隊。' });
+    }
 
     const currentHost = room.players.find((p) => p.id === room.hostId);
     if (currentHost && currentHost.online) {
@@ -598,11 +1476,14 @@ io.on('connection', (socket) => {
   socket.on('game:returnLobby', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
-    if (player.id !== room.hostId) return callback?.({ error: '只有房主可以回到大廳' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以回到大廳' });
 
     room.status = 'lobby';
     room.cardProgress = {};
     room.sharedSlots = [];
+    room.runtimeClues = {};
+    room.deliveredClues = {};
+    room.latestBroadcast = null;
     room.startedAt = null;
     room.finishedAt = null;
     room.wrongAttempts = 0;
@@ -612,7 +1493,7 @@ io.on('connection', (socket) => {
       p.solvedCount = 0;
     }
 
-    addSystemMessage(room, `房主已將房間重置回大廳，準備開新局！`);
+    addSystemMessage(room, `已將房間重置回大廳，可重新挑選牌卡開新局！`);
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
@@ -626,11 +1507,11 @@ io.on('connection', (socket) => {
 
     room.chat.push({
       id: crypto.randomBytes(6).toString('hex'),
-      type: 'user',
-      sender: player.name,
+      type: player.role === 'gm' ? 'gm-chat' : 'user',
+      sender: player.role === 'gm' ? `🎙️ 主持人 ${player.name}` : player.name,
       senderId: player.id,
       text: clean,
-      time: new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      time: nowTimeStr(),
     });
     if (room.chat.length > 150) {
       room.chat.shift();
@@ -643,22 +1524,36 @@ io.on('connection', (socket) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return;
     room.sharedNotes = (content || '').slice(0, 5000);
-    // 廣播給房間內其他人（避免覆蓋正在打字的人）
     socket.to(room.id).emit('notes:synced', {
       content: room.sharedNotes,
       updatedBy: player.name,
     });
   });
 
-  // 斷線處理（保留手牌與身分，等待重連）
+  // 斷線處理（支援 GM 多裝置連線與大螢幕記分板清理）
   socket.on('disconnect', () => {
+    const { boardRoomId } = socket.data || {};
+    if (boardRoomId) {
+      const boardRoom = rooms.get(boardRoomId);
+      if (boardRoom && boardRoom.boardSockets) {
+        boardRoom.boardSockets.delete(socket.id);
+      }
+    }
+
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return;
 
-    // 確認是否已經由新 socket 重連取代
-    if (player.socketId === socket.id) {
+    if (player.socketIds) {
+      player.socketIds.delete(socket.id);
+    }
+
+    const stillConnected = player.socketIds ? player.socketIds.size > 0 : player.socketId !== socket.id;
+    if (!stillConnected) {
       player.online = false;
-      addSystemMessage(room, `⚠️ ${player.name} 暫時斷線了（手牌已保留，重新整理即可無縫歸隊）。`);
+      addSystemMessage(
+        room,
+        `⚠️ ${player.name}（${player.role === 'gm' ? '主持人' : '玩家'}）暫時斷線了（身分與資料已保留，重新整理即可無縫歸隊）。`
+      );
       broadcastRoomState(room);
     }
   });

@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
@@ -10,12 +10,12 @@
   <!-- 全域 Toast 通知 -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- 畫面一：首頁（建立或加入房間） -->
+  <!-- 畫面一：首頁（依網址 / 或 /gm 自動切換玩家加入頁／主持人開房頁） -->
   <section id="view-home" class="view active">
-    <div class="home-card">
-      <div class="brand-badge">CO-OP PUZZLE TABLETOP</div>
-      <h1>🧩 共同協力解謎桌遊</h1>
-      <p class="subtitle">每位玩家只看得到自己的手牌與線索，透過溝通、共享與推理，聯手解開全部謎題！</p>
+    <div class="home-card home-card-compact">
+      <div id="home-brand-badge" class="brand-badge">CO-OP PUZZLE TABLETOP</div>
+      <h1 id="home-title">🧩 共同協力解謎桌遊</h1>
+      <p id="home-subtitle" class="subtitle">輸入暱稱與 4 碼房號，或直接掃描主持人的 QR Code 加入房間！</p>
 
       <div id="reconnect-banner" class="reconnect-banner hidden">
         <div>
@@ -29,29 +29,62 @@
       </div>
 
       <div class="form-group">
-        <label for="input-name">你的玩家暱稱</label>
+        <label id="label-input-name" for="input-name">你的玩家暱稱</label>
         <input id="input-name" type="text" maxlength="16" placeholder="例如：小明、偵探A" autocomplete="off" />
       </div>
 
-      <div class="home-split">
-        <div class="panel-box">
-          <h3>🏠 建立新房間</h3>
+      <!-- 玩家加入面板（/ 顯示） -->
+      <div id="panel-player-join" class="panel-box">
+        <h3>🚪 加入遊戲房間</h3>
+        <div class="form-group">
+          <label for="input-room-id">輸入 4 碼房號</label>
+          <input id="input-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
+        </div>
+        <p class="muted-text">向主持人索取 4 碼房號，或直接掃描現場 QR Code 進入。</p>
+        <button id="btn-join-room" class="btn btn-primary btn-lg btn-full">🚪 加入房間</button>
+        <div class="portal-switch">
+          <a href="/gm" class="portal-link">🎙️ 我是主持人（前往 GM 開房專頁）</a>
+        </div>
+      </div>
+
+      <!-- 主持人開房／雙機連線面板（/gm 顯示） -->
+      <div id="panel-gm-create" class="panel-box hidden">
+        <div class="gm-portal-tabs">
+          <button type="button" class="gm-ptab active" data-gm-ptab="create">🏠 建立新房間</button>
+          <button type="button" class="gm-ptab" data-gm-ptab="connect">📺 記分板／雙機同步</button>
+        </div>
+
+        <!-- 子分頁 A：建立新房間 -->
+        <div id="gm-ptab-create" class="gm-ptab-pane active">
           <div class="form-group">
             <label for="select-deck">選擇謎題劇本</label>
             <select id="select-deck"></select>
           </div>
-          <p id="deck-desc-preview" class="muted-text"></p>
-          <button id="btn-create-room" class="btn btn-primary btn-full">建立房間</button>
+          <p id="deck-desc-preview" class="muted-text" style="margin-bottom: 10px;"></p>
+          <label class="checkbox-label gm-mode-toggle">
+            <input id="checkbox-gm-mode" type="checkbox" checked />
+            <span>🎙️ 擔任主持人（GM）控場（不拿手牌，可看答案／發提示／強制過關）</span>
+          </label>
+          <button id="btn-create-room" class="btn btn-primary btn-lg btn-full">🏠 建立房間並顯示 QR Code</button>
         </div>
 
-        <div class="panel-box">
-          <h3>🚪 加入現有房間</h3>
+        <!-- 子分頁 B：連線現有房間（電視記分板 / 第二台控場手機） -->
+        <div id="gm-ptab-connect" class="gm-ptab-pane hidden">
           <div class="form-group">
-            <label for="input-room-id">輸入 4 碼房號</label>
-            <input id="input-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
+            <label for="input-gm-room-id">輸入 4 碼房號</label>
+            <input id="input-gm-room-id" type="text" maxlength="6" placeholder="例如：ABCD" style="text-transform: uppercase;" autocomplete="off" />
           </div>
-          <p class="muted-text">向房主索取 4 碼房間代碼，或直接點開邀請連結。</p>
-          <button id="btn-join-room" class="btn btn-secondary btn-full">加入房間</button>
+          <button id="btn-join-board" class="btn btn-primary btn-lg btn-full" style="margin-bottom: 14px;">📺 投放大螢幕記分板（免密碼・不洩漏答案）</button>
+          <div class="gm-sync-divider"><span>或：同步第二台控場裝置</span></div>
+          <div class="form-group" style="margin-top: 10px;">
+            <label for="input-gm-pin">輸入 4 碼 GM 同步碼（顯示於原主持人畫面）</label>
+            <input id="input-gm-pin" type="text" maxlength="6" inputmode="numeric" placeholder="例如：4829" autocomplete="off" />
+          </div>
+          <button id="btn-sync-gm" class="btn btn-secondary btn-full">🎙️ 同步成為主持人控場裝置</button>
+        </div>
+
+        <div class="portal-switch">
+          <a href="/" class="portal-link">🚪 返回玩家加入頁</a>
         </div>
       </div>
     </div>
@@ -67,9 +100,23 @@
           <p id="lobby-deck-desc" class="muted-text"></p>
         </div>
         <div class="room-code-box">
-          <span class="label">房間代碼</span>
-          <strong id="lobby-room-id">----</strong>
-          <button id="btn-copy-invite" class="btn btn-ghost btn-sm">📋 複製邀請連結</button>
+          <div class="room-code-meta">
+            <span class="label">房間代碼</span>
+            <strong id="lobby-room-id">----</strong>
+            <div class="room-invite-btns">
+              <button id="btn-open-qr" class="btn btn-primary btn-xs">📱 放大 QR Code</button>
+              <button id="btn-copy-invite" class="btn btn-ghost btn-xs">📋 複製邀請</button>
+              <button id="btn-copy-code" class="btn btn-ghost btn-xs">🔢 複製房號</button>
+            </div>
+            <div id="lobby-gm-tools-bar" class="lobby-gm-tools-bar hidden">
+              <span id="lobby-gm-pin-pill" class="gm-pin-pill">🔑 GM 同步碼：----</span>
+              <button id="btn-lobby-open-board" class="btn btn-amber btn-xs">📺 切換大螢幕記分板</button>
+            </div>
+          </div>
+          <div id="lobby-qr-wrap" class="lobby-qr-wrap" title="點擊放大讓現場玩家掃碼加入">
+            <img id="lobby-qr-img" alt="加入房間 QR Code" />
+            <span class="qr-hint">點此放大掃碼</span>
+          </div>
         </div>
       </div>
 
@@ -81,39 +128,96 @@
 
         <div class="lobby-controls">
           <div id="host-deck-switcher" class="form-group hidden">
-            <label for="lobby-select-deck">更換劇本（房主專用）</label>
+            <label for="lobby-select-deck">更換劇本（主持人／房主專用）</label>
             <select id="lobby-select-deck"></select>
+          </div>
+          <div class="lobby-card-summary">
+            <span class="badge" id="lobby-selected-summary">本局挑選：0 / 0 張</span>
+            <span class="muted-text small">🛡️ 防斷鏈保護：開局自動將所選謎題的線索掛載到其他玩家手牌</span>
           </div>
           <div class="rule-summary">
             <h4>📖 遊戲規則簡介</h4>
             <ul>
-              <li>系統會將所有卡牌<strong>平均分配</strong>給房內玩家，彼此看不到別人的手牌。</li>
-              <li>每張牌有 1 道謎題與給其他卡牌的線索，可透過口頭、聊天室或「桌面共享槽」交流。</li>
-              <li>若有人中途斷線，重整網頁即可無縫拿回手牌；跳車時房主可一鍵收回重發。</li>
+              <li>系統會將已挑選的卡牌<strong>平均分配</strong>給非主持人的在線玩家，彼此看不到別人的手牌。</li>
+              <li>每張牌的解題線索會在開局時動態分配到隊友手牌上，可透過口頭、聊天室或「桌面共享槽」交流。</li>
+              <li>若有人中途斷線，重整網頁即可無縫拿回身分與手牌；跳車時可一鍵收回重發。</li>
             </ul>
           </div>
-          <button id="btn-start-game" class="btn btn-primary btn-lg btn-full hidden">🚀 開始遊戲並平均發牌</button>
-          <p id="waiting-host-msg" class="muted-text center-text hidden">等待房主按下開始遊戲...</p>
+          <button id="btn-start-game" class="btn btn-primary btn-lg btn-full hidden">🚀 開始遊戲並發牌</button>
+          <p id="waiting-host-msg" class="muted-text center-text hidden">等待主持人／房主挑選牌卡並開始遊戲...</p>
           <button id="btn-leave-lobby" class="btn btn-ghost btn-sm" style="margin-top: 8px;">離開房間</button>
         </div>
       </div>
+
+      <!-- 開場選牌與發牌設定（主持人／房主專用，可折疊降低學習成本） -->
+      <details id="lobby-card-picker" class="lobby-card-picker hidden">
+        <summary class="picker-summary">
+          <span>⚙️ 進階設定：挑選本局牌卡 ＆ 指定發牌方式（預設已全選＋隨機平均發牌，點此展開微調）</span>
+        </summary>
+        <div class="picker-inner">
+          <div class="picker-header">
+            <div>
+              <h3>🃏 開場挑選牌卡（防斷鏈動態掛載）</h3>
+              <p class="muted-text small">勾選本局要遊玩的題目；不論挑幾張，系統都會在開局自動確保每題所需線索分散在隊友手上！</p>
+            </div>
+            <div class="picker-actions">
+              <button type="button" id="btn-pick-all" class="btn btn-secondary btn-xs">全選</button>
+              <button type="button" id="btn-pick-none" class="btn btn-ghost btn-xs">全不選</button>
+              <button type="button" id="btn-pick-rand-5" class="btn btn-ghost btn-xs">🎲 隨機 5 張</button>
+              <button type="button" id="btn-pick-rand-10" class="btn btn-ghost btn-xs">🎲 隨機 10 張</button>
+              <button type="button" id="btn-pick-rand-15" class="btn btn-ghost btn-xs">🎲 隨機 15 張</button>
+            </div>
+          </div>
+          <div id="lobby-card-grid" class="picker-grid"></div>
+
+          <!-- 發牌方式設定（隨機平均 / 手動指定） -->
+          <div id="deal-mode-box" class="deal-mode-box">
+            <div class="deal-mode-header">
+              <div>
+                <h4>🃏 發牌方式設定（待玩家進房後發牌）</h4>
+                <p class="muted-text small">不論選擇隨機或手動指定，開局時系統皆會自動確保線索防斷鏈！</p>
+              </div>
+              <div class="deal-mode-switch">
+                <label class="deal-radio">
+                  <input type="radio" name="deal-mode" value="random" checked />
+                  <span>🎲 隨機平均發牌</span>
+                </label>
+                <label class="deal-radio">
+                  <input type="radio" name="deal-mode" value="manual" />
+                  <span>🎯 手動指定給特定玩家</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="manual-assign-panel" class="manual-assign-panel hidden">
+              <div class="manual-assign-bar">
+                <div id="manual-assign-stats" class="manual-assign-stats"></div>
+                <button type="button" id="btn-clear-assignments" class="btn btn-ghost btn-xs">清空所有指定</button>
+              </div>
+              <div id="manual-assign-list" class="manual-assign-list"></div>
+            </div>
+          </div>
+        </div>
+      </details>
     </div>
   </section>
 
   <!-- 畫面三：遊戲主畫面 -->
-  <section id="view-game" class="view">
-    <!-- 頂部進度列 -->
+  <section id="view-game" class="view" data-mobile-tab="hand">
+    <!-- 頂部進度列（手機極簡精省高度） -->
     <header class="top-bar">
       <div class="top-left">
-        <span class="room-pill">房號 <strong id="game-room-id">----</strong></span>
+        <span class="room-pill"><strong id="game-room-id">----</strong></span>
+        <span id="gm-mode-badge" class="gm-pill hidden">🎙️ GM</span>
         <span id="game-deck-title" class="deck-pill"></span>
-        <button id="btn-copy-invite-game" class="btn btn-ghost btn-xs" title="複製邀請連結">📋 邀請</button>
+        <button id="btn-open-qr-game" class="btn btn-ghost btn-xs" title="顯示加入房間 QR Code">📱 QR</button>
+        <button id="btn-copy-invite-game" class="btn btn-ghost btn-xs hide-mobile" title="複製邀請文案">📋 邀請</button>
       </div>
 
       <div class="top-center">
         <div class="progress-wrap">
           <div class="progress-text">
-            <span>解謎進度</span>
+            <span>進度</span>
             <strong id="progress-label">0 / 20</strong>
           </div>
           <div class="progress-bar">
@@ -124,49 +228,109 @@
 
       <div class="top-right">
         <div class="stat-chip" title="已經過時間">⏱️ <span id="stat-timer">00:00</span></div>
-        <div class="stat-chip" title="全隊答錯次數">❌ <span id="stat-wrong">0</span></div>
-        <div class="stat-chip" title="已開啟提示數">💡 <span id="stat-hints">0</span></div>
-        <button id="btn-open-players" class="btn btn-secondary btn-sm">👥 玩家 (<span id="game-player-count">0</span>)</button>
+        <div class="stat-chip hide-mobile" title="全隊答錯次數">❌ <span id="stat-wrong">0</span></div>
+        <div class="stat-chip hide-mobile" title="已開啟提示數">💡 <span id="stat-hints">0</span></div>
+        <button id="btn-open-players" class="btn btn-secondary btn-xs">👥 <span id="game-player-count">0</span></button>
       </div>
     </header>
 
+    <!-- 主持人全場廣播橫幅 -->
+    <div id="gm-broadcast-banner" class="gm-broadcast-banner hidden">
+      <div class="gm-broadcast-content">
+        <span class="gm-broadcast-tag">📢 主持人廣播</span>
+        <span id="gm-broadcast-text"></span>
+        <span id="gm-broadcast-time" class="muted-text small"></span>
+      </div>
+      <button id="btn-dismiss-broadcast" class="btn btn-ghost btn-xs">✕</button>
+    </div>
+
     <!-- 主體內容 -->
     <main class="game-layout">
-      <!-- 左側主區：桌面共享區 + 我的手牌 -->
+      <!-- 左側主區：桌面共享區 + 我的手牌 / GM 中控台 -->
       <div class="main-column">
-        <!-- 桌面共享槽 -->
-        <section class="card-section shared-section">
-          <div class="section-header">
-            <h3>🖥️ 桌面共享區 <span class="badge" id="shared-count-badge">0 / 3</span></h3>
-            <span class="muted-text small">複雜線索可從手牌點擊「放到桌面」讓全隊一起觀看</span>
+        <!-- 主持人專屬中控台（僅 GM 可見，極簡 2 分頁設計） -->
+        <section id="gm-console-section" class="card-section gm-console-section hidden">
+          <div class="section-header gm-console-header">
+            <div>
+              <h3>🎙️ 主持人（GM）控場中控台</h3>
+              <span id="gm-console-pin-pill" class="gm-pin-pill">🔑 雙機同步碼：----</span>
+            </div>
+            <div class="gm-quick-actions">
+              <button id="btn-gm-open-board" class="btn btn-amber btn-xs">📺 切換記分板</button>
+              <button id="btn-gm-redistribute" class="btn btn-secondary btn-xs">🔀 重發</button>
+              <button id="btn-gm-return-lobby" class="btn btn-danger btn-xs">↩️ 回大廳</button>
+            </div>
           </div>
-          <div id="shared-cards-container" class="cards-grid shared-grid">
-            <div class="empty-slot">目前桌面上沒有共享的卡牌</div>
+
+          <!-- 全場廣播 -->
+          <form id="gm-broadcast-form" class="gm-broadcast-form">
+            <input id="input-gm-broadcast" type="text" maxlength="300" placeholder="📢 輸入全場廣播公告（即時推送給玩家與大螢幕）..." autocomplete="off" />
+            <button type="submit" class="btn btn-amber btn-sm">廣播</button>
+          </form>
+
+          <!-- 極簡控場切換：案件控場 / 玩家狀態 -->
+          <div class="gm-subtabs">
+            <button type="button" class="gm-subtab active" data-gm-subtab="cases">📋 案件與救援</button>
+            <button type="button" class="gm-subtab" data-gm-subtab="players">👥 玩家持牌狀態</button>
+          </div>
+
+          <!-- 控場分頁 1：未解優先的案件列表 -->
+          <div id="gm-subpane-cases" class="gm-subpane active">
+            <div class="section-header hand-toolbar" style="margin-bottom: 10px;">
+              <h4>🔑 題目、答案與線索位置 <span class="badge" id="gm-cards-count">0 題</span></h4>
+              <div class="toolbar-controls">
+                <input id="input-gm-filter" type="text" class="filter-input" placeholder="🔍 搜尋題號、玩家或答案..." autocomplete="off" />
+                <select id="select-gm-status" class="filter-select">
+                  <option value="unsolved" selected>未解開優先（僅看未解）</option>
+                  <option value="all">顯示全部題目</option>
+                  <option value="solved">僅看已破案</option>
+                </select>
+              </div>
+            </div>
+            <div id="gm-cards-container" class="gm-cards-list"></div>
+          </div>
+
+          <!-- 控場分頁 2：玩家持牌一覽 -->
+          <div id="gm-subpane-players" class="gm-subpane hidden">
+            <div id="gm-players-hands" class="gm-players-hands"></div>
           </div>
         </section>
 
-        <!-- 我的手牌 -->
-        <section class="card-section hand-section">
-          <div class="section-header hand-toolbar">
-            <div>
-              <h3>🃏 我的手牌 <span class="badge" id="my-cards-count">0 張</span></h3>
-            </div>
-            <div class="toolbar-controls">
-              <input id="input-filter-code" type="text" class="filter-input" placeholder="🔍 搜尋代號或線索 (如 C05)..." autocomplete="off" />
-              <label class="checkbox-label">
-                <input id="toggle-hide-solved" type="checkbox" />
-                折疊已解謎題（保留線索）
-              </label>
-            </div>
+        <!-- 桌面共享槽 -->
+        <section id="shared-section" class="card-section shared-section">
+          <div class="section-header">
+            <h3>🖥️ 桌面共享 <span class="badge" id="shared-count-badge">0 / 3</span></h3>
           </div>
-          <div id="my-cards-container" class="cards-grid"></div>
+          <div id="shared-cards-container" class="cards-grid shared-grid">
+            <div class="empty-slot">桌面目前無共享卡牌</div>
+          </div>
+        </section>
+
+        <!-- 我的手牌（一般玩家可見：一頁一張緊湊實體桌遊牌卡） -->
+        <section id="hand-section" class="card-section hand-section">
+          <div class="hand-compact-bar">
+            <div class="hand-title-row">
+              <h3>🃏 手牌 <span class="badge" id="my-cards-count">0</span></h3>
+              <div class="hand-nav-arrows">
+                <button type="button" id="btn-prev-card" class="btn btn-secondary btn-xs" aria-label="上一張">◀</button>
+                <span id="hand-page-indicator" class="hand-page-indicator">0/0</span>
+                <button type="button" id="btn-next-card" class="btn btn-secondary btn-xs" aria-label="下一張">▶</button>
+              </div>
+              <input id="input-filter-code" type="text" class="filter-input filter-input-mini" placeholder="🔍 找題號..." autocomplete="off" />
+            </div>
+            <!-- 水平手牌膠囊切換列 -->
+            <div id="hand-card-pills" class="hand-card-pills"></div>
+          </div>
+
+          <!-- 一頁一張實體牌卡展示舞台（支援左右滑動切換） -->
+          <div id="my-cards-container" class="single-card-stage"></div>
         </section>
       </div>
 
       <!-- 右側輔助區：作答、總覽盤、聊天室、共享筆記 -->
       <aside class="side-column">
-        <!-- 快速作答卡片 -->
-        <section class="side-box answer-box">
+        <!-- 快速作答卡片（一般玩家可見） -->
+        <section id="answer-box" class="side-box answer-box">
           <h3>🔐 提交謎題答案</h3>
           <form id="answer-form" class="answer-form">
             <div class="answer-row">
@@ -181,14 +345,13 @@
         <!-- 分頁切換：總覽 / 聊天 / 筆記 -->
         <section class="side-box tabs-box">
           <div class="tabs-header">
-            <button class="tab-btn active" data-tab="overview">🗺️ 20題總覽</button>
+            <button class="tab-btn active" data-tab="overview">🗺️ 題目總覽</button>
             <button class="tab-btn" data-tab="chat">💬 聊天室</button>
             <button class="tab-btn" data-tab="notes">📝 共享筆記</button>
           </div>
 
-          <!-- 分頁 1：20 題進度盤 -->
+          <!-- 分頁 1：進度盤 -->
           <div id="tab-overview" class="tab-pane active">
-            <p class="muted-text small" style="margin-bottom: 8px;">點擊任一題號可快速帶入上方作答區，並查看持有人與已公開提示。</p>
             <div id="overview-grid" class="overview-grid"></div>
             <div id="overview-detail" class="overview-detail hidden"></div>
           </div>
@@ -213,7 +376,167 @@
         </section>
       </aside>
     </main>
+
+    <!-- 手機直式底部導覽列（< 960px 顯示） -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="遊戲功能導覽">
+      <button type="button" class="mnav-btn active" data-mobile-tab="hand">
+        <span class="mnav-icon" id="mnav-hand-icon">🃏</span>
+        <span class="mnav-label" id="mnav-hand-label">手牌</span>
+        <span class="mnav-badge hidden" id="mnav-badge-hand">0</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile-tab="table">
+        <span class="mnav-icon">🖥️</span>
+        <span class="mnav-label">桌面</span>
+        <span class="mnav-badge hidden" id="mnav-badge-table">0</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile-tab="overview">
+        <span class="mnav-icon">🗺️</span>
+        <span class="mnav-label">總覽</span>
+        <span class="mnav-badge" id="mnav-badge-overview">0/0</span>
+      </button>
+      <button type="button" class="mnav-btn" data-mobile-tab="interact">
+        <span class="mnav-icon">💬</span>
+        <span class="mnav-label">互動</span>
+        <span class="mnav-dot hidden" id="mnav-dot-chat"></span>
+      </button>
+    </nav>
   </section>
+
+  <!-- 畫面四：電視／投影機大螢幕記分板視圖（整合於 /gm，唯讀安全絕不外洩答案） -->
+  <section id="view-board" class="view view-board">
+    <header class="board-header">
+      <div class="board-brand">
+        <span class="board-room-tag">房號 <strong id="board-room-id">----</strong></span>
+        <h2 id="board-deck-title">偵探案件進度看板</h2>
+      </div>
+      <div class="board-progress-center">
+        <div class="board-progress-label">
+          <span>全隊破案進度</span>
+          <strong id="board-progress-text">0 / 0</strong>
+        </div>
+        <div class="board-progress-bar">
+          <div id="board-progress-fill" class="board-progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+      <div class="board-header-right">
+        <div class="board-timer-box">⏱️ <span id="board-timer">00:00</span></div>
+        <div class="board-stat-pill">❌ <span id="board-wrong">0</span></div>
+        <button id="btn-board-sound" class="btn btn-secondary btn-sm">🔊 音效：開</button>
+        <button id="btn-board-back-gm" class="btn btn-ghost btn-sm hidden">↩️ 返回控場</button>
+      </div>
+    </header>
+
+    <!-- 記分板廣播公告欄 -->
+    <div id="board-broadcast-strip" class="board-broadcast-strip hidden">
+      <span class="gm-broadcast-tag">📢 主持人廣播</span>
+      <strong id="board-broadcast-text"></strong>
+    </div>
+
+    <!-- 大廳等待狀態：巨型掃碼牆 -->
+    <div id="board-lobby-stage" class="board-lobby-stage">
+      <div class="board-lobby-card">
+        <div class="board-qr-giant">
+          <img id="board-lobby-qr-img" alt="掃碼加入房間" />
+        </div>
+        <div class="board-lobby-info">
+          <div class="brand-badge">LIVE PARTY TABLETOP</div>
+          <h1>手機掃碼立即入座！</h1>
+          <div class="board-giant-code">房號：<strong id="board-lobby-code">----</strong></div>
+          <p class="muted-text" style="font-size: 16px;">掃描左側 QR Code 或輸入房號即可加入案件調查</p>
+          <div class="board-lobby-players-wrap">
+            <h3>已入座偵探（<span id="board-lobby-count">0</span> 人）</h3>
+            <div id="board-lobby-players" class="board-player-chips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 遊戲進行中：案件牆 + MVP 排行榜 + 即時戰報 -->
+    <main id="board-playing-stage" class="board-playing-stage hidden">
+      <section class="board-wall-panel">
+        <div class="board-panel-head">
+          <h3>🗂️ 案件破解進度牆</h3>
+          <div class="board-mini-qr-pill" id="board-mini-qr-btn" title="點擊放大 QR Code">📱 掃碼加入</div>
+        </div>
+        <div id="board-case-grid" class="board-case-grid"></div>
+      </section>
+
+      <aside class="board-side-panel">
+        <section class="board-box">
+          <h3>🏆 偵探破案排行榜</h3>
+          <div id="board-leaderboard" class="board-leaderboard"></div>
+        </section>
+        <section class="board-box board-feed-box">
+          <h3>📻 即時現場戰報</h3>
+          <div id="board-feed" class="board-feed"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 破案全螢幕慶祝彈層 -->
+    <div id="board-celebrate-overlay" class="board-celebrate-overlay hidden">
+      <div class="board-celebrate-card">
+        <div class="board-celebrate-icon" id="board-cel-icon">🏆</div>
+        <div class="board-celebrate-tag">CASE SOLVED · 案件突破</div>
+        <h2 id="board-cel-title">C01 三色保險箱</h2>
+        <p id="board-cel-sub">由 小明 成功破解！</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 全螢幕解謎與小遊戲視窗（手機全螢幕／桌機居中檔案夾） -->
+  <div id="modal-puzzle" class="modal modal-puzzle hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content puzzle-modal-content">
+      <div class="pm-header">
+        <div class="pm-title-wrap">
+          <span id="pm-code" class="card-code">C01</span>
+          <div>
+            <h3 id="pm-title">謎題標題</h3>
+            <span id="pm-meta" class="muted-text small"></span>
+          </div>
+        </div>
+        <div class="pm-header-right">
+          <span id="pm-status-badge" class="card-status-badge status-open">未解開</span>
+          <button id="btn-close-puzzle" class="btn btn-ghost btn-sm" aria-label="關閉">✕</button>
+        </div>
+      </div>
+
+      <div class="pm-body">
+        <div class="pm-scroll-box">
+          <div class="puzzle-body-label">📜 案件謎題</div>
+          <div id="pm-puzzle-text" class="pm-puzzle-text"></div>
+          <div id="pm-hint-box" class="hint-box hidden"></div>
+        </div>
+
+        <!-- 階段 3 互動小遊戲專屬舞台（目前預留） -->
+        <div id="puzzle-minigame-slot" class="puzzle-minigame-slot hidden"></div>
+
+        <!-- 本卡附帶給隊友的線索 -->
+        <div id="pm-clues-section" class="pm-clues-section hidden">
+          <div class="puzzle-body-label">🔑 本卡攜帶的隊友線索</div>
+          <div id="pm-clues-wrap" class="clues-wrap"></div>
+        </div>
+
+        <!-- 鎖頭解鎖作答區 -->
+        <div id="pm-answer-section" class="pm-answer-section">
+          <form id="pm-answer-form" class="pm-answer-form">
+            <label for="pm-answer-input" class="pm-lock-label">🔐 輸入密碼解鎖案件</label>
+            <div class="pm-input-row">
+              <input id="pm-answer-input" type="text" placeholder="請輸入答案..." autocomplete="off" required />
+              <button id="pm-answer-submit" type="submit" class="btn btn-primary">🔓 解鎖</button>
+            </div>
+          </form>
+          <div id="pm-answer-feedback" class="answer-feedback hidden"></div>
+        </div>
+      </div>
+
+      <div class="pm-footer">
+        <button id="pm-btn-hint" type="button" class="btn btn-ghost btn-sm">💡 開啟提示</button>
+        <button id="pm-btn-share" type="button" class="btn btn-secondary btn-sm">📤 放到桌面共享</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 彈窗：玩家管理（斷線重連保護 / 收回離線手牌） -->
   <div id="modal-players" class="modal hidden">
@@ -236,6 +559,29 @@
         <hr />
         <p class="muted-text small">⚠️ 偵測到原房主目前離線，你可以接管房主權限以處理離線手牌。</p>
         <button id="btn-claim-host" class="btn btn-primary btn-sm">👑 接管成為房主</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗：放大版 QR Code（供現場玩家手機掃碼加入） -->
+  <div id="modal-qr" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content qr-modal-content">
+      <div class="modal-header">
+        <h3>📱 現場掃碼加入房間</h3>
+        <button id="btn-close-qr" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="qr-modal-body">
+        <p class="muted-text">請玩家用手機相機掃描下方 QR Code，即可自動帶入房號進入遊戲！</p>
+        <div class="qr-big-frame">
+          <img id="modal-qr-img" alt="加入房間 QR Code" />
+        </div>
+        <div class="qr-big-code">房號：<strong id="modal-qr-room-id">----</strong></div>
+        <div id="modal-qr-url" class="qr-url-text"></div>
+        <div class="qr-modal-actions">
+          <button id="btn-qr-copy-invite" class="btn btn-primary btn-sm">📋 複製邀請文案</button>
+          <button id="btn-qr-copy-code" class="btn btn-secondary btn-sm">🔢 複製純房號</button>
+        </div>
       </div>
     </div>
   </div>
