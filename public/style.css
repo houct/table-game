@@ -3937,3 +3937,103 @@ body {
     height: 98px;
   }
 }
+
+/* ==========================================================================
+   iPhone 16 (393x852) 等直式手機零整頁滑桿鎖定（原生 App 100dvh 三層佈局）
+   ========================================================================== */
+.hand-card-pills,
+.fc-zone-clues,
+.fc-zone-mission,
+.dc-scroll-body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hand-card-pills::-webkit-scrollbar,
+.fc-zone-clues::-webkit-scrollbar,
+.fc-zone-mission::-webkit-scrollbar,
+.dc-scroll-body::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  #view-game.active {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  #view-game .top-bar,
+  #view-game .gm-broadcast-banner {
+    flex-shrink: 0;
+  }
+
+  #view-game .game-layout {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 8px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 6px);
+  }
+
+  #view-game .main-column,
+  #view-game .side-column {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 手牌頁：嚴格一屏滿版，卡片自動貼合剩餘高度，0 整頁滑桿 */
+  #view-game #hand-section {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #view-game .hand-compact-bar {
+    flex-shrink: 0;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  #view-game .hand-title-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  #view-game .single-card-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  #view-game .fairytale-card {
+    flex: 1;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
+  /* GM 控場、桌面、總覽、互動分頁各自內部順滑捲動且不顯示醜陋捲軸軌道 */
+  #view-game #gm-console-section,
+  #view-game #shared-section,
+  #view-game .side-column {
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  #view-game #gm-console-section::-webkit-scrollbar,
+  #view-game #shared-section::-webkit-scrollbar,
+  #view-game .side-column::-webkit-scrollbar {
+    display: none;
+  }
+}
