@@ -375,6 +375,18 @@
         "[P11] 有費氏時鐘一組",
         "[P12] 有費氏時鐘提示卡"
       ],
+      "propImages": [
+        {
+          "code": "P11",
+          "label": "P11 費氏時鐘題目",
+          "url": "/images/props/p11-fib-clock.jpg"
+        },
+        {
+          "code": "P12",
+          "label": "P12 費氏時鐘提示卡",
+          "url": "/images/props/p12-fib-hint.jpg"
+        }
+      ],
       "notes": [
         "5 個正方形，最小正方形的邊長為 1。"
       ],
@@ -505,6 +517,13 @@
       "props": [
         "[P16] 有鐵皮人密碼"
       ],
+      "propImages": [
+        {
+          "code": "P16",
+          "label": "P16 鐵皮人動物密碼圖",
+          "url": "/images/props/p16-heart-animals.jpg"
+        }
+      ],
       "notes": [
         "費氏時鐘有兩個顏色代表時間的?時。"
       ],
@@ -588,6 +607,13 @@
       "props": [
         "[P19] 有一張 25 格勇敢字卡。",
         "[P20] 有一張勇敢符號卡。"
+      ],
+      "propImages": [
+        {
+          "code": "P19",
+          "label": "P19/P20 勇敢字卡與符號卡",
+          "url": "/images/props/p19-brave-cipher.png"
+        }
       ],
       "notes": [],
       "mission": {

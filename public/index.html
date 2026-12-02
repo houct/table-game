@@ -28,6 +28,14 @@
         </div>
       </div>
 
+      <div id="debug-home-box" class="debug-home-box hidden">
+        <div class="debug-home-title">🛠️ Debug 快速測試模式（免開房・免加人）</div>
+        <div class="debug-home-actions">
+          <button type="button" id="btn-debug-quick-missions" class="btn btn-amber btn-sm">⚡ 一鍵測試：只發 20 張任務卡</button>
+          <button type="button" id="btn-debug-quick-all" class="btn btn-secondary btn-sm">🃏 一鍵測試：全部 40 張識別證</button>
+        </div>
+      </div>
+
       <div class="form-group">
         <label id="label-input-name" for="input-name">你的玩家暱稱</label>
         <input id="input-name" type="text" maxlength="16" placeholder="例如：小明、偵探A" autocomplete="off" />
@@ -320,6 +328,16 @@
             </div>
             <!-- 水平手牌膠囊切換列 -->
             <div id="hand-card-pills" class="hand-card-pills"></div>
+            <!-- Debug 模式工具列（僅網址含 ?debug=1 時顯示） -->
+            <div id="debug-hand-bar" class="debug-hand-bar hidden">
+              <label class="debug-chk">
+                <input id="debug-only-missions" type="checkbox" />
+                <span>🎯 只看任務卡</span>
+              </label>
+              <select id="debug-mission-select" class="debug-select"></select>
+              <button type="button" id="btn-debug-pull" class="btn btn-amber btn-xs">⚡ 調取給我</button>
+              <button type="button" id="btn-debug-answer" class="btn btn-secondary btn-xs">🔑 看答案</button>
+            </div>
           </div>
 
           <!-- 一頁一張實體牌卡展示舞台（支援左右滑動切換） -->
@@ -483,6 +501,42 @@
       </div>
     </div>
   </section>
+
+  <!-- 彈窗：道具看圖＋5 色觸控畫筆（支援圖片上直接畫 ＆ 空白塗鴉草稿紙） -->
+  <div id="modal-prop-viewer" class="modal modal-puzzle hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content pv-modal-content">
+      <div class="pv-header">
+        <div class="pv-title-group">
+          <h3 id="pv-title">🖼️ 道具檢視</h3>
+          <div id="pv-tabs" class="pv-tabs"></div>
+        </div>
+        <button id="btn-close-pv" class="btn btn-ghost btn-sm" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="pv-toolbar">
+        <div class="pv-colors" role="group" aria-label="畫筆顏色">
+          <button type="button" class="pv-color-btn active" data-color="#1e1b18" style="background:#1e1b18;" title="黑色"></button>
+          <button type="button" class="pv-color-btn" data-color="#d62828" style="background:#d62828;" title="紅色"></button>
+          <button type="button" class="pv-color-btn" data-color="#1d4ed8" style="background:#1d4ed8;" title="藍色"></button>
+          <button type="button" class="pv-color-btn" data-color="#15803d" style="background:#15803d;" title="綠色"></button>
+          <button type="button" class="pv-color-btn" data-color="#d97706" style="background:#d97706;" title="橘色"></button>
+        </div>
+        <div class="pv-tools">
+          <button type="button" id="btn-pv-undo" class="btn btn-ghost btn-xs">↩️ 復原</button>
+          <button type="button" id="btn-pv-clear" class="btn btn-ghost btn-xs">🧹 清空</button>
+          <button type="button" id="btn-pv-toggle-ink" class="btn btn-ghost btn-xs">👁️ 隱藏</button>
+        </div>
+      </div>
+
+      <div id="pv-stage" class="pv-stage">
+        <div id="pv-canvas-wrap" class="pv-canvas-wrap">
+          <img id="pv-img" alt="道具圖片" />
+          <canvas id="pv-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 全螢幕解謎與小遊戲視窗（手機全螢幕／桌機居中檔案夾） -->
   <div id="modal-puzzle" class="modal modal-puzzle hidden">

@@ -51,6 +51,7 @@ function normalizeDeck(rawDeck) {
       character: c.character || c.title || c.code,
       trait: c.trait || '',
       props: Array.isArray(c.props) ? c.props : [],
+      propImages: Array.isArray(c.propImages) ? c.propImages : [],
       notes: Array.isArray(c.notes) ? c.notes : [],
       mission: c.mission
         ? {
@@ -375,6 +376,7 @@ function buildClientState(room, playerToken) {
           title: c.character,
           trait: c.trait || '',
           props: c.props || [],
+          propImages: c.propImages || [],
           notes: c.notes || [],
           isShared: room.sharedSlots.includes(c.code),
           solved: m ? !!mProgress.solved : false,
@@ -409,6 +411,7 @@ function buildClientState(room, playerToken) {
         type: c.type || 'text',
         minigame: c.minigame || null,
         puzzle: c.puzzle,
+        propImages: c.propImages || [],
         requiredClueCount: (c.requiredClues || []).length,
         receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
         clues: carriedClues,
@@ -437,6 +440,7 @@ function buildClientState(room, playerToken) {
           title: c.character,
           trait: c.trait || '',
           props: c.props || [],
+          propImages: c.propImages || [],
           notes: c.notes || [],
           ownerName: owner ? owner.name : '未知',
           ownerId: owner ? owner.id : null,
@@ -465,6 +469,7 @@ function buildClientState(room, playerToken) {
         type: c.type || 'text',
         minigame: c.minigame || null,
         puzzle: c.puzzle,
+        propImages: c.propImages || [],
         clues: room.runtimeClues[c.code] || [],
         ownerName: owner ? owner.name : '未知',
         ownerId: owner ? owner.id : null,
@@ -1211,6 +1216,135 @@ io.on('connection', (socket) => {
   // 取消一般玩家幫全隊開提示功能（統一由主持人透過 gm:pushHint 或現場口頭給予提示）
   socket.on('game:revealHint', (_, callback) => {
     return callback?.({ error: '已取消玩家開啟提示功能，需要提示請直接詢問主持人（GM）！' });
+  });
+
+  // Debug 專用（僅供 ?debug=1 測試模式快速調取有任務的卡或查詢答案）
+  socket.on('debug:pullMission', ({ target }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (room.status !== 'playing') return callback?.({ error: '僅在遊戲進行中可用' });
+    if (player.role === 'gm') return callback?.({ error: '主持人無手牌，請從玩家分頁調取' });
+
+    const activeMissions = getActiveMissions(room);
+    const toPull =
+      target === 'ALL_MISSIONS'
+        ? activeMissions.map((m) => m.cardCode)
+        : activeMissions
+            .filter((m) => m.missionCode === target || m.cardCode === target)
+            .map((m) => m.cardCode);
+
+    if (toPull.length === 0) return callback?.({ error: '找不到指定的任務卡' });
+
+    for (const cardCode of toPull) {
+      for (const p of room.players) {
+        if (p.id !== player.id) {
+          p.hand = p.hand.filter((c) => c !== cardCode);
+        }
+      }
+      if (!player.hand.includes(cardCode)) {
+        player.hand.push(cardCode);
+      }
+    }
+    player.hand.sort();
+
+    callback?.({ ok: true, pulled: toPull });
+    broadcastRoomState(room);
+  });
+
+  socket.on('debug:getAnswer', ({ cardCode }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    const mission = getActiveMissions(room).find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) return callback?.({ error: '找不到該任務' });
+    callback?.({
+      ok: true,
+      code: mission.missionCode,
+      answers: mission.answers || [],
+      verifyType: mission.verifyType || 'text',
+    });
+  });
+
+  // Debug 專用：一鍵免開房直接建立單人測試局並開局發牌
+  socket.on('debug:quickStart', ({ deckId, mode = 'missions', playerName }, callback) => {
+    const decks = loadDecks();
+    const deck = decks.find((d) => d.deckId === deckId) || decks[0];
+    if (!deck) return callback?.({ error: '找不到可用劇本' });
+
+    const roomId = generateRoomId();
+    const gmToken = generateToken();
+    const gmId = crypto.randomBytes(6).toString('hex');
+    const playerToken = generateToken();
+    const playerId = crypto.randomBytes(6).toString('hex');
+    const pName = (playerName || '').trim().slice(0, 16) || '測試偵探';
+
+    const selectedCodes =
+      mode === 'missions' && deck.deckMode === 'badge'
+        ? deck.cards.filter((c) => !!c.mission).map((c) => c.code)
+        : deck.cards.map((c) => c.code);
+
+    const gmPlayer = {
+      id: gmId,
+      token: gmToken,
+      name: 'DebugGM',
+      role: 'gm',
+      socketId: null,
+      socketIds: new Set(),
+      online: false,
+      hand: [],
+      solvedCount: 0,
+      lastWrongAt: 0,
+    };
+
+    const testPlayer = {
+      id: playerId,
+      token: playerToken,
+      name: pName,
+      role: 'player',
+      socketId: socket.id,
+      socketIds: new Set([socket.id]),
+      online: true,
+      hand: [...selectedCodes].sort(),
+      solvedCount: 0,
+      lastWrongAt: 0,
+    };
+
+    const room = {
+      id: roomId,
+      status: 'playing',
+      gmMode: true,
+      gmPin: generateGmPin(),
+      deckId: deck.deckId,
+      deck,
+      selectedCardCodes: selectedCodes,
+      dealMode: 'random',
+      manualAssignments: {},
+      runtimeClues: {},
+      deliveredClues: {},
+      boardSockets: new Set(),
+      hostId: gmId,
+      players: [gmPlayer, testPlayer],
+      cardProgress: {},
+      sharedSlots: [],
+      sharedNotes: '',
+      chat: [],
+      latestBroadcast: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      wrongAttempts: 0,
+      hintsUsed: 0,
+    };
+
+    if (deck.deckMode !== 'badge') {
+      mountCluesForActiveCards(room);
+    }
+
+    rooms.set(roomId, room);
+    socket.join(roomId);
+    socket.data = { roomId, playerToken };
+
+    addSystemMessage(room, `🛠️ Debug 快速測試局已建立（${selectedCodes.length} 張牌卡）。`);
+    callback?.({ ok: true, roomId, playerToken, playerName: pName });
+    broadcastRoomState(room);
   });
 
   // GM 專用：手動推送提示（可附帶自訂提示文字，或使用內建提示）

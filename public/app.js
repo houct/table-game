@@ -1,10 +1,12 @@
 const socket = io();
 
 const IS_GM_PORTAL = window.location.pathname.startsWith('/gm');
+const IS_DEBUG_MODE = new URLSearchParams(window.location.search).get('debug') === '1';
 const STORAGE_KEY = IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
 const USED_CLUES_PREFIX = 'coop_used_clues_';
 const CARD_NOTE_PREFIX = 'coop_card_note_';
 const CLUE_DOTS_PREFIX = 'coop_clue_dots_';
+const INK_STROKES_PREFIX = 'coop_ink_strokes_';
 
 let currentState = null;
 let boardState = null;
@@ -201,6 +203,31 @@ const el = {
   modalQrUrl: document.getElementById('modal-qr-url'),
   btnQrCopyInvite: document.getElementById('btn-qr-copy-invite'),
   btnQrCopyCode: document.getElementById('btn-qr-copy-code'),
+
+  // Debug Home Box
+  debugHomeBox: document.getElementById('debug-home-box'),
+  btnDebugQuickMissions: document.getElementById('btn-debug-quick-missions'),
+  btnDebugQuickAll: document.getElementById('btn-debug-quick-all'),
+
+  // Debug Hand Bar
+  debugHandBar: document.getElementById('debug-hand-bar'),
+  debugOnlyMissions: document.getElementById('debug-only-missions'),
+  debugMissionSelect: document.getElementById('debug-mission-select'),
+  btnDebugPull: document.getElementById('btn-debug-pull'),
+  btnDebugAnswer: document.getElementById('btn-debug-answer'),
+
+  // Prop Image Viewer & 5-Color Canvas
+  modalPropViewer: document.getElementById('modal-prop-viewer'),
+  pvTitle: document.getElementById('pv-title'),
+  pvTabs: document.getElementById('pv-tabs'),
+  btnClosePv: document.getElementById('btn-close-pv'),
+  pvStage: document.getElementById('pv-stage'),
+  pvCanvasWrap: document.getElementById('pv-canvas-wrap'),
+  pvImg: document.getElementById('pv-img'),
+  pvCanvas: document.getElementById('pv-canvas'),
+  btnPvUndo: document.getElementById('btn-pv-undo'),
+  btnPvClear: document.getElementById('btn-pv-clear'),
+  btnPvToggleInk: document.getElementById('btn-pv-toggle-ink'),
 
   // Mobile Bottom Nav
   mnavHandIcon: document.getElementById('mnav-hand-icon'),
@@ -778,16 +805,20 @@ el.inputFilterCode.addEventListener('input', () => {
 });
 
 el.btnPrevCard.addEventListener('click', () => {
-  if (!currentState || !currentState.myCards || currentState.myCards.length === 0) return;
+  if (!currentState) return;
+  const list = getVisibleHandCards(currentState);
+  if (list.length === 0) return;
   lastCardSwipeDir = 'prev';
-  selectedHandIndex = (selectedHandIndex - 1 + currentState.myCards.length) % currentState.myCards.length;
+  selectedHandIndex = (selectedHandIndex - 1 + list.length) % list.length;
   renderMyCards(currentState);
 });
 
 el.btnNextCard.addEventListener('click', () => {
-  if (!currentState || !currentState.myCards || currentState.myCards.length === 0) return;
+  if (!currentState) return;
+  const list = getVisibleHandCards(currentState);
+  if (list.length === 0) return;
   lastCardSwipeDir = 'next';
-  selectedHandIndex = (selectedHandIndex + 1) % currentState.myCards.length;
+  selectedHandIndex = (selectedHandIndex + 1) % list.length;
   renderMyCards(currentState);
 });
 
@@ -828,6 +859,262 @@ function scrollActiveHandPillIntoView() {
     activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }
 }
+
+// ===== Debug 工具列（僅 ?debug=1 顯示） =====
+if (IS_DEBUG_MODE) {
+  if (el.debugHomeBox && !IS_GM_PORTAL) {
+    el.debugHomeBox.classList.remove('hidden');
+    const launchQuickDebug = (mode) => {
+      const deckId = el.selectDeck?.value || (decksList[0] && decksList[0].deckId) || 'oz-fairytale';
+      const playerName = el.inputName.value.trim() || '測試偵探';
+      socket.emit('debug:quickStart', { deckId, mode, playerName }, (res) => {
+        if (res && res.error) return showToast(res.error, 'error');
+        saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName: res.playerName });
+        victoryShownForRoom = false;
+        showToast(`⚡ 已進入 Debug 快速測試局（房號 ${res.roomId}）`, 'success');
+      });
+    };
+    el.btnDebugQuickMissions.addEventListener('click', () => launchQuickDebug('missions'));
+    el.btnDebugQuickAll.addEventListener('click', () => launchQuickDebug('all'));
+  }
+}
+
+if (IS_DEBUG_MODE && el.debugHandBar) {
+  el.debugHandBar.classList.remove('hidden');
+
+  el.debugOnlyMissions.addEventListener('change', () => {
+    selectedHandIndex = 0;
+    if (currentState) renderMyCards(currentState);
+  });
+
+  el.btnDebugPull.addEventListener('click', () => {
+    const target = el.debugMissionSelect.value;
+    if (!target) return;
+    socket.emit('debug:pullMission', { target }, (res) => {
+      if (res && res.error) return showToast(res.error, 'error');
+      showToast(`🛠️ 已調取任務卡到手牌（${(res.pulled || []).length} 張）`, 'success');
+      if (target !== 'ALL_MISSIONS' && currentState) {
+        setTimeout(() => {
+          const cards = getVisibleHandCards(currentState);
+          const idx = cards.findIndex((c) => c.mission && c.mission.code === target || c.code === target);
+          if (idx !== -1) {
+            selectedHandIndex = idx;
+            renderMyCards(currentState);
+          }
+        }, 120);
+      }
+    });
+  });
+
+  el.btnDebugAnswer.addEventListener('click', () => {
+    if (!currentState) return;
+    const cards = getVisibleHandCards(currentState);
+    const card = cards[selectedHandIndex];
+    if (!card) return;
+    const code = card.isBadge ? card.mission?.code : card.code;
+    if (!code) return showToast('這張卡沒有個人任務', 'info');
+    socket.emit('debug:getAnswer', { cardCode: code }, (res) => {
+      if (res && res.error) return showToast(res.error, 'error');
+      if (res.verifyType === 'gm-approve') {
+        showToast(`🔑 ${code} 為實體成品驗收題（交給 GM 按審核過關）`, 'info');
+        return;
+      }
+      const ans = (res.answers || [])[0] || '';
+      const input = document.getElementById(`inline-ans-${code}`);
+      if (input && ans) {
+        input.value = ans;
+        input.focus();
+      }
+      showToast(`🔑 ${code} 答案：${(res.answers || []).join(' / ')}`, 'success');
+    });
+  });
+}
+
+// ===== 道具圖片檢視器 ＋ 5 色觸控畫筆 =====
+const pvState = {
+  items: [],
+  activeIdx: 0,
+  blankKey: null,
+  color: '#1e1b18',
+  strokes: [],
+  currentStroke: null,
+  drawing: false,
+  inkVisible: true,
+};
+
+function getInkStorageKey() {
+  if (!currentState) return null;
+  if (pvState.items.length > 0) {
+    const item = pvState.items[pvState.activeIdx];
+    return `${INK_STROKES_PREFIX}${currentState.roomId}_prop_${item.code || pvState.activeIdx}`;
+  }
+  return `${INK_STROKES_PREFIX}${currentState.roomId}_blank_${pvState.blankKey || 'pad'}`;
+}
+
+function loadPvStrokes() {
+  const key = getInkStorageKey();
+  if (!key) {
+    pvState.strokes = [];
+    return;
+  }
+  try {
+    pvState.strokes = JSON.parse(localStorage.getItem(key) || '[]');
+  } catch {
+    pvState.strokes = [];
+  }
+}
+
+function savePvStrokes() {
+  const key = getInkStorageKey();
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(pvState.strokes));
+  } catch {}
+}
+
+function redrawPvCanvas() {
+  const canvas = el.pvCanvas;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!pvState.inkVisible) return;
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const lineWidth = Math.max(3, Math.round(canvas.width * 0.0055));
+
+  for (const stroke of pvState.strokes) {
+    if (!stroke.pts || stroke.pts.length === 0) continue;
+    ctx.strokeStyle = stroke.color || '#1e1b18';
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    const p0 = stroke.pts[0];
+    ctx.moveTo(p0[0] * canvas.width, p0[1] * canvas.height);
+    for (let i = 1; i < stroke.pts.length; i++) {
+      ctx.lineTo(stroke.pts[i][0] * canvas.width, stroke.pts[i][1] * canvas.height);
+    }
+    if (stroke.pts.length === 1) {
+      ctx.lineTo(p0[0] * canvas.width + 0.1, p0[1] * canvas.height + 0.1);
+    }
+    ctx.stroke();
+  }
+}
+
+function setupPvSlide() {
+  const hasImg = pvState.items.length > 0;
+  pvState.inkVisible = true;
+  el.btnPvToggleInk.textContent = '👁️ 隱藏';
+  loadPvStrokes();
+
+  if (hasImg) {
+    const item = pvState.items[pvState.activeIdx];
+    el.pvCanvasWrap.classList.remove('blank-pad');
+    el.pvImg.classList.remove('hidden');
+    el.pvImg.onload = () => {
+      el.pvCanvas.width = el.pvImg.naturalWidth || 900;
+      el.pvCanvas.height = el.pvImg.naturalHeight || 650;
+      redrawPvCanvas();
+    };
+    el.pvImg.src = item.url;
+    if (el.pvImg.complete && el.pvImg.naturalWidth) {
+      el.pvCanvas.width = el.pvImg.naturalWidth;
+      el.pvCanvas.height = el.pvImg.naturalHeight;
+      redrawPvCanvas();
+    }
+  } else {
+    el.pvCanvasWrap.classList.add('blank-pad');
+    el.pvImg.classList.add('hidden');
+    el.pvImg.removeAttribute('src');
+    el.pvCanvas.width = 900;
+    el.pvCanvas.height = 1100;
+    redrawPvCanvas();
+  }
+
+  el.pvTabs.innerHTML = pvState.items
+    .map(
+      (it, idx) =>
+        `<button type="button" class="pv-tab-btn ${idx === pvState.activeIdx ? 'active' : ''}" onclick="switchPvTab(${idx})">${escapeHtml(it.label || it.code || `圖 ${idx + 1}`)}</button>`
+    )
+    .join('');
+}
+
+function openPropViewer({ title, items = [], activeIdx = 0, blankKey = null }) {
+  pvState.items = items;
+  pvState.activeIdx = activeIdx;
+  pvState.blankKey = blankKey;
+  el.pvTitle.textContent = title || '🖼️ 道具檢視';
+  el.modalPropViewer.classList.remove('hidden');
+  setupPvSlide();
+}
+
+window.switchPvTab = (idx) => {
+  pvState.activeIdx = idx;
+  setupPvSlide();
+};
+
+function getNormalizedCanvasPoint(e) {
+  const rect = el.pvCanvas.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+  return [Number(x.toFixed(4)), Number(y.toFixed(4))];
+}
+
+el.pvCanvas.addEventListener('pointerdown', (e) => {
+  if (!pvState.inkVisible) {
+    pvState.inkVisible = true;
+    el.btnPvToggleInk.textContent = '👁️ 隱藏';
+  }
+  el.pvCanvas.setPointerCapture(e.pointerId);
+  pvState.drawing = true;
+  pvState.currentStroke = { color: pvState.color, pts: [getNormalizedCanvasPoint(e)] };
+  pvState.strokes.push(pvState.currentStroke);
+  redrawPvCanvas();
+});
+
+el.pvCanvas.addEventListener('pointermove', (e) => {
+  if (!pvState.drawing || !pvState.currentStroke) return;
+  pvState.currentStroke.pts.push(getNormalizedCanvasPoint(e));
+  redrawPvCanvas();
+});
+
+function endPvStroke() {
+  if (!pvState.drawing) return;
+  pvState.drawing = false;
+  pvState.currentStroke = null;
+  savePvStrokes();
+}
+
+el.pvCanvas.addEventListener('pointerup', endPvStroke);
+el.pvCanvas.addEventListener('pointercancel', endPvStroke);
+
+document.querySelectorAll('.pv-color-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    pvState.color = btn.dataset.color;
+    document.querySelectorAll('.pv-color-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+
+el.btnPvUndo.addEventListener('click', () => {
+  if (pvState.strokes.length === 0) return;
+  pvState.strokes.pop();
+  savePvStrokes();
+  redrawPvCanvas();
+});
+
+el.btnPvClear.addEventListener('click', () => {
+  if (pvState.strokes.length === 0) return;
+  pvState.strokes = [];
+  savePvStrokes();
+  redrawPvCanvas();
+});
+
+el.btnPvToggleInk.addEventListener('click', () => {
+  pvState.inkVisible = !pvState.inkVisible;
+  el.btnPvToggleInk.textContent = pvState.inkVisible ? '👁️ 隱藏' : '👁️ 顯示';
+  redrawPvCanvas();
+});
+
+el.btnClosePv.addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
+el.modalPropViewer.querySelector('.modal-backdrop').addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
 
 el.answerForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -1673,7 +1960,10 @@ function renderSharedCards(state) {
             </div>
             ${
               card.props && card.props.length
-                ? `<div class="badge-props-box">${card.props.map((pr) => `<div class="badge-prop-item">📦 實體道具 ✪ ${escapeHtml(pr)}</div>`).join('')}</div>`
+                ? `<div class="badge-props-box">
+                    ${card.props.map((pr) => `<div class="badge-prop-item">📦 ${escapeHtml(pr)}</div>`).join('')}
+                    ${card.propImages && card.propImages.length ? `<button type="button" class="btn btn-primary btn-xs" style="align-self:flex-start;margin-top:4px;" onclick="openCardPropImages('${escapeHtml(card.code)}')">🖼️ 看圖 (${card.propImages.length})</button>` : ''}
+                  </div>`
                 : ''
             }
             ${
@@ -1747,16 +2037,38 @@ function renderSharedCards(state) {
     .join('');
 }
 
+function getVisibleHandCards(state) {
+  const all = (state && state.myCards) || [];
+  if (IS_DEBUG_MODE && el.debugOnlyMissions && el.debugOnlyMissions.checked) {
+    return all.filter((c) => (c.isBadge ? !!c.mission : true));
+  }
+  return all;
+}
+
 function renderMyCards(state) {
-  const cards = state.myCards || [];
-  el.myCardsCount.textContent = `${cards.length}`;
+  const totalMy = (state.myCards || []).length;
+  const cards = getVisibleHandCards(state);
+  el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
+
+  if (IS_DEBUG_MODE && el.debugMissionSelect) {
+    const prevVal = el.debugMissionSelect.value;
+    const opts =
+      `<option value="ALL_MISSIONS">⚡ 全部任務卡（${state.overview.length}張）</option>` +
+      (state.overview || [])
+        .map((o) => `<option value="${escapeHtml(o.code)}">${escapeHtml(o.code)} · ${escapeHtml(o.title)}</option>`)
+        .join('');
+    el.debugMissionSelect.innerHTML = opts;
+    if (prevVal && [...el.debugMissionSelect.options].some((op) => op.value === prevVal)) {
+      el.debugMissionSelect.value = prevVal;
+    }
+  }
 
   if (cards.length === 0) {
     el.handCardPills.innerHTML = '';
     el.handPageIndicator.textContent = '0/0';
     el.btnPrevCard.disabled = true;
     el.btnNextCard.disabled = true;
-    el.myCardsContainer.innerHTML = `<div class="empty-slot">目前無手牌</div>`;
+    el.myCardsContainer.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色（可取消「只看任務卡」或用上方 Debug 調取）' : '目前無手牌'}</div>`;
     return;
   }
 
@@ -1804,10 +2116,18 @@ function renderMyCards(state) {
     const noteOpen = openNoteCards.has(card.code);
     const m = card.mission;
 
+    const propsImagesBtn =
+      card.propImages && card.propImages.length > 0
+        ? `<button type="button" class="btn btn-primary btn-xs fc-prop-img-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">🖼️ 看圖 (${card.propImages.length})</button>`
+        : '';
+
     const propsLinesHtml =
-      card.props && card.props.length > 0
+      (card.props && card.props.length > 0) || propsImagesBtn
         ? `<div class="fc-props-group">
-            ${card.props.map((pr) => `<div class="fc-prop-line">📦 ${escapeHtml(pr)}</div>`).join('')}
+            <div class="fc-props-lines">
+              ${(card.props || []).map((pr) => `<div class="fc-prop-line">📦 ${escapeHtml(pr)}</div>`).join('')}
+            </div>
+            ${propsImagesBtn}
           </div>`
         : '';
 
@@ -1876,7 +2196,8 @@ function renderMyCards(state) {
               </div>
             </div>
             <div class="dc-mini-tools">
-              <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')">
+              <button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
+              <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
                 ✏️${personalNote.trim() ? '●' : ''}
               </button>
               <button type="button" class="btn ${card.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(card.code)}')" title="${card.isShared ? '收回桌面' : '放到桌面'}">
@@ -1984,7 +2305,8 @@ function renderMyCards(state) {
             <h3 class="dc-title">${escapeHtml(card.title)}</h3>
           </div>
           <div class="dc-mini-tools">
-            <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')">
+            <button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
+            <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
               ✏️${personalNote.trim() ? '●' : ''}
             </button>
             <button type="button" class="btn ${card.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(card.code)}')" title="${card.isShared ? '收回桌面' : '放到桌面'}">
@@ -2203,6 +2525,31 @@ window.deliverClue = (fromCardCode, clueId) => {
   socket.emit('game:deliverClue', { fromCardCode, clueId }, (res) => {
     if (res && res.error) return showToast(res.error, 'error');
     showToast('📨 已將這條線索抄錄交付給對應持牌人！', 'success');
+  });
+};
+
+window.openCardPropImages = (cardCode) => {
+  if (!currentState) return;
+  const card =
+    (currentState.myCards || []).find((c) => c.code === cardCode) ||
+    (currentState.sharedCards || []).find((c) => c.code === cardCode);
+  if (!card || !card.propImages || card.propImages.length === 0) return;
+  const label = card.character || card.title || card.code;
+  openPropViewer({
+    title: `🖼️ ${label}｜道具圖（可手繪劃記）`,
+    items: card.propImages,
+    activeIdx: 0,
+  });
+};
+
+window.openCardScratchpad = (cardCode) => {
+  if (!currentState) return;
+  const card = (currentState.myCards || []).find((c) => c.code === cardCode);
+  const label = card ? card.character || card.title || card.code : cardCode;
+  openPropViewer({
+    title: `🎨 ${label}｜5 色塗鴉草稿紙`,
+    items: [],
+    blankKey: cardCode,
   });
 };
 

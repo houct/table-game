@@ -4037,3 +4037,234 @@ body {
     display: none;
   }
 }
+
+/* ==========================================================================
+   道具看圖燈箱 ＋ 5 色觸控畫筆 ＋ ?debug=1 測試工具列
+   ========================================================================== */
+.fc-props-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fc-props-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fc-prop-img-btn {
+  flex-shrink: 0;
+}
+
+/* ?debug=1 測試工具列 */
+.debug-hand-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(230, 157, 44, 0.16);
+  border: 1px dashed rgba(230, 157, 44, 0.65);
+  font-size: 12px;
+}
+
+.debug-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #fde68a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.debug-select {
+  flex: 1;
+  min-width: 110px;
+  padding: 4px 6px !important;
+  font-size: 12px !important;
+}
+
+/* 道具看圖＋5 色觸控畫筆燈箱 */
+.pv-modal-content {
+  max-width: 780px;
+  width: 100%;
+  height: 92dvh;
+  max-height: 92dvh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #18130f;
+  border-bottom: 1px solid var(--brass-dim);
+  flex-shrink: 0;
+}
+
+.pv-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pv-title-group h3 {
+  font-size: 16px;
+  color: var(--brass-bright);
+}
+
+.pv-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pv-tab-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--brass-dim);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pv-tab-btn.active {
+  background: var(--brass);
+  border-color: var(--brass-bright);
+  color: #171007;
+}
+
+.pv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #211a14;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pv-colors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pv-color-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.pv-color-btn.active {
+  transform: scale(1.18);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--brass-bright);
+}
+
+.pv-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pv-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: #0d0a08;
+  overflow: hidden;
+}
+
+.pv-canvas-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+}
+
+.pv-canvas-wrap.blank-pad {
+  width: 100%;
+  height: 100%;
+  background:
+    linear-gradient(180deg, #fffdf6 0%, #f5ebd4 100%);
+  border: 2px solid var(--brass);
+}
+
+.pv-canvas-wrap img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(92dvh - 140px);
+  width: auto;
+  height: auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+.pv-canvas-wrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+@media (max-width: 959px) {
+  .pv-modal-content {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .pv-canvas-wrap img {
+    max-height: calc(100dvh - 135px);
+  }
+}
+
+.debug-home-box {
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(230, 157, 44, 0.14);
+  border: 1.5px dashed rgba(230, 157, 44, 0.7);
+}
+
+.debug-home-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 8px;
+}
+
+.debug-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
