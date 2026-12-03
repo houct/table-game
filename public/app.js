@@ -4681,11 +4681,14 @@ const sbState = {
   studentSolution: null,
   yaw: -0.62,
   pitch: 0.48,
-  dragging: false,
+  dragMode: null, // 'orbit' | 'move'
   lastX: 0,
   lastY: 0,
+  dragAccumX: 0,
+  dragAccumY: 0,
   selectedId: 'black',
   placed: {}, // { [id]: [[x,y,z], ...] }
+  renderedFaces: [], // 用於點擊選取與直接拖曳積木（由前到後）
 };
 
 function sbClampCells(cells) {
@@ -4704,6 +4707,36 @@ function sbClampCells(cells) {
   return cells.map(([x, y, z]) => [x + dx, y + dy, z + dz]);
 }
 
+function sbOccupiedByOthers(excludeId) {
+  const occ = new Set();
+  for (const [id, cells] of Object.entries(sbState.placed)) {
+    if (id === excludeId) continue;
+    for (const c of cells) occ.add(c.join(','));
+  }
+  return occ;
+}
+
+// 自動找尋 4×4×4 內優先貼底且不重疊的空位放置新積木
+function sbFindFreePlacement(pid, baseCells) {
+  const occ = sbOccupiedByOthers(pid);
+  const norm = sbClampCells(baseCells);
+  let maxX = 0, maxY = 0, maxZ = 0;
+  for (const [x, y, z] of norm) {
+    if (x > maxX) maxX = x; if (y > maxY) maxY = y; if (z > maxZ) maxZ = z;
+  }
+  for (let dy = 0; dy <= 3 - maxY; dy++) {
+    for (let dz = 0; dz <= 3 - maxZ; dz++) {
+      for (let dx = 0; dx <= 3 - maxX; dx++) {
+        const cand = norm.map(([x, y, z]) => [x + dx, y + dy, z + dz]);
+        if (cand.every((c) => !occ.has(c.join(',')))) {
+          return cand;
+        }
+      }
+    }
+  }
+  return norm;
+}
+
 function sbRotateSelected(axis) {
   const cells = sbState.placed[sbState.selectedId];
   if (!cells) return;
@@ -4720,13 +4753,93 @@ function sbRotateSelected(axis) {
   renderShadowBlocks();
 }
 
+// 依目前鏡頭面向進行「翻立 90°」（永遠順著眼前方向立起／放倒）
+function sbFlipSelectedByCamera() {
+  const axis = Math.abs(Math.cos(sbState.yaw)) >= Math.abs(Math.sin(sbState.yaw)) ? 'x' : 'z';
+  sbRotateSelected(axis);
+}
+
 function sbMoveSelected(dx, dy, dz) {
   const cells = sbState.placed[sbState.selectedId];
-  if (!cells) return;
+  if (!cells) return false;
   const moved = cells.map(([x, y, z]) => [x + dx, y + dy, z + dz]);
   if (moved.every(([x, y, z]) => x >= 0 && x <= 3 && y >= 0 && y <= 3 && z >= 0 && z <= 3)) {
     sbState.placed[sbState.selectedId] = moved;
     renderShadowBlocks();
+    return true;
+  }
+  return false;
+}
+
+// 一鍵「⬇️ 落地」：垂直落下直到碰到底座 y=0 或緊貼下方其他積木
+function sbDropSelected() {
+  const cells = sbState.placed[sbState.selectedId];
+  if (!cells) return;
+  const occ = sbOccupiedByOthers(sbState.selectedId);
+  let cur = cells.map((c) => [...c]);
+  while (true) {
+    const next = cur.map(([x, y, z]) => [x, y - 1, z]);
+    const valid = next.every(([x, y, z]) => y >= 0 && !occ.has(`${x},${y},${z}`));
+    if (!valid) break;
+    cur = next;
+  }
+  sbState.placed[sbState.selectedId] = cur;
+  renderShadowBlocks();
+}
+
+function sbPointInQuad(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i].sx, yi = pts[i].sy;
+    const xj = pts[j].sx, yj = pts[j].sy;
+    const intersect = (yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function sbHitTestPiece(px, py) {
+  for (let i = sbState.renderedFaces.length - 1; i >= 0; i--) {
+    const f = sbState.renderedFaces[i];
+    if (sbPointInQuad(px, py, f.pts)) return f.pieceId;
+  }
+  return null;
+}
+
+function sbBilerp(pts, u, v) {
+  const topX = pts[0].sx + (pts[1].sx - pts[0].sx) * u;
+  const topY = pts[0].sy + (pts[1].sy - pts[0].sy) * u;
+  const botX = pts[3].sx + (pts[2].sx - pts[3].sx) * u;
+  const botY = pts[3].sy + (pts[2].sy - pts[3].sy) * u;
+  return {
+    x: topX + (botX - topX) * v,
+    y: topY + (botY - topY) * v,
+  };
+}
+
+function sbDrawHollowWindows(ctx, pts, isOverlap) {
+  const holes = [
+    [0.14, 0.44, 0.14, 0.44],
+    [0.56, 0.86, 0.14, 0.44],
+    [0.14, 0.44, 0.56, 0.86],
+    [0.56, 0.86, 0.56, 0.86],
+  ];
+  ctx.fillStyle = isOverlap ? 'rgba(127, 29, 29, 0.65)' : 'rgba(9, 14, 24, 0.48)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 0.8;
+  for (const [u0, u1, v0, v1] of holes) {
+    const p0 = sbBilerp(pts, u0, v0);
+    const p1 = sbBilerp(pts, u1, v0);
+    const p2 = sbBilerp(pts, u1, v1);
+    const p3 = sbBilerp(pts, u0, v1);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.lineTo(p3.x, p3.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
 }
 
@@ -4781,16 +4894,25 @@ function sbRenderMiniGrid(elId, grid) {
 function sbRenderCanvas() {
   const canvas = document.getElementById('sb-canvas');
   if (!canvas) return;
+  const box = canvas.parentElement;
+  const cssW = Math.max(240, box ? box.clientWidth : 480);
+  const cssH = Math.max(190, box ? box.clientHeight : 320);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+  }
   const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const H = canvas.height;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = cssW;
+  const H = cssH;
   ctx.clearRect(0, 0, W, H);
 
   const cosY = Math.cos(sbState.yaw);
   const sinY = Math.sin(sbState.yaw);
   const cosP = Math.cos(sbState.pitch);
   const sinP = Math.sin(sbState.pitch);
-  const scale = Math.min(W, H) * 0.145;
+  const scale = Math.min(W, H) * 0.142;
 
   const project = (x, y, z) => {
     const cx = x - 2;
@@ -4800,18 +4922,18 @@ function sbRenderCanvas() {
     const z1 = -cx * sinY + cz * cosY;
     const y2 = cy * cosP - z1 * sinP;
     const z2 = cy * sinP + z1 * cosP;
-    const persp = 10 / (10 - z2 * 0.55);
+    const persp = 10 / (10 - z2 * 0.52);
     return {
       sx: W / 2 + x1 * scale * persp,
-      sy: H / 2 - y2 * scale * persp,
+      sy: H / 2 + 8 - y2 * scale * persp,
       depth: z2,
     };
   };
 
   // 1. 畫 4x4 底座格線與 4x4x4 透明外框
   ctx.save();
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.38)';
+  ctx.lineWidth = 1.1;
   for (let i = 0; i <= 4; i++) {
     let a = project(i, 0, 0), b = project(i, 0, 4);
     ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
@@ -4828,8 +4950,7 @@ function sbRenderCanvas() {
     ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
   }
 
-  // 方向標示（前 FRONT / 左 LEFT）
-  ctx.font = 'bold 13px "Microsoft JhengHei", sans-serif';
+  ctx.font = 'bold 12px "Microsoft JhengHei", sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fde68a';
   const frontLbl = project(2, 0, 4.45);
@@ -4839,16 +4960,16 @@ function sbRenderCanvas() {
   ctx.fillText('左 LEFT', leftLbl.sx, leftLbl.sy);
   ctx.restore();
 
-  // 2. 收集全部已放置方塊的面並依深度排序（Painter's Algorithm）
+  // 2. 收集全部已放置方塊的可見面並依深度排序（附田字鏤空窗格）
   const overlaps = sbGetOverlapSet();
   const facesToDraw = [];
   const faceDefs = [
-    { n: [0, 1, 0],  v: [[0,1,0],[1,1,0],[1,1,1],[0,1,1]], shade: 'top' },
-    { n: [0, -1, 0], v: [[0,0,0],[0,0,1],[1,0,1],[1,0,0]], shade: 'side' },
-    { n: [0, 0, 1],  v: [[0,0,1],[0,1,1],[1,1,1],[1,0,1]], shade: 'color' },
-    { n: [0, 0, -1], v: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]], shade: 'side' },
-    { n: [1, 0, 0],  v: [[1,0,0],[1,0,1],[1,1,1],[1,1,0]], shade: 'color' },
-    { n: [-1, 0, 0], v: [[0,0,0],[0,1,0],[0,1,1],[0,0,1]], shade: 'side' },
+    { v: [[0,1,0],[1,1,0],[1,1,1],[0,1,1]], shade: 'top' },
+    { v: [[0,0,0],[0,0,1],[1,0,1],[1,0,0]], shade: 'side' },
+    { v: [[0,0,1],[0,1,1],[1,1,1],[1,0,1]], shade: 'color' },
+    { v: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]], shade: 'side' },
+    { v: [[1,0,0],[1,0,1],[1,1,1],[1,1,0]], shade: 'color' },
+    { v: [[0,0,0],[0,1,0],[0,1,1],[0,0,1]], shade: 'side' },
   ];
 
   for (const def of SB_PIECES_DEF) {
@@ -4859,11 +4980,11 @@ function sbRenderCanvas() {
       const isOverlap = overlaps.has(`${x},${y},${z}`);
       for (const f of faceDefs) {
         const pts = f.v.map(([vx, vy, vz]) => project(x + vx, y + vy, z + vz));
-        // 背面剔除（螢幕 2D 外積）
         const cross = (pts[1].sx - pts[0].sx) * (pts[2].sy - pts[0].sy) - (pts[1].sy - pts[0].sy) * (pts[2].sx - pts[0].sx);
         if (cross >= 0) continue;
         const avgDepth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4;
         facesToDraw.push({
+          pieceId: def.id,
           pts,
           depth: avgDepth,
           fill: isOverlap ? '#ef4444' : f.shade === 'top' ? def.top : f.shade === 'side' ? def.side : def.color,
@@ -4875,15 +4996,25 @@ function sbRenderCanvas() {
   }
 
   facesToDraw.sort((a, b) => a.depth - b.depth);
+  sbState.renderedFaces = facesToDraw;
+
   for (const f of facesToDraw) {
     ctx.beginPath();
     ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
     for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
     ctx.closePath();
     ctx.fillStyle = f.fill;
-    ctx.globalAlpha = f.isOverlap ? 0.78 : 0.96;
+    ctx.globalAlpha = f.isOverlap ? 0.8 : 0.92;
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    // 畫上實體 Shadow Blocks 風格 2×2 田字鏤空窗格
+    sbDrawHollowWindows(ctx, f.pts, f.isOverlap);
+
+    ctx.beginPath();
+    ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+    for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
+    ctx.closePath();
     ctx.lineWidth = f.isSel ? 2.2 : 1;
     ctx.strokeStyle = f.isOverlap ? '#fecaca' : f.isSel ? '#facc15' : 'rgba(15, 23, 42, 0.55)';
     ctx.stroke();
@@ -4905,7 +5036,7 @@ function renderShadowBlocks() {
       return `
         <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''}" data-sb-id="${p.id}">
           <span class="sb-piece-dot" style="background:${p.color};"></span>
-          <span>${p.name}(${p.count})${placed ? ' ✓' : ''}</span>
+          <span>${p.name}${p.count}${placed ? '✓' : ''}</span>
         </button>`;
     }).join('');
     tray.querySelectorAll('.sb-piece-btn').forEach((btn) => {
@@ -4914,7 +5045,7 @@ function renderShadowBlocks() {
         sbState.selectedId = pid;
         if (!sbState.placed[pid]) {
           const def = SB_PIECES_DEF.find((d) => d.id === pid);
-          if (def) sbState.placed[pid] = sbClampCells(def.base.map((c) => [...c]));
+          if (def) sbState.placed[pid] = sbFindFreePlacement(pid, def.base);
         }
         renderShadowBlocks();
       });
@@ -4926,10 +5057,11 @@ function renderShadowBlocks() {
   const statusEl = document.getElementById('sb-status-msg');
   if (statusEl) {
     if (overlaps.size > 0) {
-      statusEl.textContent = `⚠️ 有 ${overlaps.size} 格積木重疊（紅色標示），請移動分開！`;
+      statusEl.textContent = `⚠️ ${overlaps.size} 格重疊（紅框），請拖開或按上層！`;
       statusEl.classList.add('error');
     } else {
-      statusEl.textContent = `已放入 ${placedCount} / 6 塊積木（目前選取：${SB_PIECES_DEF.find((p) => p.id === sbState.selectedId)?.name || ''}）`;
+      const selName = SB_PIECES_DEF.find((p) => p.id === sbState.selectedId)?.name || '';
+      statusEl.textContent = `已放 ${placedCount}/6 塊｜選中：${selName}（可直接拖曳移動）`;
       statusEl.classList.remove('error');
     }
   }
@@ -4966,24 +5098,72 @@ function initShadowBlocksTool(opts = {}) {
     const canvas = document.getElementById('sb-canvas');
     if (canvas) {
       canvas.addEventListener('pointerdown', (e) => {
-        sbState.dragging = true;
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
         sbState.lastX = e.clientX;
         sbState.lastY = e.clientY;
+        sbState.dragAccumX = 0;
+        sbState.dragAccumY = 0;
+
+        const hitId = !sbState.readOnly ? sbHitTestPiece(px, py) : null;
+        if (hitId) {
+          sbState.selectedId = hitId;
+          sbState.dragMode = 'move';
+          renderShadowBlocks();
+        } else {
+          sbState.dragMode = 'orbit';
+        }
         canvas.setPointerCapture?.(e.pointerId);
       });
+
       canvas.addEventListener('pointermove', (e) => {
-        if (!sbState.dragging) return;
+        if (!sbState.dragMode) return;
         const dx = e.clientX - sbState.lastX;
         const dy = e.clientY - sbState.lastY;
         sbState.lastX = e.clientX;
         sbState.lastY = e.clientY;
-        sbState.yaw += dx * 0.012;
-        sbState.pitch = Math.max(-1.45, Math.min(1.45, sbState.pitch + dy * 0.012));
-        sbRenderCanvas();
+
+        if (sbState.dragMode === 'orbit') {
+          sbState.yaw += dx * 0.012;
+          sbState.pitch = Math.max(-1.45, Math.min(1.45, sbState.pitch + dy * 0.012));
+          sbRenderCanvas();
+        } else if (sbState.dragMode === 'move') {
+          sbState.dragAccumX += dx;
+          sbState.dragAccumY += dy;
+          const stepPx = 30;
+          // 依目前鏡頭 yaw 計算螢幕「右」與「下(前)」對應的世界 X-Z 軸方向
+          const cosY = Math.cos(sbState.yaw);
+          const sinY = Math.sin(sbState.yaw);
+          // 螢幕向右移動 => 世界向量 (cosY, 0, sinY)
+          // 螢幕向下移動 => 世界向量 (-sinY, 0, cosY)
+          const rightAxis = Math.abs(cosY) >= Math.abs(sinY)
+            ? [cosY >= 0 ? 1 : -1, 0, 0]
+            : [0, 0, sinY >= 0 ? 1 : -1];
+          const downAxis = Math.abs(sinY) >= Math.abs(cosY)
+            ? [sinY >= 0 ? -1 : 1, 0, 0]
+            : [0, 0, cosY >= 0 ? 1 : -1];
+
+          while (Math.abs(sbState.dragAccumX) >= stepPx) {
+            const sgn = sbState.dragAccumX > 0 ? 1 : -1;
+            sbMoveSelected(rightAxis[0] * sgn, 0, rightAxis[2] * sgn);
+            sbState.dragAccumX -= stepPx * sgn;
+          }
+          while (Math.abs(sbState.dragAccumY) >= stepPx) {
+            const sgn = sbState.dragAccumY > 0 ? 1 : -1;
+            sbMoveSelected(downAxis[0] * sgn, 0, downAxis[2] * sgn);
+            sbState.dragAccumY -= stepPx * sgn;
+          }
+        }
       });
-      const stopDrag = () => { sbState.dragging = false; };
+
+      const stopDrag = () => { sbState.dragMode = null; };
       canvas.addEventListener('pointerup', stopDrag);
       canvas.addEventListener('pointercancel', stopDrag);
+      window.addEventListener('resize', () => {
+        const wrap = document.getElementById('pv-virtual-shadow-blocks');
+        if (wrap && !wrap.classList.contains('hidden')) sbRenderCanvas();
+      }, { passive: true });
     }
 
     document.querySelectorAll('.sb-cam-btn').forEach((btn) => {
@@ -5001,15 +5181,10 @@ function initShadowBlocksTool(opts = {}) {
       });
     });
 
-    document.getElementById('btn-sb-rx')?.addEventListener('click', () => sbRotateSelected('x'));
-    document.getElementById('btn-sb-ry')?.addEventListener('click', () => sbRotateSelected('y'));
-    document.getElementById('btn-sb-rz')?.addEventListener('click', () => sbRotateSelected('z'));
-    document.getElementById('btn-sb-xm')?.addEventListener('click', () => sbMoveSelected(-1, 0, 0));
-    document.getElementById('btn-sb-xp')?.addEventListener('click', () => sbMoveSelected(1, 0, 0));
-    document.getElementById('btn-sb-zm')?.addEventListener('click', () => sbMoveSelected(0, 0, -1));
-    document.getElementById('btn-sb-zp')?.addEventListener('click', () => sbMoveSelected(0, 0, 1));
+    document.getElementById('btn-sb-spin')?.addEventListener('click', () => sbRotateSelected('y'));
+    document.getElementById('btn-sb-flip')?.addEventListener('click', () => sbFlipSelectedByCamera());
     document.getElementById('btn-sb-yp')?.addEventListener('click', () => sbMoveSelected(0, 1, 0));
-    document.getElementById('btn-sb-ym')?.addEventListener('click', () => sbMoveSelected(0, -1, 0));
+    document.getElementById('btn-sb-drop')?.addEventListener('click', () => sbDropSelected());
     document.getElementById('btn-sb-remove')?.addEventListener('click', () => {
       delete sbState.placed[sbState.selectedId];
       renderShadowBlocks();
@@ -5041,7 +5216,6 @@ function initShadowBlocksTool(opts = {}) {
       }
 
       if (sbState.isPreview) {
-        // GM 預覽模式本地驗證
         const { F, T, L } = sbComputeProjections();
         const eq = (a, b) => a.every((r, i) => r.every((v, j) => v === b[i][j]));
         if (eq(F, SB_TARGETS_CLIENT.front) && eq(T, SB_TARGETS_CLIENT.top) && eq(L, SB_TARGETS_CLIENT.left)) {
@@ -5069,7 +5243,7 @@ function initShadowBlocksTool(opts = {}) {
     });
   }
 
-  renderShadowBlocks();
+  requestAnimationFrame(() => renderShadowBlocks());
 }
 
 init();

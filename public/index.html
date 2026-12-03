@@ -685,7 +685,7 @@
         </div>
       </div>
 
-      <!-- B5 阿拉丁：4×4×4 互動 3D 積木模擬器（Shadow Blocks） -->
+      <!-- B5 阿拉丁：4×4×4 互動 3D 積木模擬器（Shadow Blocks 單頁零捲動版） -->
       <div id="pv-virtual-shadow-blocks" class="pv-virtual-stage sb-stage-wrap hidden">
         <div class="sb-container">
           <div class="sb-top-row">
@@ -696,59 +696,46 @@
               <button type="button" class="btn btn-ghost btn-xs sb-cam-btn" data-cam="left">左視</button>
             </div>
             <div class="sb-extra-btns">
-              <button type="button" id="btn-sb-student" class="btn btn-amber btn-xs hidden">🎨 學生作品</button>
+              <button type="button" id="btn-sb-student" class="btn btn-amber btn-xs hidden">🎨 學生解</button>
               <button type="button" id="btn-sb-demo" class="btn btn-secondary btn-xs hidden">👁️ 範例解</button>
               <button type="button" id="btn-sb-clear" class="btn btn-ghost btn-xs">🗑️ 清空</button>
             </div>
           </div>
 
-          <div class="sb-visual-row">
-            <div class="sb-canvas-box">
-              <canvas id="sb-canvas" width="520" height="400"></canvas>
-              <div class="sb-canvas-hint">👆 單指拖曳可 360° 旋轉視角</div>
-            </div>
-            <div class="sb-projections">
-              <div class="sb-proj-title">目前成品投影（與神仙教母核對）</div>
-              <div class="sb-proj-grids">
-                <div class="sb-proj-card">
-                  <span>前視圖</span>
-                  <div id="sb-proj-front" class="sb-mini-grid"></div>
-                </div>
-                <div class="sb-proj-card">
-                  <span>上視圖</span>
-                  <div id="sb-proj-top" class="sb-mini-grid"></div>
-                </div>
-                <div class="sb-proj-card">
-                  <span>左視圖</span>
-                  <div id="sb-proj-left" class="sb-mini-grid"></div>
-                </div>
+          <div class="sb-canvas-box">
+            <canvas id="sb-canvas"></canvas>
+            <!-- 懸浮迷你三視圖 HUD（不佔額外垂直空間） -->
+            <div class="sb-proj-hud" aria-label="目前成品三視圖投影">
+              <div class="sb-proj-card">
+                <span>前</span>
+                <div id="sb-proj-front" class="sb-mini-grid"></div>
+              </div>
+              <div class="sb-proj-card">
+                <span>上</span>
+                <div id="sb-proj-top" class="sb-mini-grid"></div>
+              </div>
+              <div class="sb-proj-card">
+                <span>左</span>
+                <div id="sb-proj-left" class="sb-mini-grid"></div>
               </div>
             </div>
+            <div class="sb-canvas-hint">👆 拖積木＝移動｜拖空白＝旋轉視角</div>
           </div>
 
           <div id="sb-controls-panel" class="sb-controls-panel">
             <div id="sb-piece-tray" class="sb-piece-tray"></div>
 
-            <div class="sb-dpad-rows">
-              <div class="sb-btn-row">
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-sb-rx">↻ 轉 X</button>
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-sb-ry">↻ 轉 Y</button>
-                <button type="button" class="btn btn-secondary btn-xs" id="btn-sb-rz">↻ 轉 Z</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-remove">📥 收起此塊</button>
-              </div>
-              <div class="sb-btn-row sb-move-row">
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-xm">⬅️ 左</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-xp">➡️ 右</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-zm">⬆️ 後</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-zp">⬇️ 前</button>
-                <button type="button" class="btn btn-amber btn-xs" id="btn-sb-yp">🔼 上層</button>
-                <button type="button" class="btn btn-amber btn-xs" id="btn-sb-ym">🔽 下層</button>
-              </div>
+            <div class="sb-action-bar">
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-sb-spin">🔄 水平轉</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-sb-flip">📐 翻立</button>
+              <button type="button" class="btn btn-amber btn-xs" id="btn-sb-yp">🔼 上層</button>
+              <button type="button" class="btn btn-amber btn-xs" id="btn-sb-drop">⬇️ 落地</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-sb-remove">📥 收起</button>
             </div>
 
             <div class="sb-submit-row">
-              <span id="sb-status-msg" class="sb-status-msg">點選上方積木放入 4×4×4 底座（已放 0 / 6 塊）</span>
-              <button type="button" id="btn-sb-submit" class="btn btn-primary btn-sm">✅ 提交立體作品驗證</button>
+              <span id="sb-status-msg" class="sb-status-msg">點上方色塊放入底座（0 / 6 塊）</span>
+              <button type="button" id="btn-sb-submit" class="btn btn-primary btn-sm">✅ 驗證過關</button>
             </div>
           </div>
         </div>
