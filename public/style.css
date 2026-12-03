@@ -3751,7 +3751,7 @@ body {
 }
 
 .fc-trait-sub {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
   color: #7c5630;
 }
@@ -3777,7 +3777,7 @@ body {
 }
 
 .fc-prop-line {
-  font-size: 13px;
+  font-size: 15.5px;
   font-weight: 800;
   color: #8a3f06;
   line-height: 1.45;
@@ -3814,7 +3814,7 @@ body {
 }
 
 .fc-clue-text {
-  font-size: 14px;
+  font-size: 17px;
   line-height: 1.55;
   color: #2b190d;
   font-weight: 600;
@@ -3838,10 +3838,10 @@ body {
   font-style: italic;
 }
 
-/* 區 3：專屬任務區（固定高度 108px，所有卡片任務座標完全一致） */
+/* 區 3：專屬任務區（固定高度 116px，所有卡片任務座標完全一致） */
 .fc-zone-mission {
   flex-shrink: 0;
-  height: 108px;
+  height: 116px;
   overflow-y: auto;
   padding: 9px 0 6px;
   border-top: 1.5px solid rgba(184, 126, 36, 0.38);
@@ -3860,13 +3860,13 @@ body {
 
 .fc-mission-title {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 900;
   color: #8c4a11;
 }
 
 .fc-mission-state {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   color: #9a5b13;
 }
@@ -3876,8 +3876,8 @@ body {
 }
 
 .fc-mission-desc {
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 16.5px;
+  line-height: 1.52;
   color: #2b190d;
   font-weight: 600;
 }
@@ -3934,7 +3934,7 @@ body {
 
 @media (max-width: 959px) {
   .fc-zone-mission {
-    height: 98px;
+    height: 112px;
   }
 }
 
@@ -4370,7 +4370,7 @@ textarea {
 .dc-title,
 .dc-char-name,
 .card-title {
-  font-size: 19px !important;
+  font-size: 21px !important;
 }
 
 .dc-mission-title {
