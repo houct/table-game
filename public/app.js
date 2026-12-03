@@ -396,44 +396,204 @@ function toggleClueDot(roomId, cardCode, dotIdx) {
   localStorage.setItem(`${CLUE_DOTS_PREFIX}${roomId}_${cardCode}`, JSON.stringify([...set]));
 }
 
-// 免音檔 Web Audio 合成音效（供電視大螢幕記分板炒熱氣氛）
-function playBoardSound(type) {
-  if (!boardSoundEnabled) return;
+// ===== 免音檔 Web Audio 合成音效 ＋ 彩帶粒子 ＋ 閃爍暈光 ＋ 震動回饋 =====
+let sharedAudioCtx = null;
+
+function getUnlockedAudioCtx() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
 
-    const tone = (freq, start, dur, wave = 'triangle', gainVal = 0.14) => {
+// 首次互動即解鎖 AudioContext（相容 iOS Safari / LINE WebView）
+['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+  window.addEventListener(evt, () => getUnlockedAudioCtx(), { once: true, passive: true });
+});
+
+function playFxSound(type) {
+  const ctx = getUnlockedAudioCtx();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const tone = (freq, start, dur, wave = 'triangle', gainVal = 0.16, freqEnd = null) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, now + start);
-      gain.gain.setValueAtTime(gainVal, now + start);
+      if (freqEnd) {
+        osc.frequency.exponentialRampToValueAtTime(freqEnd, now + start + dur);
+      }
+      gain.gain.setValueAtTime(0.001, now + start);
+      gain.gain.linearRampToValueAtTime(gainVal, now + start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now + start);
-      osc.stop(now + start + dur);
+      osc.stop(now + start + dur + 0.02);
     };
 
     if (type === 'solve') {
-      tone(523.25, 0, 0.16);
-      tone(659.25, 0.12, 0.18);
-      tone(783.99, 0.24, 0.35);
+      // 清脆上升和弦琶音＋高頻閃亮尾音
+      tone(523.25, 0, 0.16, 'triangle', 0.16);
+      tone(659.25, 0.09, 0.18, 'triangle', 0.16);
+      tone(783.99, 0.18, 0.22, 'triangle', 0.17);
+      tone(1046.5, 0.27, 0.42, 'sine', 0.18);
+      tone(1318.5, 0.32, 0.38, 'sine', 0.09);
     } else if (type === 'victory') {
-      tone(523.25, 0, 0.15);
-      tone(659.25, 0.12, 0.15);
-      tone(783.99, 0.24, 0.15);
-      tone(1046.5, 0.36, 0.55);
+      // 大調凱旋號角和弦序列
+      tone(523.25, 0, 0.14, 'triangle', 0.18);
+      tone(659.25, 0.11, 0.14, 'triangle', 0.18);
+      tone(783.99, 0.22, 0.14, 'triangle', 0.18);
+      tone(1046.5, 0.34, 0.24, 'triangle', 0.2);
+      tone(783.99, 0.56, 0.14, 'triangle', 0.16);
+      tone(1046.5, 0.68, 0.72, 'triangle', 0.22);
+      tone(1318.5, 0.68, 0.72, 'sine', 0.12);
+      tone(1567.98, 0.72, 0.68, 'sine', 0.1);
     } else if (type === 'wrong') {
-      tone(180, 0, 0.22, 'sawtooth', 0.08);
+      // 兩段式低沉降調警示蜂鳴
+      tone(220, 0, 0.14, 'sawtooth', 0.09, 175);
+      tone(165, 0.16, 0.24, 'sawtooth', 0.1, 125);
     } else if (type === 'broadcast') {
-      tone(880, 0, 0.1, 'sine', 0.1);
-      tone(660, 0.11, 0.16, 'sine', 0.1);
+      // 密室／車站感「叮－咚－噹」三音提示鐘
+      tone(659.25, 0, 0.22, 'sine', 0.15);
+      tone(880.0, 0.16, 0.24, 'sine', 0.15);
+      tone(1046.5, 0.32, 0.48, 'sine', 0.14);
     }
   } catch {}
+}
+
+function playBoardSound(type) {
+  if (!boardSoundEnabled) return;
+  playFxSound(type);
+}
+
+function triggerHaptic(pattern) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(pattern);
+    }
+  } catch {}
+}
+
+function triggerScreenFlash(kind) {
+  const flashEl = document.getElementById('fx-screen-flash');
+  if (!flashEl) return;
+  flashEl.className = 'fx-screen-flash';
+  void flashEl.offsetWidth;
+  flashEl.classList.add(`flash-${kind}`);
+}
+
+let fxStampTimer = null;
+function showFxStamp({ icon, title, sub = '', isError = false }) {
+  const wrap = document.getElementById('fx-stamp-banner');
+  const card = document.getElementById('fx-stamp-card');
+  const iconEl = document.getElementById('fx-stamp-icon');
+  const titleEl = document.getElementById('fx-stamp-title');
+  const subEl = document.getElementById('fx-stamp-sub');
+  if (!wrap || !card) return;
+  iconEl.textContent = icon;
+  titleEl.textContent = title;
+  subEl.textContent = sub;
+  subEl.classList.toggle('hidden', !sub);
+  card.classList.toggle('error', !!isError);
+  wrap.classList.remove('hidden');
+  card.style.animation = 'none';
+  void card.offsetWidth;
+  card.style.animation = '';
+  clearTimeout(fxStampTimer);
+  fxStampTimer = setTimeout(() => {
+    wrap.classList.add('hidden');
+  }, isError ? 1100 : 1500);
+}
+
+let confettiParticles = [];
+let confettiRafId = null;
+
+function launchConfetti({ count = 70, waves = 1 } = {}) {
+  const canvas = document.getElementById('fx-confetti-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const colors = ['#facc15', '#34c77b', '#f59e0b', '#38bdf8', '#f472b6', '#ffffff'];
+
+  const spawnWave = (n) => {
+    const w = (canvas.width = window.innerWidth);
+    const h = (canvas.height = window.innerHeight);
+    const originX = w * (0.25 + Math.random() * 0.5);
+    const originY = h * 0.38;
+    for (let i = 0; i < n; i++) {
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.4;
+      const speed = 5 + Math.random() * 11;
+      confettiParticles.push({
+        x: originX + (Math.random() - 0.5) * 80,
+        y: originY + (Math.random() - 0.5) * 40,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 2,
+        size: 6 + Math.random() * 6,
+        color: colors[i % colors.length],
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        life: 1,
+        decay: 0.011 + Math.random() * 0.008,
+      });
+    }
+  };
+
+  spawnWave(count);
+  for (let wIdx = 1; wIdx < waves; wIdx++) {
+    setTimeout(() => spawnWave(Math.round(count * 0.75)), wIdx * 420);
+  }
+
+  if (confettiRafId) return;
+  const tick = () => {
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    confettiParticles = confettiParticles.filter((p) => p.life > 0 && p.y < h + 40);
+    for (const p of confettiParticles) {
+      p.vy += 0.26;
+      p.vx *= 0.99;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vrot;
+      p.life -= p.decay;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      ctx.restore();
+    }
+    if (confettiParticles.length > 0) {
+      confettiRafId = requestAnimationFrame(tick);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      confettiRafId = null;
+    }
+  };
+  confettiRafId = requestAnimationFrame(tick);
+}
+
+// 僅觸發在「正在解任務並送出答案的那位玩家」手機上（避免全場 40 支手機同時爆音）
+function triggerPlayerSolveFx(cardCode) {
+  playFxSound('solve');
+  triggerHaptic([40, 50, 95]);
+  triggerScreenFlash('success');
+  launchConfetti({ count: 65, waves: 1 });
+  showFxStamp({ icon: '🔓', title: '破解成功！', sub: cardCode ? `任務 ${cardCode} 已解鎖` : '' });
+}
+
+function triggerPlayerWrongFx(msg) {
+  playFxSound('wrong');
+  triggerHaptic([120, 60, 120]);
+  triggerScreenFlash('error');
+  showFxStamp({ icon: '❌', title: '密碼錯誤', sub: msg || '請再核對線索試試', isError: true });
 }
 
 function formatDuration(ms) {
@@ -1006,6 +1166,18 @@ socket.on('room:gmAlert', (alert) => {
   if (!alert) return;
   const msg = alert.title ? `${alert.title}：${alert.text}` : alert.text;
   showToast(msg, alert.kind === 'broadcast' ? 'info' : 'success');
+  if (!isBoardMode) {
+    if (alert.kind === 'broadcast') {
+      triggerHaptic([60, 40, 60]);
+      triggerScreenFlash('broadcast');
+      if (el.gmBroadcastBanner) {
+        triggerAnim(el.gmBroadcastBanner, 'anim-broadcast-pulse');
+      }
+    } else if (alert.kind === 'forceSolve') {
+      triggerHaptic([40, 50, 80]);
+      triggerScreenFlash('success');
+    }
+  }
 });
 
 el.btnLeaveLobby.addEventListener('click', () => {
@@ -2346,17 +2518,22 @@ window.submitTimeWheelAnswer = (cardCode) => {
   if (currentState && currentState.isPreview) {
     const res = verifyPreviewAnswer(cardCode, answer);
     if (res?.correct) {
+      triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
-    } else if (fbEl) {
-      fbEl.textContent = res?.message || '答案不正確';
-      fbEl.className = 'answer-feedback error';
-      fbEl.classList.remove('hidden');
+    } else {
+      triggerPlayerWrongFx(res?.message || `「${answer}」不正確`);
+      if (fbEl) {
+        fbEl.textContent = res?.message || '答案不正確';
+        fbEl.className = 'answer-feedback error';
+        fbEl.classList.remove('hidden');
+      }
     }
     return;
   }
 
   socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
     if (res.error) {
+      triggerPlayerWrongFx(res.error);
       if (fbEl) {
         fbEl.textContent = res.error;
         fbEl.className = 'answer-feedback error';
@@ -2365,11 +2542,15 @@ window.submitTimeWheelAnswer = (cardCode) => {
       return;
     }
     if (res.correct) {
+      triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
-    } else if (fbEl) {
-      fbEl.textContent = res.message || `「${answer}」不正確，請再試試`;
-      fbEl.className = 'answer-feedback error';
-      fbEl.classList.remove('hidden');
+    } else {
+      triggerPlayerWrongFx(res.message || `「${answer}」不正確，請再試試`);
+      if (fbEl) {
+        fbEl.textContent = res.message || `「${answer}」不正確，請再試試`;
+        fbEl.className = 'answer-feedback error';
+        fbEl.classList.remove('hidden');
+      }
     }
   });
 };
@@ -2384,15 +2565,18 @@ el.answerForm.addEventListener('submit', (e) => {
     if (res.error) {
       showAnswerFeedback(res.error, 'error');
       triggerAnim(el.inputAnswer, 'anim-shake');
+      triggerPlayerWrongFx(res.error);
       return;
     }
     if (res.correct) {
       showAnswerFeedback(`🎉 太棒了！${cardCode} 解題成功！`, 'success');
       triggerAnim(el.answerBox, 'anim-unlock');
+      triggerPlayerSolveFx(cardCode);
       el.inputAnswer.value = '';
     } else {
       showAnswerFeedback(res.message || '答案不正確，請再試試！', 'error');
       triggerAnim(el.inputAnswer, 'anim-shake');
+      triggerPlayerWrongFx(res.message || '答案不正確，請再試試！');
     }
   });
 });
@@ -2462,6 +2646,7 @@ el.pmAnswerForm.addEventListener('submit', (e) => {
       el.pmAnswerFeedback.textContent = res.error;
       el.pmAnswerFeedback.classList.add('error');
       triggerAnim(el.pmAnswerInput, 'anim-shake');
+      triggerPlayerWrongFx(res.error);
       return;
     }
     if (res.correct) {
@@ -2469,11 +2654,13 @@ el.pmAnswerForm.addEventListener('submit', (e) => {
       el.pmAnswerFeedback.classList.add('success');
       el.pmAnswerInput.value = '';
       triggerAnim(el.pmAnswerSection, 'anim-unlock');
+      triggerPlayerSolveFx(activePuzzleCode);
       showToast(`🎉 ${activePuzzleCode} 解謎成功！`, 'success');
     } else {
       el.pmAnswerFeedback.textContent = res.message || '密碼不正確，請再核對線索！';
       el.pmAnswerFeedback.classList.add('error');
       triggerAnim(el.pmAnswerInput, 'anim-shake');
+      triggerPlayerWrongFx(res.message || '密碼不正確，請再核對線索！');
     }
   });
 });
@@ -2624,9 +2811,14 @@ socket.on('board:state', (bState) => {
   renderBoard(bState);
 });
 
+let boardWrongTimer = null;
+let boardBroadcastTimer = null;
+
 socket.on('board:celebrate', ({ cardCode, title, solverName, isVictory }) => {
   if (!isBoardMode) return;
   playBoardSound(isVictory ? 'victory' : 'solve');
+  triggerScreenFlash('success');
+  launchConfetti({ count: isVictory ? 110 : 85, waves: isVictory ? 4 : 1 });
   el.boardCelIcon.textContent = isVictory ? '🏆' : '🔓';
   el.boardCelTitle.textContent = isVictory ? '全案偵破！挑戰成功！' : `${cardCode} · ${title}`;
   el.boardCelSub.textContent = isVictory
@@ -2639,10 +2831,45 @@ socket.on('board:celebrate', ({ cardCode, title, solverName, isVictory }) => {
   }, isVictory ? 6000 : 3400);
 });
 
-socket.on('board:wrong', () => {
+socket.on('board:wrong', (payload = {}) => {
   if (!isBoardMode) return;
   playBoardSound('wrong');
+  triggerScreenFlash('error');
   triggerAnim(views.board, 'anim-shake');
+  const banner = document.getElementById('board-wrong-banner');
+  if (banner) {
+    const who = payload.playerName ? `${payload.playerName} ` : '';
+    const code = payload.cardCode ? `提交 ${payload.cardCode} ` : '';
+    const cnt = typeof payload.wrongAttempts === 'number' ? `（累計錯誤 ${payload.wrongAttempts} 次）` : '';
+    banner.textContent = `⚠️ ${who}${code}密碼驗證失敗！${cnt}`;
+    banner.classList.remove('hidden');
+    clearTimeout(boardWrongTimer);
+    boardWrongTimer = setTimeout(() => {
+      banner.classList.add('hidden');
+    }, 1800);
+  }
+});
+
+socket.on('board:broadcast', ({ text, time }) => {
+  if (!isBoardMode || !text) return;
+  playBoardSound('broadcast');
+  triggerScreenFlash('broadcast');
+  const spot = document.getElementById('board-broadcast-spotlight');
+  const textEl = document.getElementById('bbs-text');
+  if (spot && textEl) {
+    textEl.textContent = text;
+    spot.classList.remove('hidden');
+    const card = spot.querySelector('.bbs-card');
+    if (card) {
+      card.style.animation = 'none';
+      void card.offsetWidth;
+      card.style.animation = '';
+    }
+    clearTimeout(boardBroadcastTimer);
+    boardBroadcastTimer = setTimeout(() => {
+      spot.classList.add('hidden');
+    }, 4200);
+  }
 });
 
 function renderBoard(bState) {
@@ -3961,6 +4188,7 @@ window.submitInlineAnswer = (e, cardCode) => {
   if (currentState && currentState.isPreview) {
     const res = verifyPreviewAnswer(cardCode, answer);
     if (res?.correct) {
+      triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
       input.value = '';
     } else {
@@ -3970,6 +4198,7 @@ window.submitInlineAnswer = (e, cardCode) => {
         fb.classList.remove('hidden');
       }
       triggerAnim(input, 'anim-shake');
+      triggerPlayerWrongFx(res?.message || '答案不正確！');
     }
     return;
   }
@@ -3981,9 +4210,11 @@ window.submitInlineAnswer = (e, cardCode) => {
         fb.className = 'answer-feedback error';
       }
       triggerAnim(input, 'anim-shake');
+      triggerPlayerWrongFx(res.error);
       return;
     }
     if (res.correct) {
+      triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
       input.value = '';
     } else {
@@ -3992,6 +4223,7 @@ window.submitInlineAnswer = (e, cardCode) => {
         fb.className = 'answer-feedback error';
       }
       triggerAnim(input, 'anim-shake');
+      triggerPlayerWrongFx(res.message || '答案不正確，請再試試！');
     }
   });
 };

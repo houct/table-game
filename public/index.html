@@ -10,6 +10,17 @@
   <!-- 全域 Toast 通知 -->
   <div id="toast-container" class="toast-container"></div>
 
+  <!-- 全域聲光特效層（彩帶粒子 / 紅金閃爍暈光 / 破案印章，pointer-events: none 不擋操作） -->
+  <canvas id="fx-confetti-canvas" class="fx-confetti-canvas" aria-hidden="true"></canvas>
+  <div id="fx-screen-flash" class="fx-screen-flash" aria-hidden="true"></div>
+  <div id="fx-stamp-banner" class="fx-stamp-banner hidden" aria-hidden="true">
+    <div id="fx-stamp-card" class="fx-stamp-card">
+      <div id="fx-stamp-icon" class="fx-stamp-icon">🔓</div>
+      <div id="fx-stamp-title" class="fx-stamp-title">破解成功！</div>
+      <div id="fx-stamp-sub" class="fx-stamp-sub"></div>
+    </div>
+  </div>
+
   <!-- 手機橫向防誤轉提示遮罩（僅手機橫向觸發，不影響桌機與大螢幕） -->
   <div id="landscape-lock-overlay" class="landscape-lock-overlay" aria-hidden="true">
     <div class="landscape-lock-box">
@@ -567,6 +578,17 @@
         <div class="board-celebrate-tag">CASE SOLVED · 案件突破</div>
         <h2 id="board-cel-title">C01 三色保險箱</h2>
         <p id="board-cel-sub">由 小明 成功破解！</p>
+      </div>
+    </div>
+
+    <!-- 大螢幕答錯紅光快閃警示條 -->
+    <div id="board-wrong-banner" class="board-wrong-banner hidden">⚠️ 密碼驗證失敗！</div>
+
+    <!-- 大螢幕廣播高亮彈層（4 秒後自動收回頂部公告列） -->
+    <div id="board-broadcast-spotlight" class="board-broadcast-spotlight hidden">
+      <div class="bbs-card">
+        <div class="bbs-tag">📢 主持人全場廣播</div>
+        <div id="bbs-text" class="bbs-text"></div>
       </div>
     </div>
   </section>

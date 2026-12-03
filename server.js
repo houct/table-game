@@ -1340,7 +1340,11 @@ io.on('connection', (socket) => {
     } else {
       room.wrongAttempts += 1;
       player.lastWrongAt = now;
-      io.to(room.id).emit('board:wrong', { cardCode: mCode, playerName: player.name });
+      io.to(room.id).emit('board:wrong', {
+        cardCode: mCode,
+        playerName: player.name,
+        wrongAttempts: room.wrongAttempts,
+      });
       callback?.({ ok: true, correct: false, message: `「${answer}」不是 ${mCode} 的正確答案，請再核對線索！` });
       broadcastRoomState(room);
     }
@@ -1487,6 +1491,11 @@ io.on('connection', (socket) => {
       kind: 'broadcast',
       title: `📢 主持人廣播`,
       text: clean,
+    });
+    io.to(room.id).emit('board:broadcast', {
+      text: clean,
+      sender: player.name,
+      time: broadcastObj.time,
     });
     callback?.({ ok: true });
     broadcastRoomState(room);
