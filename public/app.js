@@ -1030,25 +1030,61 @@ function performCardSwipe(dir) {
 el.btnPrevCard.addEventListener('click', () => performCardSwipe('prev'));
 el.btnNextCard.addEventListener('click', () => performCardSwipe('next'));
 
-// 手機跟手左右拖曳翻牌（避開時間滾輪與輸入框，消除閃現）
+// 手機 1:1 跟手雙卡擠壓輪播翻牌（避開時間滾輪與輸入框）
 let touchStartX = 0;
 let touchStartY = 0;
+let touchStartTime = 0;
 let touchIgnored = false;
 let touchDraggingHoriz = false;
-let lastTouchDx = 0;
+let dragPreviewDir = null;
+let dragPreviewEl = null;
+let swipeAnimating = false;
+
+function cleanupDragPreview() {
+  if (dragPreviewEl) {
+    dragPreviewEl.remove();
+    dragPreviewEl = null;
+  }
+  dragPreviewDir = null;
+}
+
+function createAdjacentCardPreview(dir) {
+  cleanupDragPreview();
+  if (!currentState) return null;
+  const list = getVisibleHandCards(currentState);
+  if (list.length <= 1) return null;
+
+  const adjIdx =
+    dir === 'next' ? (selectedHandIndex + 1) % list.length : (selectedHandIndex - 1 + list.length) % list.length;
+
+  const layer = document.createElement('div');
+  layer.className = 'swipe-adjacent-layer';
+  layer.style.transition = 'none';
+  renderMyCards(currentState, { targetEl: layer, overrideIndex: adjIdx, skipChrome: true });
+  layer.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+  el.myCardsContainer.appendChild(layer);
+  dragPreviewEl = layer;
+  dragPreviewDir = dir;
+  return layer;
+}
 
 el.myCardsContainer.addEventListener(
   'touchstart',
   (e) => {
+    if (swipeAnimating) {
+      touchIgnored = true;
+      return;
+    }
     const target = e.target;
     const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
     const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills'));
     touchIgnored = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || inWheel;
     touchDraggingHoriz = false;
-    lastTouchDx = 0;
+    cleanupDragPreview();
     if (!touchIgnored && e.touches.length === 1) {
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
+      touchStartTime = Date.now();
     }
   },
   { passive: true }
@@ -1057,62 +1093,108 @@ el.myCardsContainer.addEventListener(
 el.myCardsContainer.addEventListener(
   'touchmove',
   (e) => {
-    if (touchIgnored || !currentState || !currentState.myCards || currentState.myCards.length <= 1) return;
-    if (e.touches.length !== 1) return;
+    if (touchIgnored || swipeAnimating || !currentState) return;
+    const list = getVisibleHandCards(currentState);
+    if (list.length <= 1 || e.touches.length !== 1) return;
+
     const dx = e.touches[0].clientX - touchStartX;
     const dy = e.touches[0].clientY - touchStartY;
 
     if (!touchDraggingHoriz) {
-      if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
         touchIgnored = true;
         return;
       }
-      if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         touchDraggingHoriz = true;
       }
     }
 
     if (touchDraggingHoriz) {
-      lastTouchDx = dx;
-      const cardEl = el.myCardsContainer.querySelector('.detective-card');
+      const dir = dx < 0 ? 'next' : 'prev';
+      if (dragPreviewDir !== dir || !dragPreviewEl) {
+        createAdjacentCardPreview(dir);
+      }
+      const cardEl = el.myCardsContainer.querySelector(':scope > .detective-card');
       if (cardEl) {
-        // 輕微阻尼位移（最多 ±32px），保留跟手方向感但不晃眼
-        const damped = Math.sign(dx) * Math.min(32, Math.abs(dx) * 0.32);
         cardEl.style.transition = 'none';
-        cardEl.style.transform = `translate3d(${damped.toFixed(1)}px, 0, 0)`;
+        cardEl.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0)`;
+      }
+      if (dragPreviewEl) {
+        const baseOffset = dir === 'next' ? '100% + 12px' : '-100% - 12px';
+        dragPreviewEl.style.transition = 'none';
+        dragPreviewEl.style.transform = `translate3d(calc(${baseOffset} + ${dx.toFixed(1)}px), 0, 0)`;
       }
     }
   },
   { passive: true }
 );
 
-el.myCardsContainer.addEventListener(
-  'touchend',
-  (e) => {
-    if (touchIgnored || !currentState || !currentState.myCards || currentState.myCards.length <= 1) return;
-    if (e.changedTouches.length !== 1) return;
-    const dx = e.changedTouches[0].clientX - touchStartX;
-    const dy = e.changedTouches[0].clientY - touchStartY;
-    const cardEl = el.myCardsContainer.querySelector('.detective-card');
-
-    if (touchDraggingHoriz && Math.abs(dx) > 52) {
-      performCardSwipe(dx < 0 ? 'next' : 'prev');
-    } else if (cardEl && touchDraggingHoriz) {
-      cardEl.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
-      cardEl.style.transform = 'translate3d(0, 0, 0)';
-      setTimeout(() => {
-        if (cardEl) {
-          cardEl.style.transition = '';
-          cardEl.style.transform = '';
-        }
-      }, 230);
-    } else if (!touchDraggingHoriz && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      performCardSwipe(dx < 0 ? 'next' : 'prev');
-    }
+function finishTouchDrag(e) {
+  if (touchIgnored || !touchDraggingHoriz || !currentState) {
     touchDraggingHoriz = false;
-  },
-  { passive: true }
-);
+    cleanupDragPreview();
+    return;
+  }
+  const touch = (e.changedTouches && e.changedTouches[0]) || null;
+  const dx = touch ? touch.clientX - touchStartX : 0;
+  const width = el.myCardsContainer.clientWidth || 340;
+  const elapsed = Date.now() - touchStartTime;
+  const isQuickFlick = elapsed < 280 && Math.abs(dx) > 34;
+  const shouldCommit = (Math.abs(dx) > width * 0.22 || isQuickFlick) && !!dragPreviewDir;
+
+  const cardEl = el.myCardsContainer.querySelector(':scope > .detective-card');
+  const ease = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1)';
+  const list = getVisibleHandCards(currentState);
+
+  if (shouldCommit && list.length > 1) {
+    const dir = dragPreviewDir;
+    const adjEl = dragPreviewEl;
+    swipeAnimating = true;
+
+    if (cardEl) {
+      cardEl.style.transition = ease;
+      cardEl.style.transform = `translate3d(${dir === 'next' ? 'calc(-100% - 12px)' : 'calc(100% + 12px)'}, 0, 0)`;
+    }
+    if (adjEl) {
+      adjEl.style.transition = ease;
+      adjEl.style.transform = 'translate3d(0, 0, 0)';
+    }
+
+    setTimeout(() => {
+      selectedHandIndex =
+        dir === 'next' ? (selectedHandIndex + 1) % list.length : (selectedHandIndex - 1 + list.length) % list.length;
+      lastCardSwipeDir = null;
+      dragPreviewEl = null;
+      dragPreviewDir = null;
+      swipeAnimating = false;
+      renderMyCards(currentState);
+    }, 245);
+  } else {
+    const dir = dragPreviewDir;
+    const adjEl = dragPreviewEl;
+    if (cardEl) {
+      cardEl.style.transition = ease;
+      cardEl.style.transform = 'translate3d(0, 0, 0)';
+    }
+    if (adjEl) {
+      adjEl.style.transition = ease;
+      adjEl.style.transform = `translate3d(${dir === 'next' ? 'calc(100% + 12px)' : 'calc(-100% - 12px)'}, 0, 0)`;
+    }
+    setTimeout(() => {
+      cleanupDragPreview();
+      if (cardEl) {
+        cardEl.style.transition = '';
+        cardEl.style.transform = '';
+      }
+    }, 230);
+  }
+
+  touchDraggingHoriz = false;
+}
+
+el.myCardsContainer.addEventListener('touchend', finishTouchDrag, { passive: true });
+el.myCardsContainer.addEventListener('touchcancel', finishTouchDrag, { passive: true });
 
 function scrollActiveHandPillIntoView() {
   const activePill = el.handCardPills.querySelector('.hand-pill.active');
@@ -3232,70 +3314,85 @@ function getVisibleHandCards(state) {
   return all;
 }
 
-function renderMyCards(state) {
+function renderMyCards(state, opts = {}) {
+  const targetEl = opts.targetEl || el.myCardsContainer;
+  const skipChrome = !!opts.skipChrome;
   const totalMy = (state.myCards || []).length;
   const cards = getVisibleHandCards(state);
-  el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
 
-  if (IS_DEBUG_MODE && el.debugMissionSelect) {
-    const prevVal = el.debugMissionSelect.value;
-    const opts =
-      `<option value="ALL_MISSIONS">⚡ 全部任務卡（${state.overview.length}張）</option>` +
-      (state.overview || [])
-        .map((o) => `<option value="${escapeHtml(o.code)}">${escapeHtml(o.code)} · ${escapeHtml(o.title)}</option>`)
-        .join('');
-    el.debugMissionSelect.innerHTML = opts;
-    if (prevVal && [...el.debugMissionSelect.options].some((op) => op.value === prevVal)) {
-      el.debugMissionSelect.value = prevVal;
+  if (!skipChrome) {
+    el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
+
+    if (IS_DEBUG_MODE && el.debugMissionSelect) {
+      const prevVal = el.debugMissionSelect.value;
+      const optsHtml =
+        `<option value="ALL_MISSIONS">⚡ 全部任務卡（${state.overview.length}張）</option>` +
+        (state.overview || [])
+          .map((o) => `<option value="${escapeHtml(o.code)}">${escapeHtml(o.code)} · ${escapeHtml(o.title)}</option>`)
+          .join('');
+      el.debugMissionSelect.innerHTML = optsHtml;
+      if (prevVal && [...el.debugMissionSelect.options].some((op) => op.value === prevVal)) {
+        el.debugMissionSelect.value = prevVal;
+      }
     }
-  }
 
-  if (cards.length === 0) {
-    el.handCardPills.innerHTML = '';
-    el.handPageIndicator.textContent = '0/0';
-    el.btnPrevCard.disabled = true;
-    el.btnNextCard.disabled = true;
-    el.myCardsContainer.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色（可取消「只看任務卡」或用上方 Debug 調取）' : '目前無手牌'}</div>`;
+    if (cards.length === 0) {
+      el.handCardPills.innerHTML = '';
+      el.handPageIndicator.textContent = '0/0';
+      el.btnPrevCard.disabled = true;
+      el.btnNextCard.disabled = true;
+      targetEl.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色（可取消「只看任務卡」或用上方 Debug 調取）' : '目前無手牌'}</div>`;
+      return;
+    }
+
+    if (selectedHandIndex < 0 || selectedHandIndex >= cards.length) {
+      selectedHandIndex = 0;
+    }
+  } else if (cards.length === 0) {
     return;
   }
 
-  if (selectedHandIndex < 0 || selectedHandIndex >= cards.length) {
-    selectedHandIndex = 0;
-  }
-
+  const activeIdx = typeof opts.overrideIndex === 'number' ? opts.overrideIndex : selectedHandIndex;
   const keyword = el.inputFilterCode.value.trim().toUpperCase();
   const usedClues = getUsedClues(state.roomId);
 
-  // 水平手牌膠囊切換列
-  el.handCardPills.innerHTML = cards
-    .map((c, idx) => {
-      const hasMatch =
-        keyword &&
-        (c.isBadge
-          ? (c.character || '').toUpperCase().includes(keyword) ||
-            (c.mission && c.mission.code.toUpperCase().includes(keyword)) ||
-            (c.notes || []).some((n) => n.toUpperCase().includes(keyword))
-          : c.code.toUpperCase().includes(keyword) ||
-            c.title.toUpperCase().includes(keyword) ||
-            c.clues.some((cl) => cl.targetCode.toUpperCase().includes(keyword) || cl.text.toUpperCase().includes(keyword)));
-      const label = c.isBadge
-        ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
-        : `${c.solved ? '✅' : ''}${escapeHtml(c.code)}`;
-      return `
-        <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
-          ${label}
-        </button>`;
-    })
-    .join('');
+  if (!skipChrome) {
+    // 水平手牌膠囊切換列
+    el.handCardPills.innerHTML = cards
+      .map((c, idx) => {
+        const hasMatch =
+          keyword &&
+          (c.isBadge
+            ? (c.character || '').toUpperCase().includes(keyword) ||
+              (c.mission && c.mission.code.toUpperCase().includes(keyword)) ||
+              (c.notes || []).some((n) => n.toUpperCase().includes(keyword))
+            : c.code.toUpperCase().includes(keyword) ||
+              c.title.toUpperCase().includes(keyword) ||
+              c.clues.some((cl) => cl.targetCode.toUpperCase().includes(keyword) || cl.text.toUpperCase().includes(keyword)));
+        const label = c.isBadge
+          ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
+          : `${c.solved ? '✅' : ''}${escapeHtml(c.code)}`;
+        return `
+          <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
+            ${label}
+          </button>`;
+      })
+      .join('');
 
-  el.handPageIndicator.textContent = `${selectedHandIndex + 1}/${cards.length}`;
-  el.btnPrevCard.disabled = cards.length <= 1;
-  el.btnNextCard.disabled = cards.length <= 1;
+    el.handPageIndicator.textContent = `${selectedHandIndex + 1}/${cards.length}`;
+    el.btnPrevCard.disabled = cards.length <= 1;
+    el.btnNextCard.disabled = cards.length <= 1;
+  }
 
-  const card = cards[selectedHandIndex];
-  const swipeAnimClass =
-    lastCardSwipeDir === 'next' ? 'anim-swipe-next' : lastCardSwipeDir === 'prev' ? 'anim-swipe-prev' : '';
-  lastCardSwipeDir = null;
+  const card = cards[activeIdx];
+  const swipeAnimClass = skipChrome
+    ? ''
+    : lastCardSwipeDir === 'next'
+    ? 'anim-swipe-next'
+    : lastCardSwipeDir === 'prev'
+    ? 'anim-swipe-prev'
+    : '';
+  if (!skipChrome) lastCardSwipeDir = null;
 
   // ===== 識別證模式（去膠囊化＋內部 4 區固定高度＋小熊柔光背景）=====
   if (card.isBadge) {
@@ -3369,7 +3466,7 @@ function renderMyCards(state) {
       }
     }
 
-    el.myCardsContainer.innerHTML = `
+    targetEl.innerHTML = `
       <article class="detective-card fairytale-card fc-flat ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
         <div class="dc-corner dc-tl"></div>
         <div class="dc-corner dc-tr"></div>
@@ -3419,8 +3516,10 @@ function renderMyCards(state) {
         <!-- 區 4：作答區（固定貼底高度） -->
         <div class="fc-zone-action">${actionZoneHtml}</div>
       </article>`;
-    bindTimeWheelsInContainer(el.myCardsContainer);
-    scrollActiveHandPillIntoView();
+    if (!skipChrome) {
+      bindTimeWheelsInContainer(targetEl);
+      scrollActiveHandPillIntoView();
+    }
     return;
   }
 
@@ -3487,7 +3586,7 @@ function renderMyCards(state) {
           .join('')
       : `<div class="muted-text small">（無給他人的提示）</div>`;
 
-  el.myCardsContainer.innerHTML = `
+  targetEl.innerHTML = `
     <article class="detective-card fairytale-card ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
       <div class="dc-corner dc-tl"></div>
       <div class="dc-corner dc-tr"></div>
@@ -3541,8 +3640,10 @@ function renderMyCards(state) {
 
       <div class="dc-fixed-bottom">${answerAreaHtml}</div>
     </article>`;
-  bindTimeWheelsInContainer(el.myCardsContainer);
-  scrollActiveHandPillIntoView();
+  if (!skipChrome) {
+    bindTimeWheelsInContainer(targetEl);
+    scrollActiveHandPillIntoView();
+  }
 }
 
 function renderAnswerSelector(state) {

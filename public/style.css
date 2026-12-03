@@ -3957,7 +3957,8 @@ body {
 }
 
 @media (max-width: 959px) {
-  #view-game.active {
+  /* 僅「一般玩家＋手牌分頁」鎖定 100dvh 單屏，其餘（GM 控場、桌面、總覽、互動）全面使用原生整頁捲動以相容 LINE 內建瀏覽器 */
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"].active {
     display: flex;
     flex-direction: column;
     height: 100dvh;
@@ -3965,12 +3966,12 @@ body {
     overflow: hidden;
   }
 
-  #view-game .top-bar,
-  #view-game .gm-broadcast-banner {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .top-bar,
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .gm-broadcast-banner {
     flex-shrink: 0;
   }
 
-  #view-game .game-layout {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .game-layout {
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -3980,8 +3981,7 @@ body {
     padding: 8px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 6px);
   }
 
-  #view-game .main-column,
-  #view-game .side-column {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .main-column {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -3989,8 +3989,7 @@ body {
     overflow: hidden;
   }
 
-  /* 手牌頁：嚴格一屏滿版，卡片自動貼合剩餘高度，0 整頁滑桿 */
-  #view-game #hand-section {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] #hand-section {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -3998,47 +3997,55 @@ body {
     overflow: hidden;
   }
 
-  #view-game .hand-compact-bar {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .hand-compact-bar {
     flex-shrink: 0;
     gap: 6px;
     margin-bottom: 8px;
   }
 
-  #view-game .hand-title-row {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .hand-title-row {
     flex-wrap: nowrap;
     gap: 6px;
   }
 
-  #view-game .single-card-stage {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .single-card-stage {
     flex: 1;
     min-height: 0;
     display: flex;
   }
 
-  #view-game .fairytale-card {
+  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .fairytale-card {
     flex: 1;
     height: 100%;
     min-height: 0;
     max-height: none;
   }
 
-  /* GM 控場、桌面、總覽、互動分頁各自內部順滑捲動且不顯示醜陋捲軸軌道（含 LINE WebView 支援） */
-  #view-game #gm-console-section,
-  #view-game #shared-section,
-  #view-game .side-column {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    touch-action: pan-y;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+  /* GM 控場、桌面、總覽、互動分頁：解除高度鎖定，使用瀏覽器原生整頁捲動並預留底部導覽列安全距 */
+  body.is-gm-playing #view-game.active,
+  #view-game:not([data-mobile-tab="hand"]).active {
+    display: block;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
   }
 
-  #view-game #gm-console-section::-webkit-scrollbar,
-  #view-game #shared-section::-webkit-scrollbar,
-  #view-game .side-column::-webkit-scrollbar {
-    display: none;
+  body.is-gm-playing #view-game .game-layout,
+  #view-game:not([data-mobile-tab="hand"]) .game-layout {
+    display: block;
+    overflow: visible;
+    padding: 10px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 32px);
+  }
+
+  body.is-gm-playing #view-game .main-column,
+  body.is-gm-playing #view-game .side-column,
+  #view-game:not([data-mobile-tab="hand"]) .main-column,
+  #view-game:not([data-mobile-tab="hand"]) .side-column,
+  #view-game #gm-console-section,
+  #view-game #shared-section {
+    overflow: visible;
+    height: auto;
+    min-height: auto;
   }
 }
 
@@ -5040,11 +5047,14 @@ body.is-gm-preview .game-layout {
   overflow: hidden;
 }
 
-.swipe-ghost-layer {
+.swipe-ghost-layer,
+.swipe-adjacent-layer {
   position: absolute;
   inset: 0;
   z-index: 5;
+  display: flex;
   pointer-events: none;
+  will-change: transform;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
