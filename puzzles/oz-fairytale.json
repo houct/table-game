@@ -543,6 +543,23 @@
       "props": [
         "[P15] 有三張特殊造型大腦的三視圖"
       ],
+      "propImages": [
+        {
+          "code": "P15_1",
+          "label": "P15-1 前視圖",
+          "url": "/images/props/p15-1-front.png"
+        },
+        {
+          "code": "P15_2",
+          "label": "P15-2 上視圖",
+          "url": "/images/props/p15-2-top.png"
+        },
+        {
+          "code": "P15_3",
+          "label": "P15-3 左視圖",
+          "url": "/images/props/p15-3-left.png"
+        }
+      ],
       "notes": [
         "告訴灰姑娘 XY 不是英文字母。"
       ],
@@ -653,16 +670,28 @@
       "props": [
         "[P18] 特殊造型大腦碎片 1 袋"
       ],
+      "propImages": [
+        {
+          "code": "P18",
+          "label": "P18 6 塊積木圖說",
+          "url": "/images/props/p18-blocks-spec.png"
+        },
+        {
+          "code": "P18_SIM",
+          "label": "🧊 3D 積木模擬器",
+          "virtualTool": "shadow-blocks"
+        }
+      ],
       "notes": [
         "組合的零件不可以拆開，不然會單身很久"
       ],
       "mission": {
         "code": "B5",
         "title": "阿拉丁：特殊造型大腦",
-        "puzzle": "向神仙教母取得三視圖，完成特殊造型大腦實體模型後獻給奧茲魔法師（GM）審核過關！",
+        "puzzle": "向神仙教母取得三視圖，完成特殊造型大腦（可用實體積木交給 GM 審核，或點開「🧊 3D 積木模擬器」直接拼裝驗證）！",
         "answers": [],
         "verifyType": "gm-approve",
-        "hint": "神仙教母身上有三張三視圖，組合完成後直接拿給主持人審核。"
+        "hint": "本題答案不唯一！只要將 6 塊積木全部放入 4×4×4 底座（不可重疊、需落地相連），且前視圖／上視圖／左視圖完全符合神仙教母的三張圖即過關。"
       }
     },
     {

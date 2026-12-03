@@ -1558,16 +1558,13 @@ function redrawPvCanvas() {
 function restoreVirtualToolsHome() {
   const modalBody = el.modalPropViewer?.querySelector('.pv-modal-content');
   if (!modalBody) return;
-  const fibEl = document.getElementById('pv-virtual-fib');
-  const fhcEl = document.getElementById('pv-virtual-four-hole');
-  if (fibEl && fibEl.parentElement !== modalBody) {
-    fibEl.classList.add('hidden');
-    modalBody.appendChild(fibEl);
-  }
-  if (fhcEl && fhcEl.parentElement !== modalBody) {
-    fhcEl.classList.add('hidden');
-    modalBody.appendChild(fhcEl);
-  }
+  ['pv-virtual-fib', 'pv-virtual-four-hole', 'pv-virtual-shadow-blocks'].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node && node.parentElement !== modalBody) {
+      node.classList.add('hidden');
+      modalBody.appendChild(node);
+    }
+  });
 }
 
 function setupPvSlide() {
@@ -1577,22 +1574,31 @@ function setupPvSlide() {
   const vTool = activeItem?.virtualTool || null;
   const isVirtualFib = vTool === 'fib-clock';
   const isVirtualFourHole = vTool === 'four-hole-card';
-  const isVirtual = isVirtualFib || isVirtualFourHole;
+  const isVirtualSB = vTool === 'shadow-blocks';
+  const isVirtual = isVirtualFib || isVirtualFourHole || isVirtualSB;
 
   const toolbarEl = document.getElementById('pv-toolbar');
   const virtualFibEl = document.getElementById('pv-virtual-fib');
   const virtualFhcEl = document.getElementById('pv-virtual-four-hole');
+  const virtualSbEl = document.getElementById('pv-virtual-shadow-blocks');
 
   if (toolbarEl) toolbarEl.classList.toggle('hidden', isVirtual);
   if (pvStageEl) pvStageEl.classList.toggle('hidden', isVirtual);
   if (virtualFibEl) virtualFibEl.classList.toggle('hidden', !isVirtualFib);
   if (virtualFhcEl) virtualFhcEl.classList.toggle('hidden', !isVirtualFourHole);
+  if (virtualSbEl) virtualSbEl.classList.toggle('hidden', !isVirtualSB);
 
   if (isVirtualFib) {
     initFibClockTicks();
     renderFibClock();
   } else if (isVirtualFourHole) {
     initFourHoleCard();
+  } else if (isVirtualSB) {
+    initShadowBlocksTool({
+      readOnly: false,
+      isPreview: !!(currentState && currentState.isPreview),
+      isDebrief: false,
+    });
   } else {
     pvState.inkVisible = true;
     el.btnPvToggleInk.textContent = '👁️';
@@ -4590,6 +4596,19 @@ function renderBoardDebrief(bState) {
       el.bdStage.appendChild(fhcEl);
       initFourHoleCard();
     }
+  } else if (activeProp && activeProp.virtualTool === 'shadow-blocks') {
+    const sbEl = document.getElementById('pv-virtual-shadow-blocks');
+    if (sbEl) {
+      sbEl.classList.remove('hidden');
+      el.bdStage.appendChild(sbEl);
+      initShadowBlocksTool({
+        readOnly: true,
+        isPreview: false,
+        isDebrief: true,
+        showAnswer: !!d.showAnswer,
+        studentSolution: item.studentShadowBlocks || null,
+      });
+    }
   } else if (activeProp && activeProp.url) {
     const wrap = document.createElement('div');
     wrap.className = 'bd-img-wrap';
@@ -4626,6 +4645,431 @@ function renderBoardDebrief(bState) {
         }</p>
       </div>`;
   }
+}
+
+// ===== B5 阿拉丁：4×4×4 互動 3D 積木模擬器（Shadow Blocks） =====
+const SB_PIECES_DEF = [
+  { id: 'black',  name: '黑', count: 6, color: '#2b2b2b', top: '#474747', side: '#1c1c1c', base: [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]] },
+  { id: 'yellow', name: '黃', count: 5, color: '#eab308', top: '#fde047', side: '#ca8a04', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[0,1,0]] },
+  { id: 'white',  name: '白', count: 5, color: '#e2e8f0', top: '#ffffff', side: '#cbd5e1', base: [[0,0,0],[1,0,0],[1,1,0],[2,1,0],[2,2,0]] },
+  { id: 'brown',  name: '棕', count: 5, color: '#78350f', top: '#92400e', side: '#58250a', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[1,1,0]] },
+  { id: 'green',  name: '綠', count: 4, color: '#16a34a', top: '#4ade80', side: '#15803d', base: [[0,0,0],[1,0,0],[2,0,0],[0,1,0]] },
+  { id: 'blue',   name: '藍', count: 2, color: '#2563eb', top: '#60a5fa', side: '#1d4ed8', base: [[0,0,0],[1,0,0]] },
+];
+
+// 一組經數學驗證之參考範例解（本題答案不唯一，僅供 GM 預覽與大螢幕復盤示範）
+const SB_DEMO_SOLUTION = [
+  { id: 'black',  cells: [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]] },
+  { id: 'yellow', cells: [[0,0,3],[0,1,3],[1,0,3],[2,0,3],[3,0,3]] },
+  { id: 'brown',  cells: [[0,3,3],[1,3,3],[2,2,3],[2,3,3],[3,3,3]] },
+  { id: 'white',  cells: [[0,0,1],[0,0,2],[1,0,0],[1,0,1],[2,0,0]] },
+  { id: 'green',  cells: [[3,1,0],[3,2,0],[3,3,0],[3,3,1]] },
+  { id: 'blue',   cells: [[3,2,2],[3,3,2]] },
+];
+
+const SB_TARGETS_CLIENT = {
+  front: [[1,1,1,1],[1,0,1,1],[1,0,0,1],[1,1,1,1]],
+  top:   [[1,1,1,1],[1,1,0,1],[1,0,0,1],[1,1,1,1]],
+  left:  [[1,1,1,1],[1,0,1,1],[1,0,0,1],[1,1,1,1]],
+};
+
+const sbState = {
+  initialized: false,
+  readOnly: false,
+  isPreview: false,
+  isDebrief: false,
+  studentSolution: null,
+  yaw: -0.62,
+  pitch: 0.48,
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+  selectedId: 'black',
+  placed: {}, // { [id]: [[x,y,z], ...] }
+};
+
+function sbClampCells(cells) {
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const [x, y, z] of cells) {
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  let dx = 0, dy = 0, dz = 0;
+  if (minX < 0) dx = -minX; else if (maxX > 3) dx = 3 - maxX;
+  if (minY < 0) dy = -minY; else if (maxY > 3) dy = 3 - maxY;
+  if (minZ < 0) dz = -minZ; else if (maxZ > 3) dz = 3 - maxZ;
+  return cells.map(([x, y, z]) => [x + dx, y + dy, z + dz]);
+}
+
+function sbRotateSelected(axis) {
+  const cells = sbState.placed[sbState.selectedId];
+  if (!cells) return;
+  const cx = Math.round(cells.reduce((s, c) => s + c[0], 0) / cells.length);
+  const cy = Math.round(cells.reduce((s, c) => s + c[1], 0) / cells.length);
+  const cz = Math.round(cells.reduce((s, c) => s + c[2], 0) / cells.length);
+  const rotated = cells.map(([x, y, z]) => {
+    const rx = x - cx, ry = y - cy, rz = z - cz;
+    if (axis === 'x') return [cx + rx, cy - rz, cz + ry];
+    if (axis === 'y') return [cx + rz, cy + ry, cz - rx];
+    return [cx - ry, cy + rx, cz + rz];
+  });
+  sbState.placed[sbState.selectedId] = sbClampCells(rotated);
+  renderShadowBlocks();
+}
+
+function sbMoveSelected(dx, dy, dz) {
+  const cells = sbState.placed[sbState.selectedId];
+  if (!cells) return;
+  const moved = cells.map(([x, y, z]) => [x + dx, y + dy, z + dz]);
+  if (moved.every(([x, y, z]) => x >= 0 && x <= 3 && y >= 0 && y <= 3 && z >= 0 && z <= 3)) {
+    sbState.placed[sbState.selectedId] = moved;
+    renderShadowBlocks();
+  }
+}
+
+function sbLoadSolutionList(list) {
+  sbState.placed = {};
+  for (const item of list || []) {
+    sbState.placed[item.id] = item.cells.map((c) => [...c]);
+  }
+  renderShadowBlocks();
+}
+
+function sbGetOverlapSet() {
+  const counts = new Map();
+  for (const cells of Object.values(sbState.placed)) {
+    for (const c of cells) {
+      const k = c.join(',');
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
+  }
+  const overlaps = new Set();
+  for (const [k, cnt] of counts.entries()) {
+    if (cnt > 1) overlaps.add(k);
+  }
+  return overlaps;
+}
+
+function sbComputeProjections() {
+  const F = Array.from({ length: 4 }, () => Array(4).fill(0));
+  const T = Array.from({ length: 4 }, () => Array(4).fill(0));
+  const L = Array.from({ length: 4 }, () => Array(4).fill(0));
+  for (const cells of Object.values(sbState.placed)) {
+    for (const [x, y, z] of cells) {
+      if (x >= 0 && x <= 3 && y >= 0 && y <= 3 && z >= 0 && z <= 3) {
+        F[3 - y][x] = 1;
+        T[z][x] = 1;
+        L[3 - y][z] = 1;
+      }
+    }
+  }
+  return { F, T, L };
+}
+
+function sbRenderMiniGrid(elId, grid) {
+  const node = document.getElementById(elId);
+  if (!node) return;
+  node.innerHTML = grid
+    .flat()
+    .map((v) => `<div class="sb-mini-cell ${v ? 'filled' : ''}"></div>`)
+    .join('');
+}
+
+function sbRenderCanvas() {
+  const canvas = document.getElementById('sb-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const cosY = Math.cos(sbState.yaw);
+  const sinY = Math.sin(sbState.yaw);
+  const cosP = Math.cos(sbState.pitch);
+  const sinP = Math.sin(sbState.pitch);
+  const scale = Math.min(W, H) * 0.145;
+
+  const project = (x, y, z) => {
+    const cx = x - 2;
+    const cy = y - 2;
+    const cz = z - 2;
+    const x1 = cx * cosY + cz * sinY;
+    const z1 = -cx * sinY + cz * cosY;
+    const y2 = cy * cosP - z1 * sinP;
+    const z2 = cy * sinP + z1 * cosP;
+    const persp = 10 / (10 - z2 * 0.55);
+    return {
+      sx: W / 2 + x1 * scale * persp,
+      sy: H / 2 - y2 * scale * persp,
+      depth: z2,
+    };
+  };
+
+  // 1. 畫 4x4 底座格線與 4x4x4 透明外框
+  ctx.save();
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i <= 4; i++) {
+    let a = project(i, 0, 0), b = project(i, 0, 4);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    a = project(0, 0, i); b = project(4, 0, i);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(212, 170, 90, 0.28)';
+  const cageEdges = [
+    [[0,0,0],[0,4,0]],[[4,0,0],[4,4,0]],[[0,0,4],[0,4,4]],[[4,0,4],[4,4,4]],
+    [[0,4,0],[4,4,0]],[[4,4,0],[4,4,4]],[[4,4,4],[0,4,4]],[[0,4,4],[0,4,0]],
+  ];
+  for (const [p1, p2] of cageEdges) {
+    const a = project(...p1), b = project(...p2);
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+
+  // 方向標示（前 FRONT / 左 LEFT）
+  ctx.font = 'bold 13px "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde68a';
+  const frontLbl = project(2, 0, 4.45);
+  ctx.fillText('▲ 前 FRONT', frontLbl.sx, frontLbl.sy);
+  ctx.fillStyle = '#93c5fd';
+  const leftLbl = project(-0.55, 0, 2);
+  ctx.fillText('左 LEFT', leftLbl.sx, leftLbl.sy);
+  ctx.restore();
+
+  // 2. 收集全部已放置方塊的面並依深度排序（Painter's Algorithm）
+  const overlaps = sbGetOverlapSet();
+  const facesToDraw = [];
+  const faceDefs = [
+    { n: [0, 1, 0],  v: [[0,1,0],[1,1,0],[1,1,1],[0,1,1]], shade: 'top' },
+    { n: [0, -1, 0], v: [[0,0,0],[0,0,1],[1,0,1],[1,0,0]], shade: 'side' },
+    { n: [0, 0, 1],  v: [[0,0,1],[0,1,1],[1,1,1],[1,0,1]], shade: 'color' },
+    { n: [0, 0, -1], v: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]], shade: 'side' },
+    { n: [1, 0, 0],  v: [[1,0,0],[1,0,1],[1,1,1],[1,1,0]], shade: 'color' },
+    { n: [-1, 0, 0], v: [[0,0,0],[0,1,0],[0,1,1],[0,0,1]], shade: 'side' },
+  ];
+
+  for (const def of SB_PIECES_DEF) {
+    const cells = sbState.placed[def.id];
+    if (!cells) continue;
+    const isSel = !sbState.readOnly && sbState.selectedId === def.id;
+    for (const [x, y, z] of cells) {
+      const isOverlap = overlaps.has(`${x},${y},${z}`);
+      for (const f of faceDefs) {
+        const pts = f.v.map(([vx, vy, vz]) => project(x + vx, y + vy, z + vz));
+        // 背面剔除（螢幕 2D 外積）
+        const cross = (pts[1].sx - pts[0].sx) * (pts[2].sy - pts[0].sy) - (pts[1].sy - pts[0].sy) * (pts[2].sx - pts[0].sx);
+        if (cross >= 0) continue;
+        const avgDepth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4;
+        facesToDraw.push({
+          pts,
+          depth: avgDepth,
+          fill: isOverlap ? '#ef4444' : f.shade === 'top' ? def.top : f.shade === 'side' ? def.side : def.color,
+          isSel,
+          isOverlap,
+        });
+      }
+    }
+  }
+
+  facesToDraw.sort((a, b) => a.depth - b.depth);
+  for (const f of facesToDraw) {
+    ctx.beginPath();
+    ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+    for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
+    ctx.closePath();
+    ctx.fillStyle = f.fill;
+    ctx.globalAlpha = f.isOverlap ? 0.78 : 0.96;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = f.isSel ? 2.2 : 1;
+    ctx.strokeStyle = f.isOverlap ? '#fecaca' : f.isSel ? '#facc15' : 'rgba(15, 23, 42, 0.55)';
+    ctx.stroke();
+  }
+}
+
+function renderShadowBlocks() {
+  sbRenderCanvas();
+  const { F, T, L } = sbComputeProjections();
+  sbRenderMiniGrid('sb-proj-front', F);
+  sbRenderMiniGrid('sb-proj-top', T);
+  sbRenderMiniGrid('sb-proj-left', L);
+
+  const tray = document.getElementById('sb-piece-tray');
+  if (tray) {
+    tray.innerHTML = SB_PIECES_DEF.map((p) => {
+      const placed = !!sbState.placed[p.id];
+      const sel = sbState.selectedId === p.id;
+      return `
+        <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''}" data-sb-id="${p.id}">
+          <span class="sb-piece-dot" style="background:${p.color};"></span>
+          <span>${p.name}(${p.count})${placed ? ' ✓' : ''}</span>
+        </button>`;
+    }).join('');
+    tray.querySelectorAll('.sb-piece-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.dataset.sbId;
+        sbState.selectedId = pid;
+        if (!sbState.placed[pid]) {
+          const def = SB_PIECES_DEF.find((d) => d.id === pid);
+          if (def) sbState.placed[pid] = sbClampCells(def.base.map((c) => [...c]));
+        }
+        renderShadowBlocks();
+      });
+    });
+  }
+
+  const placedCount = Object.keys(sbState.placed).length;
+  const overlaps = sbGetOverlapSet();
+  const statusEl = document.getElementById('sb-status-msg');
+  if (statusEl) {
+    if (overlaps.size > 0) {
+      statusEl.textContent = `⚠️ 有 ${overlaps.size} 格積木重疊（紅色標示），請移動分開！`;
+      statusEl.classList.add('error');
+    } else {
+      statusEl.textContent = `已放入 ${placedCount} / 6 塊積木（目前選取：${SB_PIECES_DEF.find((p) => p.id === sbState.selectedId)?.name || ''}）`;
+      statusEl.classList.remove('error');
+    }
+  }
+}
+
+function initShadowBlocksTool(opts = {}) {
+  sbState.readOnly = !!opts.readOnly;
+  sbState.isPreview = !!opts.isPreview;
+  sbState.isDebrief = !!opts.isDebrief;
+  sbState.studentSolution = opts.studentSolution || null;
+
+  const ctrlPanel = document.getElementById('sb-controls-panel');
+  const btnDemo = document.getElementById('btn-sb-demo');
+  const btnStudent = document.getElementById('btn-sb-student');
+  const btnClear = document.getElementById('btn-sb-clear');
+
+  if (ctrlPanel) ctrlPanel.classList.toggle('hidden', sbState.readOnly);
+  if (btnClear) btnClear.classList.toggle('hidden', sbState.readOnly);
+  if (btnDemo) btnDemo.classList.toggle('hidden', !(sbState.isPreview || sbState.isDebrief));
+  if (btnStudent) btnStudent.classList.toggle('hidden', !(sbState.isDebrief && sbState.studentSolution));
+
+  if (sbState.isDebrief) {
+    if (sbState.studentSolution && sbState.studentSolution.placements) {
+      sbLoadSolutionList(sbState.studentSolution.placements);
+    } else if (opts.showAnswer) {
+      sbLoadSolutionList(SB_DEMO_SOLUTION);
+    } else {
+      sbState.placed = {};
+    }
+  }
+
+  if (!sbState.initialized) {
+    sbState.initialized = true;
+    const canvas = document.getElementById('sb-canvas');
+    if (canvas) {
+      canvas.addEventListener('pointerdown', (e) => {
+        sbState.dragging = true;
+        sbState.lastX = e.clientX;
+        sbState.lastY = e.clientY;
+        canvas.setPointerCapture?.(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!sbState.dragging) return;
+        const dx = e.clientX - sbState.lastX;
+        const dy = e.clientY - sbState.lastY;
+        sbState.lastX = e.clientX;
+        sbState.lastY = e.clientY;
+        sbState.yaw += dx * 0.012;
+        sbState.pitch = Math.max(-1.45, Math.min(1.45, sbState.pitch + dy * 0.012));
+        sbRenderCanvas();
+      });
+      const stopDrag = () => { sbState.dragging = false; };
+      canvas.addEventListener('pointerup', stopDrag);
+      canvas.addEventListener('pointercancel', stopDrag);
+    }
+
+    document.querySelectorAll('.sb-cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cam = btn.dataset.cam;
+        if (cam === 'iso') { sbState.yaw = -0.62; sbState.pitch = 0.48; }
+        else if (cam === 'front') { sbState.yaw = 0; sbState.pitch = 0; }
+        else if (cam === 'top') { sbState.yaw = 0; sbState.pitch = 1.48; }
+        else if (cam === 'left') { sbState.yaw = Math.PI / 2; sbState.pitch = 0; }
+        document.querySelectorAll('.sb-cam-btn').forEach((b) => {
+          b.classList.toggle('btn-primary', b === btn);
+          b.classList.toggle('btn-ghost', b !== btn);
+        });
+        sbRenderCanvas();
+      });
+    });
+
+    document.getElementById('btn-sb-rx')?.addEventListener('click', () => sbRotateSelected('x'));
+    document.getElementById('btn-sb-ry')?.addEventListener('click', () => sbRotateSelected('y'));
+    document.getElementById('btn-sb-rz')?.addEventListener('click', () => sbRotateSelected('z'));
+    document.getElementById('btn-sb-xm')?.addEventListener('click', () => sbMoveSelected(-1, 0, 0));
+    document.getElementById('btn-sb-xp')?.addEventListener('click', () => sbMoveSelected(1, 0, 0));
+    document.getElementById('btn-sb-zm')?.addEventListener('click', () => sbMoveSelected(0, 0, -1));
+    document.getElementById('btn-sb-zp')?.addEventListener('click', () => sbMoveSelected(0, 0, 1));
+    document.getElementById('btn-sb-yp')?.addEventListener('click', () => sbMoveSelected(0, 1, 0));
+    document.getElementById('btn-sb-ym')?.addEventListener('click', () => sbMoveSelected(0, -1, 0));
+    document.getElementById('btn-sb-remove')?.addEventListener('click', () => {
+      delete sbState.placed[sbState.selectedId];
+      renderShadowBlocks();
+    });
+    document.getElementById('btn-sb-clear')?.addEventListener('click', () => {
+      sbState.placed = {};
+      renderShadowBlocks();
+    });
+    document.getElementById('btn-sb-demo')?.addEventListener('click', () => {
+      sbLoadSolutionList(SB_DEMO_SOLUTION);
+      showToast('👁️ 已載入參考範例解（本題答案不唯一，僅供參考）', 'info');
+    });
+    document.getElementById('btn-sb-student')?.addEventListener('click', () => {
+      if (sbState.studentSolution?.placements) {
+        sbLoadSolutionList(sbState.studentSolution.placements);
+        showToast(`🎨 已載入 ${sbState.studentSolution.playerName} 的獨創解法！`, 'success');
+      }
+    });
+
+    document.getElementById('btn-sb-submit')?.addEventListener('click', () => {
+      const placements = Object.entries(sbState.placed).map(([id, cells]) => ({ id, cells }));
+      if (placements.length !== 6) {
+        triggerPlayerWrongFx('請先放入全部 6 塊積木！');
+        return;
+      }
+      if (sbGetOverlapSet().size > 0) {
+        triggerPlayerWrongFx('有積木互相重疊，請分開後再提交！');
+        return;
+      }
+
+      if (sbState.isPreview) {
+        // GM 預覽模式本地驗證
+        const { F, T, L } = sbComputeProjections();
+        const eq = (a, b) => a.every((r, i) => r.every((v, j) => v === b[i][j]));
+        if (eq(F, SB_TARGETS_CLIENT.front) && eq(T, SB_TARGETS_CLIENT.top) && eq(L, SB_TARGETS_CLIENT.left)) {
+          triggerPlayerSolveFx('B5');
+          showToast('🎉 B5 預覽驗證通過！三視圖 100% 吻合！', 'success');
+        } else {
+          triggerPlayerWrongFx('三視圖尚未完全吻合，請再核對！');
+        }
+        return;
+      }
+
+      socket.emit('game:submitShadowBlocks', { cardCode: 'B5', placements }, (res) => {
+        if (res && res.error) {
+          triggerPlayerWrongFx(res.error);
+          return showToast(res.error, 'error');
+        }
+        if (res && res.correct) {
+          triggerPlayerSolveFx('B5');
+          showToast('🎉 恭喜！B5 特殊造型大腦驗證過關！', 'success');
+          closePropViewer();
+        } else {
+          triggerPlayerWrongFx((res && res.message) || '三視圖尚未吻合，請再核對！');
+        }
+      });
+    });
+  }
+
+  renderShadowBlocks();
 }
 
 init();

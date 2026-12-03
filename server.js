@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
+const { registerSimulator } = require('./simulator');
 
 const app = express();
 const server = http.createServer(app);
@@ -752,6 +753,7 @@ function buildDebriefItems(room) {
       forceSolved: !!progress.forceSolved,
       relatedNotes,
       inkEntries,
+      studentShadowBlocks: m.missionCode === 'B5' ? room.shadowBlocksSolution || null : null,
     };
   });
 }
@@ -1189,6 +1191,7 @@ io.on('connection', (socket) => {
     // 移除大廳中離線的幽靈成員
     room.players = onlineMembers;
     room.debrief = { active: false, index: 0, showAnswer: false, showInk: false, propIndex: 0 };
+    room.shadowBlocksSolution = null;
     for (const p of room.players) {
       p.hand = [];
       p.solvedCount = 0;
@@ -1346,6 +1349,223 @@ io.on('connection', (socket) => {
         wrongAttempts: room.wrongAttempts,
       });
       callback?.({ ok: true, correct: false, message: `「${answer}」不是 ${mCode} 的正確答案，請再核對線索！` });
+      broadcastRoomState(room);
+    }
+  });
+
+  // B5 阿拉丁 3D 積木模擬器規則驗證（不限定單一擺法，驗證 6 塊合法旋轉、零重疊、落地相連、且前／上／左三視圖 100% 吻合）
+  const SB_TARGETS = {
+    front: [
+      [1, 1, 1, 1],
+      [1, 0, 1, 1],
+      [1, 0, 0, 1],
+      [1, 1, 1, 1],
+    ],
+    top: [
+      [1, 1, 1, 1],
+      [1, 1, 0, 1],
+      [1, 0, 0, 1],
+      [1, 1, 1, 1],
+    ],
+    left: [
+      [1, 1, 1, 1],
+      [1, 0, 1, 1],
+      [1, 0, 0, 1],
+      [1, 1, 1, 1],
+    ],
+  };
+  const SB_BASE_PIECES = {
+    black:  [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]],
+    yellow: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[0,1,0]],
+    brown:  [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[1,1,0]],
+    white:  [[0,0,0],[1,0,0],[1,1,0],[2,1,0],[2,2,0]],
+    green:  [[0,0,0],[1,0,0],[2,0,0],[0,1,0]],
+    blue:   [[0,0,0],[1,0,0]],
+  };
+  const sbNormalize = (cells) => {
+    let mx = Infinity, my = Infinity, mz = Infinity;
+    for (const [x, y, z] of cells) {
+      if (x < mx) mx = x;
+      if (y < my) my = y;
+      if (z < mz) mz = z;
+    }
+    return cells
+      .map(([x, y, z]) => [x - mx, y - my, z - mz])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  };
+  const sbOrientSets = {};
+  for (const [pid, base] of Object.entries(SB_BASE_PIECES)) {
+    const rX = ([x, y, z]) => [x, -z, y];
+    const rY = ([x, y, z]) => [z, y, -x];
+    const rZ = ([x, y, z]) => [-y, x, z];
+    const ap = (arr, fn) => arr.map(fn);
+    const faces = [
+      (a) => a,
+      (a) => ap(a, rX),
+      (a) => ap(ap(a, rX), rX),
+      (a) => ap(ap(ap(a, rX), rX), rX),
+      (a) => ap(a, rY),
+      (a) => ap(ap(ap(a, rY), rY), rY),
+    ];
+    const set = new Set();
+    for (const f of faces) {
+      let c = f(base);
+      for (let i = 0; i < 4; i++) {
+        set.add(JSON.stringify(sbNormalize(c)));
+        c = ap(c, rZ);
+      }
+    }
+    sbOrientSets[pid] = set;
+  }
+
+  function validateShadowBlocksSubmission(placements) {
+    if (!Array.isArray(placements) || placements.length !== 6) {
+      return { ok: false, message: '請先將全部 6 塊積木都放入 4×4×4 底座中！' };
+    }
+    const seenIds = new Set();
+    const cellSet = new Set();
+    const allCells = [];
+    const F = Array.from({ length: 4 }, () => Array(4).fill(0));
+    const T = Array.from({ length: 4 }, () => Array(4).fill(0));
+    const L = Array.from({ length: 4 }, () => Array(4).fill(0));
+
+    for (const item of placements) {
+      const pid = item && item.id;
+      const cells = item && item.cells;
+      if (!SB_BASE_PIECES[pid] || seenIds.has(pid) || !Array.isArray(cells)) {
+        return { ok: false, message: '積木資料格式不正確，請重新確認 6 塊積木！' };
+      }
+      seenIds.add(pid);
+      for (const pt of cells) {
+        if (!Array.isArray(pt) || pt.length !== 3) {
+          return { ok: false, message: '積木座標格式錯誤！' };
+        }
+        const [x, y, z] = pt;
+        if (![x, y, z].every((n) => Number.isInteger(n) && n >= 0 && n <= 3)) {
+          return { ok: false, message: '有積木超出 4×4×4 底座範圍，請調整位置！' };
+        }
+        const key = `${x},${y},${z}`;
+        if (cellSet.has(key)) {
+          return { ok: false, message: '有積木互相重疊（穿模），請分開後再提交！' };
+        }
+        cellSet.add(key);
+        allCells.push([x, y, z]);
+        F[3 - y][x] = 1;
+        T[z][x] = 1;
+        L[3 - y][z] = 1;
+      }
+      if (!sbOrientSets[pid].has(JSON.stringify(sbNormalize(cells)))) {
+        return { ok: false, message: `積木 ${pid} 形狀不合法！` };
+      }
+    }
+
+    // 檢查落地連通（不憑空懸浮）
+    const visited = new Set();
+    const queue = [];
+    for (const [x, y, z] of allCells) {
+      if (y === 0) {
+        const k = `${x},${y},${z}`;
+        visited.add(k);
+        queue.push([x, y, z]);
+      }
+    }
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    while (queue.length > 0) {
+      const [x, y, z] = queue.shift();
+      for (const [dx, dy, dz] of dirs) {
+        const k = `${x + dx},${y + dy},${z + dz}`;
+        if (cellSet.has(k) && !visited.has(k)) {
+          visited.add(k);
+          queue.push([x + dx, y + dy, z + dz]);
+        }
+      }
+    }
+    if (visited.size !== allCells.length) {
+      return { ok: false, message: '有積木懸浮在半空中！請讓所有積木互相接觸並落地支撐。' };
+    }
+
+    // 比對前／上／左三視圖
+    const mismatch = [];
+    const sameGrid = (a, b) => a.every((row, r) => row.every((v, c) => v === b[r][c]));
+    if (!sameGrid(F, SB_TARGETS.front)) mismatch.push('前視圖');
+    if (!sameGrid(T, SB_TARGETS.top)) mismatch.push('上視圖');
+    if (!sameGrid(L, SB_TARGETS.left)) mismatch.push('左視圖');
+    if (mismatch.length > 0) {
+      return {
+        ok: false,
+        message: `${mismatch.join('、')}尚未吻合！請與神仙教母核對目標三視圖。`,
+      };
+    }
+    return { ok: true };
+  }
+
+  socket.on('game:submitShadowBlocks', ({ cardCode = 'B5', placements }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (player.role === 'gm') return callback?.({ error: '主持人請使用中控台審核過關' });
+
+    const activeMissions = getActiveMissions(room);
+    const mission = activeMissions.find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) return callback?.({ error: '找不到任務 B5' });
+    if (!player.hand.includes(mission.cardCode)) {
+      return callback?.({ error: '只有持有阿拉丁（B5）卡片的玩家才能提交立體作品！' });
+    }
+    const mCode = mission.missionCode;
+    if (room.cardProgress[mCode]?.solved) {
+      return callback?.({ ok: true, correct: true, alreadySolved: true });
+    }
+
+    const now = Date.now();
+    if (player.lastWrongAt && now - player.lastWrongAt < 2500) {
+      const waitSec = Math.ceil((2500 - (now - player.lastWrongAt)) / 1000);
+      return callback?.({ error: `驗證冷卻中，請等待 ${waitSec} 秒後再試` });
+    }
+
+    const check = validateShadowBlocksSubmission(placements);
+    if (check.ok) {
+      room.cardProgress[mCode] = {
+        ...(room.cardProgress[mCode] || {}),
+        solved: true,
+        solvedBy: player.name,
+        solvedAt: now,
+      };
+      room.shadowBlocksSolution = {
+        playerName: player.name,
+        solvedAt: now,
+        placements,
+      };
+      player.solvedCount = (player.solvedCount || 0) + 1;
+      addSystemMessage(room, `🧊 ${player.name} 以 3D 積木模擬器成功拼出 ${mCode}（${mission.title}）！`);
+
+      const totalActive = activeMissions.length;
+      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      if (totalSolved >= totalActive) {
+        room.status = 'finished';
+        room.finishedAt = now;
+        addSystemMessage(room, `🏆 恭喜全隊！在 ${player.name} 破解最後一題後，全部 ${totalActive} 道任務已完成！`);
+      }
+
+      io.to(room.id).emit('board:celebrate', {
+        cardCode: mCode,
+        title: mission.title || mCode,
+        solverName: player.name,
+        solvedCount: totalSolved,
+        totalCount: totalActive,
+        isVictory: totalSolved >= totalActive,
+      });
+
+      callback?.({ ok: true, correct: true, cardCode: mCode });
+      broadcastRoomState(room);
+    } else {
+      room.wrongAttempts += 1;
+      player.lastWrongAt = now;
+      io.to(room.id).emit('board:wrong', {
+        cardCode: mCode,
+        playerName: player.name,
+        wrongAttempts: room.wrongAttempts,
+      });
+      callback?.({ ok: true, correct: false, message: check.message });
       broadcastRoomState(room);
     }
   });
@@ -1877,9 +2097,17 @@ io.on('connection', (socket) => {
   });
 });
 
+const { SIM_KEY } = registerSimulator({
+  app,
+  rooms,
+  getPort: () => (server.address() && server.address().port) || PORT,
+  loadDecks,
+});
+
 server.listen(PORT, () => {
   console.log(`==================================================`);
   console.log(`🧩 線上共同協力解謎桌遊伺服器已啟動！`);
   console.log(`👉 請在瀏覽器開啟：http://localhost:${PORT}`);
+  console.log(`🧪 教師模擬測試台：http://localhost:${PORT}/sim（密碼：${SIM_KEY}）`);
   console.log(`==================================================`);
 });
