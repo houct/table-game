@@ -4022,11 +4022,15 @@ body {
     max-height: none;
   }
 
-  /* GM 控場、桌面、總覽、互動分頁各自內部順滑捲動且不顯示醜陋捲軸軌道 */
+  /* GM 控場、桌面、總覽、互動分頁各自內部順滑捲動且不顯示醜陋捲軸軌道（含 LINE WebView 支援） */
   #view-game #gm-console-section,
   #view-game #shared-section,
   #view-game .side-column {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
@@ -5041,7 +5045,7 @@ body.is-gm-preview .game-layout {
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes cardSlideInFromRight {
@@ -5055,11 +5059,11 @@ body.is-gm-preview .game-layout {
 }
 
 .anim-swipe-next {
-  animation: cardSlideInFromRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: cardSlideInFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .anim-swipe-prev {
-  animation: cardSlideInFromLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  animation: cardSlideInFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 .fhc-stage {

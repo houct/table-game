@@ -1022,9 +1022,8 @@ function performCardSwipe(dir) {
   if (ghost) {
     el.myCardsContainer.appendChild(ghost);
     void ghost.offsetWidth;
-    ghost.style.opacity = '0';
-    ghost.style.transform = dir === 'next' ? 'translateX(-20px)' : 'translateX(20px)';
-    setTimeout(() => ghost.remove(), 210);
+    ghost.style.transform = dir === 'next' ? 'translateX(-100%)' : 'translateX(100%)';
+    setTimeout(() => ghost.remove(), 290);
   }
 }
 
@@ -1237,6 +1236,7 @@ function setPvMode(mode) {
   pvState.mode = mode;
   pvState.pointers.clear();
   pvState.gestureStart = null;
+  pvState.autoPinching = false;
   pvState.drawing = false;
   pvState.currentStroke = null;
   if (btnPvModePan) {
@@ -1445,20 +1445,39 @@ if (pvStageEl) {
     const isRightClickPan = e.pointerType === 'mouse' && e.button === 2;
     const usePan = pvState.mode === 'pan' || isRightClickPan || pvState.spacePanning;
 
+    pvStageEl.setPointerCapture(e.pointerId);
+    pvState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
     if (usePan) {
-      pvStageEl.setPointerCapture(e.pointerId);
       pvStageEl.classList.add('panning');
-      pvState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       initPvGestureSnapshot();
       return;
     }
 
-    // 畫筆模式
+    // 畫筆模式下若偵測到雙指以上觸控，自動暫切為移動／縮放／旋轉模式
+    if (pvState.pointers.size >= 2) {
+      if (pvState.drawing && pvState.currentStroke && pvState.currentStroke.pts.length <= 8) {
+        const idx = pvState.strokes.indexOf(pvState.currentStroke);
+        if (idx !== -1) pvState.strokes.splice(idx, 1);
+      } else if (pvState.drawing) {
+        savePvStrokes();
+      }
+      pvState.drawing = false;
+      pvState.currentStroke = null;
+      pvState.autoPinching = true;
+      pvStageEl.classList.add('panning');
+      initPvGestureSnapshot();
+      redrawPvCanvas();
+      return;
+    }
+
+    if (pvState.autoPinching) return;
+
+    // 單指畫筆模式
     if (!pvState.inkVisible) {
       pvState.inkVisible = true;
       el.btnPvToggleInk.textContent = '👁️';
     }
-    pvStageEl.setPointerCapture(e.pointerId);
     pvState.drawing = true;
     pvState.currentStroke = { color: pvState.color, pts: [getNormalizedCanvasPoint(e)] };
     pvState.strokes.push(pvState.currentStroke);
@@ -1468,10 +1487,12 @@ if (pvStageEl) {
   pvStageEl.addEventListener('pointermove', (e) => {
     if (pvState.pointers.has(e.pointerId)) {
       pvState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    const isPanningNow = pvState.mode === 'pan' || pvState.spacePanning || pvState.autoPinching || pvState.pointers.size >= 2;
+    if (isPanningNow && pvState.gestureStart) {
       const pts = [...pvState.pointers.values()];
       const gs = pvState.gestureStart;
-      if (!gs) return;
-
       if (pts.length === 1 && gs.type === 'single') {
         pvState.tx = gs.tx + (pts[0].x - gs.x);
         pvState.ty = gs.ty + (pts[0].y - gs.y);
@@ -1501,8 +1522,9 @@ if (pvStageEl) {
       pvState.pointers.delete(e.pointerId);
       if (pvState.pointers.size === 0) {
         pvState.gestureStart = null;
+        pvState.autoPinching = false;
         pvStageEl.classList.remove('panning');
-      } else {
+      } else if (pvState.mode === 'pan' || pvState.spacePanning || pvState.autoPinching) {
         initPvGestureSnapshot();
       }
     }
