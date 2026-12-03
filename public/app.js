@@ -775,6 +775,7 @@ function buildGmPreviewState(deck, onlyMissions) {
       type: c.type || 'text',
       verifyType: c.verifyType || 'text',
       minuteStep: c.minuteStep || 1,
+      minigame: c.minigame || null,
       puzzle: c.puzzle,
       answers: c.answers || [],
       propImages: c.propImages || [],
@@ -1161,6 +1162,16 @@ el.selectGmStatus.addEventListener('change', () => {
 
 el.btnGmRedistribute.addEventListener('click', () => el.btnRedistribute.click());
 el.btnGmReturnLobby.addEventListener('click', () => el.btnReturnLobby.click());
+
+socket.on('room:clueUpdated', (info) => {
+  if (!info || isBoardMode) return;
+  const myCardCodes = new Set(((currentState && currentState.myCards) || []).map((c) => c.code));
+  const affectsMe = Array.isArray(info.carrierCodes) && info.carrierCodes.some((c) => myCardCodes.has(c));
+  if (affectsMe) {
+    triggerHaptic([50, 40, 50]);
+    showToast(`⚠️ ${info.targetCode}（${info.title || ''}）機關已重置，你手上的線索已即時更新！`, 'info');
+  }
+});
 
 socket.on('room:gmAlert', (alert) => {
   if (!alert) return;
@@ -1558,7 +1569,7 @@ function redrawPvCanvas() {
 function restoreVirtualToolsHome() {
   const modalBody = el.modalPropViewer?.querySelector('.pv-modal-content');
   if (!modalBody) return;
-  ['pv-virtual-fib', 'pv-virtual-four-hole', 'pv-virtual-shadow-blocks'].forEach((id) => {
+  ['pv-virtual-fib', 'pv-virtual-four-hole', 'pv-virtual-shadow-blocks', 'pv-virtual-minigame'].forEach((id) => {
     const node = document.getElementById(id);
     if (node && node.parentElement !== modalBody) {
       node.classList.add('hidden');
@@ -1575,18 +1586,21 @@ function setupPvSlide() {
   const isVirtualFib = vTool === 'fib-clock';
   const isVirtualFourHole = vTool === 'four-hole-card';
   const isVirtualSB = vTool === 'shadow-blocks';
-  const isVirtual = isVirtualFib || isVirtualFourHole || isVirtualSB;
+  const isVirtualMg = vTool === 'minigame';
+  const isVirtual = isVirtualFib || isVirtualFourHole || isVirtualSB || isVirtualMg;
 
   const toolbarEl = document.getElementById('pv-toolbar');
   const virtualFibEl = document.getElementById('pv-virtual-fib');
   const virtualFhcEl = document.getElementById('pv-virtual-four-hole');
   const virtualSbEl = document.getElementById('pv-virtual-shadow-blocks');
+  const virtualMgEl = document.getElementById('pv-virtual-minigame');
 
   if (toolbarEl) toolbarEl.classList.toggle('hidden', isVirtual);
   if (pvStageEl) pvStageEl.classList.toggle('hidden', isVirtual);
   if (virtualFibEl) virtualFibEl.classList.toggle('hidden', !isVirtualFib);
   if (virtualFhcEl) virtualFhcEl.classList.toggle('hidden', !isVirtualFourHole);
   if (virtualSbEl) virtualSbEl.classList.toggle('hidden', !isVirtualSB);
+  if (virtualMgEl) virtualMgEl.classList.toggle('hidden', !isVirtualMg);
 
   if (isVirtualFib) {
     initFibClockTicks();
@@ -1599,6 +1613,8 @@ function setupPvSlide() {
       isPreview: !!(currentState && currentState.isPreview),
       isDebrief: false,
     });
+  } else if (isVirtualMg) {
+    renderMinigameIntoContainer(virtualMgEl, activeItem.cardCode);
   } else {
     pvState.inkVisible = true;
     el.btnPvToggleInk.textContent = '👁️';
@@ -3269,9 +3285,83 @@ function renderPuzzleModal(state) {
     el.pmHintBox.classList.add('hidden');
   }
 
-  // 階段 3 小遊戲插槽（目前文字題先隱藏）
-  el.puzzleMinigameSlot.classList.add('hidden');
-  el.puzzleMinigameSlot.innerHTML = '';
+  // 互動小遊戲插槽
+  const isMinigameCard = !!(card && card.type === 'minigame' && card.minigame && window.MinigameUI);
+  if (isMinigameCard) {
+    const canOperate = !!myCard || !!(state && state.isPreview);
+    const runMinigameAction = (action, payload) => {
+      if (state && state.isPreview) {
+        const res = window.MinigameUI.handlePreviewAction(card, action, payload);
+        if (res.error) {
+          showToast(res.error, 'error');
+          return;
+        }
+        const fb = res.message
+          ? { text: res.message, type: res.solved ? 'ok' : res.hitTrap ? 'err' : '' }
+          : null;
+        if (res.solved) {
+          card.solved = true;
+          card.solvedBy = '預覽試玩';
+          playFxSound('correct');
+        }
+        window.MinigameUI.renderIntoSlot(
+          el.puzzleMinigameSlot,
+          card,
+          canOperate,
+          !!card.solved,
+          runMinigameAction,
+          fb,
+          true
+        );
+        return;
+      }
+
+      socket.emit('game:minigameAction', { cardCode: card.code, action, payload }, (res) => {
+        if (!res || res.error) {
+          showToast((res && res.error) || '操作失敗', 'error');
+          return;
+        }
+        if (res.clientState) {
+          card.minigameState = res.clientState;
+        }
+        if (res.solved) {
+          playFxSound('correct');
+          triggerHaptic([40, 30, 80]);
+          launchLocalConfetti();
+          showToast(res.message || '🎉 破解成功！', 'success');
+        } else if (res.rerolled || res.hitTrap) {
+          playFxSound('wrong');
+          triggerHaptic([80, 40, 80]);
+          triggerScreenFlash('wrong');
+        }
+        const fb = res.message
+          ? { text: res.message, type: res.solved ? 'ok' : res.rerolled || res.hitTrap ? 'err' : '' }
+          : null;
+        window.MinigameUI.renderIntoSlot(
+          el.puzzleMinigameSlot,
+          card,
+          canOperate,
+          !!res.solved || !!card.solved,
+          runMinigameAction,
+          fb,
+          false
+        );
+      });
+    };
+
+    window.MinigameUI.renderIntoSlot(
+      el.puzzleMinigameSlot,
+      card,
+      canOperate,
+      !!solved,
+      runMinigameAction,
+      null,
+      !!(state && state.isPreview)
+    );
+  } else {
+    el.puzzleMinigameSlot.classList.add('hidden');
+    el.puzzleMinigameSlot.innerHTML = '';
+  }
 
   // 顯示本卡附帶的線索（僅持有該牌或桌面共享時顯示）
   if (card && card.clues && card.clues.length > 0) {
@@ -3302,8 +3392,8 @@ function renderPuzzleModal(state) {
     el.pmCluesSection.classList.add('hidden');
   }
 
-  // 作答鎖頭區（僅持牌人本人且未解開時顯示）
-  el.pmAnswerSection.classList.toggle('hidden', isGM || solved || !myCard);
+  // 作答鎖頭區（僅持牌人本人且未解開時顯示；互動小遊戲直接於小遊戲舞台內解鎖）
+  el.pmAnswerSection.classList.toggle('hidden', isGM || solved || !myCard || isMinigameCard);
 
   // 底部動作鈕（已取消玩家開提示功能）
   el.pmBtnHint.classList.add('hidden');
@@ -3842,7 +3932,12 @@ function renderMyCards(state, opts = {}) {
 
   let answerAreaHtml = `<div class="badge-solved-bar">✨ 此謎題已破解！</div>`;
   if (!card.solved) {
-    if (card.type && card.type !== 'text') {
+    if (card.type === 'minigame' && card.minigame) {
+      answerAreaHtml = `
+        <button type="button" class="btn btn-primary btn-full" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
+          🎮 開啟互動燈箱（圖卡／小遊戲）
+        </button>`;
+    } else if (card.type && card.type !== 'text') {
       answerAreaHtml = `
         <button type="button" class="btn btn-primary btn-full" onclick="openPuzzleModal('${escapeHtml(card.code)}')">
           🎮 開啟互動機關解謎
@@ -4101,6 +4196,12 @@ window.revealHint = (cardCode) => {
 
 window.openPuzzleModal = (code) => {
   if (!currentState) return;
+  const targetCard =
+    (currentState.myCards || []).find((x) => x.code === code) ||
+    (currentState.sharedCards || []).find((x) => x.code === code);
+  if (targetCard && targetCard.type === 'minigame' && targetCard.minigame) {
+    return window.openMinigameLightbox(code);
+  }
   activePuzzleCode = code;
   el.pmAnswerInput.value = '';
   el.pmAnswerFeedback.classList.add('hidden');
@@ -4120,6 +4221,136 @@ window.deliverClue = (fromCardCode, clueId) => {
   socket.emit('game:deliverClue', { fromCardCode, clueId }, (res) => {
     if (res && res.error) return showToast(res.error, 'error');
     showToast('📨 已將這條線索抄錄交付給對應持牌人！', 'success');
+  });
+};
+
+function buildTextCardSvgUrl(card) {
+  const escXml = (s) =>
+    String(s ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  const raw = String(card.puzzle || '請切換到「🎮 2. 互動機關」頁籤開始挑戰！');
+  const lines = [];
+  for (let i = 0; i < raw.length; i += 20) {
+    lines.push(raw.slice(i, i + 20));
+  }
+  const tspans = lines
+    .slice(0, 10)
+    .map((ln, idx) => `<text x="70" y="${270 + idx * 48}" font-size="30" fill="#3a2515" font-family="sans-serif">${escXml(ln)}</text>`)
+    .join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="900" viewBox="0 0 800 900">
+    <rect width="800" height="900" rx="28" fill="#fbf3e2" stroke="#c9933b" stroke-width="10"/>
+    <rect x="24" y="24" width="752" height="852" rx="18" fill="none" stroke="#d9b26f" stroke-width="3" stroke-dasharray="10 6"/>
+    <rect x="65" y="70" width="130" height="52" rx="26" fill="#b52b2b"/>
+    <text x="130" y="106" text-anchor="middle" font-size="28" font-weight="bold" fill="#fff6df" font-family="sans-serif">${escXml(card.code)}</text>
+    <text x="215" y="108" font-size="38" font-weight="bold" fill="#4a2611" font-family="sans-serif">${escXml(card.title || card.code)}</text>
+    <line x1="65" y1="150" x2="735" y2="150" stroke="#c9933b" stroke-width="3"/>
+    <text x="70" y="205" font-size="24" font-weight="bold" fill="#8c4a11" font-family="sans-serif">📜 詳細任務圖卡（可使用上方 ✏️ 畫筆作記號）</text>
+    ${tspans}
+    <text x="400" y="830" text-anchor="middle" font-size="24" font-weight="bold" fill="#1d4ed8" font-family="sans-serif">👉 看完題目後，請點上方「🎮 2. 互動機關」頁籤操作！</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function renderMinigameIntoContainer(containerEl, cardCode) {
+  if (!containerEl || !currentState || !window.MinigameUI) return;
+  const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
+  const sharedCard = (currentState.sharedCards || []).find((c) => c.code === cardCode);
+  const card = myCard || sharedCard;
+  if (!card) return;
+
+  const canOperate = !!myCard || !!currentState.isPreview;
+  const runAction = (action, payload) => {
+    if (currentState.isPreview) {
+      const res = window.MinigameUI.handlePreviewAction(card, action, payload);
+      if (res.error) return showToast(res.error, 'error');
+      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : res.hitTrap ? 'err' : '' } : null;
+      if (res.solved) {
+        card.solved = true;
+        card.solvedBy = '預覽試玩';
+        playFxSound('correct');
+        renderMyCards(currentState);
+      }
+      window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, true);
+      return;
+    }
+
+    socket.emit('game:minigameAction', { cardCode: card.code, action, payload }, (res) => {
+      if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
+      if (res.clientState) card.minigameState = res.clientState;
+      if (res.solved) {
+        playFxSound('correct');
+        triggerHaptic([40, 30, 80]);
+        launchLocalConfetti();
+        showToast(res.message || '🎉 破解成功！', 'success');
+      } else if (res.rerolled || res.hitTrap) {
+        playFxSound('wrong');
+        triggerHaptic([80, 40, 80]);
+        triggerScreenFlash('wrong');
+      }
+      const fb = res.message
+        ? { text: res.message, type: res.solved ? 'ok' : res.rerolled || res.hitTrap ? 'err' : '' }
+        : null;
+      window.MinigameUI.renderIntoSlot(
+        containerEl,
+        card,
+        canOperate,
+        !!res.solved || !!card.solved,
+        runAction,
+        fb,
+        false
+      );
+    });
+  };
+
+  window.MinigameUI.renderIntoSlot(
+    containerEl,
+    card,
+    canOperate,
+    !!card.solved,
+    runAction,
+    null,
+    !!currentState.isPreview
+  );
+}
+
+window.openMinigameLightbox = (cardCode) => {
+  if (!currentState) return;
+  const card =
+    (currentState.myCards || []).find((c) => c.code === cardCode) ||
+    (currentState.sharedCards || []).find((c) => c.code === cardCode);
+  if (!card) return;
+
+  const page1Items =
+    card.propImages && card.propImages.length > 0
+      ? card.propImages.map((p, idx) => ({
+          ...p,
+          label: idx === 0 ? `📜 1. ${p.label || '題目圖卡'}` : p.label,
+        }))
+      : [
+          {
+            code: `${card.code}_card`,
+            label: '📜 1. 題目圖卡',
+            url: buildTextCardSvgUrl(card),
+          },
+        ];
+
+  const items = [
+    ...page1Items,
+    {
+      code: `${card.code}_mg`,
+      label: '🎮 2. 互動機關',
+      virtualTool: 'minigame',
+      cardCode: card.code,
+    },
+  ];
+
+  openPropViewer({
+    title: `🎮 ${card.code}｜${card.title || '互動機關'}`,
+    items,
+    activeIdx: 0,
   });
 };
 
@@ -4657,14 +4888,14 @@ const SB_PIECES_DEF = [
   { id: 'blue',   name: '藍', count: 2, color: '#2563eb', top: '#60a5fa', side: '#1d4ed8', edge: 'rgba(15, 23, 42, 0.65)', base: [[0,0,0],[1,0,0]] },
 ];
 
-// 一組經數學驗證之參考範例解（本題答案不唯一，僅供 GM 預覽與大螢幕復盤示範）
+// 一組經數學、重力支撐與質心平衡驗證之參考範例解（每塊積木皆穩穩站立不傾倒）
 const SB_DEMO_SOLUTION = [
   { id: 'black',  cells: [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]] },
   { id: 'yellow', cells: [[0,0,3],[0,1,3],[1,0,3],[2,0,3],[3,0,3]] },
-  { id: 'brown',  cells: [[0,3,3],[1,3,3],[2,2,3],[2,3,3],[3,3,3]] },
   { id: 'white',  cells: [[0,0,1],[0,0,2],[1,0,0],[1,0,1],[2,0,0]] },
-  { id: 'green',  cells: [[3,1,0],[3,2,0],[3,3,0],[3,3,1]] },
-  { id: 'blue',   cells: [[3,2,2],[3,3,2]] },
+  { id: 'brown',  cells: [[3,2,2],[3,3,0],[3,3,1],[3,3,2],[3,3,3]] },
+  { id: 'green',  cells: [[2,2,0],[3,0,0],[3,1,0],[3,2,0]] },
+  { id: 'blue',   cells: [[3,1,3],[3,2,3]] },
 ];
 
 const SB_TARGETS_CLIENT = {
@@ -4689,6 +4920,7 @@ const sbState = {
   selectedId: 'black',
   placed: {}, // { [id]: [[x,y,z], ...] }
   renderedFaces: [], // 用於點擊選取與直接拖曳積木（由前到後）
+  collapseAnim: null, // 物理傾倒/掉落展示動畫
 };
 
 function sbClampCells(cells) {
@@ -4981,11 +5213,33 @@ function sbRenderCanvas() {
     return [x1, y2, z2];
   };
 
+  // 羅德里格斯 3D 繞水平軸旋轉（供傾倒動畫使用）
+  const rotateAroundAxis = (vx, vy, vz, pivot, axis, angleRad) => {
+    if (!angleRad) return [vx, vy, vz];
+    const px = vx - pivot[0];
+    const py = vy - pivot[1];
+    const pz = vz - pivot[2];
+    const [ax, ay, az] = axis;
+    const c = Math.cos(angleRad);
+    const s = Math.sin(angleRad);
+    const dotA = px * ax + py * ay + pz * az;
+    const cx = ay * pz - az * py;
+    const cy = az * px - ax * pz;
+    const cz = ax * py - ay * px;
+    return [
+      pivot[0] + px * c + cx * s + ax * dotA * (1 - c),
+      pivot[1] + py * c + cy * s + ay * dotA * (1 - c),
+      pivot[2] + pz * c + cz * s + az * dotA * (1 - c),
+    ];
+  };
+
   for (const def of SB_PIECES_DEF) {
     const cells = sbState.placed[def.id];
     if (!cells) continue;
     const ownSet = new Set(cells.map(([cx, cy, cz]) => `${cx},${cy},${cz}`));
     const isSel = !sbState.readOnly && sbState.selectedId === def.id;
+    const animIssue = sbState.collapseAnim ? sbState.collapseAnim.issues.get(def.id) : null;
+    const animProg = sbState.collapseAnim ? sbState.collapseAnim.factor : 0;
 
     for (const [x, y, z] of cells) {
       const isOverlap = overlaps.has(`${x},${y},${z}`);
@@ -4994,20 +5248,37 @@ function sbRenderCanvas() {
         // 若同一塊積木在該法線方向有相鄰格，代表此面為內部貼合面，直接剔除不畫
         if (!isOverlap && ownSet.has(`${x + nx},${y + ny},${z + nz}`)) continue;
 
+        let rnx = nx, rny = ny, rnz = nz;
+        let center3d = [x + 0.5 + nx * 0.5, y + 0.5 + ny * 0.5, z + 0.5 + nz * 0.5];
+        let verts3d = f.v.map(([vx, vy, vz]) => [x + vx, y + vy, z + vz]);
+
+        if (animIssue && animProg > 0) {
+          if (animIssue.type === 'drop') {
+            const dy = -0.75 * animProg;
+            center3d[1] += dy;
+            verts3d = verts3d.map(([vx, vy, vz]) => [vx, vy + dy, vz]);
+          } else if (animIssue.type === 'tilt') {
+            const angle = animProg * 0.72; // 約傾倒 41 度
+            [rnx, rny, rnz] = rotateAroundAxis(nx, ny, nz, [0, 0, 0], animIssue.axis, angle);
+            center3d = rotateAroundAxis(...center3d, animIssue.pivot, animIssue.axis, angle);
+            verts3d = verts3d.map((pt) => rotateAroundAxis(...pt, animIssue.pivot, animIssue.axis, angle));
+          }
+        }
+
         // 3D 觀察空間法向量與視線方向點積 > 0 才繪製
-        const [nx2, ny2, nz2] = rotateVec(nx, ny, nz);
-        const [mx, my, mz2] = rotateVec(x + 0.5 + nx * 0.5 - 2, y + 0.5 + ny * 0.5 - 2, z + 0.5 + nz * 0.5 - 2);
+        const [nx2, ny2, nz2] = rotateVec(rnx, rny, rnz);
+        const [mx, my, mz2] = rotateVec(center3d[0] - 2, center3d[1] - 2, center3d[2] - 2);
         const dot = nx2 * (-mx) + ny2 * (-my) + nz2 * (camZ - mz2);
         if (dot <= 0.001) continue;
 
-        const pts = f.v.map(([vx, vy, vz]) => project(x + vx, y + vy, z + vz));
+        const pts = verts3d.map(([vx, vy, vz]) => project(vx, vy, vz));
         const avgDepth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4;
         facesToDraw.push({
           pieceId: def.id,
           pts,
           depth: avgDepth,
-          fill: isOverlap ? '#ef4444' : f.shade === 'top' ? def.top : f.shade === 'side' ? def.side : def.color,
-          edgeColor: def.edge || 'rgba(15, 23, 42, 0.6)',
+          fill: isOverlap ? '#ef4444' : animIssue ? '#f97316' : f.shade === 'top' ? def.top : f.shade === 'side' ? def.side : def.color,
+          edgeColor: animIssue ? '#fef08a' : def.edge || 'rgba(15, 23, 42, 0.6)',
           isSel,
           isOverlap,
         });
@@ -5070,6 +5341,173 @@ function sbRenderCanvas() {
   }
 }
 
+// 完整剛體靜力學分析（含上層壓重傳遞），回傳不穩積木與其傾倒/掉落資訊
+function sbAnalyzeStability() {
+  const entries = Object.entries(sbState.placed);
+  const issues = new Map();
+  if (entries.length === 0) return issues;
+
+  const cellToId = new Map();
+  const pieceMap = new Map();
+  const deps = new Map();
+  const loads = new Map();
+  for (const [id, cells] of entries) {
+    pieceMap.set(id, cells);
+    deps.set(id, new Set());
+    loads.set(id, cells.map(([x, y, z]) => ({ x: x + 0.5, z: z + 0.5, w: 1 })));
+    for (const [x, y, z] of cells) cellToId.set(`${x},${y},${z}`, id);
+  }
+  for (const [id, cells] of entries) {
+    for (const [x, y, z] of cells) {
+      if (y > 0) {
+        const belowId = cellToId.get(`${x},${y - 1},${z}`);
+        if (belowId && belowId !== id) deps.get(belowId).add(id);
+      }
+    }
+  }
+
+  // 先標記騰空（沒有落地支撐鏈）的積木
+  const grounded = new Set();
+  for (const [id, cells] of entries) {
+    if (cells.some(([, y]) => y === 0)) grounded.add(id);
+  }
+  let gChanged = true;
+  while (gChanged) {
+    gChanged = false;
+    for (const [id, cells] of entries) {
+      if (grounded.has(id)) continue;
+      for (const [x, y, z] of cells) {
+        if (y > 0) {
+          const belowId = cellToId.get(`${x},${y - 1},${z}`);
+          if (belowId && grounded.has(belowId)) { grounded.add(id); gChanged = true; break; }
+        }
+      }
+    }
+  }
+
+  const remaining = new Set(entries.map(([id]) => id));
+  while (remaining.size > 0) {
+    let pick = null;
+    for (const id of remaining) {
+      let hasAbove = false;
+      for (const a of deps.get(id)) {
+        if (remaining.has(a)) { hasAbove = true; break; }
+      }
+      if (!hasAbove) { pick = id; break; }
+    }
+    if (!pick) pick = [...remaining][0];
+    remaining.delete(pick);
+
+    const cells = pieceMap.get(pick);
+    if (!grounded.has(pick)) {
+      issues.set(pick, { id: pick, type: 'drop' });
+      continue;
+    }
+
+    const sup = [];
+    let minSupY = Infinity;
+    for (const [x, y, z] of cells) {
+      if (y === 0) {
+        sup.push([x, z, null]);
+        minSupY = Math.min(minSupY, 0);
+      } else {
+        const belowId = cellToId.get(`${x},${y - 1},${z}`);
+        if (belowId && belowId !== pick) {
+          sup.push([x, z, belowId]);
+          minSupY = Math.min(minSupY, y);
+        }
+      }
+    }
+
+    const ld = loads.get(pick);
+    const totalW = ld.reduce((s, t) => s + t.w, 0);
+    const cx = ld.reduce((s, t) => s + t.x * t.w, 0) / totalW;
+    const cz = ld.reduce((s, t) => s + t.z * t.w, 0) / totalW;
+
+    if (!sbPointInSupportHull(cx, cz, sup.map(([x, z]) => [x, z]))) {
+      // 計算支撐幾何中心，求出真實傾倒方向與旋轉軸
+      const supCx = sup.reduce((s, [x]) => s + x + 0.5, 0) / sup.length;
+      const supCz = sup.reduce((s, [, z]) => s + z + 0.5, 0) / sup.length;
+      let dx = cx - supCx;
+      let dz = cz - supCz;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      // 與 (dx, 0, dz) 及 +Y 垂直的傾倒軸：axis = (dx,0,dz) × (0,1,0) = (-dz, 0, dx)
+      const axisLen = Math.hypot(-dz, dx) || 1;
+      const axis = [-dz / axisLen, 0, dx / axisLen];
+      const info = { id: pick, type: 'tilt', pivot: [supCx, minSupY, supCz], axis };
+      issues.set(pick, info);
+      // 壓在它上面的積木也跟著一起傾倒
+      const stack = [...deps.get(pick)];
+      while (stack.length > 0) {
+        const ab = stack.pop();
+        if (!issues.has(ab)) {
+          issues.set(ab, info);
+          for (const nextAb of deps.get(ab)) stack.push(nextAb);
+        }
+      }
+      continue;
+    }
+
+    const supCenters = sup.map(([x, z, belowId]) => ({ x, z, belowId, sx: x + 0.5, sz: z + 0.5 }));
+    const invDists = supCenters.map((s) => 1 / (Math.hypot(cx - s.sx, cz - s.sz) + 0.15));
+    const sumInv = invDists.reduce((a, b) => a + b, 0);
+    supCenters.forEach((s, idx) => {
+      if (s.belowId && loads.has(s.belowId)) {
+        loads.get(s.belowId).push({ x: s.sx, z: s.sz, w: totalW * (invDists[idx] / sumInv) });
+      }
+    });
+  }
+  return issues;
+}
+
+function sbTriggerCollapseAnimation(issues) {
+  if (!issues || issues.size === 0) return;
+  const start = performance.now();
+  const duration = 1250;
+  sbState.collapseAnim = { issues, factor: 0 };
+
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    // 前 35% 加速倒下，中間 30% 停住展示，後 35% 平滑復位
+    let factor = 0;
+    if (t < 0.35) {
+      const p = t / 0.35;
+      factor = 1 - Math.pow(1 - p, 2);
+    } else if (t < 0.65) {
+      factor = 1;
+    } else {
+      const p = (t - 0.65) / 0.35;
+      factor = 1 - p * p;
+    }
+    if (!sbState.collapseAnim) return;
+    sbState.collapseAnim.factor = factor;
+    sbRenderCanvas();
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      sbState.collapseAnim = null;
+      sbRenderCanvas();
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+function sbGetFloatingPieceIds() {
+  const issues = sbAnalyzeStability();
+  const s = new Set();
+  for (const [id, info] of issues) if (info.type === 'drop') s.add(id);
+  return s;
+}
+
+function sbGetUnbalancedPieceIds() {
+  const issues = sbAnalyzeStability();
+  const s = new Set();
+  for (const [id, info] of issues) if (info.type === 'tilt') s.add(id);
+  return s;
+}
+
 function renderShadowBlocks() {
   sbRenderCanvas();
   const { F, T, L } = sbComputeProjections();
@@ -5087,16 +5525,25 @@ function renderShadowBlocks() {
     }
   }
 
+  const stabilityIssues = sbAnalyzeStability();
+  const floatingIds = new Set();
+  const unbalancedIds = new Set();
+  for (const [id, info] of stabilityIssues) {
+    if (info.type === 'drop') floatingIds.add(id);
+    else if (info.type === 'tilt') unbalancedIds.add(id);
+  }
+
   const tray = document.getElementById('sb-piece-tray');
   if (tray) {
     tray.innerHTML = SB_PIECES_DEF.map((p) => {
       const placed = !!sbState.placed[p.id];
       const sel = sbState.selectedId === p.id;
       const hasOv = overlappingPieces.has(p.id);
+      const hasUnstable = stabilityIssues.has(p.id);
       return `
-        <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''} ${hasOv ? 'has-overlap' : ''}" data-sb-id="${p.id}">
+        <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''} ${hasOv ? 'has-overlap' : ''} ${!hasOv && hasUnstable ? 'has-unstable' : ''}" data-sb-id="${p.id}">
           <span class="sb-piece-dot" style="background:${p.color};"></span>
-          <span>${p.name}${p.count}${hasOv ? '⚠️' : placed ? '✓' : ''}</span>
+          <span>${p.name}${p.count}${hasOv ? '⚠️' : hasUnstable ? '⚖️' : placed ? '✓' : ''}</span>
         </button>`;
     }).join('');
     tray.querySelectorAll('.sb-piece-btn').forEach((btn) => {
@@ -5126,6 +5573,18 @@ function renderShadowBlocks() {
   if (statusEl) {
     if (overlaps.size > 0) {
       statusEl.textContent = `⚠️ ${overlaps.size} 格重疊（黃框），請移開或按上層！`;
+      statusEl.classList.add('error');
+    } else if (floatingIds.size > 0) {
+      const floatNames = [...floatingIds]
+        .map((id) => SB_PIECES_DEF.find((p) => p.id === id)?.name || id)
+        .join('、');
+      statusEl.textContent = `⚠️ ${floatNames}積木騰空未著地，請往下疊穩！`;
+      statusEl.classList.add('error');
+    } else if (unbalancedIds.size > 0) {
+      const unbalNames = [...unbalancedIds]
+        .map((id) => SB_PIECES_DEF.find((p) => p.id === id)?.name || id)
+        .join('、');
+      statusEl.textContent = `⚖️ ${unbalNames}積木重心不穩會傾倒，請調整支撐！`;
       statusEl.classList.add('error');
     } else {
       const selName = SB_PIECES_DEF.find((p) => p.id === sbState.selectedId)?.name || '';
@@ -5234,18 +5693,34 @@ function initShadowBlocksTool(opts = {}) {
       }, { passive: true });
     }
 
+    const setSbCameraView = (cam) => {
+      sbState.activeCam = cam;
+      if (cam === 'iso') { sbState.yaw = -0.62; sbState.pitch = 0.48; }
+      else if (cam === 'front') { sbState.yaw = 0; sbState.pitch = 0; }
+      else if (cam === 'top') { sbState.yaw = 0; sbState.pitch = 1.48; }
+      else if (cam === 'left') { sbState.yaw = Math.PI / 2; sbState.pitch = 0; }
+
+      document.querySelectorAll('.sb-cam-btn').forEach((b) => {
+        const isIso = cam === 'iso' && b.dataset.cam === 'iso';
+        b.classList.toggle('btn-primary', isIso);
+        b.classList.toggle('btn-ghost', !isIso);
+      });
+      document.querySelectorAll('.sb-proj-card').forEach((c) => {
+        c.classList.toggle('active', c.dataset.cam === cam);
+      });
+      sbRenderCanvas();
+    };
+
     document.querySelectorAll('.sb-cam-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const cam = btn.dataset.cam;
-        if (cam === 'iso') { sbState.yaw = -0.62; sbState.pitch = 0.48; }
-        else if (cam === 'front') { sbState.yaw = 0; sbState.pitch = 0; }
-        else if (cam === 'top') { sbState.yaw = 0; sbState.pitch = 1.48; }
-        else if (cam === 'left') { sbState.yaw = Math.PI / 2; sbState.pitch = 0; }
-        document.querySelectorAll('.sb-cam-btn').forEach((b) => {
-          b.classList.toggle('btn-primary', b === btn);
-          b.classList.toggle('btn-ghost', b !== btn);
-        });
-        sbRenderCanvas();
+      btn.addEventListener('click', () => setSbCameraView(btn.dataset.cam || 'iso'));
+    });
+
+    document.querySelectorAll('.sb-proj-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const cam = card.dataset.cam;
+        if (!cam) return;
+        // 再點一次目前視角即回立體視角
+        setSbCameraView(sbState.activeCam === cam ? 'iso' : cam);
       });
     });
 
@@ -5280,6 +5755,23 @@ function initShadowBlocksTool(opts = {}) {
       }
       if (sbGetOverlapSet().size > 0) {
         triggerPlayerWrongFx('有積木互相重疊，請分開後再提交！');
+        return;
+      }
+      const stabilityIssues = sbAnalyzeStability();
+      if (stabilityIssues.size > 0) {
+        sbTriggerCollapseAnimation(stabilityIssues);
+        const dropNames = [];
+        const tiltNames = [];
+        for (const [id, info] of stabilityIssues) {
+          const nm = SB_PIECES_DEF.find((p) => p.id === id)?.name || id;
+          if (info.type === 'drop') dropNames.push(nm);
+          else tiltNames.push(nm);
+        }
+        if (dropNames.length > 0) {
+          triggerPlayerWrongFx(`${dropNames.join('、')}積木騰空掉下來了！請往下疊在底座或其他積木上。`);
+        } else {
+          triggerPlayerWrongFx(`${tiltNames.join('、')}積木（含承重）重心不穩傾倒了！請調整支撐。`);
+        }
         return;
       }
 

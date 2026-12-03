@@ -3106,8 +3106,8 @@ body {
 .hand-compact-bar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
 .hand-compact-bar h3 {
@@ -3478,9 +3478,9 @@ body {
 
 /* 固定高度 3 區段童話繪本牌卡 */
 .fairytale-card {
-  height: 495px;
-  padding: 16px 16px 14px;
-  gap: 10px;
+  height: clamp(495px, calc(100vh - 190px), 660px);
+  padding: 13px 15px 12px;
+  gap: 8px;
   border-radius: 20px;
   background:
     radial-gradient(circle at 85% 12%, rgba(255, 226, 150, 0.45) 0%, transparent 40%),
@@ -3715,8 +3715,8 @@ body {
   isolation: isolate;
 }
 
-/* 家齊小熊娃娃柔光浮水印背景（極低透明度＋暖棕柔光，100% 不影響文字閱讀） */
-.fairytale-card::before {
+/* 家齊小熊娃娃柔光浮水印背景（僅奧茲童話識別證模式 .fc-flat 使用，新卡組維持純淨背景） */
+.fairytale-card.fc-flat::before {
   content: "";
   position: absolute;
   inset: 6px;
@@ -6052,3 +6052,426 @@ body {
   box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.45);
   background: rgba(127, 29, 29, 0.55) !important;
 }
+
+.sb-piece-btn.has-unstable {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.4);
+}
+
+
+/* 可點擊切換視角的三視圖迷你小卡 */
+.sb-proj-card {
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: inherit;
+  font-family: inherit;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sb-proj-card:hover {
+  border-color: #f59e0b;
+}
+
+.sb-proj-card:active {
+  transform: scale(0.95);
+}
+
+.sb-proj-card.active {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.4);
+}
+
+/* ===== 互動小遊戲舞台（魔藥、天平、迷宮、怪獸） ===== */
+.mg-stage {
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mg-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #1e293b;
+  gap: 8px;
+}
+
+.mg-badge-muted {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  background: #e2e8f0;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.mg-actions-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.mg-feedback {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-align: center;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.mg-feedback.ok {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #6ee7b7;
+}
+
+.mg-feedback.err {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+/* 魔藥調配台 */
+.mg-potion-slots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.mg-potion-slot {
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.mg-potion-slot.filled {
+  border-style: solid;
+  color: #0f172a;
+}
+
+.mg-slot-num {
+  font-size: 0.68rem;
+  opacity: 0.7;
+}
+
+.mg-bottles-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.mg-bottle-btn {
+  position: relative;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.mg-bottle-btn.used {
+  opacity: 0.45;
+}
+
+.mg-bottle-svg {
+  width: 38px;
+  height: 44px;
+}
+
+.mg-bottle-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.mg-bottle-shape {
+  font-size: 0.66rem;
+  color: #64748b;
+}
+
+.mg-order-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* 天平秤重 */
+.mg-scale-visual {
+  display: flex;
+  justify-content: center;
+  background: #fffbeb;
+  border-radius: 10px;
+  padding: 6px;
+  border: 1px solid #fde68a;
+}
+
+.mg-scale-svg {
+  width: 210px;
+  height: 88px;
+}
+
+.mg-coins-tray {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.mg-coin-btn {
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 6px 2px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.mg-coin-btn.pos-left {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.mg-coin-btn.pos-right {
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.mg-coin-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #78350f;
+  font-weight: 900;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #b45309;
+}
+
+.mg-coin-pos {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.mg-scale-log {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 0.8rem;
+  color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mg-scale-log-empty {
+  color: #64748b;
+  text-align: center;
+}
+
+.mg-guess-box {
+  border-top: 1px dashed #cbd5e1;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mg-guess-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.mg-guess-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+
+.mg-guess-coin {
+  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 2px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.mg-guess-coin.active {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* 暗室盲走迷宮 */
+.mg-maze-meta {
+  font-size: 0.78rem;
+  color: #475569;
+  text-align: center;
+}
+
+.mg-maze-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: #0f172a;
+  padding: 10px;
+  border-radius: 12px;
+}
+
+.mg-maze-row {
+  display: grid;
+  grid-template-columns: 18px repeat(5, 42px);
+  gap: 4px;
+  align-items: center;
+}
+
+.mg-maze-axis-y {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mg-maze-axis-x {
+  display: grid;
+  grid-template-columns: 18px repeat(5, 42px);
+  gap: 4px;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mg-maze-cell {
+  width: 42px;
+  height: 42px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  color: #64748b;
+}
+
+.mg-maze-cell.visited {
+  background: #273549;
+}
+
+.mg-maze-cell.exit {
+  border-color: #f59e0b;
+}
+
+.mg-maze-cell.here {
+  background: #3b82f6;
+  border-color: #93c5fd;
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
+}
+
+.mg-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  gap: 6px;
+  justify-content: center;
+}
+
+.mg-dir-btn {
+  height: 44px;
+  font-size: 1.15rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 怪獸點餐機 */
+.mg-monsters-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mg-monster-card {
+  position: relative;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+}
+
+.mg-monster-card.selected {
+  border-color: #4f46e5;
+  background: #eef2ff;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
+}
+
+.mg-monster-svg {
+  width: 68px;
+  height: 68px;
+}
+
+.mg-corner-tag {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.pv-minigame-wrap {
+  padding: 10px 12px 14px;
+  overflow-y: auto;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.pv-minigame-wrap .mg-stage {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+

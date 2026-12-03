@@ -6,6 +6,12 @@ const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
+const {
+  createMinigameState,
+  getClientMinigameState,
+  syncRuntimeCluesForCard,
+  handleMinigameAction,
+} = require('./minigames');
 
 const app = express();
 const server = http.createServer(app);
@@ -305,8 +311,15 @@ function getActiveMissions(room) {
 function mountCluesForActiveCards(room) {
   const activeCards = getActiveCards(room);
   const runtimeClues = {};
+  room.minigameStates = {};
   for (const c of activeCards) {
     runtimeClues[c.code] = [];
+    if (c.minigame) {
+      const mgState = createMinigameState(c.minigame);
+      if (mgState) {
+        room.minigameStates[c.code] = mgState;
+      }
+    }
   }
 
   // 建立每張牌目前的持有人對照表
@@ -322,7 +335,8 @@ function mountCluesForActiveCards(room) {
   const shuffledCards = shuffle(activeCards);
 
   for (const card of shuffledCards) {
-    const cluesToMount = card.requiredClues || [];
+    const dynamicMg = room.minigameStates && room.minigameStates[card.code];
+    const cluesToMount = (dynamicMg && Array.isArray(dynamicMg.clues) ? dynamicMg.clues : card.requiredClues) || [];
     const cardOwner = ownerByCard.get(card.code);
     const usedCarriersForCard = new Set();
     const usedOwnersForCard = new Set();
@@ -462,6 +476,7 @@ function buildClientState(room, playerToken) {
         minuteStep: c.minuteStep || 1,
         tool: c.tool || null,
         minigame: c.minigame || null,
+        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
         puzzle: c.puzzle,
         propImages: c.propImages || [],
         requiredClueCount: (c.requiredClues || []).length,
@@ -525,6 +540,7 @@ function buildClientState(room, playerToken) {
         minuteStep: c.minuteStep || 1,
         tool: c.tool || null,
         minigame: c.minigame || null,
+        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
         puzzle: c.puzzle,
         propImages: c.propImages || [],
         clues: room.runtimeClues[c.code] || [],
@@ -1459,29 +1475,132 @@ io.on('connection', (socket) => {
       }
     }
 
-    // 檢查落地連通（不憑空懸浮）
-    const visited = new Set();
-    const queue = [];
-    for (const [x, y, z] of allCells) {
-      if (y === 0) {
-        const k = `${x},${y},${z}`;
-        visited.add(k);
-        queue.push([x, y, z]);
+    // 嚴格物理重力支撐檢查：每塊積木必須至少有一格踩在地面 (y=0) 或正下方 (y-1) 踩在已穩固的積木上
+    const cellToId = new Map();
+    for (const item of placements) {
+      for (const [x, y, z] of item.cells) {
+        cellToId.set(`${x},${y},${z}`, item.id);
       }
     }
-    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-    while (queue.length > 0) {
-      const [x, y, z] = queue.shift();
-      for (const [dx, dy, dz] of dirs) {
-        const k = `${x + dx},${y + dy},${z + dz}`;
-        if (cellSet.has(k) && !visited.has(k)) {
-          visited.add(k);
-          queue.push([x + dx, y + dy, z + dz]);
+    const groundedPieces = new Set();
+    for (const item of placements) {
+      if (item.cells.some(([, y]) => y === 0)) {
+        groundedPieces.add(item.id);
+      }
+    }
+    let supportChanged = true;
+    while (supportChanged) {
+      supportChanged = false;
+      for (const item of placements) {
+        if (groundedPieces.has(item.id)) continue;
+        for (const [x, y, z] of item.cells) {
+          if (y > 0) {
+            const belowId = cellToId.get(`${x},${y - 1},${z}`);
+            if (belowId && groundedPieces.has(belowId)) {
+              groundedPieces.add(item.id);
+              supportChanged = true;
+              break;
+            }
+          }
         }
       }
     }
-    if (visited.size !== allCells.length) {
-      return { ok: false, message: '有積木懸浮在半空中！請讓所有積木互相接觸並落地支撐。' };
+    if (groundedPieces.size !== placements.length) {
+      return { ok: false, message: '有積木騰空未著地！請確保每塊積木都踩在底座或其他積木上方。' };
+    }
+
+    // 含上層壓重傳遞之完整剛體靜力學檢查（由上而下分配負重至下方支撐面凸包）
+    const cross2d = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const inSupportHull = (cx, cz, supportCells) => {
+      if (supportCells.length === 0) return false;
+      const pts = [];
+      for (const s of supportCells) {
+        pts.push([s.x, s.z], [s.x + 1, s.z], [s.x + 1, s.z + 1], [s.x, s.z + 1]);
+      }
+      pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const lower = [];
+      for (const p of pts) {
+        while (lower.length >= 2 && cross2d(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+        lower.push(p);
+      }
+      const upper = [];
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (upper.length >= 2 && cross2d(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+        upper.push(p);
+      }
+      const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+      for (let i = 0; i < hull.length; i++) {
+        if (cross2d(hull[i], hull[(i + 1) % hull.length], [cx, cz]) < -1e-6) return false;
+      }
+      return true;
+    };
+
+    const pieceMap = new Map();
+    const deps = new Map();
+    const loads = new Map();
+    for (const item of placements) {
+      pieceMap.set(item.id, item);
+      deps.set(item.id, new Set());
+      loads.set(item.id, item.cells.map(([x, y, z]) => ({ x: x + 0.5, z: z + 0.5, w: 1 })));
+    }
+    for (const item of placements) {
+      for (const [x, y, z] of item.cells) {
+        if (y > 0) {
+          const belowId = cellToId.get(`${x},${y - 1},${z}`);
+          if (belowId && belowId !== item.id) deps.get(belowId).add(item.id);
+        }
+      }
+    }
+
+    const remaining = new Set(placements.map((p) => p.id));
+    const nameMap = { black: '黑', yellow: '黃', white: '白', brown: '棕', green: '綠', blue: '藍' };
+    const unbalancedNames = [];
+    while (remaining.size > 0) {
+      let pick = null;
+      for (const id of remaining) {
+        let hasAbove = false;
+        for (const a of deps.get(id)) {
+          if (remaining.has(a)) { hasAbove = true; break; }
+        }
+        if (!hasAbove) { pick = id; break; }
+      }
+      if (!pick) pick = [...remaining][0];
+      remaining.delete(pick);
+
+      const item = pieceMap.get(pick);
+      const sup = [];
+      for (const [x, y, z] of item.cells) {
+        if (y === 0) sup.push({ x, z, belowId: null });
+        else {
+          const belowId = cellToId.get(`${x},${y - 1},${z}`);
+          if (belowId && belowId !== pick) sup.push({ x, z, belowId });
+        }
+      }
+      const ld = loads.get(pick);
+      const totalW = ld.reduce((s, t) => s + t.w, 0);
+      const cx = ld.reduce((s, t) => s + t.x * t.w, 0) / totalW;
+      const cz = ld.reduce((s, t) => s + t.z * t.w, 0) / totalW;
+
+      if (!inSupportHull(cx, cz, sup)) {
+        unbalancedNames.push(nameMap[pick] || pick);
+        continue;
+      }
+
+      const supCenters = sup.map((s) => ({ ...s, sx: s.x + 0.5, sz: s.z + 0.5 }));
+      const invDists = supCenters.map((s) => 1 / (Math.hypot(cx - s.sx, cz - s.sz) + 0.15));
+      const sumInv = invDists.reduce((a, b) => a + b, 0);
+      supCenters.forEach((s, idx) => {
+        if (s.belowId && loads.has(s.belowId)) {
+          loads.get(s.belowId).push({ x: s.sx, z: s.sz, w: totalW * (invDists[idx] / sumInv) });
+        }
+      });
+    }
+    if (unbalancedNames.length > 0) {
+      return {
+        ok: false,
+        message: `${unbalancedNames.join('、')}積木（含承重）重心不穩會傾倒！請調整支撐位置。`,
+      };
     }
 
     // 比對前／上／左三視圖
@@ -1568,6 +1687,119 @@ io.on('connection', (socket) => {
       callback?.({ ok: true, correct: false, message: check.message });
       broadcastRoomState(room);
     }
+  });
+
+  // 互動小遊戲操作與驗證（支援魔藥調配台、天平秤重、暗室迷宮、怪獸點餐機）
+  socket.on('game:minigameAction', ({ cardCode, action, payload }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
+    if (player.role === 'gm') return callback?.({ error: '主持人無法直接操作小遊戲' });
+
+    const activeMissions = getActiveMissions(room);
+    const mission = activeMissions.find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
+    if (!mission) return callback?.({ error: '該任務不在本局範圍內' });
+    if (!player.hand.includes(mission.cardCode)) {
+      return callback?.({ error: '只有持有該張任務卡牌的玩家本人才能操作機關！' });
+    }
+
+    const mCode = mission.missionCode;
+    if (room.cardProgress[mCode]?.solved) {
+      return callback?.({ ok: true, solved: true, alreadySolved: true });
+    }
+
+    if (!room.minigameStates || !room.minigameStates[mCode]) {
+      return callback?.({ error: '此任務沒有互動小遊戲狀態' });
+    }
+
+    const now = Date.now();
+    if (action === 'submit' && player.lastWrongAt && now - player.lastWrongAt < 1800) {
+      return callback?.({ error: '請稍候再試一次' });
+    }
+
+    const res = handleMinigameAction(room.minigameStates[mCode], action, payload);
+    if (res.error) return callback?.({ error: res.error });
+
+    if (res.rerolled && res.nextState) {
+      room.minigameStates[mCode] = res.nextState;
+      const updatedCarriers = syncRuntimeCluesForCard(room, mCode, res.nextState.clues);
+      if (action === 'submit') {
+        room.wrongAttempts += 1;
+        player.lastWrongAt = now;
+        io.to(room.id).emit('board:wrong', {
+          cardCode: mCode,
+          playerName: player.name,
+          wrongAttempts: room.wrongAttempts,
+        });
+      }
+      if (updatedCarriers.length > 0) {
+        addSystemMessage(room, `🔄 ${player.name} 重置了 ${mCode}（${mission.title}），相關線索已即時更新！`);
+        io.to(room.id).emit('room:clueUpdated', {
+          targetCode: mCode,
+          title: mission.title || mCode,
+          carrierCodes: updatedCarriers,
+        });
+      }
+      broadcastRoomState(room);
+      return callback?.({
+        ok: true,
+        solved: false,
+        rerolled: true,
+        message: res.message,
+        clientState: getClientMinigameState(room.minigameStates[mCode]),
+      });
+    }
+
+    if (res.solved) {
+      room.cardProgress[mCode] = {
+        ...(room.cardProgress[mCode] || {}),
+        solved: true,
+        solvedBy: player.name,
+        solvedAt: now,
+      };
+      player.solvedCount = (player.solvedCount || 0) + 1;
+
+      const totalActive = activeMissions.length;
+      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      addSystemMessage(
+        room,
+        `🎮 ${player.name} 破解了互動機關 ${mCode}（${mission.title || ''}）！目前進度 ${totalSolved} / ${totalActive}`
+      );
+
+      if (totalSolved >= totalActive) {
+        room.status = 'finished';
+        room.finishedAt = now;
+        addSystemMessage(room, `🏆 恭喜全隊！本局全部 ${totalActive} 道任務已全數解開，挑戰成功！`);
+      }
+
+      io.to(room.id).emit('board:celebrate', {
+        cardCode: mCode,
+        title: mission.title || mCode,
+        solverName: player.name,
+        solvedCount: totalSolved,
+        totalCount: totalActive,
+        isVictory: totalSolved >= totalActive,
+      });
+
+      broadcastRoomState(room);
+      return callback?.({
+        ok: true,
+        solved: true,
+        message: res.message,
+        clientState: getClientMinigameState(room.minigameStates[mCode]),
+      });
+    }
+
+    broadcastRoomState(room);
+    return callback?.({
+      ok: true,
+      solved: false,
+      hitTrap: !!res.hitTrap,
+      hitWall: !!res.hitWall,
+      result: res.result || null,
+      message: res.message,
+      clientState: getClientMinigameState(room.minigameStates[mCode]),
+    });
   });
 
   // 取消一般玩家幫全隊開提示功能（統一由主持人透過 gm:pushHint 或現場口頭給予提示）
