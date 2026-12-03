@@ -4110,6 +4110,39 @@ body {
   font-size: 12px !important;
 }
 
+#gm-preview-bar {
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 5px 6px;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#gm-preview-bar::-webkit-scrollbar {
+  display: none;
+}
+
+#gm-preview-bar .tag-host,
+#gm-preview-bar .debug-chk,
+#gm-preview-bar .btn-xs {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+#gm-preview-bar .tag-host {
+  padding: 3px 6px;
+}
+
+#gm-preview-bar .btn-xs {
+  padding: 4px 8px;
+}
+
+#btn-gm-preview-exit {
+  margin-left: auto;
+}
+
 /* 道具看圖＋5 色觸控畫筆燈箱 */
 .pv-modal-content {
   max-width: 780px;
