@@ -181,6 +181,40 @@ const el = {
   boardCelTitle: document.getElementById('board-cel-title'),
   boardCelSub: document.getElementById('board-cel-sub'),
 
+  // Board Debriefing & GM Phone Presentation Remote
+  btnGmFinishDebrief: document.getElementById('btn-gm-finish-debrief'),
+  gmDebriefRemote: document.getElementById('gm-debrief-remote'),
+  gmRemoteStatus: document.getElementById('gm-remote-status'),
+  btnRemoteToggleMode: document.getElementById('btn-remote-toggle-mode'),
+  gmRemoteControls: document.getElementById('gm-remote-controls'),
+  gmRemoteSlideTitle: document.getElementById('gm-remote-slide-title'),
+  gmRemoteSelect: document.getElementById('gm-remote-select'),
+  btnRemotePrev: document.getElementById('btn-remote-prev'),
+  btnRemoteNext: document.getElementById('btn-remote-next'),
+  btnRemoteAnswer: document.getElementById('btn-remote-answer'),
+  btnRemoteInk: document.getElementById('btn-remote-ink'),
+  gmRemoteProps: document.getElementById('gm-remote-props'),
+  btnBoardDebriefToggle: document.getElementById('btn-board-debrief-toggle'),
+  boardDebriefStage: document.getElementById('board-debrief-stage'),
+  boardDebriefPills: document.getElementById('board-debrief-pills'),
+  btnBdPrev: document.getElementById('btn-bd-prev'),
+  btnBdNext: document.getElementById('btn-bd-next'),
+  bdCode: document.getElementById('bd-code'),
+  bdStatus: document.getElementById('bd-status'),
+  bdOwner: document.getElementById('bd-owner'),
+  bdTitle: document.getElementById('bd-title'),
+  bdPuzzle: document.getElementById('bd-puzzle'),
+  bdRelatedWrap: document.getElementById('bd-related-wrap'),
+  bdRelatedList: document.getElementById('bd-related-list'),
+  btnBdToggleAnswer: document.getElementById('btn-bd-toggle-answer'),
+  bdAnswerBox: document.getElementById('bd-answer-box'),
+  bdAnswerText: document.getElementById('bd-answer-text'),
+  bdHintText: document.getElementById('bd-hint-text'),
+  bdPropTabs: document.getElementById('bd-prop-tabs'),
+  btnBdToggleInk: document.getElementById('btn-bd-toggle-ink'),
+  bdInkMeta: document.getElementById('bd-ink-meta'),
+  bdStage: document.getElementById('bd-stage'),
+
   // Side
   answerBox: document.getElementById('answer-box'),
   answerForm: document.getElementById('answer-form'),
@@ -1349,7 +1383,23 @@ function redrawPvCanvas() {
   }
 }
 
+function restoreVirtualToolsHome() {
+  const modalBody = el.modalPropViewer?.querySelector('.pv-modal-content');
+  if (!modalBody) return;
+  const fibEl = document.getElementById('pv-virtual-fib');
+  const fhcEl = document.getElementById('pv-virtual-four-hole');
+  if (fibEl && fibEl.parentElement !== modalBody) {
+    fibEl.classList.add('hidden');
+    modalBody.appendChild(fibEl);
+  }
+  if (fhcEl && fhcEl.parentElement !== modalBody) {
+    fhcEl.classList.add('hidden');
+    modalBody.appendChild(fhcEl);
+  }
+}
+
 function setupPvSlide() {
+  restoreVirtualToolsHome();
   const hasItems = pvState.items.length > 0;
   const activeItem = hasItems ? pvState.items[pvState.activeIdx] : null;
   const vTool = activeItem?.virtualTool || null;
@@ -2628,8 +2678,26 @@ function renderBoard(bState) {
   }
 
   const isLobby = bState.status === 'lobby';
+  const isFinished = bState.status === 'finished';
+  const isDebrief = isFinished && !!(bState.debrief && bState.debrief.active && Array.isArray(bState.debriefItems));
+
+  if (el.btnBoardDebriefToggle) {
+    el.btnBoardDebriefToggle.classList.toggle('hidden', !isFinished);
+    el.btnBoardDebriefToggle.textContent = isDebrief ? '🏆 回到結算看板' : '🎓 進入復盤解說';
+  }
+
   el.boardLobbyStage.classList.toggle('hidden', !isLobby);
-  el.boardPlayingStage.classList.toggle('hidden', isLobby);
+  el.boardPlayingStage.classList.toggle('hidden', isLobby || isDebrief);
+  if (el.boardDebriefStage) {
+    el.boardDebriefStage.classList.toggle('hidden', !isDebrief);
+  }
+
+  if (isDebrief) {
+    renderBoardDebrief(bState);
+    return;
+  } else {
+    restoreVirtualToolsHome();
+  }
 
   if (isLobby) {
     el.boardLobbyCode.textContent = bState.roomId;
@@ -2882,6 +2950,7 @@ function renderGame(state) {
 
   renderSharedCards(state);
   if (isGM) {
+    renderGmDebriefRemote(state);
     renderGmPlayersHands(state);
     renderGmCards(state);
   } else {
@@ -4011,5 +4080,320 @@ window.gmForceSolve = (cardCode) => {
     else showToast(`已將 ${cardCode} 強制過關！`, 'success');
   });
 };
+
+// ===== 大螢幕復盤解說 ＋ GM 手機簡報遙控器 =====
+function emitGmDebrief(payload) {
+  socket.emit('gm:debriefControl', payload, (res) => {
+    if (res && res.error) showToast(res.error, 'error');
+  });
+}
+
+function emitBoardDebrief(payload) {
+  socket.emit('board:debriefControl', payload, (res) => {
+    if (res && res.error) showToast(res.error, 'error');
+  });
+}
+
+if (el.btnGmFinishDebrief) {
+  el.btnGmFinishDebrief.addEventListener('click', () => {
+    if (!currentState) return;
+    if (currentState.status !== 'finished') {
+      if (!confirm('確定要結束本局並開啟「大螢幕復盤解說」嗎？結束後玩家將無法再送出答案。')) return;
+      socket.emit('gm:finishGame', { enterDebrief: true }, (res) => {
+        if (res && res.error) return showToast(res.error, 'error');
+        showToast('🎓 已結束本局並啟動大螢幕復盤！', 'success');
+      });
+    } else {
+      const active = !!(currentState.debrief && currentState.debrief.active);
+      emitGmDebrief({ action: active ? 'exit' : 'enter' });
+    }
+  });
+}
+
+if (el.btnRemoteToggleMode) {
+  el.btnRemoteToggleMode.addEventListener('click', () => {
+    const active = !!(currentState && currentState.debrief && currentState.debrief.active);
+    emitGmDebrief({ action: active ? 'exit' : 'enter' });
+  });
+}
+if (el.btnRemotePrev) el.btnRemotePrev.addEventListener('click', () => emitGmDebrief({ action: 'prev' }));
+if (el.btnRemoteNext) el.btnRemoteNext.addEventListener('click', () => emitGmDebrief({ action: 'next' }));
+if (el.btnRemoteAnswer) el.btnRemoteAnswer.addEventListener('click', () => emitGmDebrief({ action: 'toggleAnswer' }));
+if (el.btnRemoteInk) el.btnRemoteInk.addEventListener('click', () => emitGmDebrief({ action: 'toggleInk' }));
+if (el.gmRemoteSelect) {
+  el.gmRemoteSelect.addEventListener('change', () => {
+    const idx = Number(el.gmRemoteSelect.value);
+    if (Number.isFinite(idx)) emitGmDebrief({ action: 'goto', index: idx });
+  });
+}
+
+if (el.btnBoardDebriefToggle) {
+  el.btnBoardDebriefToggle.addEventListener('click', () => {
+    const active = !!(boardState && boardState.debrief && boardState.debrief.active);
+    emitBoardDebrief({ action: active ? 'exit' : 'enter' });
+  });
+}
+if (el.btnBdPrev) el.btnBdPrev.addEventListener('click', () => emitBoardDebrief({ action: 'prev' }));
+if (el.btnBdNext) el.btnBdNext.addEventListener('click', () => emitBoardDebrief({ action: 'next' }));
+if (el.btnBdToggleAnswer) el.btnBdToggleAnswer.addEventListener('click', () => emitBoardDebrief({ action: 'toggleAnswer' }));
+if (el.btnBdToggleInk) el.btnBdToggleInk.addEventListener('click', () => emitBoardDebrief({ action: 'toggleInk' }));
+
+window.boardDebriefGoto = (idx) => emitBoardDebrief({ action: 'goto', index: idx });
+window.boardDebriefSetProp = (pIdx) => emitBoardDebrief({ action: 'setProp', propIndex: pIdx });
+window.gmDebriefSetProp = (pIdx) => emitGmDebrief({ action: 'setProp', propIndex: pIdx });
+
+// 大螢幕鍵盤快捷鍵（講台簡報筆 / 方向鍵換題、空白鍵揭曉正解）
+document.addEventListener('keydown', (e) => {
+  if (!isBoardMode || !boardState || boardState.status !== 'finished') return;
+  if (!boardState.debrief || !boardState.debrief.active) return;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    emitBoardDebrief({ action: 'prev' });
+  } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+    e.preventDefault();
+    emitBoardDebrief({ action: 'next' });
+  } else if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    emitBoardDebrief({ action: 'toggleAnswer' });
+  }
+});
+
+function renderGmDebriefRemote(state) {
+  const isFinished = state.status === 'finished';
+  const d = state.debrief || { active: false, index: 0, showAnswer: false, showInk: false, propIndex: 0 };
+
+  if (el.btnGmFinishDebrief) {
+    el.btnGmFinishDebrief.textContent = !isFinished
+      ? '🎓 結束並復盤'
+      : d.active
+      ? '🏆 切回結算'
+      : '🎓 大螢幕復盤';
+  }
+  if (!el.gmDebriefRemote) return;
+  el.gmDebriefRemote.classList.toggle('hidden', !isFinished);
+  if (!isFinished) return;
+
+  el.gmRemoteStatus.textContent = d.active ? '大螢幕正處於「復盤解說模式」' : '本局已結束，可隨時啟動大螢幕復盤';
+  el.btnRemoteToggleMode.textContent = d.active ? '🏆 切回結算看板' : '📺 啟動大螢幕復盤';
+  el.gmRemoteControls.classList.toggle('hidden', !d.active);
+  if (!d.active) return;
+
+  const cards = state.gmCards || [];
+  const total = cards.length;
+  const idx = total > 0 ? Math.max(0, Math.min(total - 1, d.index || 0)) : 0;
+  const cur = cards[idx];
+
+  el.gmRemoteSlideTitle.textContent = total > 0 ? `${idx + 1} / ${total}` : '0 / 0';
+  el.gmRemoteSelect.innerHTML = cards
+    .map(
+      (c, i) =>
+        `<option value="${i}" ${i === idx ? 'selected' : ''}>${c.solved ? '✅' : '🔒'} ${escapeHtml(c.code)} · ${escapeHtml(c.title)}</option>`
+    )
+    .join('');
+
+  el.btnRemoteAnswer.textContent = d.showAnswer ? '🙈 隱藏正解' : '👁️ 揭曉正解';
+  el.btnRemoteInk.textContent = d.showInk ? '✏️ 隱藏學生筆跡' : '✏️ 疊加學生筆跡';
+
+  const propImgs = (cur && cur.propImages) || [];
+  if (propImgs.length > 1) {
+    el.gmRemoteProps.classList.remove('hidden');
+    el.gmRemoteProps.innerHTML = propImgs
+      .map(
+        (p, pi) =>
+          `<button type="button" class="btn ${pi === (d.propIndex || 0) ? 'btn-primary' : 'btn-ghost'} btn-xs" onclick="gmDebriefSetProp(${pi})">${escapeHtml(p.label || p.code)}</button>`
+      )
+      .join('');
+  } else {
+    el.gmRemoteProps.classList.add('hidden');
+    el.gmRemoteProps.innerHTML = '';
+  }
+}
+
+function drawDebriefInkOverlay(canvas, inkEntries) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!Array.isArray(inkEntries) || inkEntries.length === 0) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  for (const entry of inkEntries) {
+    for (const stroke of entry.strokes || []) {
+      const pts = stroke.points || [];
+      if (pts.length === 0) continue;
+      ctx.save();
+      ctx.strokeStyle = stroke.color || '#ef4444';
+      ctx.lineWidth = Math.max(2, (stroke.width || 4) * (w / 900));
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x * w, pts[0].y * h);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x * w, pts[i].y * h);
+      }
+      if (pts.length === 1) {
+        ctx.lineTo(pts[0].x * w + 0.5, pts[0].y * h + 0.5);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+let lastDebriefVisualKey = '';
+
+function renderBoardDebrief(bState) {
+  const items = bState.debriefItems || [];
+  const d = bState.debrief || { active: true, index: 0, showAnswer: false, showInk: false, propIndex: 0 };
+  if (items.length === 0) return;
+
+  const idx = Math.max(0, Math.min(items.length - 1, d.index || 0));
+  const item = items[idx];
+
+  // 1. 頂部 20 題快速切換膠囊
+  el.boardDebriefPills.innerHTML = items
+    .map(
+      (it, i) => `
+      <button type="button" class="bd-pill ${it.solved ? 'solved' : ''} ${i === idx ? 'active' : ''}" onclick="boardDebriefGoto(${i})">
+        ${it.solved ? '✅' : '🔒'} ${escapeHtml(it.code)}
+      </button>`
+    )
+    .join('');
+  const activePill = el.boardDebriefPills.querySelector('.bd-pill.active');
+  if (activePill && typeof activePill.scrollIntoView === 'function') {
+    activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
+
+  // 2. 左欄：題目資訊與線索關聯
+  el.bdCode.textContent = `${item.code}（${idx + 1}/${items.length}）`;
+  el.bdStatus.textContent = item.solved
+    ? item.forceSolved
+      ? `✅ GM 審核過關`
+      : `✅ 由 ${item.solvedBy || '玩家'} 破解`
+    : '🔒 本局尚未破解';
+  el.bdStatus.classList.toggle('unsolved', !item.solved);
+  el.bdOwner.textContent = `原持牌：${item.ownerName || '未分配'}`;
+  el.bdTitle.textContent = item.title || item.character || item.code;
+  el.bdPuzzle.textContent = item.puzzle || '（無題目敘述）';
+
+  const relLines = [];
+  for (const pr of item.props || []) {
+    relLines.push(`📦 道具：${pr}`);
+  }
+  for (const rn of item.relatedNotes || []) {
+    relLines.push(`🤝 隊友「${rn.label}」：${rn.text}`);
+  }
+  if (relLines.length > 0) {
+    el.bdRelatedWrap.classList.remove('hidden');
+    el.bdRelatedList.innerHTML = relLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('');
+  } else {
+    el.bdRelatedWrap.classList.add('hidden');
+    el.bdRelatedList.innerHTML = '';
+  }
+
+  // 3. 互動式正解揭曉區
+  const showAns = !!d.showAnswer;
+  el.btnBdToggleAnswer.textContent = showAns ? '🙈 隱藏正解與提示' : '👁️ 揭曉正解與解題提示';
+  el.bdAnswerBox.classList.toggle('hidden', !showAns);
+  if (showAns) {
+    el.bdAnswerText.textContent =
+      item.verifyType === 'gm-approve'
+        ? '🛠️ 實體成品驗收題（現場檢視過關）'
+        : (item.answers || []).join(' ／ ') || '（無預設文字答案）';
+    el.bdHintText.textContent = item.hint ? `💡 解析提示：${item.hint}` : '';
+  }
+
+  // 4. 右欄：道具圖 ＋ 學生筆跡疊加 ＋ 互動模擬器
+  const props = item.propImages || [];
+  const pIdx = props.length > 0 ? Math.max(0, Math.min(props.length - 1, d.propIndex || 0)) : 0;
+  const activeProp = props[pIdx] || null;
+
+  el.bdPropTabs.innerHTML = props
+    .map(
+      (p, pi) =>
+        `<button type="button" class="btn ${pi === pIdx ? 'btn-primary' : 'btn-ghost'} btn-sm" onclick="boardDebriefSetProp(${pi})">${escapeHtml(p.label || p.code)}</button>`
+    )
+    .join('');
+
+  const matchingInks = activeProp && activeProp.url
+    ? (item.inkEntries || []).filter((ink) => ink.url === activeProp.url)
+    : [];
+
+  if (activeProp && activeProp.url) {
+    el.btnBdToggleInk.classList.remove('hidden');
+    el.btnBdToggleInk.textContent = d.showInk
+      ? `✏️ 隱藏學生筆跡（${matchingInks.length} 人）`
+      : `✏️ 疊加學生筆跡（${matchingInks.length} 人）`;
+    el.btnBdToggleInk.disabled = matchingInks.length === 0;
+    el.bdInkMeta.textContent =
+      matchingInks.length > 0
+        ? `畫記玩家：${matchingInks.map((x) => x.playerName).join('、')}`
+        : '本圖尚無學生畫記';
+  } else {
+    el.btnBdToggleInk.classList.add('hidden');
+    el.bdInkMeta.textContent = '';
+  }
+
+  const visualKey = `${item.code}|${pIdx}|${activeProp ? activeProp.virtualTool || activeProp.url : 'none'}|${d.showInk ? 'ink1' : 'ink0'}|${matchingInks.map((x) => x.updatedAt).join(',')}`;
+  if (visualKey === lastDebriefVisualKey) return;
+  lastDebriefVisualKey = visualKey;
+
+  restoreVirtualToolsHome();
+  el.bdStage.innerHTML = '';
+
+  if (activeProp && activeProp.virtualTool === 'fib-clock') {
+    const fibEl = document.getElementById('pv-virtual-fib');
+    if (fibEl) {
+      fibEl.classList.remove('hidden');
+      el.bdStage.appendChild(fibEl);
+      initFibClockTicks();
+      renderFibClock();
+    }
+  } else if (activeProp && activeProp.virtualTool === 'four-hole-card') {
+    const fhcEl = document.getElementById('pv-virtual-four-hole');
+    if (fhcEl) {
+      fhcEl.classList.remove('hidden');
+      el.bdStage.appendChild(fhcEl);
+      initFourHoleCard();
+    }
+  } else if (activeProp && activeProp.url) {
+    const wrap = document.createElement('div');
+    wrap.className = 'bd-img-wrap';
+    const img = document.createElement('img');
+    img.src = activeProp.url;
+    img.alt = activeProp.label || item.code;
+    const canvas = document.createElement('canvas');
+    wrap.appendChild(img);
+    wrap.appendChild(canvas);
+    el.bdStage.appendChild(wrap);
+
+    const syncCanvas = () => {
+      canvas.width = img.naturalWidth || 900;
+      canvas.height = img.naturalHeight || 650;
+      if (d.showInk) {
+        drawDebriefInkOverlay(canvas, matchingInks);
+      } else {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    };
+    if (img.complete && img.naturalWidth) syncCanvas();
+    else img.onload = syncCanvas;
+  } else {
+    const hasPhys = (item.props || []).length > 0;
+    el.bdStage.innerHTML = `
+      <div class="bd-physical-placeholder">
+        <div class="bd-phys-icon">${hasPhys ? '📦' : '💬'}</div>
+        <h3>${hasPhys ? '實體道具題（現場實物展示）' : '角色線索推理題'}</h3>
+        <p>${
+          hasPhys
+            ? escapeHtml((item.props || []).join('\n'))
+            : '本題無需額外圖檔，請依角色提示與隊友口頭線索共同推理！'
+        }</p>
+      </div>`;
+  }
+}
 
 init();

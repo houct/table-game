@@ -604,6 +604,7 @@ function buildClientState(room, playerToken) {
         verifyType: m.verifyType || 'text',
         onSolveNotice: m.onSolveNotice || '',
         props: hostCard && Array.isArray(hostCard.props) ? hostCard.props : [],
+        propImages: hostCard && Array.isArray(hostCard.propImages) ? hostCard.propImages : [],
         puzzle: m.puzzle,
         answers: m.answers || [],
         hint: m.hint || '',
@@ -684,12 +685,78 @@ function buildClientState(room, playerToken) {
     gmCards,
     gmPropChecklist,
     gmPlayerInks: isGM ? Object.values(room.playerInks || {}) : null,
+    debrief: isGM ? getDebriefState(room) : null,
     sharedNotes: room.sharedNotes,
     chat: room.chat,
   };
 }
 
-// 組裝「大螢幕記分板」專用唯讀狀態（絕對不含答案與手牌內容）
+function getDebriefState(room) {
+  if (!room.debrief) {
+    room.debrief = { active: false, index: 0, showAnswer: false, showInk: false, propIndex: 0 };
+  }
+  return room.debrief;
+}
+
+// 組裝「大螢幕復盤解說」完整題目資料（僅於 status === 'finished' 且開啟復盤時提供）
+function buildDebriefItems(room) {
+  const deck = room.deck;
+  const activeMissions = getActiveMissions(room);
+  const cardMap = new Map((deck?.cards || []).map((c) => [c.code, c]));
+  const allInks = Object.values(room.playerInks || {});
+
+  // 已知隊友實體道具關聯（badge 模式）
+  const teammatePropMap = {
+    A5: ['ID15'],
+    B5: ['ID31'],
+  };
+
+  return activeMissions.map((m) => {
+    const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
+    const progress = room.cardProgress[m.missionCode] || {};
+    const hostCard = cardMap.get(m.cardCode) || {};
+    const propImages = Array.isArray(hostCard.propImages) ? hostCard.propImages : [];
+    const propUrls = new Set(propImages.filter((p) => p.url).map((p) => p.url));
+
+    // 找出本題所有相關隊友道具與線索卡
+    const relatedNotes = [];
+    const teammateIds = teammatePropMap[m.missionCode] || [];
+    for (const tid of teammateIds) {
+      const tc = cardMap.get(tid);
+      if (!tc) continue;
+      const tOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(tid));
+      relatedNotes.push({
+        label: `${tc.character || tid}（${tOwner ? tOwner.name : '未分配'}）`,
+        text: [...(tc.props || []), ...(tc.notes || [])].join('；'),
+      });
+    }
+
+    // 收集此題相關道具圖的玩家畫筆筆跡
+    const inkEntries = allInks.filter((ink) => ink && propUrls.has(ink.url) && Array.isArray(ink.strokes) && ink.strokes.length > 0);
+
+    return {
+      code: m.missionCode,
+      cardCode: m.cardCode,
+      character: hostCard.character || m.title || m.missionCode,
+      title: m.title,
+      puzzle: m.puzzle,
+      verifyType: m.verifyType || 'text',
+      props: Array.isArray(hostCard.props) ? hostCard.props : [],
+      notes: Array.isArray(hostCard.notes) ? hostCard.notes : [],
+      propImages,
+      answers: m.answers || [],
+      hint: m.hint || '',
+      ownerName: owner ? owner.name : '未分配',
+      solved: !!progress.solved,
+      solvedBy: progress.solvedBy || null,
+      forceSolved: !!progress.forceSolved,
+      relatedNotes,
+      inkEntries,
+    };
+  });
+}
+
+// 組裝「大螢幕記分板」專用唯讀狀態（未復盤前絕對不含答案與手牌內容）
 function buildBoardState(room) {
   const deck = room.deck;
   const activeMissions = getActiveMissions(room);
@@ -726,6 +793,9 @@ function buildBoardState(room) {
     .slice(-12)
     .reverse();
 
+  const debrief = getDebriefState(room);
+  const debriefItems = room.status === 'finished' && debrief.active ? buildDebriefItems(room) : null;
+
   return {
     roomId: room.id,
     status: room.status,
@@ -741,6 +811,8 @@ function buildBoardState(room) {
     overview,
     leaderboard,
     recentEvents,
+    debrief: { ...debrief },
+    debriefItems,
   };
 }
 
@@ -826,6 +898,7 @@ io.on('connection', (socket) => {
       runtimeClues: {},
       deliveredClues: {},
       playerInks: {},
+      debrief: { active: false, index: 0, showAnswer: false, showInk: false, propIndex: 0 },
       boardSockets: new Set(),
       hostId: playerId,
       players: [hostPlayer],
@@ -1115,6 +1188,7 @@ io.on('connection', (socket) => {
 
     // 移除大廳中離線的幽靈成員
     room.players = onlineMembers;
+    room.debrief = { active: false, index: 0, showAnswer: false, showInk: false, propIndex: 0 };
     for (const p of room.players) {
       p.hand = [];
       p.solvedCount = 0;
@@ -1415,6 +1489,103 @@ io.on('connection', (socket) => {
       text: clean,
     });
     callback?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  // 輔助：更新大螢幕復盤狀態（GM 手機遙控與大螢幕直接點擊共用）
+  function applyDebriefControl(room, payload = {}) {
+    const activeMissions = getActiveMissions(room);
+    const total = activeMissions.length;
+    const d = getDebriefState(room);
+    const action = payload.action;
+
+    if (action === 'enter') {
+      d.active = true;
+      if (typeof payload.index === 'number' && total > 0) {
+        d.index = Math.max(0, Math.min(total - 1, payload.index));
+      } else if (d.index >= total) {
+        d.index = 0;
+      }
+      d.showAnswer = false;
+      d.propIndex = 0;
+    } else if (action === 'exit') {
+      d.active = false;
+    } else if (action === 'prev' && total > 0) {
+      d.active = true;
+      d.index = (d.index - 1 + total) % total;
+      d.showAnswer = false;
+      d.propIndex = 0;
+    } else if (action === 'next' && total > 0) {
+      d.active = true;
+      d.index = (d.index + 1) % total;
+      d.showAnswer = false;
+      d.propIndex = 0;
+    } else if (action === 'goto' && total > 0) {
+      d.active = true;
+      const idx = Number(payload.index);
+      if (Number.isFinite(idx)) {
+        d.index = Math.max(0, Math.min(total - 1, idx));
+        d.showAnswer = false;
+        d.propIndex = 0;
+      }
+    } else if (action === 'toggleAnswer') {
+      d.showAnswer = typeof payload.showAnswer === 'boolean' ? payload.showAnswer : !d.showAnswer;
+    } else if (action === 'toggleInk') {
+      d.showInk = typeof payload.showInk === 'boolean' ? payload.showInk : !d.showInk;
+    } else if (action === 'setProp') {
+      const pIdx = Number(payload.propIndex);
+      if (Number.isFinite(pIdx) && pIdx >= 0) {
+        d.propIndex = pIdx;
+      }
+    }
+    return d;
+  }
+
+  // GM 專用：時間到提前結束本局（可選擇直接開啟大螢幕復盤）
+  socket.on('gm:finishGame', ({ enterDebrief = true } = {}, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.role !== 'gm') return callback?.({ error: '只有主持人可以結束本局' });
+    if (room.status === 'lobby') return callback?.({ error: '尚未開始遊戲' });
+
+    if (room.status !== 'finished') {
+      room.status = 'finished';
+      room.finishedAt = Date.now();
+      const activeMissions = getActiveMissions(room);
+      const solvedCount = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      addSystemMessage(
+        room,
+        `⏹️ 主持人已結束本局（完成 ${solvedCount} / ${activeMissions.length} 題），進入復盤解說！`
+      );
+    }
+    if (enterDebrief) {
+      applyDebriefControl(room, { action: 'enter', index: 0 });
+    }
+    callback?.({ ok: true, debrief: getDebriefState(room) });
+    broadcastRoomState(room);
+  });
+
+  // GM 專用：手機簡報遙控器控制大螢幕復盤（上一題 / 下一題 / 揭曉答案 / 顯示學生筆跡 / 切道具）
+  socket.on('gm:debriefControl', (payload, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.role !== 'gm') return callback?.({ error: '只有主持人可以遙控大螢幕復盤' });
+    if (room.status !== 'finished') return callback?.({ error: '請先結束本局遊戲再啟動大螢幕復盤' });
+
+    const d = applyDebriefControl(room, payload || {});
+    callback?.({ ok: true, debrief: { ...d } });
+    broadcastRoomState(room);
+  });
+
+  // 大螢幕端直接操作復盤（僅限本局 status === 'finished' 後解鎖，方便老師在講台直接點或按方向鍵）
+  socket.on('board:debriefControl', (payload, callback) => {
+    const roomId = socket.data?.boardRoomId || socket.data?.roomId;
+    const room = roomId ? rooms.get(roomId) : null;
+    if (!room) return callback?.({ error: '未連線到房間' });
+    if (room.status !== 'finished') return callback?.({ error: '遊戲尚未結束，無法開啟復盤' });
+
+    const d = applyDebriefControl(room, payload || {});
+    callback?.({ ok: true, debrief: { ...d } });
     broadcastRoomState(room);
   });
 

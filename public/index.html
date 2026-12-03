@@ -259,9 +259,34 @@
               <span id="gm-console-pin-pill" class="gm-pin-pill">🔑 雙機同步碼：----</span>
             </div>
             <div class="gm-quick-actions">
+              <button id="btn-gm-finish-debrief" class="btn btn-primary btn-xs">🎓 結束並復盤</button>
               <button id="btn-gm-open-board" class="btn btn-amber btn-xs">📺 切換記分板</button>
               <button id="btn-gm-redistribute" class="btn btn-secondary btn-xs">🔀 重發</button>
               <button id="btn-gm-return-lobby" class="btn btn-danger btn-xs">↩️ 回大廳</button>
+            </div>
+          </div>
+
+          <!-- 🎓 大螢幕復盤簡報遙控器（本局結束後顯示，手機一鍵遙控教室大螢幕） -->
+          <div id="gm-debrief-remote" class="gm-debrief-remote hidden">
+            <div class="gm-remote-head">
+              <div>
+                <strong>🎓 大螢幕復盤遙控器</strong>
+                <span id="gm-remote-status" class="muted-text small">已結束本局</span>
+              </div>
+              <button type="button" id="btn-remote-toggle-mode" class="btn btn-primary btn-xs">📺 啟動大螢幕復盤</button>
+            </div>
+            <div id="gm-remote-controls" class="gm-remote-controls hidden">
+              <div class="gm-remote-current">
+                <strong id="gm-remote-slide-title">1 / 20</strong>
+                <select id="gm-remote-select" class="filter-select"></select>
+              </div>
+              <div class="gm-remote-btn-grid">
+                <button type="button" id="btn-remote-prev" class="btn btn-secondary btn-sm">⬅️ 上一題</button>
+                <button type="button" id="btn-remote-next" class="btn btn-secondary btn-sm">➡️ 下一題</button>
+                <button type="button" id="btn-remote-answer" class="btn btn-amber btn-sm">👁️ 揭曉正解</button>
+                <button type="button" id="btn-remote-ink" class="btn btn-secondary btn-sm">✏️ 學生筆跡</button>
+              </div>
+              <div id="gm-remote-props" class="gm-remote-props hidden"></div>
             </div>
           </div>
 
@@ -434,6 +459,7 @@
       <div class="board-header-right">
         <div class="board-timer-box">⏱️ <span id="board-timer">00:00</span></div>
         <div class="board-stat-pill">❌ <span id="board-wrong">0</span></div>
+        <button id="btn-board-debrief-toggle" class="btn btn-primary btn-sm hidden">🎓 進入復盤解說</button>
         <button id="btn-board-sound" class="btn btn-secondary btn-sm">🔊 音效：開</button>
         <button id="btn-board-back-gm" class="btn btn-ghost btn-sm hidden">↩️ 返回控場</button>
       </div>
@@ -484,6 +510,54 @@
           <div id="board-feed" class="board-feed"></div>
         </section>
       </aside>
+    </main>
+
+    <!-- 遊戲結束後：大螢幕復盤解說簡報舞台（16:9 投影最佳化） -->
+    <main id="board-debrief-stage" class="board-debrief-stage hidden">
+      <div class="bd-topbar">
+        <button type="button" id="btn-bd-prev" class="btn btn-secondary btn-sm">⬅️ 上一題</button>
+        <div id="board-debrief-pills" class="bd-pills"></div>
+        <button type="button" id="btn-bd-next" class="btn btn-secondary btn-sm">➡️ 下一題</button>
+      </div>
+
+      <div class="bd-grid">
+        <!-- 左欄：題目、持牌與過關者、線索關聯、互動式正解揭曉 -->
+        <section class="bd-info-panel">
+          <div class="bd-meta-row">
+            <span id="bd-code" class="bd-code-badge">A1</span>
+            <span id="bd-status" class="bd-status-pill">✅ 已破解</span>
+            <span id="bd-owner" class="bd-owner-pill">持牌：--</span>
+          </div>
+          <h2 id="bd-title" class="bd-title">題目標題</h2>
+          <div id="bd-puzzle" class="bd-puzzle-box"></div>
+
+          <div id="bd-related-wrap" class="bd-related-box hidden">
+            <div class="bd-sub-label">🔗 實體道具與隊友線索關聯</div>
+            <ul id="bd-related-list" class="bd-related-list"></ul>
+          </div>
+
+          <div class="bd-answer-panel">
+            <button type="button" id="btn-bd-toggle-answer" class="btn btn-amber btn-lg btn-full">👁️ 揭曉正解與解題提示</button>
+            <div id="bd-answer-box" class="bd-answer-reveal hidden">
+              <div class="bd-answer-label">🔑 參考正解</div>
+              <div id="bd-answer-text" class="bd-answer-value"></div>
+              <div id="bd-hint-text" class="bd-hint-value"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右欄：大尺寸道具圖＋學生筆跡疊加＋互動模擬器 -->
+        <section class="bd-visual-panel">
+          <div class="bd-visual-toolbar">
+            <div id="bd-prop-tabs" class="bd-prop-tabs"></div>
+            <div class="bd-ink-controls">
+              <button type="button" id="btn-bd-toggle-ink" class="btn btn-secondary btn-sm hidden">✏️ 疊加學生筆跡</button>
+              <span id="bd-ink-meta" class="muted-text small"></span>
+            </div>
+          </div>
+          <div id="bd-stage" class="bd-stage"></div>
+        </section>
+      </div>
     </main>
 
     <!-- 破案全螢幕慶祝彈層 -->
