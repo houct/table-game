@@ -678,7 +678,8 @@ document.getElementById('gm-preview-only-missions')?.addEventListener('change', 
 });
 document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () => {
   if (!currentState || !currentState.isPreview) return;
-  const card = currentState.myCards.find((c) => c.code === activeHandCardCode) || currentState.myCards[0];
+  const visible = getVisibleHandCards(currentState);
+  const card = visible[selectedHandIndex] || visible[0];
   if (!card) return;
   const target = card.isBadge ? card.mission : card;
   if (!target) return showToast('此張為純線索／道具角色，沒有謎題答案', 'info');
@@ -1288,6 +1289,9 @@ const pvState = {
   rotation: 0,
   tx: 0,
   ty: 0,
+  readOnly: false,
+  inspectPlayerId: null,
+  titleLabel: '',
   pointers: new Map(),
   gestureStart: null,
   spacePanning: false,
@@ -1360,11 +1364,25 @@ function loadPvStrokes() {
 }
 
 function savePvStrokes() {
+  if (pvState.readOnly) return;
   const key = getInkStorageKey();
   if (!key) return;
   try {
     localStorage.setItem(key, JSON.stringify(pvState.strokes));
   } catch {}
+
+  if (currentState && !currentState.isPreview && currentState.status === 'playing' && !(currentState.me && currentState.me.isGM)) {
+    const hasImg = pvState.items.length > 0;
+    const item = hasImg ? pvState.items[pvState.activeIdx] : null;
+    const inkKey = hasImg ? `prop_${item.code || pvState.activeIdx}` : `blank_${pvState.blankKey || 'pad'}`;
+    const label = hasImg ? item.label || item.code || '道具圖' : `${pvState.titleLabel || pvState.blankKey || '草稿紙'}`;
+    socket.emit('player:syncInk', {
+      inkKey,
+      label,
+      imageUrl: item ? item.url || null : null,
+      strokes: pvState.strokes,
+    });
+  }
 }
 
 function redrawPvCanvas() {
@@ -1420,30 +1438,59 @@ function setupPvSlide() {
     pvState.inkVisible = true;
     el.btnPvToggleInk.textContent = '👁️';
     resetPvTransform();
-    setPvMode(hasItems ? 'pan' : 'draw');
-    loadPvStrokes();
+    if (btnPvModeDraw) btnPvModeDraw.classList.toggle('hidden', pvState.readOnly);
 
-    if (hasItems) {
-      el.pvCanvasWrap.classList.remove('blank-pad');
-      el.pvImg.classList.remove('hidden');
-      el.pvImg.onload = () => {
-        el.pvCanvas.width = el.pvImg.naturalWidth || 900;
-        el.pvCanvas.height = el.pvImg.naturalHeight || 650;
-        redrawPvCanvas();
-      };
-      el.pvImg.src = activeItem.url;
-      if (el.pvImg.complete && el.pvImg.naturalWidth) {
-        el.pvCanvas.width = el.pvImg.naturalWidth;
-        el.pvCanvas.height = el.pvImg.naturalHeight;
+    if (pvState.readOnly) {
+      setPvMode('pan');
+      pvState.strokes = Array.isArray(activeItem?.strokes) ? activeItem.strokes : [];
+      if (activeItem && activeItem.imageUrl) {
+        el.pvCanvasWrap.classList.remove('blank-pad');
+        el.pvImg.classList.remove('hidden');
+        el.pvImg.onload = () => {
+          el.pvCanvas.width = el.pvImg.naturalWidth || 900;
+          el.pvCanvas.height = el.pvImg.naturalHeight || 650;
+          redrawPvCanvas();
+        };
+        el.pvImg.src = activeItem.imageUrl;
+        if (el.pvImg.complete && el.pvImg.naturalWidth) {
+          el.pvCanvas.width = el.pvImg.naturalWidth;
+          el.pvCanvas.height = el.pvImg.naturalHeight;
+          redrawPvCanvas();
+        }
+      } else {
+        el.pvCanvasWrap.classList.add('blank-pad');
+        el.pvImg.classList.add('hidden');
+        el.pvImg.removeAttribute('src');
+        el.pvCanvas.width = 900;
+        el.pvCanvas.height = 1100;
         redrawPvCanvas();
       }
     } else {
-      el.pvCanvasWrap.classList.add('blank-pad');
-      el.pvImg.classList.add('hidden');
-      el.pvImg.removeAttribute('src');
-      el.pvCanvas.width = 900;
-      el.pvCanvas.height = 1100;
-      redrawPvCanvas();
+      setPvMode(hasItems ? 'pan' : 'draw');
+      loadPvStrokes();
+
+      if (hasItems) {
+        el.pvCanvasWrap.classList.remove('blank-pad');
+        el.pvImg.classList.remove('hidden');
+        el.pvImg.onload = () => {
+          el.pvCanvas.width = el.pvImg.naturalWidth || 900;
+          el.pvCanvas.height = el.pvImg.naturalHeight || 650;
+          redrawPvCanvas();
+        };
+        el.pvImg.src = activeItem.url;
+        if (el.pvImg.complete && el.pvImg.naturalWidth) {
+          el.pvCanvas.width = el.pvImg.naturalWidth;
+          el.pvCanvas.height = el.pvImg.naturalHeight;
+          redrawPvCanvas();
+        }
+      } else {
+        el.pvCanvasWrap.classList.add('blank-pad');
+        el.pvImg.classList.add('hidden');
+        el.pvImg.removeAttribute('src');
+        el.pvCanvas.width = 900;
+        el.pvCanvas.height = 1100;
+        redrawPvCanvas();
+      }
     }
   }
 
@@ -1455,10 +1502,13 @@ function setupPvSlide() {
     .join('');
 }
 
-function openPropViewer({ title, items = [], activeIdx = 0, blankKey = null }) {
+function openPropViewer({ title, items = [], activeIdx = 0, blankKey = null, readOnly = false, inspectPlayerId = null, titleLabel = '' }) {
   pvState.items = items;
   pvState.activeIdx = activeIdx;
   pvState.blankKey = blankKey;
+  pvState.readOnly = !!readOnly;
+  pvState.inspectPlayerId = inspectPlayerId;
+  pvState.titleLabel = titleLabel;
   el.pvTitle.textContent = title || '🖼️ 道具檢視';
   el.modalPropViewer.classList.remove('hidden');
   setupPvSlide();
@@ -2562,6 +2612,25 @@ socket.on('room:clueReceived', ({ targetCode, fromPlayerName }) => {
   showToast(`📨 ${fromPlayerName} 交給你一條 ${targetCode} 的線索，已自動抄錄到你的手牌！`, 'success');
 });
 
+// GM 即時接收玩家畫板筆跡更新
+socket.on('gm:inksUpdated', ({ inks }) => {
+  if (!currentState || !currentState.me || !currentState.me.isGM) return;
+  currentState.gmPlayerInks = inks || [];
+  renderGmPlayersHands(currentState);
+
+  if (!el.modalPropViewer.classList.contains('hidden') && pvState.readOnly && pvState.inspectPlayerId) {
+    const playerInks = (inks || []).filter((i) => i.playerId === pvState.inspectPlayerId);
+    if (playerInks.length > 0) {
+      const currentInkKey = pvState.items[pvState.activeIdx]?.inkKey;
+      pvState.items = playerInks.map((i) => ({ ...i, code: i.inkKey }));
+      const nextIdx = playerInks.findIndex((i) => i.inkKey === currentInkKey);
+      pvState.activeIdx = nextIdx !== -1 ? nextIdx : 0;
+      pvState.strokes = pvState.items[pvState.activeIdx]?.strokes || [];
+      redrawPvCanvas();
+    }
+  }
+});
+
 // 大螢幕記分板事件
 socket.on('board:state', (bState) => {
   boardState = bState;
@@ -3027,12 +3096,18 @@ function renderGmPlayersHands(state) {
             .join('')
         : `<span class="muted-text small">（無手牌）</span>`;
 
+      const playerInks = (state.gmPlayerInks || []).filter((i) => i.playerId === p.id);
       return `
         <div class="gm-player-row ${p.online ? '' : 'offline'}">
           <div class="gm-player-head">
             <span class="dot ${p.online ? '' : 'offline'}"></span>
             <strong>${escapeHtml(p.name)}</strong>
             <span class="muted-text small">持牌 ${p.cardCount} · 破案 ${p.solvedCount}</span>
+            ${
+              playerInks.length > 0
+                ? `<button class="btn btn-secondary btn-xs" onclick="gmInspectPlayerInk('${escapeHtml(p.id)}')">🎨 看畫板 (${playerInks.length})</button>`
+                : ''
+            }
             ${
               !p.online
                 ? `<button class="btn btn-danger btn-xs" onclick="reclaimOffline('${escapeHtml(p.id)}', '${escapeHtml(p.name)}')">收回重發</button>`
@@ -3848,6 +3923,21 @@ window.openCardScratchpad = (cardCode) => {
     title: `🎨 ${label}｜5 色塗鴉草稿紙`,
     items: [],
     blankKey: cardCode,
+    titleLabel: label,
+  });
+};
+
+window.gmInspectPlayerInk = (playerId) => {
+  if (!currentState || !currentState.gmPlayerInks) return;
+  const playerInks = currentState.gmPlayerInks.filter((i) => i.playerId === playerId);
+  if (playerInks.length === 0) return showToast('該玩家目前還沒有畫板筆跡', 'info');
+  const pName = playerInks[0].playerName || '玩家';
+  openPropViewer({
+    title: `🎨 ${pName} 的即時畫板（唯讀）`,
+    items: playerInks.map((i) => ({ ...i, code: i.inkKey })),
+    activeIdx: 0,
+    readOnly: true,
+    inspectPlayerId: playerId,
   });
 };
 

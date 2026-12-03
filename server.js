@@ -140,6 +140,7 @@ function loadDecks() {
 
 function getDeckSummaries() {
   return loadDecks()
+    .filter((d) => !d.hidden)
     .map((d) => ({
       deckId: d.deckId,
       deckMode: d.deckMode || 'puzzle',
@@ -682,6 +683,7 @@ function buildClientState(room, playerToken) {
     overview,
     gmCards,
     gmPropChecklist,
+    gmPlayerInks: isGM ? Object.values(room.playerInks || {}) : null,
     sharedNotes: room.sharedNotes,
     chat: room.chat,
   };
@@ -823,6 +825,7 @@ io.on('connection', (socket) => {
       manualAssignments: {},
       runtimeClues: {},
       deliveredClues: {},
+      playerInks: {},
       boardSockets: new Set(),
       hostId: playerId,
       players: [hostPlayer],
@@ -1157,6 +1160,7 @@ io.on('connection', (socket) => {
     room.status = 'playing';
     room.cardProgress = {};
     room.deliveredClues = {};
+    room.playerInks = {};
     room.sharedSlots = [];
     room.latestBroadcast = null;
     room.startedAt = Date.now();
@@ -1375,6 +1379,7 @@ io.on('connection', (socket) => {
       manualAssignments: {},
       runtimeClues: {},
       deliveredClues: {},
+      playerInks: {},
       boardSockets: new Set(),
       hostId: gmId,
       players: [gmPlayer, testPlayer],
@@ -1706,6 +1711,7 @@ io.on('connection', (socket) => {
     room.sharedSlots = [];
     room.runtimeClues = {};
     room.deliveredClues = {};
+    room.playerInks = {};
     room.latestBroadcast = null;
     room.startedAt = null;
     room.finishedAt = null;
@@ -1751,6 +1757,45 @@ io.on('connection', (socket) => {
       content: room.sharedNotes,
       updatedBy: player.name,
     });
+  });
+
+  // 玩家畫板筆跡同步給主持人（GM）檢視
+  socket.on('player:syncInk', ({ inkKey, label, imageUrl, strokes }) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player || player.role === 'gm') return;
+    if (room.status !== 'playing' || !inkKey) return;
+
+    if (!room.playerInks) room.playerInks = {};
+    const safeKey = String(inkKey).slice(0, 64);
+    const mapKey = `${player.id}::${safeKey}`;
+    const cleanStrokes = Array.isArray(strokes) ? strokes.slice(-250) : [];
+
+    if (cleanStrokes.length === 0) {
+      delete room.playerInks[mapKey];
+    } else {
+      room.playerInks[mapKey] = {
+        playerId: player.id,
+        playerName: player.name,
+        inkKey: safeKey,
+        label: String(label || safeKey).slice(0, 80),
+        imageUrl: typeof imageUrl === 'string' && imageUrl.startsWith('/') ? imageUrl : null,
+        strokes: cleanStrokes,
+        updatedAt: Date.now(),
+      };
+    }
+
+    // 即時通知所有在線 GM 裝置更新玩家畫板
+    const allInks = Object.values(room.playerInks);
+    for (const gm of room.players) {
+      if (gm.role !== 'gm' || !gm.online) continue;
+      const targets = gm.socketIds && gm.socketIds.size > 0 ? [...gm.socketIds] : gm.socketId ? [gm.socketId] : [];
+      for (const sid of targets) {
+        const sock = io.sockets.sockets.get(sid);
+        if (sock) {
+          sock.emit('gm:inksUpdated', { inks: allInks });
+        }
+      }
+    }
   });
 
   // 斷線處理（支援 GM 多裝置連線與大螢幕記分板清理）
