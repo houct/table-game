@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🧪 桌遊多人模擬測試台 (/sim)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: #334155;
+      color: var(--text);
+    }
+    .badge.live { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge.full { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge.idle { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
+
+    .auth-box {
+      max-width: 420px;
+      margin: 70px auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .auth-box h2 { margin: 0 0 8px; font-size: 1.2rem; }
+    .auth-box p { margin: 0 0 16px; color: var(--muted); font-size: 0.9rem; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    label.field {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    label.field .lbl {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .seg button {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .seg button.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .preset-btns {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .preset-btns button {
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .preset-btns button:hover { border-color: var(--primary); color: #fff; }
+    .checks {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+      margin: 12px 0 16px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+    .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: none;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-danger { background: var(--err); color: #fff; }
+    .btn-warn { background: #b45309; color: #fff; }
+    .btn-ok { background: #15803d; color: #fff; }
+    .btn-ghost {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--primary); }
+    .btn-sm { padding: 7px 11px; font-size: 0.84rem; }
+
+    .session-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .session-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: #cbd5e1;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .session-tab.active {
+      border-color: var(--primary);
+      background: rgba(59, 130, 246, 0.2);
+      color: #fff;
+    }
+    .session-tab.stopped {
+      opacity: 0.6;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat .k { font-size: 0.76rem; color: var(--muted); }
+    .stat .v { font-size: 1.25rem; font-weight: 800; margin-top: 2px; }
+    .stat .v.ok { color: #86efac; }
+    .stat .v.warn { color: #fcd34d; }
+    .stat .v.err { color: #fca5a5; }
+
+    .room-banner {
+      background: linear-gradient(135deg, rgba(59,130,246,0.16), rgba(16,185,129,0.12));
+      border: 1px solid rgba(59,130,246,0.4);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .room-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #93c5fd;
+    }
+    .log-box {
+      background: #090e1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      height: 320px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.55;
+    }
+    .log-line { margin-bottom: 3px; word-break: break-word; }
+    .log-time { color: #64748b; margin-right: 6px; }
+    .log-ok { color: #86efac; }
+    .log-warn { color: #fcd34d; }
+    .log-err { color: #fca5a5; }
+    .log-info { color: #cbd5e1; }
+    .hint-text { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .err-banner {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      padding: 9px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      display: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 密碼驗證畫面 -->
+    <div id="auth-view" class="auth-box">
+      <h2>🧪 教師專用模擬測試台</h2>
+      <p>此頁面可派駐 1～40 位虛擬 Bot 測試多人並發、答錯冷卻、畫筆與斷線重連（全站同時最多 3 場）。請輸入測試密碼進入。</p>
+      <div id="auth-err" class="err-banner"></div>
+      <label class="field">
+        <span class="lbl">測試密碼（SIM_KEY）</span>
+        <input type="password" id="sim-key-input" placeholder="請輸入測試密碼" autocomplete="off" />
+      </label>
+      <button id="btn-auth" class="btn btn-primary" style="width:100%;">🔓 進入模擬測試台</button>
+    </div>
+
+    <!-- 主控台 -->
+    <div id="main-view" class="hidden">
+      <header>
+        <h1>🧪 線上桌遊多人模擬測試台</h1>
+        <div class="row">
+          <span id="status-badge" class="badge idle">⚪ 執行中 0 / 3 場</span>
+          <span id="timer-badge" class="badge hidden">⏱️ 00:00</span>
+          <button id="btn-stop-all" class="btn btn-danger btn-sm hidden">⏹️ 全部清場</button>
+          <button id="btn-logout" class="btn btn-ghost btn-sm">鎖定離開</button>
+        </div>
+      </header>
+
+      <div id="global-err" class="err-banner"></div>
+
+      <div class="grid">
+        <!-- 左欄：參數設定 -->
+        <div>
+          <div class="card">
+            <h2>⚙️ 新增模擬場次</h2>
+
+            <div class="seg">
+              <button type="button" id="mode-create" class="active">🏠 自動建測試房</button>
+              <button type="button" id="mode-join">🔗 加入現有房號</button>
+            </div>
+
+            <div id="create-fields">
+              <label class="field">
+                <span class="lbl">測試劇本</span>
+                <select id="deck-select"></select>
+              </label>
+            </div>
+
+            <div id="join-fields" class="hidden">
+              <label class="field">
+                <span class="lbl">目標房號（4 碼）</span>
+                <input type="text" id="room-id-input" maxlength="6" placeholder="例如：A7K2" style="text-transform:uppercase;" />
+                <div class="hint-text">先在 /gm 開好房間，再把 4 碼房號貼在這裡即可派 Bot 進場陪測。</div>
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="lbl">
+                <span>Bot 人數（每場上限 40）</span>
+                <strong id="bot-count-val">20 人</strong>
+              </span>
+              <input type="range" id="bot-count-range" min="1" max="40" value="20" />
+              <div class="preset-btns">
+                <button type="button" data-bots="5">5 人小隊</button>
+                <button type="button" data-bots="19">19 人半班</button>
+                <button type="button" data-bots="39">39 人滿班陪測</button>
+                <button type="button" data-bots="40">40 人滿編</button>
+              </div>
+            </label>
+
+            <label class="field">
+              <span class="lbl">Bot 作答行為模式</span>
+              <select id="behavior-select">
+                <option value="realistic">🎯 擬真解謎（先隨機答錯，再逐步破關）</option>
+                <option value="companion">🤝 陪測模式（只亂猜答錯、永遠不搶答破關）</option>
+                <option value="stress">⚡ 全速壓測（高頻互動並快速驗證全通關）</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="lbl">
+                <span>模擬答錯率</span>
+                <strong id="wrong-rate-val">50%</strong>
+              </span>
+              <input type="range" id="wrong-rate-range" min="0" max="100" step="5" value="50" />
+              <div class="hint-text">設為 0% 代表直接答對；陪測模式下代表每次輪到時亂猜錯答的機率。</div>
+            </label>
+
+            <label class="field">
+              <span class="lbl">互動節奏</span>
+              <select id="pace-select">
+                <option value="slow">🐢 慢速（擬真學生節奏，約 3.8 秒／動作）</option>
+                <option value="medium" selected>🚶 中速（推薦測試節奏，約 2 秒／動作）</option>
+                <option value="fast">🏃 快速（高頻壓力，約 0.9 秒／動作）</option>
+              </select>
+            </label>
+
+            <div class="checks">
+              <label><input type="checkbox" id="chk-autostart" checked /> 建房後自動開局</label>
+              <label><input type="checkbox" id="chk-gmapprove" checked /> 自動審核實體題(B5/D4)</label>
+              <label><input type="checkbox" id="chk-clue" checked /> 傳遞線索</label>
+              <label><input type="checkbox" id="chk-ink" checked /> 模擬畫筆同步</label>
+              <label><input type="checkbox" id="chk-chat" checked /> 聊天與桌面共享</label>
+              <label><input type="checkbox" id="chk-cooldown" checked /> 測 2 秒防連點冷卻</label>
+              <label><input type="checkbox" id="chk-reconnect" /> 偶爾斷線重連</label>
+            </div>
+
+            <div class="row">
+              <button id="btn-start" class="btn btn-primary" style="flex:1;">🚀 啟動新模擬</button>
+              <button id="btn-stop" class="btn btn-danger" disabled>⏹️ 停止本場</button>
+            </div>
+            <div class="hint-text" style="margin-top:10px;">
+              🛡️ 安全保護：全站同時限跑 <strong>3 場</strong>模擬（每場上限 40 位 Bot，最長 20 分鐘自動清場），保護 Render 免費主機穩定。
+            </div>
+          </div>
+        </div>
+
+        <!-- 右欄：場次切換、即時監控與日誌 -->
+        <div>
+          <div id="session-tabs" class="session-tabs hidden"></div>
+
+          <div id="room-banner" class="room-banner hidden">
+            <div>
+              <div style="font-size:0.8rem;color:var(--muted);" id="disp-sim-label">目前檢視場次</div>
+              <div class="row" style="gap:12px;">
+                <span class="room-code" id="disp-room-id">----</span>
+                <span id="disp-gm-pin" class="badge">GM 同步碼：----</span>
+                <span id="disp-room-status" class="badge">狀態：—</span>
+              </div>
+            </div>
+            <div class="row">
+              <a id="link-player" href="/" target="_blank" class="btn btn-ghost btn-sm">📱 開玩家頁</a>
+              <a id="link-gm" href="/gm" target="_blank" class="btn btn-ghost btn-sm">🎙️ 開 GM / 大螢幕</a>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>📊 即時監控指標</h2>
+            <div class="stats-grid">
+              <div class="stat">
+                <div class="k">在線 Bot / 目標</div>
+                <div class="v" id="st-bots">0 / 0</div>
+              </div>
+              <div class="stat">
+                <div class="k">任務破關進度</div>
+                <div class="v ok" id="st-progress">0 / 0</div>
+              </div>
+              <div class="stat">
+                <div class="k">累計答錯（房內）</div>
+                <div class="v err" id="st-wrong">0</div>
+              </div>
+              <div class="stat">
+                <div class="k">2 秒冷卻攔截</div>
+                <div class="v warn" id="st-cooldown">0</div>
+              </div>
+              <div class="stat">
+                <div class="k">平均 / 最大延遲</div>
+                <div class="v" id="st-rtt">0 / 0 ms</div>
+              </div>
+              <div class="stat">
+                <div class="k">伺服器記憶體 RSS</div>
+                <div class="v" id="st-mem">0 MB</div>
+              </div>
+            </div>
+
+            <div style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;" id="st-sub">
+              正確提交：0 ｜ 畫筆同步：0 ｜ 線索交付：0 ｜ 斷線重連：0 ｜ 聊天：0
+            </div>
+
+            <div class="row" id="action-bar">
+              <button type="button" class="btn btn-ok btn-sm" data-action="startGame" id="btn-act-start" disabled>▶️ 觸發開局</button>
+              <button type="button" class="btn btn-warn btn-sm" data-action="triggerWrong" disabled>❌ 模擬答錯 1 次</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="triggerCooldownTest" disabled>🛡️ 測 2 秒連點冷卻</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="triggerSolveOne" disabled>✅ 破關 1 題</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="triggerInk" disabled>✏️ 送模擬畫筆</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-action="triggerReconnect" disabled>🔄 測斷線重連</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>
+              <span>📜 即時事件日誌</span>
+              <span style="font-size:0.78rem;color:var(--muted);font-weight:400;">每 1.5 秒自動更新</span>
+            </h2>
+            <div id="log-box" class="log-box">
+              <div class="log-line log-info">尚未啟動模擬，請在左側設定人數與模式後按「🚀 啟動新模擬」。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_STORAGE = 'table_game_sim_key';
+    const SIM_ID_STORAGE = 'table_game_sim_selected_id';
+    let simKey = sessionStorage.getItem(KEY_STORAGE) || '';
+    let selectedSimId = sessionStorage.getItem(SIM_ID_STORAGE) || '';
+    let roomMode = 'create';
+    let pollTimer = null;
+    let decksLoaded = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showErr(elId, msg) {
+      const el = $(elId);
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+      } else {
+        el.style.display = 'block';
+        el.textContent = msg;
+      }
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { ...(opts.headers || {}) };
+      if (simKey) headers['x-sim-key'] = simKey;
+      if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+      const res = await fetch(path, { ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function enterMain() {
+      $('auth-view').classList.add('hidden');
+      $('main-view').classList.remove('hidden');
+      refreshStatus();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(refreshStatus, 1500);
+    }
+
+    function exitMain(errMsg = '') {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = null;
+      sessionStorage.removeItem(KEY_STORAGE);
+      simKey = '';
+      $('main-view').classList.add('hidden');
+      $('auth-view').classList.remove('hidden');
+      if (errMsg) showErr('auth-err', errMsg);
+    }
+
+    async function tryAuth(key) {
+      showErr('auth-err', '');
+      try {
+        await api('/api/sim/auth', { method: 'POST', body: JSON.stringify({ key }) });
+        simKey = key;
+        sessionStorage.setItem(KEY_STORAGE, key);
+        enterMain();
+      } catch (err) {
+        showErr('auth-err', err.message);
+      }
+    }
+
+    $('btn-auth').addEventListener('click', () => tryAuth($('sim-key-input').value.trim()));
+    $('sim-key-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') tryAuth($('sim-key-input').value.trim());
+    });
+    $('btn-logout').addEventListener('click', () => exitMain());
+
+    function setRoomMode(m) {
+      roomMode = m;
+      $('mode-create').classList.toggle('active', m === 'create');
+      $('mode-join').classList.toggle('active', m === 'join');
+      $('create-fields').classList.toggle('hidden', m !== 'create');
+      $('join-fields').classList.toggle('hidden', m !== 'join');
+      $('chk-autostart').disabled = m !== 'create';
+      $('chk-gmapprove').disabled = m !== 'create';
+    }
+    $('mode-create').addEventListener('click', () => setRoomMode('create'));
+    $('mode-join').addEventListener('click', () => setRoomMode('join'));
+
+    $('bot-count-range').addEventListener('input', (e) => {
+      $('bot-count-val').textContent = `${e.target.value} 人`;
+    });
+    document.querySelectorAll('[data-bots]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const n = btn.getAttribute('data-bots');
+        $('bot-count-range').value = n;
+        $('bot-count-val').textContent = `${n} 人`;
+      });
+    });
+    $('wrong-rate-range').addEventListener('input', (e) => {
+      $('wrong-rate-val').textContent = `${e.target.value}%`;
+    });
+
+    $('btn-start').addEventListener('click', async () => {
+      showErr('global-err', '');
+      $('btn-start').disabled = true;
+      $('btn-start').textContent = '⏳ 正在派駐 Bot...';
+      try {
+        const payload = {
+          roomMode,
+          roomId: $('room-id-input').value.trim().toUpperCase(),
+          deckId: $('deck-select').value || 'oz-fairytale',
+          botCount: parseInt($('bot-count-range').value, 10),
+          behaviorMode: $('behavior-select').value,
+          wrongRate: parseInt($('wrong-rate-range').value, 10),
+          pace: $('pace-select').value,
+          autoStartGame: $('chk-autostart').checked,
+          autoGmApprove: $('chk-gmapprove').checked,
+          features: {
+            deliverClue: $('chk-clue').checked,
+            syncInk: $('chk-ink').checked,
+            chatAndShare: $('chk-chat').checked,
+            testCooldown: $('chk-cooldown').checked,
+            randomDisconnect: $('chk-reconnect').checked,
+          },
+        };
+        const res = await api('/api/sim/start', { method: 'POST', body: JSON.stringify(payload) });
+        if (res.simId) {
+          selectedSimId = res.simId;
+          sessionStorage.setItem(SIM_ID_STORAGE, selectedSimId);
+        }
+        await refreshStatus();
+      } catch (err) {
+        showErr('global-err', err.message);
+      } finally {
+        $('btn-start').disabled = false;
+        $('btn-start').textContent = '🚀 啟動新模擬';
+      }
+    });
+
+    $('btn-stop').addEventListener('click', async () => {
+      if (!selectedSimId) return;
+      showErr('global-err', '');
+      try {
+        await api('/api/sim/stop', { method: 'POST', body: JSON.stringify({ simId: selectedSimId }) });
+        await refreshStatus();
+      } catch (err) {
+        showErr('global-err', err.message);
+      }
+    });
+
+    $('btn-stop-all').addEventListener('click', async () => {
+      showErr('global-err', '');
+      try {
+        await api('/api/sim/stop', { method: 'POST', body: JSON.stringify({ all: true }) });
+        await refreshStatus();
+      } catch (err) {
+        showErr('global-err', err.message);
+      }
+    });
+
+    document.querySelectorAll('#action-bar button[data-action]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!selectedSimId) return;
+        showErr('global-err', '');
+        const action = btn.getAttribute('data-action');
+        btn.disabled = true;
+        try {
+          await api('/api/sim/action', {
+            method: 'POST',
+            body: JSON.stringify({ simId: selectedSimId, action }),
+          });
+          await refreshStatus();
+        } catch (err) {
+          showErr('global-err', err.message);
+        } finally {
+          await refreshStatus();
+        }
+      });
+    });
+
+    function formatSec(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function refreshStatus() {
+      try {
+        const q = selectedSimId ? `?simId=${encodeURIComponent(selectedSimId)}` : '';
+        const data = await api(`/api/sim/status${q}`);
+        if (!decksLoaded && Array.isArray(data.decks) && data.decks.length > 0) {
+          decksLoaded = true;
+          $('deck-select').innerHTML = data.decks
+            .map((dk) => `<option value="${escapeHtml(dk.deckId)}">${escapeHtml(dk.title)} (${dk.cardCount} 張)</option>`)
+            .join('');
+        }
+
+        const maxSims = data.maxConcurrentSims || 3;
+        const activeCount = data.activeCount || 0;
+        const badge = $('status-badge');
+        if (activeCount >= maxSims) {
+          badge.className = 'badge full';
+          badge.textContent = `🟡 執行中 ${activeCount} / ${maxSims} 場（已滿）`;
+        } else if (activeCount > 0) {
+          badge.className = 'badge live';
+          badge.textContent = `🟢 執行中 ${activeCount} / ${maxSims} 場`;
+        } else {
+          badge.className = 'badge idle';
+          badge.textContent = `⚪ 執行中 0 / ${maxSims} 場`;
+        }
+
+        $('btn-stop-all').classList.toggle('hidden', activeCount < 2);
+        $('st-mem').textContent = `${data.memoryMB} MB`;
+
+        const sel = data.selected;
+        if (sel && sel.simId) {
+          selectedSimId = sel.simId;
+          sessionStorage.setItem(SIM_ID_STORAGE, selectedSimId);
+        }
+
+        // 場次切換列
+        const tabsEl = $('session-tabs');
+        const list = Array.isArray(data.sessions) ? data.sessions : [];
+        if (list.length > 0) {
+          tabsEl.classList.remove('hidden');
+          tabsEl.innerHTML = list
+            .map((s) => {
+              const isAct = sel && s.simId === sel.simId;
+              const dot = s.running ? '🟢' : '⚪';
+              return `<button type="button" class="session-tab ${isAct ? 'active' : ''} ${s.running ? '' : 'stopped'}" data-simid="${escapeHtml(s.simId)}">${dot} ${escapeHtml(s.roomId || s.simId)}（${s.connectedBots}/${s.targetBots}人｜${s.solvedCount}/${s.totalCount}題）</button>`;
+            })
+            .join('');
+          tabsEl.querySelectorAll('[data-simid]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              selectedSimId = btn.getAttribute('data-simid');
+              sessionStorage.setItem(SIM_ID_STORAGE, selectedSimId);
+              refreshStatus();
+            });
+          });
+        } else {
+          tabsEl.classList.add('hidden');
+        }
+
+        const timerBadge = $('timer-badge');
+        if (sel && sel.running) {
+          timerBadge.classList.remove('hidden');
+          timerBadge.textContent = `⏱️ ${formatSec(sel.elapsedSec)}（剩 ${formatSec(sel.autoStopInSec)} 自動清場）`;
+        } else {
+          timerBadge.classList.add('hidden');
+        }
+
+        $('btn-stop').disabled = !(sel && sel.running);
+
+        if (sel && sel.roomId) {
+          $('room-banner').classList.remove('hidden');
+          $('disp-sim-label').textContent = `目前檢視場次：${sel.simId}${sel.running ? '' : '（已停止）'}`;
+          $('disp-room-id').textContent = sel.roomId;
+          $('disp-gm-pin').textContent = sel.gmPin ? `GM 同步碼：${sel.gmPin}` : 'GM 同步碼：—';
+          const stMap = { lobby: '大廳備戰中', playing: '遊戲進行中', finished: '已全數破關 🏆' };
+          $('disp-room-status').textContent = `狀態：${stMap[sel.roomStatus] || sel.roomStatus || '已關閉'}`;
+          $('link-player').href = `/?room=${encodeURIComponent(sel.roomId)}`;
+        } else {
+          $('room-banner').classList.add('hidden');
+        }
+
+        if (sel) {
+          $('st-bots').textContent = `${sel.connectedBots} / ${sel.targetBots}`;
+          $('st-progress').textContent = `${sel.solvedCount} / ${sel.totalCount}`;
+          $('st-wrong').textContent = `${sel.roomWrongAttempts}（Bot ${sel.stats.wrongSubmitted}）`;
+          $('st-cooldown').textContent = `${sel.stats.cooldownBlocked}`;
+          $('st-rtt').textContent = `${sel.stats.avgRttMs} / ${sel.stats.maxRttMs} ms`;
+          $('st-sub').textContent =
+            `正確提交：${sel.stats.correctSubmitted}（GM審核 ${sel.stats.gmForceSolved}） ｜ 畫筆同步：${sel.stats.inksSynced} ｜ 線索交付：${sel.stats.cluesDelivered} ｜ 斷線重連：${sel.stats.reconnects} ｜ 聊天：${sel.stats.chatsSent}`;
+
+          const playing = sel.running && sel.roomStatus === 'playing';
+          $('btn-act-start').disabled = !(sel.running && sel.hasVirtualGm && sel.roomStatus === 'lobby');
+          document.querySelectorAll('#action-bar button[data-action]').forEach((btn) => {
+            if (btn.id === 'btn-act-start') return;
+            btn.disabled = !playing;
+          });
+
+          const logBox = $('log-box');
+          if (Array.isArray(sel.logs) && sel.logs.length > 0) {
+            const atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
+            logBox.innerHTML = sel.logs
+              .map(
+                (l) =>
+                  `<div class="log-line log-${escapeHtml(l.level)}"><span class="log-time">[${escapeHtml(l.time)}]</span>${escapeHtml(l.msg)}</div>`
+              )
+              .join('');
+            if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+          }
+        }
+      } catch (err) {
+        if (err.status === 401) {
+          exitMain('密碼已失效，請重新登入');
+        }
+      }
+    }
+
+    if (simKey) {
+      tryAuth(simKey);
+    }
+  </script>
+</body>
+</html>
