@@ -2,6 +2,26 @@ const socket = io();
 
 const IS_GM_PORTAL = window.location.pathname.startsWith('/gm');
 const IS_DEBUG_MODE = new URLSearchParams(window.location.search).get('debug') === '1';
+const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
+
+// 同步實際可視高度給 CSS (--app-vh)，修正 LINE 內建瀏覽器對 100dvh 的高度誤判
+(function initMobileViewportFix() {
+  if (IS_LINE_BROWSER) {
+    document.body.classList.add('is-line-browser');
+  }
+  const syncAppVh = () => {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    if (h && h > 100) {
+      document.documentElement.style.setProperty('--app-vh', `${Math.round(h)}px`);
+    }
+  };
+  syncAppVh();
+  window.addEventListener('resize', syncAppVh, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(syncAppVh, 120), { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncAppVh, { passive: true });
+  }
+})();
 const STORAGE_KEY = IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
 const USED_CLUES_PREFIX = 'coop_used_clues_';
 const CARD_NOTE_PREFIX = 'coop_card_note_';

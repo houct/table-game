@@ -2143,8 +2143,8 @@ textarea:focus {
   .modal-puzzle .puzzle-modal-content {
     max-width: 100%;
     width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: var(--app-vh, 100dvh);
+    max-height: var(--app-vh, 100dvh);
     border-radius: 0;
     border: none;
   }
@@ -3079,7 +3079,7 @@ textarea:focus {
    ========================================================================== */
 html,
 body {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 
@@ -3957,21 +3957,30 @@ body {
 }
 
 @media (max-width: 959px) {
-  /* 僅「一般玩家＋手牌分頁」鎖定 100dvh 單屏，其餘（GM 控場、桌面、總覽、互動）全面使用原生整頁捲動以相容 LINE 內建瀏覽器 */
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"].active {
+  body {
+    background-attachment: scroll;
+  }
+
+  #view-home.active,
+  #view-lobby.active {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 僅「一般玩家＋手牌分頁（非 LINE 瀏覽器）」鎖定單屏，其餘（GM 控場、LINE 瀏覽器、桌面、總覽、互動）全面使用原生整頁捲動 */
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"].active {
     display: flex;
     flex-direction: column;
-    height: 100dvh;
-    max-height: 100dvh;
+    height: var(--app-vh, 100dvh);
+    max-height: var(--app-vh, 100dvh);
     overflow: hidden;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .top-bar,
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .gm-broadcast-banner {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .top-bar,
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .gm-broadcast-banner {
     flex-shrink: 0;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .game-layout {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .game-layout {
     flex: 1;
     min-height: 0;
     width: 100%;
@@ -3981,7 +3990,7 @@ body {
     padding: 8px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 6px);
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .main-column {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .main-column {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -3989,7 +3998,7 @@ body {
     overflow: hidden;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] #hand-section {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] #hand-section {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -3997,48 +4006,59 @@ body {
     overflow: hidden;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .hand-compact-bar {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .hand-compact-bar {
     flex-shrink: 0;
     gap: 6px;
     margin-bottom: 8px;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .hand-title-row {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .hand-title-row {
     flex-wrap: nowrap;
     gap: 6px;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .single-card-stage {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .single-card-stage {
     flex: 1;
     min-height: 0;
     display: flex;
   }
 
-  body:not(.is-gm-playing) #view-game[data-mobile-tab="hand"] .fairytale-card {
+  body:not(.is-gm-playing):not(.is-line-browser) #view-game[data-mobile-tab="hand"] .fairytale-card {
     flex: 1;
     height: 100%;
     min-height: 0;
     max-height: none;
   }
 
-  /* GM 控場、桌面、總覽、互動分頁：解除高度鎖定，使用瀏覽器原生整頁捲動並預留底部導覽列安全距 */
+  /* GM 控場、LINE 內建瀏覽器、桌面、總覽、互動分頁：解除高度鎖定，使用瀏覽器原生整頁捲動並預留底部安全距 */
   body.is-gm-playing #view-game.active,
+  body.is-line-browser #view-game.active,
   #view-game:not([data-mobile-tab="hand"]).active {
     display: block;
     height: auto;
-    min-height: 100dvh;
+    min-height: var(--app-vh, 100dvh);
     overflow: visible;
   }
 
   body.is-gm-playing #view-game .game-layout,
+  body.is-line-browser #view-game .game-layout,
   #view-game:not([data-mobile-tab="hand"]) .game-layout {
     display: block;
     overflow: visible;
-    padding: 10px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 32px);
+    padding: 10px 8px calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 56px);
+  }
+
+  body.is-line-browser.is-gm-preview #view-game .game-layout {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   body.is-gm-playing #view-game .main-column,
   body.is-gm-playing #view-game .side-column,
+  body.is-line-browser #view-game .main-column,
+  body.is-line-browser #view-game .side-column,
+  body.is-line-browser #view-game #hand-section,
+  body.is-line-browser #view-game .single-card-stage,
+  body.is-line-browser #view-game .fairytale-card,
   #view-game:not([data-mobile-tab="hand"]) .main-column,
   #view-game:not([data-mobile-tab="hand"]) .side-column,
   #view-game #gm-console-section,
@@ -4046,6 +4066,7 @@ body {
     overflow: visible;
     height: auto;
     min-height: auto;
+    max-height: none;
   }
 }
 
@@ -4249,13 +4270,13 @@ body {
 
 @media (max-width: 959px) {
   .pv-modal-content {
-    height: 100dvh;
-    max-height: 100dvh;
+    height: var(--app-vh, 100dvh);
+    max-height: var(--app-vh, 100dvh);
     border-radius: 0;
   }
 
   .pv-canvas-wrap img {
-    max-height: calc(100dvh - 135px);
+    max-height: calc(var(--app-vh, 100dvh) - 135px);
   }
 }
 
