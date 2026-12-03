@@ -1,7 +1,6 @@
 const socket = io();
 
 const IS_GM_PORTAL = window.location.pathname.startsWith('/gm');
-const IS_DEBUG_MODE = new URLSearchParams(window.location.search).get('debug') === '1';
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
 
 // 同步實際可視高度給 CSS (--app-vh)，修正 LINE 內建瀏覽器對 100dvh 的高度誤判
@@ -223,18 +222,6 @@ const el = {
   modalQrUrl: document.getElementById('modal-qr-url'),
   btnQrCopyInvite: document.getElementById('btn-qr-copy-invite'),
   btnQrCopyCode: document.getElementById('btn-qr-copy-code'),
-
-  // Debug Home Box
-  debugHomeBox: document.getElementById('debug-home-box'),
-  btnDebugQuickMissions: document.getElementById('btn-debug-quick-missions'),
-  btnDebugQuickAll: document.getElementById('btn-debug-quick-all'),
-
-  // Debug Hand Bar
-  debugHandBar: document.getElementById('debug-hand-bar'),
-  debugOnlyMissions: document.getElementById('debug-only-missions'),
-  debugMissionSelect: document.getElementById('debug-mission-select'),
-  btnDebugPull: document.getElementById('btn-debug-pull'),
-  btnDebugAnswer: document.getElementById('btn-debug-answer'),
 
   // Prop Image Viewer & 5-Color Canvas
   modalPropViewer: document.getElementById('modal-prop-viewer'),
@@ -1222,76 +1209,6 @@ function scrollActiveHandPillIntoView() {
   if (activePill && typeof activePill.scrollIntoView === 'function') {
     activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }
-}
-
-// ===== Debug 工具列（僅 ?debug=1 顯示） =====
-if (IS_DEBUG_MODE) {
-  if (el.debugHomeBox && !IS_GM_PORTAL) {
-    el.debugHomeBox.classList.remove('hidden');
-    const launchQuickDebug = (mode) => {
-      const deckId = el.selectDeck?.value || (decksList[0] && decksList[0].deckId) || 'oz-fairytale';
-      const playerName = el.inputName.value.trim() || '測試偵探';
-      socket.emit('debug:quickStart', { deckId, mode, playerName }, (res) => {
-        if (res && res.error) return showToast(res.error, 'error');
-        saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName: res.playerName });
-        victoryShownForRoom = false;
-        showToast(`⚡ 已進入 Debug 快速測試局（房號 ${res.roomId}）`, 'success');
-      });
-    };
-    el.btnDebugQuickMissions.addEventListener('click', () => launchQuickDebug('missions'));
-    el.btnDebugQuickAll.addEventListener('click', () => launchQuickDebug('all'));
-  }
-}
-
-if (IS_DEBUG_MODE && el.debugHandBar) {
-  el.debugHandBar.classList.remove('hidden');
-
-  el.debugOnlyMissions.addEventListener('change', () => {
-    selectedHandIndex = 0;
-    if (currentState) renderMyCards(currentState);
-  });
-
-  el.btnDebugPull.addEventListener('click', () => {
-    const target = el.debugMissionSelect.value;
-    if (!target) return;
-    socket.emit('debug:pullMission', { target }, (res) => {
-      if (res && res.error) return showToast(res.error, 'error');
-      showToast(`🛠️ 已調取任務卡到手牌（${(res.pulled || []).length} 張）`, 'success');
-      if (target !== 'ALL_MISSIONS' && currentState) {
-        setTimeout(() => {
-          const cards = getVisibleHandCards(currentState);
-          const idx = cards.findIndex((c) => c.mission && c.mission.code === target || c.code === target);
-          if (idx !== -1) {
-            selectedHandIndex = idx;
-            renderMyCards(currentState);
-          }
-        }, 120);
-      }
-    });
-  });
-
-  el.btnDebugAnswer.addEventListener('click', () => {
-    if (!currentState) return;
-    const cards = getVisibleHandCards(currentState);
-    const card = cards[selectedHandIndex];
-    if (!card) return;
-    const code = card.isBadge ? card.mission?.code : card.code;
-    if (!code) return showToast('這張卡沒有個人任務', 'info');
-    socket.emit('debug:getAnswer', { cardCode: code }, (res) => {
-      if (res && res.error) return showToast(res.error, 'error');
-      if (res.verifyType === 'gm-approve') {
-        showToast(`🔑 ${code} 為實體成品驗收題（交給 GM 按審核過關）`, 'info');
-        return;
-      }
-      const ans = (res.answers || [])[0] || '';
-      const input = document.getElementById(`inline-ans-${code}`);
-      if (input && ans) {
-        input.value = ans;
-        input.focus();
-      }
-      showToast(`🔑 ${code} 答案：${(res.answers || []).join(' / ')}`, 'success');
-    });
-  });
 }
 
 // ===== 道具圖片檢視器 ＋ 雙指/滑鼠縮放旋轉 ＋ 5 色觸控畫筆 =====
@@ -3402,11 +3319,7 @@ function renderSharedCards(state) {
 }
 
 function getVisibleHandCards(state) {
-  const all = (state && state.myCards) || [];
-  if (IS_DEBUG_MODE && el.debugOnlyMissions && el.debugOnlyMissions.checked) {
-    return all.filter((c) => (c.isBadge ? !!c.mission : true));
-  }
-  return all;
+  return (state && state.myCards) || [];
 }
 
 function renderMyCards(state, opts = {}) {
@@ -3418,25 +3331,12 @@ function renderMyCards(state, opts = {}) {
   if (!skipChrome) {
     el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
 
-    if (IS_DEBUG_MODE && el.debugMissionSelect) {
-      const prevVal = el.debugMissionSelect.value;
-      const optsHtml =
-        `<option value="ALL_MISSIONS">⚡ 全部任務卡（${state.overview.length}張）</option>` +
-        (state.overview || [])
-          .map((o) => `<option value="${escapeHtml(o.code)}">${escapeHtml(o.code)} · ${escapeHtml(o.title)}</option>`)
-          .join('');
-      el.debugMissionSelect.innerHTML = optsHtml;
-      if (prevVal && [...el.debugMissionSelect.options].some((op) => op.value === prevVal)) {
-        el.debugMissionSelect.value = prevVal;
-      }
-    }
-
     if (cards.length === 0) {
       el.handCardPills.innerHTML = '';
       el.handPageIndicator.textContent = '0/0';
       el.btnPrevCard.disabled = true;
       el.btnNextCard.disabled = true;
-      targetEl.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色（可取消「只看任務卡」或用上方 Debug 調取）' : '目前無手牌'}</div>`;
+      targetEl.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色' : '目前無手牌'}</div>`;
       return;
     }
 

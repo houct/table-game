@@ -4280,28 +4280,6 @@ body {
   }
 }
 
-.debug-home-box {
-  margin-bottom: 14px;
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(230, 157, 44, 0.14);
-  border: 1.5px dashed rgba(230, 157, 44, 0.7);
-}
-
-.debug-home-title {
-  font-size: 13px;
-  font-weight: 800;
-  color: #fde68a;
-  margin-bottom: 8px;
-}
-
-.debug-home-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-
 /* ==========================================================================
    v2 升級：手機橫向鎖定遮罩、大字體可讀性優化、看圖縮放旋轉、
    鬧鐘滾輪時間選擇器、GM 免開房預覽與轉移、費氏時鐘模擬器
