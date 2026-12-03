@@ -161,6 +161,37 @@ app.get('/api/decks', (req, res) => {
   res.json(getDeckSummaries());
 });
 
+// 取得程式碼最新更新日期時間（優先取 git 最新 commit 時間與核心檔案最後修改時間之較新者）
+app.get('/api/version', (req, res) => {
+  const watchFiles = [
+    path.join(__dirname, 'server.js'),
+    path.join(__dirname, 'public', 'app.js'),
+    path.join(__dirname, 'public', 'index.html'),
+    path.join(__dirname, 'public', 'style.css'),
+    path.join(__dirname, 'puzzles', 'oz-fairytale.json'),
+  ];
+  let latestMs = 0;
+  for (const fp of watchFiles) {
+    try {
+      const stat = fs.statSync(fp);
+      if (stat.mtimeMs > latestMs) latestMs = stat.mtimeMs;
+    } catch {}
+  }
+  const dt = new Date(latestMs || Date.now());
+  const formatted = new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+    .format(dt)
+    .replace(/\//g, '-');
+  res.json({ updatedAt: dt.toISOString(), displayTime: formatted });
+});
+
 // GM 專用：免開房預覽完整劇本卡片與答案
 app.get('/api/gm/deck/:deckId', (req, res) => {
   const deck = getDeckById(req.params.deckId);

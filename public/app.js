@@ -447,6 +447,15 @@ async function init() {
     el.inputName.placeholder = '例如：主持人阿明、GM';
     el.panelPlayerJoin.classList.add('hidden');
     el.panelGmCreate.classList.remove('hidden');
+    fetch('/api/version')
+      .then((r) => r.json())
+      .then((v) => {
+        const verEl = document.getElementById('gm-version-info');
+        if (verEl && v && v.displayTime) {
+          verEl.textContent = `🕒 最新更新：${v.displayTime}`;
+        }
+      })
+      .catch(() => {});
   } else {
     el.panelPlayerJoin.classList.remove('hidden');
     el.panelGmCreate.classList.add('hidden');
@@ -1013,8 +1022,9 @@ function performCardSwipe(dir) {
   if (ghost) {
     el.myCardsContainer.appendChild(ghost);
     void ghost.offsetWidth;
-    ghost.style.transform = dir === 'next' ? 'translateX(-105%)' : 'translateX(105%)';
-    setTimeout(() => ghost.remove(), 280);
+    ghost.style.opacity = '0';
+    ghost.style.transform = dir === 'next' ? 'translateX(-20px)' : 'translateX(20px)';
+    setTimeout(() => ghost.remove(), 210);
   }
 }
 
@@ -1067,8 +1077,10 @@ el.myCardsContainer.addEventListener(
       lastTouchDx = dx;
       const cardEl = el.myCardsContainer.querySelector('.detective-card');
       if (cardEl) {
+        // 輕微阻尼位移（最多 ±32px），保留跟手方向感但不晃眼
+        const damped = Math.sign(dx) * Math.min(32, Math.abs(dx) * 0.32);
         cardEl.style.transition = 'none';
-        cardEl.style.transform = `translate3d(${dx * 0.85}px, 0, 0)`;
+        cardEl.style.transform = `translate3d(${damped.toFixed(1)}px, 0, 0)`;
       }
     }
   },
@@ -1945,7 +1957,7 @@ window.submitShapeSeqAnswer = (cardCode) => {
 
 // ===== 物理慣性無限循環時間滾輪（手機觸控甩動慣性 ＋ 電腦滑鼠滾輪／拖曳／▲▼ 按鈕） =====
 const timeWheelSelection = {};
-const TW_ITEM_H = 40;
+const TW_ITEM_H = 30;
 
 function getTimeWheelValue(code, minuteStep = 1) {
   if (!timeWheelSelection[code]) {
@@ -1970,33 +1982,25 @@ function buildTimeWheelHtml(code, minuteStep = 1) {
   const tripleMins = [...mins, ...mins, ...mins];
 
   return `
-    <div class="time-wheel-wrap" data-wheel-code="${escapeHtml(code)}" data-minute-step="${minuteStep}">
-      <div class="tw-wheel-picker">
-        <div class="tw-col-group">
-          <button type="button" class="tw-step-btn" data-step-dir="-1" data-step-part="h" aria-label="小時減一">▲</button>
-          <div class="tw-viewport" data-part="h" data-code="${escapeHtml(code)}" data-step="1">
+    <div class="time-wheel-wrap compact" data-wheel-code="${escapeHtml(code)}" data-minute-step="${minuteStep}">
+      <div class="tw-compact-row">
+        <div class="tw-wheel-picker">
+          <div class="tw-viewport" data-part="h" data-code="${escapeHtml(code)}" data-step="1" title="滑動、滾輪或點擊上下方數字調整">
             <div class="tw-center-band"></div>
             <div class="tw-track">
               ${tripleHours.map((h) => `<div class="tw-item" data-val="${h}">${String(h).padStart(2, '0')}</div>`).join('')}
             </div>
           </div>
-          <button type="button" class="tw-step-btn" data-step-dir="1" data-step-part="h" aria-label="小時加一">▼</button>
-        </div>
-
-        <span class="tw-colon">:</span>
-
-        <div class="tw-col-group">
-          <button type="button" class="tw-step-btn" data-step-dir="-1" data-step-part="m" aria-label="分鐘減少">▲</button>
-          <div class="tw-viewport" data-part="m" data-code="${escapeHtml(code)}" data-step="${minuteStep}">
+          <span class="tw-colon">:</span>
+          <div class="tw-viewport" data-part="m" data-code="${escapeHtml(code)}" data-step="${minuteStep}" title="滑動、滾輪或點擊上下方數字調整">
             <div class="tw-center-band"></div>
             <div class="tw-track">
               ${tripleMins.map((m) => `<div class="tw-item" data-val="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
             </div>
           </div>
-          <button type="button" class="tw-step-btn" data-step-dir="1" data-step-part="m" aria-label="分鐘增加">▼</button>
         </div>
+        <button type="button" class="btn btn-primary tw-compact-submit" onclick="submitTimeWheelAnswer('${escapeHtml(code)}')"><span>🔓</span><span>送出</span></button>
       </div>
-      <button type="button" class="btn btn-primary btn-full" onclick="submitTimeWheelAnswer('${escapeHtml(code)}')">🔓 送出時間</button>
       <div id="inline-fb-${escapeHtml(code)}" class="answer-feedback hidden"></div>
     </div>`;
 }
@@ -2025,6 +2029,8 @@ function bindTimeWheelsInContainer(container) {
       let rafId = null;
       let targetOffset = null;
       let dragging = false;
+      let startY = 0;
+      let movedPx = 0;
       let lastY = 0;
       let lastTime = 0;
 
@@ -2115,6 +2121,8 @@ function bindTimeWheelsInContainer(container) {
         stopAnim();
         dragging = true;
         velocity = 0;
+        startY = e.clientY;
+        movedPx = 0;
         lastY = e.clientY;
         lastTime = performance.now();
       });
@@ -2123,6 +2131,7 @@ function bindTimeWheelsInContainer(container) {
         if (!dragging) return;
         const now = performance.now();
         const dy = lastY - e.clientY;
+        movedPx = Math.max(movedPx, Math.abs(e.clientY - startY));
         const dt = Math.max(1, now - lastTime);
         offset += dy;
         // 指數平滑速度估計，讓甩動手感自然不暴衝
@@ -2133,9 +2142,22 @@ function bindTimeWheelsInContainer(container) {
         renderTrack();
       });
 
-      const endDrag = () => {
+      const endDrag = (e) => {
         if (!dragging) return;
         dragging = false;
+        // 若幾乎沒拖曳（純點擊上下方數字），則直接跳一格
+        if (movedPx < 5 && e && typeof e.clientY === 'number') {
+          const rect = vp.getBoundingClientRect();
+          const relY = e.clientY - rect.top;
+          if (relY < rect.height * 0.36) {
+            stepBy(-1);
+            return;
+          }
+          if (relY > rect.height * 0.64) {
+            stepBy(1);
+            return;
+          }
+        }
         const idleMs = performance.now() - lastTime;
         if (idleMs > 90 || Math.abs(velocity) < 0.08) {
           velocity = 0;

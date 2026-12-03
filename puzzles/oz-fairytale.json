@@ -336,6 +336,13 @@
       "props": [
         "[P08] 有一張錯置文字圖片。"
       ],
+      "propImages": [
+        {
+          "code": "P08",
+          "label": "P08 錯置文字圖",
+          "url": "/images/props/p08-tortoise.png"
+        }
+      ],
       "notes": [
         "一個方向可看出 6 個中文字。"
       ],
@@ -378,6 +385,13 @@
       "trait": "常忘了要誠實",
       "props": [
         "[P10] 有一張「小胖」的提示卡。"
+      ],
+      "propImages": [
+        {
+          "code": "P10",
+          "label": "P10 小胖提示卡",
+          "url": "/images/props/p10-fatty.png"
+        }
       ],
       "notes": [
         "告訴睡美人費氏時鐘中白色不會用到。"
@@ -462,6 +476,18 @@
       "trait": "吃大野狼的小豬",
       "props": [
         "[P13] 擁有小豬密碼卡一套。"
+      ],
+      "propImages": [
+        {
+          "code": "P13_1",
+          "label": "P13-1 九宮格 (A~I)",
+          "url": "/images/props/p13-1-grid.png"
+        },
+        {
+          "code": "P13_2",
+          "label": "P13-2 小豬密碼卡",
+          "url": "/images/props/p13-2-pigcipher.png"
+        }
       ],
       "notes": [
         "有兩個提示在其他地方"

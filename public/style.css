@@ -5076,3 +5076,88 @@ body.is-gm-preview .game-layout {
 .fhc-mask-overlay.dragging {
   transition: none !important;
 }
+
+
+/* ==========================================================================
+   v2.4 升級：鎖定手機下拉重載 ＋ 橫向緊湊版時鐘轉輪（高度減半）
+   ========================================================================== */
+html,
+body {
+  overscroll-behavior: none;
+  overscroll-behavior-y: contain;
+}
+
+.time-wheel-wrap.compact {
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.tw-compact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tw-compact-row .tw-wheel-picker {
+  flex: 1;
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+.tw-compact-row .tw-viewport {
+  width: 64px;
+  height: 90px;
+}
+
+.tw-compact-row .tw-center-band {
+  top: 30px;
+  height: 30px;
+}
+
+.tw-compact-row .tw-item {
+  height: 30px;
+  font-size: 19px;
+}
+
+.tw-compact-row .tw-colon {
+  font-size: 21px;
+}
+
+.tw-compact-submit {
+  height: 98px;
+  min-width: 78px;
+  padding: 0 12px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px !important;
+  line-height: 1.25;
+}
+
+
+/* ==========================================================================
+   v2.5 護眼微調：卡片左右滑改為微位移（24px）＋柔和交叉淡入，消除大面積飛移刺眼感
+   ========================================================================== */
+.swipe-ghost-layer {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease-out !important;
+}
+
+@keyframes cardSlideInFromRight {
+  from { opacity: 0.25; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes cardSlideInFromLeft {
+  from { opacity: 0.25; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.anim-swipe-next {
+  animation: cardSlideInFromRight 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.anim-swipe-prev {
+  animation: cardSlideInFromLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
