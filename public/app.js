@@ -4649,12 +4649,12 @@ function renderBoardDebrief(bState) {
 
 // ===== B5 阿拉丁：4×4×4 互動 3D 積木模擬器（Shadow Blocks） =====
 const SB_PIECES_DEF = [
-  { id: 'black',  name: '黑', count: 6, color: '#2b2b2b', top: '#474747', side: '#1c1c1c', base: [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]] },
-  { id: 'yellow', name: '黃', count: 5, color: '#eab308', top: '#fde047', side: '#ca8a04', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[0,1,0]] },
-  { id: 'white',  name: '白', count: 5, color: '#e2e8f0', top: '#ffffff', side: '#cbd5e1', base: [[0,0,0],[1,0,0],[1,1,0],[2,1,0],[2,2,0]] },
-  { id: 'brown',  name: '棕', count: 5, color: '#78350f', top: '#92400e', side: '#58250a', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[1,1,0]] },
-  { id: 'green',  name: '綠', count: 4, color: '#16a34a', top: '#4ade80', side: '#15803d', base: [[0,0,0],[1,0,0],[2,0,0],[0,1,0]] },
-  { id: 'blue',   name: '藍', count: 2, color: '#2563eb', top: '#60a5fa', side: '#1d4ed8', base: [[0,0,0],[1,0,0]] },
+  { id: 'black',  name: '黑', count: 6, color: '#52525b', top: '#71717a', side: '#3f3f46', edge: '#cbd5e1', base: [[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]] },
+  { id: 'yellow', name: '黃', count: 5, color: '#eab308', top: '#fde047', side: '#ca8a04', edge: 'rgba(15, 23, 42, 0.65)', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[0,1,0]] },
+  { id: 'white',  name: '白', count: 5, color: '#e2e8f0', top: '#ffffff', side: '#cbd5e1', edge: 'rgba(15, 23, 42, 0.55)', base: [[0,0,0],[1,0,0],[1,1,0],[2,1,0],[2,2,0]] },
+  { id: 'brown',  name: '棕', count: 5, color: '#9a4a16', top: '#b45309', side: '#78350f', edge: '#e2c4a8', base: [[0,0,0],[1,0,0],[2,0,0],[3,0,0],[1,1,0]] },
+  { id: 'green',  name: '綠', count: 4, color: '#16a34a', top: '#4ade80', side: '#15803d', edge: 'rgba(15, 23, 42, 0.65)', base: [[0,0,0],[1,0,0],[2,0,0],[0,1,0]] },
+  { id: 'blue',   name: '藍', count: 2, color: '#2563eb', top: '#60a5fa', side: '#1d4ed8', edge: 'rgba(15, 23, 42, 0.65)', base: [[0,0,0],[1,0,0]] },
 ];
 
 // 一組經數學驗證之參考範例解（本題答案不唯一，僅供 GM 預覽與大螢幕復盤示範）
@@ -4960,34 +4960,54 @@ function sbRenderCanvas() {
   ctx.fillText('左 LEFT', leftLbl.sx, leftLbl.sy);
   ctx.restore();
 
-  // 2. 收集全部已放置方塊的可見面並依深度排序（附田字鏤空窗格）
+  // 2. 收集全部已放置方塊的可見面並依深度排序（使用 3D 觀察空間法向量點積，絕不誤剔除任何面或邊）
   const overlaps = sbGetOverlapSet();
   const facesToDraw = [];
+  const camZ = 10 / 0.52;
   const faceDefs = [
-    { v: [[0,1,0],[1,1,0],[1,1,1],[0,1,1]], shade: 'top' },
-    { v: [[0,0,0],[0,0,1],[1,0,1],[1,0,0]], shade: 'side' },
-    { v: [[0,0,1],[0,1,1],[1,1,1],[1,0,1]], shade: 'color' },
-    { v: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]], shade: 'side' },
-    { v: [[1,0,0],[1,0,1],[1,1,1],[1,1,0]], shade: 'color' },
-    { v: [[0,0,0],[0,1,0],[0,1,1],[0,0,1]], shade: 'side' },
+    { n: [0, 1, 0],  v: [[0,1,0],[1,1,0],[1,1,1],[0,1,1]], shade: 'top' },   // 上面 (+Y)
+    { n: [0, -1, 0], v: [[0,0,0],[0,0,1],[1,0,1],[1,0,0]], shade: 'side' },  // 下面 (-Y)
+    { n: [0, 0, 1],  v: [[0,0,1],[0,1,1],[1,1,1],[1,0,1]], shade: 'color' }, // 前面 (+Z)
+    { n: [0, 0, -1], v: [[0,0,0],[1,0,0],[1,1,0],[0,1,0]], shade: 'side' },  // 後面 (-Z)
+    { n: [1, 0, 0],  v: [[1,0,0],[1,0,1],[1,1,1],[1,1,0]], shade: 'color' }, // 右面 (+X)
+    { n: [-1, 0, 0], v: [[0,0,0],[0,1,0],[0,1,1],[0,0,1]], shade: 'side' },  // 左面 (-X)
   ];
+
+  const rotateVec = (vx, vy, vz) => {
+    const x1 = vx * cosY + vz * sinY;
+    const z1 = -vx * sinY + vz * cosY;
+    const y2 = vy * cosP - z1 * sinP;
+    const z2 = vy * sinP + z1 * cosP;
+    return [x1, y2, z2];
+  };
 
   for (const def of SB_PIECES_DEF) {
     const cells = sbState.placed[def.id];
     if (!cells) continue;
+    const ownSet = new Set(cells.map(([cx, cy, cz]) => `${cx},${cy},${cz}`));
     const isSel = !sbState.readOnly && sbState.selectedId === def.id;
+
     for (const [x, y, z] of cells) {
       const isOverlap = overlaps.has(`${x},${y},${z}`);
       for (const f of faceDefs) {
+        const [nx, ny, nz] = f.n;
+        // 若同一塊積木在該法線方向有相鄰格，代表此面為內部貼合面，直接剔除不畫
+        if (!isOverlap && ownSet.has(`${x + nx},${y + ny},${z + nz}`)) continue;
+
+        // 3D 觀察空間法向量與視線方向點積 > 0 才繪製
+        const [nx2, ny2, nz2] = rotateVec(nx, ny, nz);
+        const [mx, my, mz2] = rotateVec(x + 0.5 + nx * 0.5 - 2, y + 0.5 + ny * 0.5 - 2, z + 0.5 + nz * 0.5 - 2);
+        const dot = nx2 * (-mx) + ny2 * (-my) + nz2 * (camZ - mz2);
+        if (dot <= 0.001) continue;
+
         const pts = f.v.map(([vx, vy, vz]) => project(x + vx, y + vy, z + vz));
-        const cross = (pts[1].sx - pts[0].sx) * (pts[2].sy - pts[0].sy) - (pts[1].sy - pts[0].sy) * (pts[2].sx - pts[0].sx);
-        if (cross >= 0) continue;
         const avgDepth = (pts[0].depth + pts[1].depth + pts[2].depth + pts[3].depth) / 4;
         facesToDraw.push({
           pieceId: def.id,
           pts,
           depth: avgDepth,
           fill: isOverlap ? '#ef4444' : f.shade === 'top' ? def.top : f.shade === 'side' ? def.side : def.color,
+          edgeColor: def.edge || 'rgba(15, 23, 42, 0.6)',
           isSel,
           isOverlap,
         });
@@ -4998,26 +5018,55 @@ function sbRenderCanvas() {
   facesToDraw.sort((a, b) => a.depth - b.depth);
   sbState.renderedFaces = facesToDraw;
 
+  const overlapFaces = [];
   for (const f of facesToDraw) {
     ctx.beginPath();
     ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
     for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
     ctx.closePath();
     ctx.fillStyle = f.fill;
-    ctx.globalAlpha = f.isOverlap ? 0.8 : 0.92;
-    ctx.fill();
     ctx.globalAlpha = 1;
+    ctx.fill();
 
     // 畫上實體 Shadow Blocks 風格 2×2 田字鏤空窗格
     sbDrawHollowWindows(ctx, f.pts, f.isOverlap);
+
+    if (f.isOverlap) {
+      overlapFaces.push(f);
+      // 重疊面加上亮白警示 ✕
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].sx, f.pts[0].sy); ctx.lineTo(f.pts[2].sx, f.pts[2].sy);
+      ctx.moveTo(f.pts[1].sx, f.pts[1].sy); ctx.lineTo(f.pts[3].sx, f.pts[3].sy);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.beginPath();
     ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
     for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
     ctx.closePath();
-    ctx.lineWidth = f.isSel ? 2.2 : 1;
-    ctx.strokeStyle = f.isOverlap ? '#fecaca' : f.isSel ? '#facc15' : 'rgba(15, 23, 42, 0.55)';
+    ctx.lineWidth = f.isOverlap ? 2.4 : f.isSel ? 2.2 : 1.25;
+    ctx.strokeStyle = f.isOverlap ? '#fef08a' : f.isSel ? '#facc15' : f.edgeColor;
     ctx.stroke();
+  }
+
+  // 3. X 光穿透外框：確保就算重疊格被包在其他積木裡面，也能透視看出位置
+  if (overlapFaces.length > 0) {
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+    for (const f of overlapFaces) {
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+      for (let i = 1; i < 4; i++) ctx.lineTo(f.pts[i].sx, f.pts[i].sy);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 }
 
@@ -5028,15 +5077,26 @@ function renderShadowBlocks() {
   sbRenderMiniGrid('sb-proj-top', T);
   sbRenderMiniGrid('sb-proj-left', L);
 
+  const overlaps = sbGetOverlapSet();
+  const overlappingPieces = new Set();
+  if (overlaps.size > 0) {
+    for (const [id, cells] of Object.entries(sbState.placed)) {
+      if (cells.some(([x, y, z]) => overlaps.has(`${x},${y},${z}`))) {
+        overlappingPieces.add(id);
+      }
+    }
+  }
+
   const tray = document.getElementById('sb-piece-tray');
   if (tray) {
     tray.innerHTML = SB_PIECES_DEF.map((p) => {
       const placed = !!sbState.placed[p.id];
       const sel = sbState.selectedId === p.id;
+      const hasOv = overlappingPieces.has(p.id);
       return `
-        <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''}" data-sb-id="${p.id}">
+        <button type="button" class="sb-piece-btn ${placed ? 'placed' : ''} ${sel ? 'selected' : ''} ${hasOv ? 'has-overlap' : ''}" data-sb-id="${p.id}">
           <span class="sb-piece-dot" style="background:${p.color};"></span>
-          <span>${p.name}${p.count}${placed ? '✓' : ''}</span>
+          <span>${p.name}${p.count}${hasOv ? '⚠️' : placed ? '✓' : ''}</span>
         </button>`;
     }).join('');
     tray.querySelectorAll('.sb-piece-btn').forEach((btn) => {
@@ -5052,12 +5112,20 @@ function renderShadowBlocks() {
     });
   }
 
+  // 更新 3D 畫布角落重疊警示燈號
+  const badgeEl = document.getElementById('sb-overlap-badge');
+  const badgeTextEl = document.getElementById('sb-overlap-text');
+  if (badgeEl && badgeTextEl) {
+    badgeEl.classList.toggle('warn', overlaps.size > 0);
+    badgeEl.classList.toggle('safe', overlaps.size === 0);
+    badgeTextEl.textContent = overlaps.size > 0 ? `重疊 ${overlaps.size} 格` : '重疊 0';
+  }
+
   const placedCount = Object.keys(sbState.placed).length;
-  const overlaps = sbGetOverlapSet();
   const statusEl = document.getElementById('sb-status-msg');
   if (statusEl) {
     if (overlaps.size > 0) {
-      statusEl.textContent = `⚠️ ${overlaps.size} 格重疊（紅框），請拖開或按上層！`;
+      statusEl.textContent = `⚠️ ${overlaps.size} 格重疊（黃框），請移開或按上層！`;
       statusEl.classList.add('error');
     } else {
       const selName = SB_PIECES_DEF.find((p) => p.id === sbState.selectedId)?.name || '';
