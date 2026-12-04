@@ -77,6 +77,7 @@
   function bindDragAndTap(el, { dropSelector, onTap, onDrop, disabled }) {
     if (!el || disabled) return;
     el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, [data-chem-clear]')) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
       const startX = e.clientX;
@@ -1556,17 +1557,24 @@
 
   // ===== 8. 盲測溶液調配室 (chemistry-lab) =====
   const CHEM_STYLES = {
-    EMPTY:   { bg: 'transparent', glow: 'transparent' },
-    CLEAR:   { bg: 'rgba(226, 232, 240, 0.34)', glow: 'rgba(226, 232, 240, 0.25)' },
-    DULL:    { bg: 'rgba(100, 116, 139, 0.55)', glow: 'rgba(100, 116, 139, 0.2)' },
-    YELLOW:  { bg: '#facc15', glow: 'rgba(250, 204, 21, 0.45)' },
-    BLUE:    { bg: '#2563eb', glow: 'rgba(37, 99, 235, 0.45)' },
-    RED:     { bg: '#e11d48', glow: 'rgba(225, 29, 72, 0.45)' },
-    CYAN:    { bg: '#06b6d4', glow: 'rgba(6, 182, 212, 0.45)' },
-    VIOLET:  { bg: '#9333ea', glow: 'rgba(147, 51, 234, 0.5)' },
-    EMERALD: { bg: '#10b981', glow: 'rgba(16, 185, 129, 0.5)' },
-    AMBER:   { bg: '#f59e0b', glow: 'rgba(245, 158, 11, 0.5)' },
-    TEAL:    { bg: '#14b8a6', glow: 'rgba(20, 184, 166, 0.5)' },
+    EMPTY:        { bg: 'transparent', glow: 'transparent' },
+    CLEAR:        { bg: 'rgba(226, 232, 240, 0.36)', glow: 'rgba(226, 232, 240, 0.25)' },
+    DULL:         { bg: 'rgba(100, 116, 139, 0.55)', glow: 'rgba(100, 116, 139, 0.2)' },
+    DECOY_AMBER:  { bg: '#fbbf24', glow: 'rgba(251, 191, 36, 0.35)' },
+    DECOY_VIOLET: { bg: '#c084fc', glow: 'rgba(192, 132, 252, 0.35)' },
+    DECOY_TEAL:   { bg: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.35)' },
+    DECOY_ROSE:   { bg: '#fb7185', glow: 'rgba(251, 113, 133, 0.35)' },
+    DECOY_ORANGE: { bg: '#fb923c', glow: 'rgba(251, 146, 60, 0.35)' },
+    DECOY_MINT:   { bg: '#4ade80', glow: 'rgba(74, 222, 128, 0.35)' },
+    DECOY_INDIGO: { bg: '#818cf8', glow: 'rgba(129, 140, 248, 0.35)' },
+    YELLOW:       { bg: '#facc15', glow: 'rgba(250, 204, 21, 0.45)' },
+    BLUE:         { bg: '#2563eb', glow: 'rgba(37, 99, 235, 0.45)' },
+    RED:          { bg: '#e11d48', glow: 'rgba(225, 29, 72, 0.45)' },
+    CYAN:         { bg: '#06b6d4', glow: 'rgba(6, 182, 212, 0.45)' },
+    VIOLET:       { bg: '#9333ea', glow: 'rgba(147, 51, 234, 0.55)' },
+    EMERALD:      { bg: '#10b981', glow: 'rgba(16, 185, 129, 0.6)' },
+    AMBER:        { bg: '#f59e0b', glow: 'rgba(245, 158, 11, 0.55)' },
+    TEAL:         { bg: '#14b8a6', glow: 'rgba(20, 184, 166, 0.55)' },
   };
 
   function renderChemBottleSvg() {
@@ -1578,11 +1586,76 @@
     </svg>`;
   }
 
+  function renderChemVesselSvg(vId, v, cs, isMain, isSolved, isBoom) {
+    const itemsLen = v.items ? v.items.length : 0;
+    const pct = isSolved && isMain ? 76 : Math.min(82, itemsLen * (isMain ? 20 : 38));
+    const liqY = 86 - (pct * 0.62);
+    const clipId = `chemClip_${vId}_${Math.floor(Math.random() * 10000)}`;
+    const hasLiq = pct > 0 && cs.bg !== 'transparent';
+    const bubbles = hasLiq
+      ? `<circle cx="34" cy="${Math.min(80, liqY + 12)}" r="2.2" fill="rgba(255,255,255,0.6)" class="mg-chem-bub b1"/>
+         <circle cx="48" cy="${Math.min(82, liqY + 18)}" r="1.6" fill="rgba(255,255,255,0.5)" class="mg-chem-bub b2"/>`
+      : '';
+    const boomSvg = isBoom
+      ? `<g class="mg-chem-boom-fx">
+           <circle cx="42" cy="22" r="14" fill="rgba(239,68,68,0.45)"/>
+           <circle cx="32" cy="14" r="9" fill="rgba(251,146,60,0.55)"/>
+           <circle cx="52" cy="15" r="8" fill="rgba(148,163,184,0.6)"/>
+         </g>`
+      : '';
+
+    if (isMain) {
+      return `<svg viewBox="0 0 84 94" class="mg-chem-vessel-svg main ${isSolved ? 'solved' : ''}">
+        <defs>
+          <clipPath id="${clipId}">
+            <path d="M34 16 L34 32 L13 78 Q11 86 19 86 L65 86 Q73 86 71 78 L50 32 L50 16 Z"/>
+          </clipPath>
+        </defs>
+        ${
+          hasLiq
+            ? `<g clip-path="url(#${clipId})">
+                <rect x="8" y="${liqY}" width="68" height="${92 - liqY}" fill="${cs.bg}" opacity="0.9"/>
+                <ellipse cx="42" cy="${liqY}" rx="28" ry="3.5" fill="rgba(255,255,255,0.32)"/>
+                ${bubbles}
+              </g>`
+            : ''
+        }
+        <path d="M31 14 L53 14 M34 14 L34 32 L13 78 Q11 86 19 86 L65 86 Q73 86 71 78 L50 32 L50 14" fill="none" stroke="${isSolved ? '#34d399' : 'rgba(226,232,240,0.78)'}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="28" y1="54" x2="36" y2="54" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+        <line x1="23" y1="68" x2="33" y2="68" stroke="rgba(255,255,255,0.35)" stroke-width="1.5"/>
+        ${boomSvg}
+      </svg>`;
+    }
+
+    return `<svg viewBox="0 0 84 94" class="mg-chem-vessel-svg">
+      <defs>
+        <clipPath id="${clipId}">
+          <path d="M18 20 L18 78 Q18 86 26 86 L58 86 Q66 86 66 78 L66 20 Z"/>
+        </clipPath>
+      </defs>
+      ${
+        hasLiq
+          ? `<g clip-path="url(#${clipId})">
+              <rect x="14" y="${liqY}" width="56" height="${92 - liqY}" fill="${cs.bg}" opacity="0.88"/>
+              <ellipse cx="42" cy="${liqY}" rx="23" ry="3" fill="rgba(255,255,255,0.32)"/>
+              ${bubbles}
+            </g>`
+          : ''
+      }
+      <path d="M14 18 L18 22 L18 78 Q18 86 26 86 L58 86 Q66 86 66 78 L66 22 L69 18" fill="none" stroke="rgba(226,232,240,0.75)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="24" y1="42" x2="32" y2="42" stroke="rgba(255,255,255,0.38)" stroke-width="1.5"/>
+      <line x1="24" y1="58" x2="34" y2="58" stroke="rgba(255,255,255,0.38)" stroke-width="1.5"/>
+      <line x1="24" y1="74" x2="31" y2="74" stroke="rgba(255,255,255,0.38)" stroke-width="1.5"/>
+      ${boomSvg}
+    </svg>`;
+  }
+
   function renderChemistryLab(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
-    const ui = getUiState(card.code, () => ({ selected: null, variantId: st.variantId, attempts: st.attempts || 0 }));
+    const ui = getUiState(card.code, () => ({ selected: null, variantId: st.variantId, attempts: st.attempts || 0, fx: null }));
     if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
       ui.selected = null;
+      ui.fx = null;
       ui.variantId = st.variantId;
       ui.attempts = st.attempts || 0;
     }
@@ -1593,90 +1666,80 @@
     const maxSafety = st.maxSafety || 3;
     const disabled = !isOwner || isSolved || safetyLeft <= 0;
 
-    const shieldsHtml = Array.from({ length: maxSafety })
-      .map((_, i) => `<span class="mg-chem-shield ${i < safetyLeft ? 'on' : ''}">🛡️</span>`)
-      .join('');
-
     const targetCol = (CHEM_STYLES[st.targetStyle] || CHEM_STYLES.EMERALD).bg;
     const phTest = st.lastPhTest;
-    const phBadge = !phTest
-      ? `<span class="mg-ph-strip idle">⚪ 待測</span>`
-      : phTest.ph === 'ACID'
-        ? `<span class="mg-ph-strip acid">🔴 偏酸</span>`
-        : phTest.ph === 'BASE'
-          ? `<span class="mg-ph-strip base">🔵 偏鹼</span>`
-          : `<span class="mg-ph-strip neutral">⚪ 中性</span>`;
+    const phStripClass = !phTest ? 'idle' : phTest.ph === 'ACID' ? 'acid' : phTest.ph === 'BASE' ? 'base' : 'neutral';
+    const phLabel = !phTest ? '待測' : phTest.ph === 'ACID' ? '偏酸' : phTest.ph === 'BASE' ? '偏鹼' : '中性';
 
     const rackHtml = reagents
       .map((r) => {
         const isSel = ui.selected && ui.selected.type === 'reagent' && ui.selected.id === r.id;
         return `<div class="mg-chem-reagent ${isSel ? 'selected' : ''}" data-chem-reg="${esc(r.id)}">
-          <div class="mg-chem-reg-top">
-            <span class="mg-chem-reg-name">${esc(r.label)}瓶</span>
-            <span class="mg-chem-reg-code">${esc(r.code)}</span>
-          </div>
           ${renderChemBottleSvg()}
+          <div class="mg-chem-reg-label">${esc(r.label)} · ${esc(r.code)}</div>
           <div class="mg-chem-reg-trait">${r.icon} ${esc(r.trait)}</div>
         </div>`;
       })
       .join('');
 
+    const recentFx = ui.fx && Date.now() - ui.fx.ts < 650 ? ui.fx : null;
+
     const renderVessel = (vId, title, isMain) => {
-      const v = vessels[vId] || { items: [], state: 'EMPTY', label: isMain ? '待合成' : '空燒杯' };
+      const baseV = vessels[vId] || { items: [], state: 'EMPTY', label: isMain ? '待合成' : '空燒杯' };
+      const v = isSolved && isMain ? { ...baseV, state: st.targetStyle, label: st.targetName } : baseV;
       const cs = CHEM_STYLES[v.state] || CHEM_STYLES.EMPTY;
-      const pct = Math.min(88, (v.items?.length || 0) * (isMain ? 22 : 42));
       const isSel = ui.selected && ui.selected.type === 'vessel' && ui.selected.id === vId;
-      const seqNames = (v.items || []).map((id) => (reagents.find((r) => r.id === id) || {}).label || id).join('→');
-      return `<div class="mg-chem-vessel ${isMain ? 'main' : 'beaker'} ${isSel ? 'selected' : ''}" data-chem-vessel="${vId}" data-chem-drop="${vId}">
+      const isEmptyAnim = recentFx && recentFx.vesselId === vId && recentFx.type === 'empty';
+      const isBoom = feedback?.type === 'err' && (!recentFx || recentFx.vesselId === vId || isMain);
+      const seqNames = (v.items || []).map((id) => (reagents.find((r) => r.id === id) || {}).label || id).join('+');
+      return `<div class="mg-chem-vessel ${isMain ? 'main' : 'beaker'} ${isSel ? 'selected' : ''} ${isEmptyAnim ? 'tilting' : ''} ${isBoom ? 'boom-shake' : ''}" data-chem-vessel="${vId}" data-chem-drop="${vId}">
         <div class="mg-chem-v-head">
           <span>${title}</span>
-          <button type="button" class="mg-inline-clear-btn mg-chem-clr" data-chem-clear="${vId}" ${disabled || !(v.items && v.items.length) ? 'disabled' : ''}>倒掉</button>
+          <button type="button" class="mg-inline-clear-btn mg-chem-clr" data-chem-clear="${vId}" ${disabled || !(baseV.items && baseV.items.length) ? 'disabled' : ''}>倒掉</button>
         </div>
-        <div class="mg-chem-glass ${isMain ? 'flask' : ''}" style="--liq:${cs.bg};--lglow:${cs.glow};">
-          <div class="mg-chem-liq" style="height:${pct}%;background:${cs.bg};box-shadow:0 0 12px ${cs.glow};"></div>
-          <span class="mg-chem-v-lbl">${esc(v.label)}</span>
+        <div class="mg-chem-svg-wrap">
+          ${renderChemVesselSvg(vId, v, cs, isMain, isSolved, isBoom)}
         </div>
-        <div class="mg-chem-seq">${seqNames || '無成分'}</div>
+        <div class="mg-chem-v-caption">${esc(v.label)}${seqNames ? `（${esc(seqNames)}）` : ''}</div>
       </div>`;
     };
 
     const hintMsg = ui.selected
       ? ui.selected.type === 'reagent'
-        ? `已拿起 ${(reagents.find((r) => r.id === ui.selected.id) || {}).label || ''}瓶，請點下方燒杯或反應瓶倒入`
-        : '已端起預混燒杯，請點中央「最終反應瓶」匯入或點「pH 試紙」測酸鹼'
-      : '拖曳或輕點試劑進燒杯試色，再用 pH 試紙免費測酸鹼';
+        ? `已拿起 ${(reagents.find((r) => r.id === ui.selected.id) || {}).label || ''}，請點上方燒杯或反應瓶倒入`
+        : '已端起預混燒杯，請點「★ 最終反應瓶」匯入或點「pH 試紙」檢驗'
+      : '拖曳或輕點下方試劑倒入上方容器，點右上角「倒掉」可清空';
 
     container.innerHTML = `
       <div class="mg-apparatus mg-chem-lab">
         <div class="mg-top-bar">
           <span class="mg-app-title">⚗️ 盲測溶液調配室</span>
           <div class="mg-top-right">
-            <span class="mg-led-pill">安全 ${safetyLeft}/${maxSafety} ${shieldsHtml}</span>
+            <span class="mg-chem-safety ${safetyLeft <= 1 ? 'low' : ''}">安全 ${safetyLeft}/${maxSafety}</span>
             ${tutBtnHtml()}
           </div>
         </div>
 
-        <div class="mg-chem-top-strip">
-          <div class="mg-chem-target">
-            <span class="mg-chem-swatch" style="background:${targetCol};"></span>
-            <div>
-              <div class="mg-chem-t-name">目標：${esc(st.targetName)}</div>
-              <div class="mg-chem-t-desc">${esc(st.targetReqDesc)}</div>
+        <div class="mg-chem-bench-wrap">
+          <div class="mg-chem-top-strip">
+            <div class="mg-chem-target">
+              <span class="mg-chem-swatch" style="background:${targetCol};"></span>
+              <div class="mg-chem-t-name">目標溶液：${esc(st.targetName)}</div>
             </div>
+            <button type="button" class="mg-chem-ph-zone" data-chem-drop="ph" id="mg-chem-ph" ${disabled ? 'disabled' : ''} title="點擊或拖曳燒杯至此檢驗 pH">
+              <span class="mg-ph-paper ${phStripClass}"></span>
+              <span class="mg-ph-txt">pH：${phLabel}</span>
+            </button>
           </div>
-          <button type="button" class="mg-chem-ph-zone" data-chem-drop="ph" id="mg-chem-ph" ${disabled ? 'disabled' : ''} title="點擊或拖曳燒杯至此免費測酸鹼">
-            <span class="mg-ph-title">🧪 pH 試紙</span>
-            ${phBadge}
-          </button>
+
+          <div class="mg-chem-bench">
+            ${renderVessel('beakerA', '預混燒杯 A', false)}
+            ${renderVessel('finalFlask', '★ 最終反應瓶', true)}
+            ${renderVessel('beakerB', '預混燒杯 B', false)}
+          </div>
         </div>
 
         <div class="mg-chem-rack">${rackHtml}</div>
-
-        <div class="mg-chem-bench">
-          ${renderVessel('beakerA', '預混燒杯 A', false)}
-          ${renderVessel('finalFlask', '★ 最終反應瓶', true)}
-          ${renderVessel('beakerB', '預混燒杯 B', false)}
-        </div>
 
         ${
           feedback
@@ -1684,13 +1747,11 @@
             : `<div class="mg-msg-slot whisper"><span>${esc(hintMsg)}</span></div>`
         }
 
-        <div class="mg-bottom-bar">
-          ${
-            safetyLeft > 0
-              ? `<span class="mg-chem-foot-note">💡 試色不扣額度；觸犯安全禁忌才會扣 🛡️</span>`
-              : `<button type="button" class="mg-key-amber" id="mg-chem-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 安全額度耗盡，換題重抽</button>`
-          }
-        </div>
+        ${
+          safetyLeft <= 0
+            ? `<div class="mg-bottom-bar"><button type="button" class="mg-key-amber" id="mg-chem-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 安全額度耗盡，換題重抽</button></div>`
+            : ''
+        }
       </div>`;
 
     // 綁定試劑瓶拖曳＋輕點
@@ -1707,7 +1768,8 @@
         onDrop: (target) => {
           const vesselId = target.dataset.chemDrop;
           ui.selected = null;
-          playSfx('pop');
+          ui.fx = { vesselId, type: 'pour', ts: Date.now() };
+          playSfx('chem-pour');
           onAction('pourReagent', { reagentId: regId, vesselId });
         },
       });
@@ -1722,7 +1784,8 @@
         if (ui.selected && ui.selected.type === 'reagent') {
           const rId = ui.selected.id;
           ui.selected = null;
-          playSfx('pop');
+          ui.fx = { vesselId: vId, type: 'pour', ts: Date.now() };
+          playSfx('chem-pour');
           onAction('pourReagent', { reagentId: rId, vesselId: vId });
           return;
         }
@@ -1734,7 +1797,8 @@
             return;
           }
           if (vId === 'finalFlask') {
-            playSfx('coin');
+            ui.fx = { vesselId: 'finalFlask', type: 'pour', ts: Date.now() };
+            playSfx('chem-pour');
             onAction('pourBeaker', { fromId, toId: 'finalFlask' });
             return;
           }
@@ -1760,7 +1824,8 @@
               playSfx('pop');
               onAction('testPh', { vesselId: vId });
             } else if (dropId === 'finalFlask') {
-              playSfx('coin');
+              ui.fx = { vesselId: 'finalFlask', type: 'pour', ts: Date.now() };
+              playSfx('chem-pour');
               onAction('pourBeaker', { fromId: vId, toId: 'finalFlask' });
             }
           },
@@ -1779,7 +1844,8 @@
         e.stopPropagation();
         if (disabled) return;
         ui.selected = null;
-        playSfx('pop');
+        ui.fx = { vesselId: btn.dataset.chemClear, type: 'empty', ts: Date.now() };
+        playSfx('chem-empty');
         onAction('clearVessel', { vesselId: btn.dataset.chemClear });
       });
     });
@@ -1976,19 +2042,41 @@
         selector: '.mg-chem-reagent',
         targetSelector: '[data-chem-vessel="beakerA"]',
         drag: true,
-        text: '先問隊友安全禁忌！將試劑拖進左右「預混燒杯」安全調出中間色（誤觸禁忌才扣 🛡️）。',
-      },
-      {
-        selector: '[data-chem-vessel="beakerA"]',
-        targetSelector: '#mg-chem-ph',
-        drag: true,
-        text: '調出中間色後，可將燒杯拖到「pH 試紙」免費測酸鹼，或點燒杯右上角「倒掉」重試。',
+        text: '拖曳或輕點下方試劑，可倒入上方的燒杯或反應瓶；點容器右上角「倒掉」可隨時清空。',
       },
       {
         selector: '[data-chem-vessel="beakerA"]',
         targetSelector: '[data-chem-vessel="finalFlask"]',
         drag: true,
-        text: '兩杯都調好後，依正確酸鹼順序將燒杯拖進中央「★ 最終反應瓶」合成目標色！',
+        text: '已盛裝液體的燒杯可拖向「★ 最終反應瓶」混合，也可拖到「pH 試紙」檢驗。',
+      },
+    ],
+    'dial-lock': [
+      {
+        selector: '.mg-dial-row',
+        tap: true,
+        text: '點擊每組滾輪上方的 ▲ 或 ▼ 按鈕，依序撥出正確的數字密碼，再點下方解鎖！',
+      },
+    ],
+    'bridge-path': [
+      {
+        selector: '.mg-bp-tray',
+        targetSelector: '.mg-bp-cell.pier',
+        drag: true,
+        text: '可先將下方的木橋拼圖拖進 ①、② 號神祕橋墩作標記（也可輕點拼圖再點橋墩）。',
+      },
+      {
+        selector: '.mg-bp-grid',
+        drag: true,
+        text: '按住「入口」一路滑過（或點擊相鄰格）連遍所有河道抵達「出口」，往回滑可退步！',
+      },
+    ],
+    'river-crossing': [
+      {
+        selector: '.mg-rc-spirit',
+        targetSelector: '.mg-rc-boat',
+        drag: true,
+        text: '拖曳或輕點岸邊的精靈讓牠登船（最多 2 隻），再點擊「⛵ 開船渡河」前往對岸！',
       },
     ],
   };
@@ -2082,7 +2170,14 @@
               ? `<div class="mg-touch-puck tap" style="left:${pBox.cx}px;top:${pBox.cy}px;"></div>`
               : '';
 
-      const bubbleTop = pBox && pBox.top > rootH * 0.52 ? Math.max(14, pBox.top - 122) : Math.min(rootH - 134, (pBox ? pBox.top + pBox.height : rootH * 0.4) + 14);
+      const zoneTop = boxes.length ? Math.min(...boxes.map((b) => b.top)) : rootH * 0.3;
+      const zoneBottom = boxes.length ? Math.max(...boxes.map((b) => b.top + b.height)) : rootH * 0.5;
+      const spaceAbove = zoneTop - 12;
+      const spaceBelow = rootH - zoneBottom - 12;
+      const placeAbove = spaceAbove >= spaceBelow;
+      const bubbleTop = placeAbove
+        ? Math.max(12, zoneTop - 130)
+        : Math.min(rootH - 134, zoneBottom + 14);
 
       overlay.innerHTML = `
         <svg class="mg-coach-svg" viewBox="0 0 ${rootW} ${rootH}" preserveAspectRatio="none">
@@ -2112,8 +2207,10 @@
 
       const bubbleEl = overlay.querySelector('.mg-coach-bubble');
       if (bubbleEl) {
-        const maxTop = Math.max(12, rootH - bubbleEl.offsetHeight - 12);
-        const clampedTop = Math.max(12, Math.min(maxTop, bubbleTop));
+        const bh = bubbleEl.offsetHeight || 110;
+        const targetTop = placeAbove ? zoneTop - bh - 14 : zoneBottom + 14;
+        const maxTop = Math.max(12, rootH - bh - 12);
+        const clampedTop = Math.max(12, Math.min(maxTop, targetTop));
         bubbleEl.style.top = `${clampedTop}px`;
       }
 
@@ -2255,18 +2352,27 @@
         lastTrace: null,
       };
     } else if (card.minigame === 'chemistry-lab') {
+      const pvReagents = [
+        { id: 'A', label: '甲', code: 'CH-04', trait: '微冒氣泡', icon: '🫧' },
+        { id: 'B', label: '乙', code: 'CH-07', trait: '靜止無異狀', icon: '💧' },
+        { id: 'C', label: '丙', code: 'CH-02', trait: '高黏稠度', icon: '🍯' },
+        { id: 'D', label: '丁', code: 'CH-09', trait: '瓶身微溫', icon: '🌡️' },
+        { id: 'E', label: '戊', code: 'CH-05', trait: '帶淡甜味', icon: '🧪' },
+      ];
+      for (let i = pvReagents.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pvReagents[i], pvReagents[j]] = [pvReagents[j], pvReagents[i]];
+      }
+      ['甲', '乙', '丙', '丁', '戊'].forEach((lb, idx) => {
+        if (pvReagents[idx]) pvReagents[idx].label = lb;
+      });
       init = {
         type: 'chemistry-lab',
         variantId: 'preview-chem1',
         targetStyle: 'EMERALD',
         targetName: '澄清翠綠色',
         targetReqDesc: '需「亮黃＋深藍」合流，安全順序匯入',
-        reagents: [
-          { id: 'A', label: '甲', code: 'CH-04', trait: '微冒氣泡', icon: '🫧' },
-          { id: 'B', label: '乙', code: 'CH-07', trait: '靜止無異狀', icon: '💧' },
-          { id: 'C', label: '丙', code: 'CH-02', trait: '高黏稠度', icon: '🍯' },
-          { id: 'D', label: '丁', code: 'CH-09', trait: '瓶身微溫', icon: '🌡️' },
-        ],
+        reagents: pvReagents,
         vessels: {
           beakerA: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
           beakerB: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
@@ -2275,6 +2381,41 @@
         lastPhTest: null,
         safetyLeft: 3,
         maxSafety: 3,
+      };
+    } else if (card.minigame === 'dial-lock') {
+      init = {
+        type: 'dial-lock',
+        digits: Number(card.digits) || 4,
+        _answers: Array.isArray(card.answers) && card.answers.length ? card.answers.map(String) : ['3625'],
+      };
+    } else if (card.minigame === 'bridge-path') {
+      init = {
+        type: 'bridge-path',
+        variantId: 'br1',
+        start: [5, 0],
+        end: [0, 5],
+        obs: [[5, 1], [4, 1], [3, 5], [2, 0], [4, 3]],
+        b1Pos: [2, 1],
+        b2Pos: [2, 4],
+        _b1Type: 'NS',
+        _b2Type: 'EN',
+        wrongPolicy: 'retry-then-reroll',
+        maxRetries: 1,
+        retriesUsed: 0,
+        attempts: 0,
+      };
+    } else if (card.minigame === 'river-crossing') {
+      init = {
+        type: 'river-crossing',
+        variantId: 'rc1',
+        left: ['E', 'F', 'W', 'G'],
+        right: [],
+        boat: [],
+        boatSide: 'L',
+        tripsLeft: 7,
+        maxTrips: 7,
+        safetyLeft: 2,
+        maxSafety: 2,
       };
     }
     if (init) previewStates.set(card.code, init);
@@ -2495,7 +2636,18 @@
           if (has(items, 'A', 'C')) return { state: 'ERROR', reason: '【隔離違規】兩偶數編號純液不可同杯！' };
           if (has(items, 'A', 'B')) return { state: 'YELLOW', label: '亮黃色溶液', ph: 'ACID' };
           if (has(items, 'C', 'D')) return { state: 'BLUE', label: '深藍色溶液', ph: 'BASE' };
-          return { state: 'DULL', label: '無顯色廢液', ph: 'NEUTRAL' };
+          const decoys = [
+            { state: 'DECOY_AMBER', label: '淡琥珀液', ph: 'NEUTRAL' },
+            { state: 'DECOY_VIOLET', label: '淺紫混合液', ph: 'NEUTRAL' },
+            { state: 'DECOY_TEAL', label: '暗青溶液', ph: 'NEUTRAL' },
+            { state: 'DECOY_ROSE', label: '淡粉混合液', ph: 'NEUTRAL' },
+            { state: 'DECOY_ORANGE', label: '淡橘溶液', ph: 'NEUTRAL' },
+            { state: 'DECOY_MINT', label: '薄荷綠液', ph: 'NEUTRAL' },
+            { state: 'DECOY_INDIGO', label: '霧靛溶液', ph: 'NEUTRAL' },
+          ];
+          const pairOrder = ['AB', 'AC', 'AD', 'AE', 'BC', 'BD', 'BE', 'CD', 'CE', 'DE'];
+          const pIdx = pairOrder.indexOf([...items].sort().join(''));
+          return decoys[(pIdx >= 0 ? pIdx : 0) % decoys.length];
         }
         if (items.length === 4) {
           const f = items.slice(0, 2);
@@ -2525,7 +2677,617 @@
         return apply('finalFlask', items);
       }
     }
+    if (st.type === 'dial-lock' && action === 'submit') {
+      const code = String(payload?.code || '').trim();
+      if ((st._answers || []).includes(code)) {
+        return { solved: true, message: '✨（預覽試玩）基因共鳴成功！密碼鎖已開啟！' };
+      }
+      return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '❌（預覽試玩）密碼不對，再核對一下詩句吧！' };
+    }
+    if (st.type === 'bridge-path' && action === 'submit') {
+      const path = Array.isArray(payload?.path) ? payload.path : [];
+      const obsSet = new Set((st.obs || []).map(([r, c]) => `${r},${c}`));
+      const totalFree = 36 - obsSet.size;
+      if (path.length !== totalFree) return { error: `還有 ${totalFree - path.length} 格河道尚未連完！` };
+      const dirBetween = (from, to) => (to[0] < from[0] ? 'N' : to[0] > from[0] ? 'S' : to[1] < from[1] ? 'W' : 'E');
+      const chk = (pos, expected) => {
+        const idx = path.findIndex(([r, c]) => r === pos[0] && c === pos[1]);
+        if (idx <= 0 || idx >= path.length - 1) return false;
+        return [dirBetween(path[idx], path[idx - 1]), dirBetween(path[idx], path[idx + 1])].sort().join('') === expected;
+      };
+      if (chk(st.b1Pos, st._b1Type) && chk(st.b2Pos, st._b2Type)) {
+        return { solved: true, message: '✨（預覽試玩）完美渡橋！' };
+      }
+      return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '🌉（預覽試玩）其中一座橋方向不對，再核對密語！' };
+    }
+    if (st.type === 'river-crossing') {
+      if (action === 'reset') {
+        st.left = ['E', 'F', 'W', 'G'];
+        st.right = [];
+        st.boat = [];
+        st.boatSide = 'L';
+        st.tripsLeft = 7;
+        st.safetyLeft = 2;
+        return { solved: false, message: '🔄（預覽試玩）已重置南岸（航次 7/7）' };
+      }
+      if (st.safetyLeft <= 0) return { error: '安全額度已耗盡，請點擊下方重抽！' };
+      if (action === 'board') {
+        const id = String(payload?.spiritId || '');
+        const bank = st.boatSide === 'L' ? st.left : st.right;
+        if (st.boat.includes(id)) {
+          st.boat = st.boat.filter((x) => x !== id);
+          bank.push(id);
+          return { solved: false, message: '已下船' };
+        }
+        if (!bank.includes(id)) return { error: '角色不在渡輪停靠的岸邊！' };
+        if (st.boat.length >= 2) return { error: '渡輪最多載 2 位！' };
+        if (st.boatSide === 'L') st.left = st.left.filter((x) => x !== id);
+        else st.right = st.right.filter((x) => x !== id);
+        st.boat.push(id);
+        return { solved: false, message: '已登船' };
+      }
+      if (action === 'sail') {
+        if (st.boat.length === 0) return { error: '船上沒有夥伴！' };
+        const fail = (msg, conflictIds = [], conflictSide = null) => {
+          st.safetyLeft = Math.max(0, st.safetyLeft - 1);
+          return { solved: false, hitTrap: true, conflictIds, conflictSide, message: `💥（預覽）${msg}` };
+        };
+        if (!st.boat.some((x) => x === 'W')) return fail('只有水系能領航，拉普拉斯無法啟航！', [], 'boat');
+        const dep = st.boatSide === 'L' ? st.left : st.right;
+        if (!dep.includes('W')) {
+          for (const p of ['EF', 'FG']) {
+            if (dep.includes(p[0]) && dep.includes(p[1])) {
+              return fail(`${RC_META[p[0]].name}與${RC_META[p[1]].name}無人看管打起來了！`, [p[0], p[1]], st.boatSide);
+            }
+          }
+        }
+        const nextSide = st.boatSide === 'L' ? 'R' : 'L';
+        if (nextSide === 'R') st.right = [...st.right, ...st.boat];
+        else st.left = [...st.left, ...st.boat];
+        st.boat = [];
+        st.boatSide = nextSide;
+        st.tripsLeft = Math.max(0, (st.tripsLeft || 7) - 1);
+        if (st.right.length === 4) return { solved: true, message: '⛵（預覽試玩）全員平安抵達北岸！' };
+        if (st.tripsLeft <= 0) {
+          st.left = ['E', 'F', 'W', 'G'];
+          st.right = [];
+          st.boat = [];
+          st.boatSide = 'L';
+          st.tripsLeft = 7;
+          return fail('已達 7 趟上限，拉普拉斯體力耗盡返回南岸！', [], 'boat');
+        }
+        return { solved: false, message: nextSide === 'R' ? '⛵ 拉普拉斯已靠泊北岸！' : '⛵ 拉普拉斯已返回南岸！' };
+      }
+    }
     return { solved: false };
+  }
+
+  const RC_META = {
+    E: { name: '皮卡丘', img: '/images/rc/elec.jpg' },
+    F: { name: '小火龍', img: '/images/rc/fire.jpg' },
+    W: { name: '傑尼龜', img: '/images/rc/water.jpg' },
+    G: { name: '妙蛙種子', img: '/images/rc/grass.jpg' },
+  };
+
+  function renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({
+      prevBoatSide: st.boatSide,
+      lastMovedId: null,
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.prevBoatSide = st.boatSide;
+      ui.lastMovedId = null;
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+    }
+
+    const safetyLeft = typeof st.safetyLeft === 'number' ? st.safetyLeft : 2;
+    const maxSafety = st.maxSafety || 2;
+    const tripsLeft = typeof st.tripsLeft === 'number' ? st.tripsLeft : 7;
+    const maxTrips = st.maxTrips || 7;
+    const disabled = !isOwner || isSolved || safetyLeft <= 0;
+
+    const sailedJustNow = ui.prevBoatSide !== st.boatSide;
+    const initialSideClass = sailedJustNow
+      ? ui.prevBoatSide === 'L' ? 'south' : 'north'
+      : st.boatSide === 'L' ? 'south' : 'north';
+    const targetSideClass = st.boatSide === 'L' ? 'south' : 'north';
+    ui.prevBoatSide = st.boatSide;
+
+    const conflictIds = Array.isArray(feedback?.conflictIds) ? feedback.conflictIds : [];
+    const conflictSide = feedback?.conflictSide || null;
+    const hopId = ui.lastMovedId;
+    ui.lastMovedId = null;
+
+    const renderSpiritEl = (id, location) => {
+      const m = RC_META[id] || RC_META.E;
+      const onActiveSide =
+        location === 'boat' ||
+        (location === 'L' && st.boatSide === 'L') ||
+        (location === 'R' && st.boatSide === 'R');
+      const fightIdx = conflictIds.indexOf(id);
+      const fightClass = fightIdx === 0 ? 'fight-left' : fightIdx === 1 ? 'fight-right' : '';
+      const hopClass = hopId === id ? 'hop-in' : '';
+      const winClass = isSolved ? 'victory-hop' : '';
+      return `<div class="mg-rc-spirit ${onActiveSide && !disabled ? 'active' : 'dim'} ${fightClass} ${hopClass} ${winClass}" data-rc-spirit="${id}" data-rc-loc="${location}">
+        <div class="mg-rc-avatar-wrap">
+          <img src="${m.img}" alt="${esc(m.name)}" class="mg-rc-avatar" draggable="false" />
+          ${fightIdx >= 0 ? `<span class="mg-rc-anger">💢</span>` : ''}
+        </div>
+        <span class="mg-rc-sp-name">${esc(m.name)}</span>
+      </div>`;
+    };
+
+    const fightCloudHtml = (side) =>
+      conflictIds.length >= 2 && conflictSide === side
+        ? `<div class="mg-rc-fight-cloud" aria-hidden="true">💨💥⚡</div>`
+        : '';
+
+    const northHtml = (st.right || []).map((id) => renderSpiritEl(id, 'R')).join('') || `<span class="mg-rc-empty">平安渡過溪流到此岸</span>`;
+    const southHtml = (st.left || []).map((id) => renderSpiritEl(id, 'L')).join('') || `<span class="mg-rc-empty">已全數登船離開</span>`;
+    const boatHtml = (st.boat || []).map((id) => renderSpiritEl(id, 'boat')).join('') || `<span class="mg-rc-boat-hint">點角色登船（限 2 位）</span>`;
+
+    const sailBtnLabel = st.boatSide === 'L' ? '▲ 啟航北岸' : '▼ 返航南岸';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-rc-storybook">
+        <div class="mg-rc-hud-bar">
+          <span class="mg-rc-wood-tag">⛵ 航次 <strong>${tripsLeft}/${maxTrips}</strong></span>
+          <span class="mg-rc-wood-tag ${safetyLeft <= 1 ? 'low' : ''}">🛡️ 安全 <strong>${safetyLeft}/${maxSafety}</strong></span>
+          ${tutBtnHtml()}
+        </div>
+
+        <div class="mg-rc-scene-ns ${feedback?.type === 'err' ? 'shake' : ''} ${isSolved ? 'solved' : ''}">
+          <!-- 北岸（目標岸） -->
+          <div class="mg-rc-bank-ns north ${st.boatSide === 'R' ? 'docked' : ''} ${isSolved ? 'victory' : ''}" data-rc-drop="R">
+            ${fightCloudHtml('R')}
+            <div class="mg-rc-bank-badge">北岸</div>
+            <div class="mg-rc-bank-row">${northHtml}</div>
+          </div>
+
+          <!-- 中段：寬闊流動溪流 ＋ 拉普拉斯渡輪 ＋ 就近啟航鈕 -->
+          <div class="mg-rc-river-ns">
+            <div class="mg-rc-dock-pier top ${st.boatSide === 'R' ? 'active' : ''}"></div>
+
+            <div class="mg-rc-ferry-cluster side-${initialSideClass}" id="mg-rc-ferry-cluster">
+              <div class="mg-rc-ferry-ns" data-rc-drop="boat">
+                <img src="/images/rc/lapras.jpg" alt="拉普拉斯渡輪" class="mg-rc-lapras-bg" draggable="false" />
+                <div class="mg-rc-ferry-overlay">
+                  <div class="mg-rc-boat-deck-ns">${isSolved ? '<span class="mg-rc-boat-hint">✨ 全員平安上岸！</span>' : boatHtml}</div>
+                </div>
+              </div>
+              ${isSolved ? '' : `<button type="button" class="mg-rc-sail-pill" id="mg-rc-sail" ${disabled || !(st.boat && st.boat.length) ? 'disabled' : ''}>${sailBtnLabel}</button>`}
+            </div>
+            ${isSolved ? `<div class="mg-rc-victory-banner">🎉 全員平安渡河成功！</div>` : ''}
+
+            <div class="mg-rc-dock-pier bot ${st.boatSide === 'L' ? 'active' : ''}"></div>
+          </div>
+
+          <!-- 南岸（出發岸） -->
+          <div class="mg-rc-bank-ns south ${st.boatSide === 'L' ? 'docked' : ''}" data-rc-drop="L">
+            ${fightCloudHtml('L')}
+            <div class="mg-rc-bank-row">${southHtml}</div>
+            <div class="mg-rc-bank-badge">南岸</div>
+          </div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>輕點或拖曳角色上船，再按船旁「${sailBtnLabel}」</span></div>`
+        }
+
+        <div class="mg-rc-foot-row">
+          ${
+            safetyLeft > 0
+              ? `<button type="button" class="mg-inline-clear-btn" id="mg-rc-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 重回南岸</button>`
+              : `<button type="button" class="mg-key-amber" id="mg-rc-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 安全額度耗盡，換題重抽</button>`
+          }
+        </div>
+      </div>`;
+
+    // 兩幀切換渡輪位置，確保跨河滑行動畫真正觸發
+    if (sailedJustNow) {
+      const cluster = container.querySelector('#mg-rc-ferry-cluster');
+      if (cluster) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            cluster.classList.remove(`side-${initialSideClass}`);
+            cluster.classList.add(`side-${targetSideClass}`, 'sailing');
+          });
+        });
+      }
+    }
+
+    container.querySelectorAll('[data-rc-spirit]').forEach((spEl) => {
+      const id = spEl.dataset.rcSpirit;
+      const loc = spEl.dataset.rcLoc;
+      const canMove = !disabled && (loc === 'boat' || loc === st.boatSide);
+      const targetDrop = loc === 'boat' ? `[data-rc-drop="${st.boatSide}"]` : '[data-rc-drop="boat"]';
+      bindDragAndTap(spEl, {
+        disabled: !canMove,
+        dropSelector: targetDrop,
+        onTap: () => {
+          ui.lastMovedId = id;
+          playSfx('pop');
+          onAction('board', { spiritId: id });
+        },
+        onDrop: () => {
+          ui.lastMovedId = id;
+          playSfx('pop');
+          onAction('board', { spiritId: id });
+        },
+      });
+    });
+
+    const sailBtn = container.querySelector('#mg-rc-sail');
+    if (sailBtn) {
+      sailBtn.addEventListener('click', () => {
+        playSfx('rc-sail');
+        onAction('sail', {});
+      });
+    }
+
+    const resetBtn = container.querySelector('#mg-rc-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+  }
+
+  const BRIDGE_TYPES = ['EW', 'NS', 'EN', 'NW', 'ES', 'SW'];
+
+  function renderBridgeTypeSvg(bType, sizeClass = '') {
+    if (!bType) return `<span class="mg-bp-unmarked">？</span>`;
+    const dirs = { N: [24, 0], S: [24, 48], W: [0, 24], E: [48, 24] };
+    const p1 = dirs[bType[0]];
+    const p2 = dirs[bType[1]];
+    // 繪製實木橋：深棕木底＋暖木板＋兩側護欄邊緣＋木紋節點
+    return `<svg viewBox="0 0 48 48" class="mg-bp-bridge-svg ${sizeClass}">
+      <path d="M${p1[0]} ${p1[1]} L24 24 L${p2[0]} ${p2[1]}" fill="none" stroke="#451a03" stroke-width="22" stroke-linecap="butt" stroke-linejoin="round"/>
+      <path d="M${p1[0]} ${p1[1]} L24 24 L${p2[0]} ${p2[1]}" fill="none" stroke="#b45309" stroke-width="16" stroke-linecap="butt" stroke-linejoin="round"/>
+      <path d="M${p1[0]} ${p1[1]} L24 24 L${p2[0]} ${p2[1]}" fill="none" stroke="#d97706" stroke-width="11" stroke-dasharray="4 3" stroke-linecap="butt" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="5" fill="#92400e" stroke="#fde68a" stroke-width="1.2" opacity="0.85"/>
+    </svg>`;
+  }
+
+  function renderBoulderSvg() {
+    return `<svg viewBox="0 0 48 48" class="mg-bp-obs-svg" aria-label="巨岩障礙物">
+      <ellipse cx="24" cy="39" rx="17" ry="5" fill="rgba(2,6,23,0.55)"/>
+      <path d="M8 36 L11 19 L21 11 L35 14 L41 27 L38 37 Z" fill="#475569" stroke="#1e293b" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M12 20 L21 12 L34 15 L28 24 L16 25 Z" fill="#64748b"/>
+      <path d="M14 17 Q20 12 27 14 Q23 19 16 20 Z" fill="#4d7c0f" opacity="0.85"/>
+      <path d="M29 29 Q35 26 38 32 Q33 35 29 33 Z" fill="#3f6212" opacity="0.8"/>
+    </svg>`;
+  }
+
+  function renderGateSvg(isStart) {
+    if (isStart) {
+      return `<svg viewBox="0 0 48 48" class="mg-bp-gate-svg" aria-label="入口">
+        <rect x="7" y="12" width="34" height="28" rx="6" fill="#0f766e" stroke="#5eead4" stroke-width="2"/>
+        <path d="M13 38 L13 21 Q24 14 35 21 L35 38" fill="#134e4a" stroke="#99f6e4" stroke-width="1.5"/>
+        <text x="24" y="30" text-anchor="middle" font-size="11.5" font-weight="900" fill="#f0fdfa">入口</text>
+      </svg>`;
+    }
+    return `<svg viewBox="0 0 48 48" class="mg-bp-gate-svg" aria-label="出口">
+      <rect x="7" y="10" width="34" height="30" rx="6" fill="#92400e" stroke="#fde047" stroke-width="2"/>
+      <path d="M13 38 L13 19 Q24 12 35 19 L35 38" fill="#451a03" stroke="#fef08a" stroke-width="1.5"/>
+      <text x="24" y="29" text-anchor="middle" font-size="11.5" font-weight="900" fill="#fef9c3">出口</text>
+    </svg>`;
+  }
+
+  function renderBridgePath(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({
+      path: [[...st.start]],
+      marks: { b1: null, b2: null },
+      selectedPiece: null,
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.path = [[...st.start]];
+      ui.marks = { b1: null, b2: null };
+      ui.selectedPiece = null;
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+    }
+
+    const disabled = !isOwner || isSolved;
+    const obsSet = new Set((st.obs || []).map(([r, c]) => `${r},${c}`));
+    const totalFree = 36 - obsSet.size;
+    const pathMap = new Map(ui.path.map(([r, c], i) => [`${r},${c}`, i]));
+    const isEnd = (r, c) => r === st.end[0] && c === st.end[1];
+    const isStart = (r, c) => r === st.start[0] && c === st.start[1];
+    const isB1 = (r, c) => r === st.b1Pos[0] && c === st.b1Pos[1];
+    const isB2 = (r, c) => r === st.b2Pos[0] && c === st.b2Pos[1];
+
+    let cellsHtml = '';
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const k = `${r},${c}`;
+        const isObs = obsSet.has(k);
+        const pIdx = pathMap.has(k) ? pathMap.get(k) : -1;
+        const visited = pIdx >= 0;
+        const isHead = pIdx === ui.path.length - 1;
+        const bTag = isB1(r, c) ? 'b1' : isB2(r, c) ? 'b2' : null;
+        let inner = '';
+        if (isObs) inner = renderBoulderSvg();
+        else if (isStart(r, c)) inner = renderGateSvg(true);
+        else if (isEnd(r, c)) inner = renderGateSvg(false);
+        else if (bTag) {
+          inner = `<span class="mg-bp-pier-num">${bTag === 'b1' ? '①' : '②'}</span>${renderBridgeTypeSvg(ui.marks[bTag])}`;
+        }
+
+        const dropAttr = bTag ? `data-bp-drop="${bTag}"` : '';
+        cellsHtml += `<div class="mg-bp-cell ${isObs ? 'obs' : ''} ${visited ? 'visited' : ''} ${isHead ? 'head' : ''} ${bTag ? 'pier' : ''}" data-bp-r="${r}" data-bp-c="${c}" ${dropAttr}>${inner}</div>`;
+      }
+    }
+
+    // SVG 路徑連線（座標為 0..600，每格中心 50 + idx*100）
+    const pts = ui.path.map(([r, c]) => `${c * 100 + 50},${r * 100 + 50}`).join(' ');
+    const pathSvg =
+      ui.path.length > 1
+        ? `<svg class="mg-bp-line-svg" viewBox="0 0 600 600" preserveAspectRatio="none">
+             <polyline points="${pts}" fill="none" stroke="${isSolved ? '#34d399' : '#fde047'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+           </svg>`
+        : '';
+
+    const trayHtml = BRIDGE_TYPES.map((bt) => {
+      const isSel = ui.selectedPiece === bt;
+      return `<div class="mg-bp-piece ${isSel ? 'selected' : ''}" data-bp-piece="${bt}" title="拖曳至 ① 或 ② 橋墩">
+        ${renderBridgeTypeSvg(bt, 'tray')}
+      </div>`;
+    }).join('');
+
+    const hintText = ui.selectedPiece
+      ? '已拿起木橋拼圖，請點擊棋盤上的 ① 或 ② 橋墩放置'
+      : '從「入口」拖曳或點擊相鄰格連至「出口」，可拖下方木橋至 ①、② 標記';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-bp-app">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🌉 豆子埔溪渡橋記</span>
+          <div class="mg-top-right">
+            ${retryDotsHtml(st)}
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-bp-stage-wrap">
+          <div class="mg-bp-stage-head">
+            <span class="mg-bp-count">已連河道 ${ui.path.length} / ${totalFree} 格</span>
+            <button type="button" class="mg-inline-clear-btn" id="mg-bp-clear" ${disabled || ui.path.length <= 1 ? 'disabled' : ''}>🧹 清空路線</button>
+          </div>
+          <div class="mg-bp-board-box">
+            <div class="mg-bp-grid" id="mg-bp-grid">${cellsHtml}${pathSvg}</div>
+          </div>
+        </div>
+
+        <div class="mg-bp-tray-wrap">
+          <div class="mg-bp-tray-head">
+            <span>🪵 木橋拼圖（拖入 ①、② 橋墩標記）</span>
+            <button type="button" class="mg-inline-clear-btn" id="mg-bp-clear-marks" ${disabled || (!ui.marks.b1 && !ui.marks.b2) ? 'disabled' : ''}>清除橋標</button>
+          </div>
+          <div class="mg-bp-tray">${trayHtml}</div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(hintText)}</span></div>`
+        }
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-amber" id="mg-bp-submit">✨ 確認渡橋路線</button>
+        </div>
+      </div>`;
+
+    // 綁定 6 塊木橋拼圖拖曳＋輕點
+    container.querySelectorAll('[data-bp-piece]').forEach((pieceEl) => {
+      const bt = pieceEl.dataset.bpPiece;
+      bindDragAndTap(pieceEl, {
+        disabled,
+        dropSelector: '[data-bp-drop]',
+        onTap: () => {
+          ui.selectedPiece = ui.selectedPiece === bt ? null : bt;
+          playSfx('pop');
+          renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+        },
+        onDrop: (target) => {
+          const bKey = target.dataset.bpDrop;
+          ui.marks[bKey] = bt;
+          ui.selectedPiece = null;
+          playSfx('coin');
+          renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+        },
+      });
+    });
+
+    const tryStepTo = (r, c, isDrag) => {
+      if (disabled || obsSet.has(`${r},${c}`)) return false;
+      const head = ui.path[ui.path.length - 1];
+      if (head[0] === r && head[1] === c) return false;
+      const existingIdx = ui.path.findIndex(([pr, pc]) => pr === r && pc === c);
+      if (existingIdx >= 0) {
+        if (isDrag && existingIdx === ui.path.length - 2) {
+          ui.path.pop();
+          playSfx('pop');
+          return true;
+        }
+        if (!isDrag) {
+          ui.path = ui.path.slice(0, existingIdx + 1);
+          playSfx('pop');
+          return true;
+        }
+        return false;
+      }
+      if (Math.abs(r - head[0]) + Math.abs(c - head[1]) === 1) {
+        ui.path.push([r, c]);
+        playSfx('step');
+        return true;
+      }
+      return false;
+    };
+
+    const gridEl = container.querySelector('#mg-bp-grid');
+    if (gridEl && !disabled) {
+      let dragging = false;
+      let moved = false;
+      gridEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        const cell = e.target.closest('[data-bp-r]');
+        if (!cell) return;
+        e.preventDefault();
+        dragging = true;
+        moved = false;
+        const r = Number(cell.dataset.bpR);
+        const c = Number(cell.dataset.bpC);
+        const onMove = (ev) => {
+          if (!dragging) return;
+          const elAt = document.elementFromPoint(ev.clientX, ev.clientY);
+          const overCell = elAt && elAt.closest('[data-bp-r]');
+          if (!overCell) return;
+          const nr = Number(overCell.dataset.bpR);
+          const nc = Number(overCell.dataset.bpC);
+          if (tryStepTo(nr, nc, true)) {
+            moved = true;
+            renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+          }
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (dragging && !moved) {
+            const bDrop = cell.dataset.bpDrop;
+            if (ui.selectedPiece && bDrop) {
+              ui.marks[bDrop] = ui.selectedPiece;
+              ui.selectedPiece = null;
+              playSfx('coin');
+              renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+            } else if (tryStepTo(r, c, false)) {
+              renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+            }
+          }
+          dragging = false;
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+    }
+
+    const clearMarksBtn = container.querySelector('#mg-bp-clear-marks');
+    if (clearMarksBtn) {
+      clearMarksBtn.addEventListener('click', () => {
+        ui.marks = { b1: null, b2: null };
+        ui.selectedPiece = null;
+        playSfx('pop');
+        renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    }
+
+    const clearBtn = container.querySelector('#mg-bp-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        ui.path = [[...st.start]];
+        playSfx('pop');
+        renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    }
+
+    const submitBtn = container.querySelector('#mg-bp-submit');
+    bindCooldownButton(card.code, submitBtn, '✨ 確認渡橋路線', disabled || ui.path.length !== totalFree);
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        onAction('submit', { path: ui.path.map(([r, c]) => [r, c]) });
+      });
+    }
+  }
+
+  function renderDialLock(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const digitsCount = st.digits || 4;
+    const ui = getUiState(card.code, () => ({ vals: Array(digitsCount).fill(0) }));
+    if (!Array.isArray(ui.vals) || ui.vals.length !== digitsCount) {
+      ui.vals = Array(digitsCount).fill(0);
+    }
+    const disabled = !isOwner || isSolved;
+
+    const dialsHtml = ui.vals
+      .map((val, idx) => {
+        const prev = (val + 9) % 10;
+        const next = (val + 1) % 10;
+        return `<div class="mg-dial-col" data-dial-idx="${idx}">
+          <button type="button" class="mg-dial-step" data-dial-dir="-1" ${disabled ? 'disabled' : ''} aria-label="第 ${idx + 1} 碼減 1">▲</button>
+          <div class="mg-dial-drum">
+            <span class="mg-dial-ghost">${prev}</span>
+            <span class="mg-dial-cur">${val}</span>
+            <span class="mg-dial-ghost">${next}</span>
+          </div>
+          <button type="button" class="mg-dial-step" data-dial-dir="1" ${disabled ? 'disabled' : ''} aria-label="第 ${idx + 1} 碼加 1">▼</button>
+        </div>`;
+      })
+      .join('');
+
+    const storyHtml = (card.detailRule || card.puzzle || '')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => `<p>${esc(line)}</p>`)
+      .join('');
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-dial-app">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🔐 ${esc(card.title || '基因密碼鎖')}</span>
+          <div class="mg-top-right">
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-dial-story">${storyHtml}</div>
+
+        <div class="mg-dial-housing ${feedback?.type === 'err' ? 'shake' : ''} ${isSolved ? 'solved' : ''}">
+          <div class="mg-dial-row">${dialsHtml}</div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>撥動轉輪對準密碼後，點擊下方解鎖</span></div>`
+        }
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-amber" id="mg-dial-submit">🔓 開啟基因鎖</button>
+        </div>
+      </div>`;
+
+    container.querySelectorAll('.mg-dial-col').forEach((col) => {
+      const idx = Number(col.dataset.dialIdx);
+      col.querySelectorAll('.mg-dial-step').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (disabled) return;
+          const dir = Number(btn.dataset.dialDir);
+          ui.vals[idx] = (ui.vals[idx] + dir + 10) % 10;
+          playSfx('step');
+          renderDialLock(container, card, st, isOwner, isSolved, onAction, null);
+        });
+      });
+    });
+
+    const submitBtn = container.querySelector('#mg-dial-submit');
+    bindCooldownButton(card.code, submitBtn, '🔓 開啟基因鎖', disabled);
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        onAction('submit', { code: ui.vals.join('') });
+      });
+    }
   }
 
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
@@ -2544,6 +3306,9 @@
     else if (st.type === 'symbol-lock') renderSymbolLock(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'laser-array') renderLaserArray(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'chemistry-lab') renderChemistryLab(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'dial-lock') renderDialLock(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'bridge-path') renderBridgePath(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'river-crossing') renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback);
 
     const tutBtn = container.querySelector('[data-mg-tut]');
     if (tutBtn) {

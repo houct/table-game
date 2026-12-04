@@ -243,14 +243,18 @@ app.post('/api/gm/preview-minigame', (req, res) => {
   if (mode === 'action') {
     const result = handleMinigameAction(entry.state, action, payload, null, sessionKey);
     if (result.error) return res.json({ ok: false, error: result.error });
-    if (result.replacedState) {
-      entry.state = result.replacedState;
+    const nextPreviewState = (result.rerolled && result.nextState) ? result.nextState : result.replacedState;
+    if (nextPreviewState) {
+      entry.state = nextPreviewState;
       entry.variantIndex = (entry.variantIndex + 1) % count;
     }
     return res.json({
       ok: true,
       solved: !!result.solved,
+      rerolled: !!result.rerolled,
       hitTrap: !!result.hitTrap,
+      conflictIds: result.conflictIds || [],
+      conflictSide: result.conflictSide || null,
       message: result.message || '',
       clientState: getClientMinigameState(entry.state),
       clues: entry.state.clues || [],
@@ -386,6 +390,8 @@ function mountCluesForActiveCards(room) {
       const mgState = createMinigameState(c.minigame, null, {
         wrongPolicy: c.wrongPolicy,
         maxRetries: c.maxRetries,
+        answers: c.answers,
+        digits: c.digits,
       });
       if (mgState) {
         room.minigameStates[c.code] = mgState;
@@ -1834,9 +1840,10 @@ io.on('connection', (socket) => {
     const res = handleMinigameAction(room.minigameStates[mCode], action, payload);
     if (res.error) return callback?.({ error: res.error });
 
-    if (res.rerolled && res.nextState) {
-      room.minigameStates[mCode] = res.nextState;
-      const updatedCarriers = syncRuntimeCluesForCard(room, mCode, res.nextState.clues);
+    const replacedNext = (res.rerolled && res.nextState) ? res.nextState : res.replacedState;
+    if (replacedNext) {
+      room.minigameStates[mCode] = replacedNext;
+      const updatedCarriers = syncRuntimeCluesForCard(room, mCode, replacedNext.clues);
       if (action === 'submit') {
         room.wrongAttempts += 1;
         player.lastWrongAt = now;
@@ -1941,6 +1948,8 @@ io.on('connection', (socket) => {
       solved: false,
       hitTrap: !!res.hitTrap,
       hitWall: !!res.hitWall,
+      conflictIds: res.conflictIds || [],
+      conflictSide: res.conflictSide || null,
       result: res.result || null,
       message: res.message,
       clientState: getClientMinigameState(room.minigameStates[mCode]),

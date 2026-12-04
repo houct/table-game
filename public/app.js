@@ -488,6 +488,71 @@ function playFxSound(type) {
       // 餐廳點餐出餐鈴
       tone(1046.5, 0, 0.16, 'sine', 0.13);
       tone(2093, 0.02, 0.22, 'sine', 0.06);
+    } else if (type === 'chem-pour') {
+      // 實驗室倒液清脆「咕嚕—啵！」雙連音
+      tone(340, 0, 0.07, 'sine', 0.12, 540);
+      tone(510, 0.07, 0.08, 'sine', 0.11, 760);
+    } else if (type === 'chem-empty') {
+      // 傾倒潤洗「嘩啦～唰」下行水流聲＋柔和白噪音
+      tone(520, 0, 0.16, 'sine', 0.09, 170);
+      const bufSize = Math.floor(ctx.sampleRate * 0.2);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(450, now + 0.2);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.08, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+    } else if (type === 'chem-boom') {
+      // 實驗違規「嘶——砰！」強酸沸騰接低頻悶爆
+      const bufSize = Math.floor(ctx.sampleRate * 0.28);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - (i / bufSize) * 0.5);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(1800, now);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.11, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
+      tone(160, 0.1, 0.28, 'sawtooth', 0.16, 48);
+      tone(110, 0.12, 0.26, 'triangle', 0.14, 38);
+    } else if (type === 'rc-sail') {
+      // 渡輪划水波浪聲＋柔和木笛音
+      tone(293.66, 0, 0.14, 'sine', 0.1, 392);
+      tone(392, 0.1, 0.18, 'sine', 0.11, 523.25);
+      const bufSize = Math.floor(ctx.sampleRate * 0.28);
+      const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+      const noise = ctx.createBufferSource();
+      noise.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(600, now);
+      filter.frequency.exponentialRampToValueAtTime(950, now + 0.28);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.06, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(now);
     } else if (type === 'pop') {
       // 輕點／退回音效
       tone(520, 0, 0.06, 'sine', 0.08, 360);
@@ -2082,8 +2147,23 @@ el.btnPvToggleInk.addEventListener('click', () => {
   redrawPvCanvas();
 });
 
-el.btnClosePv.addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
-el.modalPropViewer.querySelector('.modal-backdrop').addEventListener('click', () => el.modalPropViewer.classList.add('hidden'));
+let pendingLightboxCelebrate = null;
+
+function closePropViewer() {
+  if (el.modalPropViewer) el.modalPropViewer.classList.add('hidden');
+  if (pendingLightboxCelebrate) {
+    const celeb = pendingLightboxCelebrate;
+    pendingLightboxCelebrate = null;
+    if (currentState) renderMyCards(currentState);
+    playFxSound('correct');
+    triggerHaptic([40, 30, 80]);
+    launchConfetti({ count: 75, waves: 1 });
+    showToast(celeb.message || '🎉 任務達成！', 'success');
+  }
+}
+
+el.btnClosePv.addEventListener('click', closePropViewer);
+el.modalPropViewer.querySelector('.modal-backdrop').addEventListener('click', closePropViewer);
 
 // ===== 費氏時鐘互動模擬器（手撥傳統圓形時鐘 → 即時顯示 5 格費氏正方形顏色） =====
 const fibModal = document.getElementById('modal-fib-clock');
@@ -3555,7 +3635,7 @@ function renderPuzzleModal(state) {
         if (res.solved) {
           playFxSound('correct');
           triggerHaptic([40, 30, 80]);
-          launchLocalConfetti();
+          launchConfetti({ count: 75, waves: 1 });
           showToast(res.message || '🎉 破解成功！', 'success');
         } else if (res.rerolled || res.hitTrap) {
           playFxSound('wrong');
@@ -4287,7 +4367,7 @@ function renderMyCards(state, opts = {}) {
       </div>
 
       <div class="dc-scroll-body">
-        <div class="dc-puzzle-parchment ${isMinigameCard ? 'dc-puzzle-has-action' : ''}">
+        <div class="dc-puzzle-parchment ${isMinigameCard || (isPoke && card.propImages && card.propImages.length) ? 'dc-puzzle-has-action' : ''}">
           <div class="dc-puzzle-row">
             <div class="dc-puzzle-col">
               ${card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
@@ -4298,9 +4378,22 @@ function renderMyCards(state, opts = {}) {
                 ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
                     ${card.solved ? '📜 查看任務' : '🕹️ 挑戰任務'}
                   </button>`
-                : ''
+                : isPoke && card.propImages && card.propImages.length
+                  ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">
+                      🖼️ 看碑文
+                    </button>`
+                  : ''
             }
           </div>
+          ${
+            isPoke && !isMinigameCard && !card.solved
+              ? `<form class="dc-inline-answer" style="margin-top:8px;" onsubmit="submitInlineAnswer(event, '${escapeHtml(card.code)}')">
+                  <input id="inline-ans-${escapeHtml(card.code)}" type="text" placeholder="輸入解讀出的文字..." autocomplete="off" required />
+                  <button type="submit" class="btn btn-primary btn-sm">🔓 解鎖</button>
+                </form>
+                <div id="inline-fb-${escapeHtml(card.code)}" class="answer-feedback hidden"></div>`
+              : ''
+          }
           ${card.hintRevealed ? `<div class="hint-box">💡 主持人提示：${escapeHtml(card.hint)}</div>` : ''}
         </div>
 
@@ -4577,22 +4670,30 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         : window.MinigameUI.handlePreviewAction(card, action, payload);
       if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
       const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
-      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' } : null;
+      const fb = res.message
+        ? {
+            text: res.message,
+            type: res.solved ? 'ok' : isErr ? 'err' : '',
+            conflictIds: res.conflictIds || [],
+            conflictSide: res.conflictSide || null,
+          }
+        : null;
       if (res.solved) {
         card.solved = true;
         card.solvedBy = '預覽試玩';
-        playFxSound('correct');
-        launchLocalConfetti();
-        renderMyCards(currentState);
+        pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
+        const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
+        setTimeout(() => {
+          playFxSound('key');
+        }, delayMs);
       } else if (isErr) {
-        playFxSound('wrong');
+        playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerScreenFlash('wrong');
         if (res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
         }
       }
       window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, !card.minigameState);
-      renderMyCards(currentState);
       return;
     }
 
@@ -4607,19 +4708,28 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.clientState) card.minigameState = res.clientState;
       const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
       if (res.solved) {
-        playFxSound('correct');
-        triggerHaptic([40, 30, 80]);
-        launchLocalConfetti();
-        showToast(res.message || '🎉 破解成功！', 'success');
+        card.solved = true;
+        pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
+        const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
+        setTimeout(() => {
+          playFxSound('key');
+        }, delayMs);
       } else if (isErr) {
-        playFxSound('wrong');
+        playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerHaptic([80, 40, 80]);
         triggerScreenFlash('wrong');
         if (res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
         }
       }
-      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' } : null;
+      const fb = res.message
+        ? {
+            text: res.message,
+            type: res.solved ? 'ok' : isErr ? 'err' : '',
+            conflictIds: res.conflictIds || [],
+            conflictSide: res.conflictSide || null,
+          }
+        : null;
       window.MinigameUI.renderIntoSlot(
         containerEl,
         card,
@@ -4629,7 +4739,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         fb,
         false
       );
-      renderMyCards(currentState);
+      if (!res.solved) renderMyCards(currentState);
     });
   };
 

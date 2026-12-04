@@ -370,7 +370,7 @@ const OPTICAL_VARIANTS = [
   },
 ];
 
-// 盲測溶液調配室變體（4 瓶無色試劑 ＋ 雙預混燒杯 ＋ 免費 pH 試紙 ＋ 安全禁忌）
+// 盲測溶液調配室變體（5 瓶無色試劑含 1 瓶干擾劑 ＋ 雙預混燒杯 ＋ 免費 pH 試紙 ＋ 安全禁忌）
 const CHEMISTRY_VARIANTS = [
   {
     id: 'chem1',
@@ -382,6 +382,7 @@ const CHEMISTRY_VARIANTS = [
       { id: 'B', label: '乙', code: 'CH-07', trait: '靜止無異狀', icon: '💧' },
       { id: 'C', label: '丙', code: 'CH-02', trait: '高黏稠度', icon: '🍯' },
       { id: 'D', label: '丁', code: 'CH-09', trait: '瓶身微溫', icon: '🌡️' },
+      { id: 'E', label: '戊', code: 'CH-05', trait: '帶淡甜味', icon: '🧪' },
     ],
     noFirst: 'D',
     noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-09）具高揮發性，不可第一個倒入空容器！',
@@ -405,6 +406,7 @@ const CHEMISTRY_VARIANTS = [
       { id: 'B', label: '乙', code: 'CH-01', trait: '微冒氣泡', icon: '🫧' },
       { id: 'C', label: '丙', code: 'CH-05', trait: '瓶身微溫', icon: '🌡️' },
       { id: 'D', label: '丁', code: 'CH-08', trait: '靜止無異狀', icon: '💧' },
+      { id: 'E', label: '戊', code: 'CH-04', trait: '帶淡甜味', icon: '🧪' },
     ],
     noFirst: 'B',
     noFirstMsg: '【強酸濺射】編號最小試劑（CH-01）為濃縮酸，不可第一個倒入空容器！',
@@ -428,6 +430,7 @@ const CHEMISTRY_VARIANTS = [
       { id: 'B', label: '乙', code: 'CH-06', trait: '靜止無異狀', icon: '💧' },
       { id: 'C', label: '丙', code: 'CH-08', trait: '微冒氣泡', icon: '🫧' },
       { id: 'D', label: '丁', code: 'CH-05', trait: '高黏稠度', icon: '🍯' },
+      { id: 'E', label: '戊', code: 'CH-09', trait: '帶淡甜味', icon: '🧪' },
     ],
     noFirst: 'A',
     noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-03）不可第一個倒入空容器！',
@@ -451,6 +454,7 @@ const CHEMISTRY_VARIANTS = [
       { id: 'B', label: '乙', code: 'CH-07', trait: '微冒氣泡', icon: '🫧' },
       { id: 'C', label: '丙', code: 'CH-04', trait: '瓶身微溫', icon: '🌡️' },
       { id: 'D', label: '丁', code: 'CH-09', trait: '高黏稠度', icon: '🍯' },
+      { id: 'E', label: '戊', code: 'CH-06', trait: '帶淡甜味', icon: '🧪' },
     ],
     noFirst: 'C',
     noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-04）不可第一個倒入空容器！',
@@ -466,6 +470,128 @@ const CHEMISTRY_VARIANTS = [
   },
 ];
 
+const BRIDGE_RIDDLES = {
+  EW: '不往南北，只迎著日出與日落橫貫東西。',
+  NS: '從極北直抵正南，不偏不倚貫穿子午。',
+  EN: '自極北而來，轉往太陽升起的東方。',
+  NW: '自極北而下，折向太陽西落之處。',
+  ES: '連結太陽升起之東，與溫暖的正南。',
+  SW: '連接正南與日落西方之間的彎道。',
+};
+
+const BRIDGE_VARIANTS = [
+  {
+    id: 'br1',
+    start: [5, 0],
+    end: [0, 5],
+    obs: [[5, 1], [4, 1], [3, 5], [2, 0], [4, 3]],
+    b1: { pos: [2, 1], type: 'NS' },
+    b2: { pos: [2, 4], type: 'EN' },
+    clues: [
+      `① 號神祕橋墩：${BRIDGE_RIDDLES.NS}`,
+      `② 號神祕橋墩：${BRIDGE_RIDDLES.EN}`,
+    ],
+  },
+  {
+    id: 'br2',
+    start: [0, 0],
+    end: [5, 4],
+    obs: [[5, 5], [4, 4], [4, 5], [4, 1], [1, 0], [1, 1]],
+    b1: { pos: [2, 3], type: 'NW' },
+    b2: { pos: [3, 3], type: 'ES' },
+    clues: [
+      `① 號神祕橋墩：${BRIDGE_RIDDLES.NW}`,
+      `② 號神祕橋墩：${BRIDGE_RIDDLES.ES}`,
+    ],
+  },
+  {
+    id: 'br3',
+    start: [5, 5],
+    end: [0, 0],
+    obs: [[3, 3], [2, 5], [5, 3], [5, 0], [4, 3]],
+    b1: { pos: [2, 4], type: 'NS' },
+    b2: { pos: [2, 2], type: 'EN' },
+    clues: [
+      `① 號神祕橋墩：${BRIDGE_RIDDLES.NS}`,
+      `② 號神祕橋墩：${BRIDGE_RIDDLES.EN}`,
+    ],
+  },
+  {
+    id: 'br4',
+    start: [0, 5],
+    end: [5, 0],
+    obs: [[5, 5], [0, 3], [3, 4], [1, 1], [2, 4]],
+    b1: { pos: [1, 5], type: 'SW' },
+    b2: { pos: [4, 1], type: 'NW' },
+    clues: [
+      `① 號神祕橋墩：${BRIDGE_RIDDLES.SW}`,
+      `② 號神祕橋墩：${BRIDGE_RIDDLES.NW}`,
+    ],
+  },
+];
+
+const RIVER_SPIRITS = {
+  E: { id: 'E', name: '皮卡丘', elem: '電系' },
+  F: { id: 'F', name: '小火龍', elem: '火系' },
+  W: { id: 'W', name: '傑尼龜', elem: '水系' },
+  G: { id: 'G', name: '妙蛙種子', elem: '草系' },
+};
+
+const RIVER_VARIANTS = [
+  {
+    id: 'rc1',
+    nav: ['W'],
+    bank: ['EF', 'FG'],
+    boat: [],
+    clues: [
+      '只有「水系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
+      '無領航員在岸邊看管時，「電系與火系」不可同岸，「火系與草系」也不可同岸。',
+    ],
+  },
+  {
+    id: 'rc2',
+    nav: ['E'],
+    bank: ['FG', 'GW'],
+    boat: [],
+    clues: [
+      '只有「電系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
+      '無領航員在岸邊看管時，「火系與草系」不可同岸，「草系與水系」也不可同岸。',
+    ],
+  },
+  {
+    id: 'rc3',
+    nav: ['F'],
+    bank: ['EW', 'WG'],
+    boat: [],
+    clues: [
+      '只有「火系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
+      '無領航員在岸邊看管時，「電系與水系」不可同岸，「水系與草系」也不可同岸。',
+    ],
+  },
+  {
+    id: 'rc4',
+    nav: ['G'],
+    bank: ['EF', 'EW'],
+    boat: [],
+    clues: [
+      '只有「草系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
+      '無領航員在岸邊看管時，「電系與火系」不可同岸，「電系與水系」也不可同岸。',
+    ],
+  },
+];
+
+const CHEM_DECOY_COLORS = [
+  { state: 'DECOY_AMBER', label: '淡琥珀液', ph: 'NEUTRAL' },
+  { state: 'DECOY_VIOLET', label: '淺紫混合液', ph: 'NEUTRAL' },
+  { state: 'DECOY_TEAL', label: '暗青溶液', ph: 'NEUTRAL' },
+  { state: 'DECOY_ROSE', label: '淡粉混合液', ph: 'NEUTRAL' },
+  { state: 'DECOY_ORANGE', label: '淡橘溶液', ph: 'NEUTRAL' },
+  { state: 'DECOY_MINT', label: '薄荷綠液', ph: 'NEUTRAL' },
+  { state: 'DECOY_INDIGO', label: '霧靛溶液', ph: 'NEUTRAL' },
+];
+
+const CHEM_PAIR_ORDER = ['AB', 'AC', 'AD', 'AE', 'BC', 'BD', 'BE', 'CD', 'CE', 'DE'];
+
 function evaluateChemMix(v, items) {
   if (!items || items.length === 0) return { state: 'EMPTY', label: '空容器', ph: null };
   const matchSet = (arr, ids) => arr.length === 2 && ids.every((id) => arr.includes(id));
@@ -480,7 +606,9 @@ function evaluateChemMix(v, items) {
     if (matchSet(items, v.noPair)) return { state: 'ERROR', reason: v.noPairMsg };
     if (matchSet(items, v.pair1.ids)) return { state: v.pair1.state, label: v.pair1.label, ph: v.pair1.ph };
     if (matchSet(items, v.pair2.ids)) return { state: v.pair2.state, label: v.pair2.label, ph: v.pair2.ph };
-    return { state: 'DULL', label: '無顯色廢液', ph: 'NEUTRAL' };
+    const sortedKey = [...items].sort().join('');
+    const pIdx = CHEM_PAIR_ORDER.indexOf(sortedKey);
+    return CHEM_DECOY_COLORS[(pIdx >= 0 ? pIdx : 0) % CHEM_DECOY_COLORS.length];
   }
 
   if (items.length === 3) {
@@ -609,6 +737,8 @@ function getMinigameVariantCount(type) {
   if (type === 'symbol-lock') return LOCK_VARIANTS.length;
   if (type === 'laser-array') return OPTICAL_VARIANTS.length;
   if (type === 'chemistry-lab') return CHEMISTRY_VARIANTS.length;
+  if (type === 'bridge-path') return BRIDGE_VARIANTS.length;
+  if (type === 'river-crossing') return RIVER_VARIANTS.length;
   if (type === 'hanoi-tower') return 2;
   return 1;
 }
@@ -631,6 +761,17 @@ function getMinigameAnswerSummary(st) {
     const v = CHEMISTRY_VARIANTS.find((x) => x.id === st.variantId);
     if (!v) return '';
     return `變體 ${v.id}｜${v.pair1.label}(${v.pair1.ids.join('+')}, ${v.pair1.ph}) ＋ ${v.pair2.label}(${v.pair2.ids.join('+')}, ${v.pair2.ph})｜順序：${v.finalOrder === 'ACID_FIRST' ? '先酸後鹼' : '先鹼後酸'}`;
+  }
+  if (st.type === 'dial-lock') {
+    return `密碼：${(st.answers || []).join(' / ')}`;
+  }
+  if (st.type === 'bridge-path') {
+    const v = BRIDGE_VARIANTS.find((x) => x.id === st.variantId);
+    return v ? `變體 ${v.id}｜橋① ${v.b1.type}、橋② ${v.b2.type}` : '';
+  }
+  if (st.type === 'river-crossing') {
+    const v = RIVER_VARIANTS.find((x) => x.id === st.variantId);
+    return v ? `變體 ${v.id}｜領航：${v.nav.join('/')}｜同船禁：${v.boat.join('/')}` : '';
   }
   return '';
 }
@@ -789,13 +930,22 @@ function createMinigameState(type, prevState = null, options = {}) {
 
   if (type === 'chemistry-lab') {
     const v = pickVariant(CHEMISTRY_VARIANTS, prevState?.variantId, options.variantIndex);
+    const shuffledReagents = v.reagents.map((r) => ({ ...r }));
+    for (let i = shuffledReagents.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffledReagents[i], shuffledReagents[j]] = [shuffledReagents[j], shuffledReagents[i]];
+    }
+    const posLabels = ['甲', '乙', '丙', '丁', '戊'];
+    shuffledReagents.forEach((r, idx) => {
+      r.label = posLabels[idx] || r.label;
+    });
     return {
       type,
       variantId: v.id,
       targetStyle: v.targetStyle,
       targetName: v.targetName,
       targetReqDesc: v.targetReqDesc,
-      reagents: v.reagents.map((r) => ({ ...r })),
+      reagents: shuffledReagents,
       vessels: {
         beakerA: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
         beakerB: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
@@ -804,6 +954,61 @@ function createMinigameState(type, prevState = null, options = {}) {
       lastPhTest: null,
       safetyLeft: 3,
       maxSafety: 3,
+      clues: v.clues,
+      wrongPolicy: 'immediate-reroll',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'dial-lock') {
+    const digits = Math.max(2, Math.min(8, Number(options.digits) || 4));
+    const answers = Array.isArray(options.answers) && options.answers.length
+      ? options.answers.map((a) => String(a).trim())
+      : ['3625'];
+    return {
+      type,
+      digits,
+      answers,
+      wrongPolicy: 'fixed-retry',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: 0,
+    };
+  }
+
+  if (type === 'bridge-path') {
+    const v = pickVariant(BRIDGE_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      start: [...v.start],
+      end: [...v.end],
+      obs: v.obs.map((o) => [...o]),
+      b1Pos: [...v.b1.pos],
+      b2Pos: [...v.b2.pos],
+      clues: v.clues,
+      wrongPolicy: options.wrongPolicy || 'retry-then-reroll',
+      maxRetries: typeof options.maxRetries === 'number' ? options.maxRetries : 1,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'river-crossing') {
+    const v = pickVariant(RIVER_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      left: ['E', 'F', 'W', 'G'],
+      right: [],
+      boat: [],
+      boatSide: 'L',
+      tripsLeft: 7,
+      maxTrips: 7,
+      safetyLeft: 2,
+      maxSafety: 2,
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
@@ -907,6 +1112,42 @@ function getClientMinigameState(st) {
       lastPhTest: st.lastPhTest,
       safetyLeft: st.safetyLeft,
       maxSafety: st.maxSafety,
+      ...common,
+    };
+  }
+  if (st.type === 'dial-lock') {
+    return {
+      type: st.type,
+      digits: st.digits || 4,
+      ...common,
+    };
+  }
+  if (st.type === 'bridge-path') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      start: st.start,
+      end: st.end,
+      obs: st.obs,
+      b1Pos: st.b1Pos,
+      b2Pos: st.b2Pos,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'river-crossing') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      left: st.left,
+      right: st.right,
+      boat: st.boat,
+      boatSide: st.boatSide,
+      tripsLeft: st.tripsLeft,
+      maxTrips: st.maxTrips,
+      safetyLeft: st.safetyLeft,
+      maxSafety: st.maxSafety,
+      attempts: st.attempts || 0,
       ...common,
     };
   }
@@ -1419,6 +1660,189 @@ function handleMinigameAction(st, action, payload = {}) {
       const itemsToTransfer = [...fromVs.items];
       st.vessels[fromId] = resetVessel(fromId);
       return applyMix('finalFlask', itemsToTransfer);
+    }
+  }
+
+  if (st.type === 'dial-lock' && action === 'submit') {
+    const code = String(payload?.code || '').trim();
+    if (code.length !== (st.digits || 4)) {
+      return { error: `請撥出完整的 ${st.digits || 4} 位數密碼！` };
+    }
+    if ((st.answers || []).includes(code)) {
+      return { solved: true, message: '✨ 基因共鳴成功！密碼鎖已順利解開！' };
+    }
+    return {
+      solved: false,
+      wrongSubmit: true,
+      message: '❌ 密碼錯誤，轉輪沒有反應，再仔細核對詩句吧！',
+    };
+  }
+
+  if (st.type === 'bridge-path' && action === 'submit') {
+    const v = BRIDGE_VARIANTS.find((x) => x.id === st.variantId) || BRIDGE_VARIANTS[0];
+    const path = Array.isArray(payload?.path) ? payload.path : [];
+    const obsSet = new Set(v.obs.map(([r, c]) => `${r},${c}`));
+    const totalFree = 36 - obsSet.size;
+    if (path.length < 2) return { error: '請先從起點連出一條路線！' };
+
+    const seen = new Set();
+    for (let i = 0; i < path.length; i++) {
+      const [r, c] = path[i];
+      if (r < 0 || r > 5 || c < 0 || c > 5) return { error: '路線超出棋盤範圍' };
+      const k = `${r},${c}`;
+      if (obsSet.has(k)) return { error: '路線不可穿過障礙物！' };
+      if (seen.has(k)) return { error: '不可重複經過同一格！' };
+      seen.add(k);
+      if (i > 0) {
+        const [pr, pc] = path[i - 1];
+        if (Math.abs(r - pr) + Math.abs(c - pc) !== 1) return { error: '路線必須相鄰連通！' };
+      }
+    }
+
+    const [sr, sc] = path[0];
+    const [er, ec] = path[path.length - 1];
+    if (sr !== v.start[0] || sc !== v.start[1]) return { error: '必須從起點出發！' };
+    if (er !== v.end[0] || ec !== v.end[1]) return { error: '路線必須抵達終點！' };
+    if (path.length !== totalFree) {
+      return { error: `還有 ${totalFree - path.length} 格河道尚未走完喔！` };
+    }
+
+    const dirBetween = (from, to) =>
+      to[0] < from[0] ? 'N' : to[0] > from[0] ? 'S' : to[1] < from[1] ? 'W' : 'E';
+    const checkBridge = (bridge) => {
+      const idx = path.findIndex(([r, c]) => r === bridge.pos[0] && c === bridge.pos[1]);
+      if (idx <= 0 || idx >= path.length - 1) return false;
+      const actual = [dirBetween(path[idx], path[idx - 1]), dirBetween(path[idx], path[idx + 1])].sort().join('');
+      return actual === bridge.type;
+    };
+
+    if (checkBridge(v.b1) && checkBridge(v.b2)) {
+      return { solved: true, message: '✨ 完美渡橋！一筆畫走遍全圖並符合雙橋方向！' };
+    }
+
+    if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
+      st.retriesUsed += 1;
+      return {
+        solved: false,
+        wrongSubmit: true,
+        retriesLeft: st.maxRetries - st.retriesUsed,
+        message: '🌉 雖然走完了，但其中一座橋的方向不對！還有 1 次修正機會！',
+      };
+    }
+    const nextState = createMinigameState('bridge-path', st, {
+      wrongPolicy: st.wrongPolicy,
+      maxRetries: st.maxRetries,
+    });
+    return {
+      solved: false,
+      rerolled: true,
+      nextState,
+      message: '🌊 橋梁方向不符導致坍塌！河道已重新生成，請隊友確認新的渡橋密語！',
+    };
+  }
+
+  if (st.type === 'river-crossing') {
+    const v = RIVER_VARIANTS.find((x) => x.id === st.variantId) || RIVER_VARIANTS[0];
+    if (action === 'reset') {
+      if (st.safetyLeft <= 0) {
+        const nextState = createMinigameState('river-crossing', st);
+        return {
+          solved: false,
+          rerolled: true,
+          nextState,
+          message: '🔄 渡河規則已重新洗牌，請與隊友確認新的相剋與領航規則！',
+        };
+      }
+      st.left = ['E', 'F', 'W', 'G'];
+      st.right = [];
+      st.boat = [];
+      st.boatSide = 'L';
+      st.tripsLeft = st.maxTrips || 7;
+      return { solved: false, message: '🔄 已送回南岸重來（航次已重置為 7/7）' };
+    }
+
+    if (st.safetyLeft <= 0) {
+      return { error: '安全額度已耗盡，請點擊下方「換題重抽」！' };
+    }
+
+    if (action === 'board') {
+      const id = String(payload?.spiritId || '');
+      if (!RIVER_SPIRITS[id]) return { error: '無效的精靈' };
+      const bankArr = st.boatSide === 'L' ? st.left : st.right;
+      if (st.boat.includes(id)) {
+        st.boat = st.boat.filter((x) => x !== id);
+        bankArr.push(id);
+        return { solved: false, message: `${RIVER_SPIRITS[id].name} 已下船` };
+      }
+      if (!bankArr.includes(id)) {
+        return { error: `${RIVER_SPIRITS[id].name} 不在渡輪停靠的岸邊！` };
+      }
+      if (st.boat.length >= 2) {
+        return { error: '渡輪最多只能搭乘 2 隻精靈！' };
+      }
+      if (st.boatSide === 'L') st.left = st.left.filter((x) => x !== id);
+      else st.right = st.right.filter((x) => x !== id);
+      st.boat.push(id);
+      return { solved: false, message: `${RIVER_SPIRITS[id].name} 已登船` };
+    }
+
+    if (action === 'sail') {
+      if (st.boat.length === 0) return { error: '渡輪上沒有精靈，無法開船！' };
+
+      const failViolation = (reason, conflictIds = [], conflictSide = null) => {
+        st.safetyLeft = Math.max(0, st.safetyLeft - 1);
+        return {
+          solved: false,
+          hitTrap: true,
+          conflictIds,
+          conflictSide,
+          message:
+            st.safetyLeft > 0
+              ? `💥 ${reason}（剩餘安全額度 ${st.safetyLeft}/${st.maxSafety}）`
+              : `💥 ${reason} 安全額度已耗盡，請點擊「換題重抽」！`,
+        };
+      };
+
+      if (!st.boat.some((id) => v.nav.includes(id))) {
+        return failViolation('船上沒有具備領航資格的夥伴，拉普拉斯無法啟航！', [], 'boat');
+      }
+
+      const depBank = st.boatSide === 'L' ? st.left : st.right;
+      if (!depBank.includes(v.nav[0])) {
+        for (const p of v.bank) {
+          if (depBank.includes(p[0]) && depBank.includes(p[1])) {
+            return failViolation(
+              `${RIVER_SPIRITS[p[0]].name} 與 ${RIVER_SPIRITS[p[1]].name} 無人看管打起來了！`,
+              [p[0], p[1]],
+              st.boatSide
+            );
+          }
+        }
+      }
+
+      // 移動到對岸並下船
+      const nextSide = st.boatSide === 'L' ? 'R' : 'L';
+      if (nextSide === 'R') st.right = [...st.right, ...st.boat];
+      else st.left = [...st.left, ...st.boat];
+      st.boat = [];
+      st.boatSide = nextSide;
+      st.tripsLeft = Math.max(0, (st.tripsLeft || 7) - 1);
+
+      if (st.right.length === 4) {
+        return { solved: true, message: '⛵ 完美渡河！四位夥伴全部平安抵達北岸！' };
+      }
+      if (st.tripsLeft <= 0) {
+        st.left = ['E', 'F', 'W', 'G'];
+        st.right = [];
+        st.boat = [];
+        st.boatSide = 'L';
+        st.tripsLeft = st.maxTrips || 7;
+        return failViolation('航行次數已達 7 趟上限，拉普拉斯體力耗盡返回南岸！', [], 'boat');
+      }
+      return {
+        solved: false,
+        message: nextSide === 'R' ? '⛵ 拉普拉斯已靠泊北岸！' : '⛵ 拉普拉斯已返回南岸！',
+      };
     }
   }
 
