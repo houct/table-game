@@ -6081,397 +6081,2008 @@ body {
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.4);
 }
 
-/* ===== 互動小遊戲舞台（魔藥、天平、迷宮、怪獸） ===== */
-.mg-stage {
-  background: #f8fafc;
-  border: 2px solid #cbd5e1;
-  border-radius: 14px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.mg-stage-head {
+/* ===== 卡牌題目旁燈箱按鈕與底部進度摘要條 ===== */
+.dc-puzzle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.dc-puzzle-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.dc-mission-tag {
+  display: inline-block;
+  font-size: 0.74rem;
   font-weight: 800;
-  font-size: 0.95rem;
-  color: #1e293b;
-  gap: 8px;
-}
-
-.mg-badge-muted {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #475569;
-  background: #e2e8f0;
-  padding: 3px 8px;
+  color: #92400e;
+  background: rgba(251, 191, 36, 0.25);
+  border: 1px solid rgba(217, 119, 6, 0.35);
   border-radius: 999px;
+  padding: 2px 8px;
+  margin-bottom: 4px;
 }
 
-.mg-actions-row {
+.dc-inline-lightbox-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 8px 12px !important;
+  font-weight: 800;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+}
+
+.dc-mg-status-bar {
+  width: 100%;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.mg-feedback {
-  padding: 8px 10px;
-  border-radius: 10px;
-  font-size: 0.86rem;
-  font-weight: 700;
-  text-align: center;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
-}
-
-.mg-feedback.ok {
-  background: #ecfdf5;
-  color: #047857;
-  border-color: #6ee7b7;
-}
-
-.mg-feedback.err {
-  background: #fef2f2;
-  color: #b91c1c;
-  border-color: #fecaca;
-}
-
-/* 魔藥調配台 */
-.mg-potion-slots {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-
-.mg-potion-slot {
-  border: 2px dashed #cbd5e1;
-  border-radius: 10px;
-  padding: 6px 2px;
-  text-align: center;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.mg-potion-slot.filled {
-  border-style: solid;
-  color: #0f172a;
-}
-
-.mg-slot-num {
-  font-size: 0.68rem;
-  opacity: 0.7;
-}
-
-.mg-bottles-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-}
-
-.mg-bottle-btn {
-  position: relative;
-  background: #ffffff;
-  border: 2px solid #cbd5e1;
+  padding: 10px 14px;
   border-radius: 12px;
-  padding: 6px 2px;
+  border: 1.5px solid rgba(99, 102, 241, 0.35);
+  background: linear-gradient(135deg, #1e1b4b, #312e81);
+  color: #e0e7ff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.dc-mg-status-bar:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.32);
+}
+
+.dc-mg-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dc-mg-status-cta {
+  flex-shrink: 0;
+  color: #fde68a;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+
+/* ===== 實物工藝互動機關舞台（魔藥、天平、迷宮、怪獸） ===== */
+@keyframes mgBubbleRise {
+  0% { transform: translateY(4px) scale(0.8); opacity: 0.25; }
+  50% { opacity: 0.9; }
+  100% { transform: translateY(-12px) scale(1.15); opacity: 0; }
+}
+
+@keyframes mgShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes mgMonsterFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes mgTorchPulse {
+  0%, 100% { box-shadow: 0 0 14px rgba(251, 191, 36, 0.55), inset 0 0 10px rgba(251, 191, 36, 0.35); }
+  50% { box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), inset 0 0 14px rgba(251, 191, 36, 0.5); }
+}
+
+@keyframes mgPuckDrag {
+  0% { left: var(--sx); top: var(--sy); opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
+  18% { left: var(--sx); top: var(--sy); opacity: 1; transform: translate(-50%, -50%) scale(0.92); }
+  75% { left: var(--ex); top: var(--ey); opacity: 1; transform: translate(-50%, -50%) scale(0.92); }
+  100% { left: var(--ex); top: var(--ey); opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+}
+
+@keyframes mgPuckPulse {
+  0%, 100% { left: var(--sx); top: var(--sy); transform: translate(-50%, -50%) scale(0.9); opacity: 0.9; }
+  50% { left: var(--sx); top: var(--sy); transform: translate(-50%, -50%) scale(1.15); opacity: 0.45; }
+}
+
+@keyframes mgPuckTap {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.92; }
+  35% { transform: translate(-50%, -50%) scale(0.72); opacity: 1; }
+  65% { transform: translate(-50%, -50%) scale(0.98); opacity: 0.9; }
+}
+
+@keyframes mgPuckRipple {
+  0%, 28% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+  42% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.85; }
+  90%, 100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
+}
+
+.mg-apparatus {
+  border-radius: 20px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
+  gap: 24px;
+  color: #f5f5f4;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mg-wood-alchemy {
+  background: radial-gradient(circle at 50% 15%, #442717 0%, #29160d 55%, #180c07 100%);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.mg-velvet-scale {
+  background: radial-gradient(circle at 50% 15%, #0f3b2e 0%, #09261d 55%, #051611 100%);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.mg-stone-maze {
+  background: radial-gradient(circle at 50% 10%, #27272a 0%, #18181b 58%, #09090b 100%);
+  border-color: rgba(161, 161, 170, 0.25);
+}
+
+.mg-tavern-diner {
+  background: radial-gradient(circle at 50% 15%, #452315 0%, #2b150c 55%, #170b06 100%);
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.mg-top-bar {
+  display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mg-app-title {
+  font-size: 0.96rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #fef3c7;
+}
+
+.mg-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mg-led-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #e7e5e4;
+  background: rgba(0, 0, 0, 0.32);
+  padding: 3px 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mg-led-pill.lit {
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.mg-tut-pill-btn {
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(0, 0, 0, 0.34);
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
   cursor: pointer;
 }
 
-.mg-bottle-btn.used {
+.mg-tut-pill-btn:hover:not(:disabled) {
+  background: rgba(251, 191, 36, 0.22);
+}
+
+.mg-tut-pill-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.mg-inline-clear-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.3);
+  color: #e7e5e4;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mg-inline-clear-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mg-msg-slot {
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.32;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.34);
+  color: #fef3c7;
+}
+
+.mg-msg-slot.whisper {
+  background: transparent;
+  color: rgba(245, 245, 244, 0.65);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.mg-msg-slot.ok {
+  background: rgba(20, 83, 45, 0.68);
+  color: #dcfce7;
+}
+
+.mg-msg-slot.err {
+  background: rgba(127, 29, 29, 0.72);
+  color: #fee2e2;
+}
+
+.mg-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mg-key-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.25);
+  color: #e7e5e4;
+  border-radius: 12px;
+  padding: 9px 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mg-key-ghost:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.mg-key-amber {
+  flex: 1;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #451a03;
+  background: linear-gradient(180deg, #fde68a 0%, #f59e0b 100%);
+  box-shadow: 0 3px 0 #92400e, 0 6px 16px rgba(245, 158, 11, 0.28);
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+.mg-key-amber:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #92400e;
+}
+
+.mg-key-amber:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* 拖放幽靈與落點回饋 */
+.is-dragging-src {
+  opacity: 0.25 !important;
+}
+
+.mg-drag-ghost {
+  position: fixed !important;
+  z-index: 10050 !important;
+  pointer-events: none !important;
+  transform: translate(-50%, -50%) scale(1.16) !important;
+  filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.55));
+  margin: 0 !important;
+}
+
+.mg-drop-zone.is-drop-hover {
+  outline: 2px solid #fde047;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.45) !important;
+  transform: scale(1.015);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.shake {
+  animation: mgShake 0.38s ease;
+}
+
+/* 1. 魔藥調配台 */
+.mg-cauldron-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.mg-cauldron-head-row {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.mg-cauldron-head-row .mg-inline-clear-btn {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+}
+
+.mg-cauldron-svg {
+  width: 184px;
+  height: 102px;
+}
+
+.mg-bubble { animation: mgBubbleRise 1.8s infinite ease-in; }
+.mg-bubble.b2 { animation-delay: 0.55s; }
+.mg-bubble.b3 { animation-delay: 1.1s; }
+
+.mg-runes-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.mg-rune-slot {
+  position: relative;
+  height: 52px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: default;
+  transition: transform 0.12s ease;
+}
+
+.mg-rune-slot.filled {
+  border-style: solid;
+  border-color: rgba(253, 230, 138, 0.5);
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+.mg-rune-slot.filled:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.mg-rune-idx {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: rgba(254, 243, 199, 0.72);
+}
+
+.mg-rune-empty {
+  font-size: 0.9rem;
   opacity: 0.45;
 }
 
-.mg-bottle-svg {
-  width: 38px;
-  height: 44px;
+.mg-bottle-mini-svg {
+  width: 30px;
+  height: 36px;
 }
 
-.mg-bottle-name {
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #1e293b;
-}
-
-.mg-bottle-shape {
-  font-size: 0.66rem;
-  color: #64748b;
-}
-
-.mg-order-badge {
-  position: absolute;
-  top: -6px;
-  right: -4px;
-  background: #4f46e5;
-  color: #fff;
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
-/* 天平秤重 */
-.mg-scale-visual {
-  display: flex;
-  justify-content: center;
-  background: #fffbeb;
+.mg-wood-shelf {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  padding: 10px 6px 6px;
+  border-bottom: 5px solid #5c341a;
+  background: linear-gradient(180deg, transparent 78%, rgba(92, 52, 26, 0.45) 100%);
   border-radius: 10px;
-  padding: 6px;
-  border: 1px solid #fde68a;
+}
+
+.mg-shelf-bottle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.14s ease, opacity 0.15s ease;
+}
+
+.mg-shelf-bottle:hover:not(.used) {
+  transform: translateY(-4px);
+}
+
+.mg-shelf-bottle.used {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.mg-bottle-svg {
+  width: 46px;
+  height: 54px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.mg-shelf-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: rgba(254, 243, 199, 0.85);
+  white-space: nowrap;
+}
+
+/* 2. 天平室（分區留白＋功能就近） */
+.mg-scale-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 16px;
+  padding: 10px;
+}
+
+.mg-scale-hist-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.mg-hist-mini {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(253, 230, 138, 0.22);
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  color: #fde68a;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.mg-hist-mini em {
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.68rem;
+}
+
+.mg-hist-mini code {
+  color: #fef3c7;
+  font-weight: 700;
+}
+
+.mg-hist-mini b {
+  color: #6ee7b7;
+  font-weight: 800;
 }
 
 .mg-scale-svg {
-  width: 210px;
-  height: 88px;
+  width: 248px;
+  height: 106px;
+  overflow: visible;
 }
 
-.mg-coins-tray {
+.mg-scale-beam {
+  transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.mg-pan-pair {
+  width: 100%;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-.mg-coin-btn {
-  border: 2px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 6px 2px;
-  background: #fff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-}
-
-.mg-coin-btn.pos-left {
-  border-color: #2563eb;
-  background: #eff6ff;
-}
-
-.mg-coin-btn.pos-right {
-  border-color: #d97706;
-  background: #fffbeb;
-}
-
-.mg-coin-num {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #fbbf24;
-  color: #78350f;
-  font-weight: 900;
-  font-size: 0.9rem;
+.mg-scale-mid-actions {
+  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  border: 1.5px solid #b45309;
-}
-
-.mg-coin-pos {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: #475569;
-  margin-top: 2px;
-}
-
-.mg-scale-log {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 8px;
-  font-size: 0.8rem;
-  color: #334155;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.mg-scale-log-empty {
-  color: #64748b;
-  text-align: center;
-}
-
-.mg-guess-box {
-  border-top: 1px dashed #cbd5e1;
-  padding-top: 8px;
-  display: flex;
-  flex-direction: column;
   gap: 8px;
 }
 
-.mg-guess-label {
-  font-size: 0.82rem;
+.mg-key-brass {
+  flex: 1;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  border-radius: 11px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
   font-weight: 800;
-  color: #1e293b;
-}
-
-.mg-guess-row {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
-}
-
-.mg-guess-coin {
-  border: 2px solid #cbd5e1;
-  border-radius: 8px;
-  padding: 6px 2px;
-  background: #fff;
-  font-weight: 800;
-  font-size: 0.8rem;
+  color: #fef3c7;
+  background: linear-gradient(180deg, rgba(180, 83, 9, 0.85), rgba(120, 53, 15, 0.9));
   cursor: pointer;
 }
 
-.mg-guess-coin.active {
-  border-color: #dc2626;
-  background: #fef2f2;
-  color: #b91c1c;
+.mg-key-brass:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
 }
 
-/* 暗室盲走迷宮 */
-.mg-maze-meta {
-  font-size: 0.78rem;
-  color: #475569;
-  text-align: center;
+.mg-suspect-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
 }
 
-.mg-maze-board {
+.mg-suspect-row .mg-pan-zone.suspect {
+  flex: 1;
+  min-height: 52px;
+}
+
+.mg-suspect-row .mg-key-amber {
+  flex: 1.2;
+}
+
+.mg-pan-zone {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1.5px dashed rgba(253, 230, 138, 0.28);
+  border-radius: 12px;
+  padding: 6px;
+  min-height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  background: #0f172a;
-  padding: 10px;
-  border-radius: 12px;
 }
 
-.mg-maze-row {
-  display: grid;
-  grid-template-columns: 18px repeat(5, 42px);
+.mg-pan-zone.suspect {
+  border-color: rgba(251, 191, 36, 0.52);
+  background: rgba(120, 53, 15, 0.25);
+}
+
+.mg-pan-caption {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.mg-pan-chips {
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+  justify-content: center;
   align-items: center;
 }
 
-.mg-maze-axis-y {
-  color: #94a3b8;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-align: center;
+.mg-pan-empty {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.35);
 }
 
+.mg-pan-chip {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle at 30% 30%, #fef08a, #d97706);
+  color: #451a03;
+  font-weight: 900;
+  font-size: 0.76rem;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+
+.mg-velvet-tray {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+  justify-items: center;
+  align-items: center;
+  padding: 8px 2px;
+}
+
+.mg-velvet-coin {
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.14s ease, opacity 0.15s ease;
+}
+
+.mg-velvet-coin:hover:not(.placed) {
+  transform: translateY(-3px) scale(1.06);
+}
+
+.mg-velvet-coin.placed {
+  opacity: 0.2;
+  cursor: default;
+}
+
+.mg-coin-metal {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #fef08a, #d97706 72%, #92400e 100%);
+  color: #451a03;
+  font-weight: 900;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.55), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* 3. 石磚暗室迷宮 */
+.mg-maze-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mg-up-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.mg-up-led.on {
+  background: #fbbf24;
+  box-shadow: 0 0 8px #fbbf24;
+}
+
+.mg-stone-board {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  padding: 10px 6px;
+  touch-action: none;
+}
+
+.mg-maze-row,
 .mg-maze-axis-x {
   display: grid;
-  grid-template-columns: 18px repeat(5, 42px);
-  gap: 4px;
-  color: #94a3b8;
-  font-size: 0.75rem;
+  grid-template-columns: 16px repeat(5, 52px);
+  gap: 5px;
+  align-items: center;
+}
+
+.mg-maze-axis-y,
+.mg-maze-axis-x span {
+  font-size: 0.72rem;
   font-weight: 700;
+  color: rgba(255, 255, 255, 0.35);
   text-align: center;
 }
 
-.mg-maze-cell {
-  width: 42px;
-  height: 42px;
-  background: #1e293b;
-  border: 1px solid #334155;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.15rem;
-  color: #64748b;
-}
-
-.mg-maze-cell.visited {
-  background: #273549;
-}
-
-.mg-maze-cell.exit {
-  border-color: #f59e0b;
-}
-
-.mg-maze-cell.here {
-  background: #3b82f6;
-  border-color: #93c5fd;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.7);
-}
-
-.mg-dpad {
-  display: grid;
-  grid-template-columns: repeat(3, 56px);
-  gap: 6px;
-  justify-content: center;
-}
-
-.mg-dir-btn {
-  height: 44px;
-  font-size: 1.15rem;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* 怪獸點餐機 */
-.mg-monsters-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.mg-monster-card {
+.mg-stone-cell {
   position: relative;
-  background: #ffffff;
-  border: 2px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 6px 4px;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141417;
   display: flex;
-  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  color: rgba(255, 255, 255, 0.35);
+  padding: 0;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+
+.mg-stone-cell.in-fog {
+  background: #09090b;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.9);
+}
+
+.mg-stone-cell.lit-dim {
+  background: #222227;
+}
+
+.mg-stone-cell.lit-near {
+  background: radial-gradient(circle, #3f3f46 0%, #27272a 100%);
+  border-color: rgba(251, 191, 36, 0.4);
+  color: rgba(253, 230, 138, 0.65);
+  font-size: 0.82rem;
   cursor: pointer;
 }
 
-.mg-monster-card.selected {
-  border-color: #4f46e5;
-  background: #eef2ff;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
+.mg-stone-cell.lit-near:hover:not(:disabled) {
+  transform: scale(1.05);
+  border-color: #fbbf24;
+}
+
+.mg-stone-cell.here {
+  background: radial-gradient(circle, #fef3c7 0%, #f59e0b 55%, #78350f 100%);
+  border-color: #fde68a;
+  animation: mgTorchPulse 2.2s infinite ease-in-out;
+}
+
+.mg-stone-cell.exit.unlocked {
+  border-color: #4ade80;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.45), #052e16);
+}
+
+/* 質感浮雕石質十字鈕 */
+.mg-dpad-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.mg-stone-dpad {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left core right"
+    ". down .";
+  grid-template-columns: repeat(3, 38px);
+  grid-template-rows: repeat(3, 34px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #27272a 0%, #141417 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.25);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.mg-dpad-key {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #3f3f46, #27272a);
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #09090b;
+  transition: transform 0.08s ease;
+}
+
+.mg-dpad-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.mg-dpad-key:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mg-dpad-key.up { grid-area: up; }
+.mg-dpad-key.down { grid-area: down; }
+.mg-dpad-key.left { grid-area: left; }
+.mg-dpad-key.right { grid-area: right; }
+
+.mg-dpad-core {
+  grid-area: core;
+  border-radius: 50%;
+  background: radial-gradient(circle, #3f3f46, #18181b);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* 4. 酒館點餐機 */
+.mg-tavern-counter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.28);
+  border-bottom: 4px solid #5c341a;
+}
+
+.mg-counter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.mg-tavern-counter {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.mg-ceramic-plate {
+  aspect-ratio: 1 / 1;
+  max-height: 70px;
+  margin: 0 auto;
+  width: 70px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.25));
+  color: rgba(255, 255, 255, 0.35);
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+
+.mg-ceramic-plate.filled {
+  border-style: solid;
+  border-color: #fde68a;
+  background: radial-gradient(circle, #fef3c7, #d6d3d1);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.mg-monster-mini-svg {
+  width: 48px;
+  height: 48px;
+}
+
+.mg-tavern-stage {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 6px;
+  padding: 4px 2px;
+}
+
+.mg-tavern-char {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.14s ease, opacity 0.15s ease;
+}
+
+.mg-tavern-char:hover:not(.used) {
+  transform: translateY(-4px);
+}
+
+.mg-tavern-char.used {
+  opacity: 0.22;
+  cursor: default;
 }
 
 .mg-monster-svg {
-  width: 68px;
-  height: 68px;
+  width: 74px;
+  height: 74px;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.45));
+  animation: mgMonsterFloat 2.8s infinite ease-in-out;
 }
 
-.mg-corner-tag {
+.mg-tl-seal {
   position: absolute;
-  top: 3px;
-  left: 4px;
-  font-size: 0.62rem;
+  top: 0;
+  left: 6px;
+  font-size: 0.6rem;
   font-weight: 800;
+  color: #fef08a;
+  background: rgba(180, 83, 9, 0.72);
+  padding: 1px 5px;
+  border-radius: 6px;
+  z-index: 2;
+}
+
+/* triratio 同款：SVG 羽化聚光燈 ＋ Apple 風格 Touch Puck */
+.mg-coach-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10020;
+  overflow: hidden;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.mg-coach-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mg-touch-puck {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.35));
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: mgPuckDrag 2s infinite cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mg-touch-puck.pulse {
+  animation: mgPuckPulse 1.5s infinite ease-in-out;
+}
+
+.mg-touch-puck.swipe-y {
+  animation: mgPuckDrag 1.6s infinite cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mg-touch-puck.tap {
+  animation: mgPuckTap 1.4s infinite ease-in-out;
+}
+
+.mg-touch-puck.tap::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid #fde047;
+  animation: mgPuckRipple 1.4s infinite ease-out;
+}
+
+.mg-coach-bubble {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  background: #fffdf7;
+  border: 2px solid #f59e0b;
+  border-radius: 16px;
+  padding: 12px 15px;
+  color: #1e293b;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+}
+
+.mg-coach-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.mg-coach-skip {
+  border: none;
+  background: transparent;
   color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mg-coach-text {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #1e293b;
+}
+
+.mg-coach-foot {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 0.72rem;
+  color: #d97706;
+  font-weight: 800;
 }
 
 .pv-minigame-wrap {
-  padding: 10px 12px 14px;
+  padding: 12px;
   overflow-y: auto;
   align-items: stretch;
   justify-content: flex-start;
 }
 
-.pv-minigame-wrap .mg-stage {
+.pv-minigame-wrap .mg-apparatus {
   width: 100%;
-  max-width: 520px;
+  max-width: 500px;
+  min-height: 100%;
   margin: 0 auto;
+  justify-content: space-between;
+  gap: 18px;
 }
 
+.dc-pokeball-seal {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ef4444 0%, #ef4444 48%, #1e293b 48%, #1e293b 54%, #ffffff 54%, #ffffff 100%);
+  border: 2px solid #1e293b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  color: transparent;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+.pv-rule-footer {
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(15, 23, 42, 0.92);
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+}
+
+.pv-enter-game-btn {
+  padding: 12px 16px !important;
+  font-size: 1rem !important;
+  font-weight: 800 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.45);
+}
+
+.fairytale-card.dc-poke-card .dc-scroll-body {
+  gap: 12px;
+}
+
+.fairytale-card.dc-poke-card .dc-puzzle-parchment {
+  padding: 13px 14px;
+}
+
+.fairytale-card.dc-poke-card .dc-others-clues-section {
+  margin-top: 14px;
+  padding: 14px 12px 10px;
+  border-top: 1.5px dashed rgba(184, 126, 36, 0.45);
+  background: rgba(255, 249, 232, 0.55);
+  border-radius: 12px;
+}
+
+/* 5. 五環河內塔（胡桃木黃銅三柱台座） */
+.mg-hanoi-wood {
+  background: radial-gradient(circle at 50% 15%, #3d2415 0%, #24140b 58%, #140a05 100%);
+  border-color: rgba(217, 119, 6, 0.38);
+}
+
+.mg-led-pill.warn {
+  background: rgba(185, 28, 28, 0.45);
+  color: #fecaca;
+}
+
+.mg-hanoi-stage {
+  display: flex;
+  flex-direction: column;
+  padding-top: 26px;
+}
+
+.mg-hanoi-pegs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.mg-hanoi-peg {
+  position: relative;
+  height: 158px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 22px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.mg-hanoi-peg.can-drop {
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.mg-peg-pole {
+  position: absolute;
+  bottom: 22px;
+  width: 10px;
+  height: 126px;
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(90deg, #92400e 0%, #fbbf24 45%, #78350f 100%);
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.mg-peg-rings {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 3px;
+}
+
+.mg-peg-label {
+  position: absolute;
+  bottom: 3px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgba(254, 243, 199, 0.78);
+}
+
+.mg-hanoi-base {
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #92400e 0%, #451a03 100%);
+  border-top: 1.5px solid #d97706;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+}
+
+.mg-hanoi-ring {
+  height: 20px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.35), 0 3px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  touch-action: none;
+}
+
+.mg-hanoi-ring.is-top {
+  cursor: grab;
+}
+
+.mg-hanoi-ring.lifted {
+  transform: translateY(-30px) scale(1.08);
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.85), 0 14px 20px rgba(0, 0, 0, 0.55);
+  outline: 2px solid #fde047;
+}
+
+.mg-hanoi-ring.r-1 { width: 38%; background: linear-gradient(180deg, #f472b6, #db2777); }
+.mg-hanoi-ring.r-2 { width: 52%; background: linear-gradient(180deg, #fbbf24, #d97706); }
+.mg-hanoi-ring.r-3 { width: 66%; background: linear-gradient(180deg, #34d399, #059669); }
+.mg-hanoi-ring.r-4 { width: 80%; background: linear-gradient(180deg, #60a5fa, #2563eb); }
+.mg-hanoi-ring.r-5 { width: 94%; background: linear-gradient(180deg, #a78bfa, #6d28d9); }
+
+/* 6. 幾何密碼鎖（黃銅黑曜石機械轉輪） */
+.mg-vault-lock {
+  background: radial-gradient(circle at 50% 15%, #1e293b 0%, #0f172a 58%, #020617 100%);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.mg-lock-plaque {
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.42), rgba(69, 26, 3, 0.62));
+  border: 1.5px solid rgba(251, 191, 36, 0.5);
+  border-radius: 14px;
+  padding: 14px 12px;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.18), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.mg-plaque-sub {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgba(253, 230, 138, 0.78);
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+
+.mg-plaque-eq {
+  font-size: 1.48rem;
+  font-weight: 900;
+  color: #fef3c7;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.mg-lock-picker {
+  padding: 12px 14px;
+  gap: 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(2, 6, 23, 0.98));
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.65), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.mg-lock-col {
+  gap: 5px;
+}
+
+.mg-lock-vp {
+  width: 72px;
+  height: 120px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(15, 23, 42, 0.25) 35%, rgba(15, 23, 42, 0.25) 65%, rgba(0, 0, 0, 0.72) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+}
+
+/* 7. 盲眼雷射光學陣（6x6 純座標光學盤＋雷射動畫） */
+@keyframes mgBeamGrow {
+  0% { stroke-dasharray: 120; stroke-dashoffset: 120; opacity: 0; }
+  20% { opacity: 1; }
+  100% { stroke-dasharray: 120; stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes mgSparkPop {
+  0% { transform: scale(0); opacity: 0; }
+  50% { transform: scale(1.25); opacity: 0.95; }
+  100% { transform: scale(1); opacity: 0.78; }
+}
+
+.mg-laser-lab {
+  background: radial-gradient(circle at 50% 12%, #0f172a 0%, #090d16 60%, #020617 100%);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.mg-energy-bar {
+  display: inline-block;
+  width: 12px;
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.mg-energy-bar.on {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.mg-opt-board-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mg-opt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 12px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 10px;
+  padding: 5px 10px;
+}
+
+.mg-opt-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mg-opt-legend em {
+  font-style: normal;
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+
+.lg-em { color: #22c55e; }
+.lg-mir { color: #67e8f9; }
+.lg-gem { color: #fde047; }
+
+.mg-opt-col-axis {
+  display: grid;
+  grid-template-columns: 18px repeat(6, 50px);
+  gap: 2px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: rgba(148, 163, 184, 0.72);
+  text-align: center;
+}
+
+.mg-opt-body {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.mg-opt-row-axis {
+  width: 18px;
+  display: grid;
+  grid-template-rows: repeat(6, 50px);
+  gap: 2px;
+  align-items: center;
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: rgba(148, 163, 184, 0.72);
+}
+
+.mg-opt-grid-box {
+  position: relative;
+  width: 310px;
+  height: 310px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(56, 189, 248, 0.32);
+  background: #070b14;
+}
+
+.mg-opt-grid {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+}
+
+.mg-opt-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mg-beam-anim {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 120;
+  animation: mgBeamGrow 0.22s ease-out forwards;
+}
+
+.mg-spark-anim {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: mgSparkPop 0.25s ease-out forwards;
+}
+
+.mg-opt-cell {
+  border: 1px solid rgba(30, 41, 59, 0.72);
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  color: #e2e8f0;
+}
+
+.mg-opt-cell.emitter {
+  background: color-mix(in srgb, var(--lc) 22%, #0f172a);
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--lc) 40%, transparent);
+}
+
+.mg-em-arrow {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--lc);
+  line-height: 1;
+}
+
+.mg-em-col {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.mg-opt-cell.mirror {
+  cursor: pointer;
+}
+
+.mg-opt-cell.mirror:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.mg-opt-svg.stale {
+  opacity: 0.34;
+}
+
+.mg-beam-stale,
+.mg-spark-stale {
+  opacity: 1;
+}
+
+.mg-em-svg {
+  width: 38px;
+  height: 38px;
+}
+
+.mg-gem-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.mg-gem-svg.lit {
+  filter: drop-shadow(0 0 8px var(--gc, #fde047));
+}
+
+.mg-opt-cell.gem.editing {
+  outline: 2px solid #fde047;
+  outline-offset: -2px;
+}
+
+.mg-mir-idle {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px dashed rgba(103, 232, 249, 0.5);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.mg-mir-bar {
+  width: 34px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e0f2fe 0%, #22d3ee 100%);
+  border: 1px solid #0e7490;
+  box-shadow: 0 0 10px #22d3ee;
+  transition: transform 0.14s ease;
+}
+
+.mg-gem-palette {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mg-pal-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.mg-pal-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  color: #0f172a;
+  font-size: 0.66rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-pal-dot.active {
+  outline: 2.5px solid #fde047;
+  transform: scale(1.1);
+}
+
+.mg-pal-clear {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mg-mir-bar.slash-b { transform: rotate(45deg); }
+.mg-mir-bar.slash-f { transform: rotate(-45deg); }
+
+.mg-opt-cell.gem {
+  cursor: pointer;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.06), transparent);
+}
+
+.mg-opt-cell.gem[style*="--gc"] {
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--gc) 45%, transparent);
+}
+
+.mg-gem-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.mg-gem-tag {
+  font-size: 0.58rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.mg-opt-cell.empty {
+  cursor: pointer;
+}
+
+.mg-opt-cell.empty:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.mg-opt-cell.empty.editing {
+  outline: 2px solid #fde047;
+  outline-offset: -2px;
+}
+
+.mg-mark-ic {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.mg-mark-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.mg-opt-legend .lg-svg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mg-lg-svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+}
+
+.mg-coach-demo {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(217, 119, 6, 0.28);
+}
+
+.mg-demo-reflect-svg {
+  width: 100%;
+  height: auto;
+  max-height: 92px;
+  display: block;
+}
+
+.mg-demo-trio-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.mg-demo-b1 {
+  stroke-dasharray: 60;
+  animation: mgBeamGrow 1.8s infinite ease-out;
+}
+
+.mg-demo-b2 {
+  stroke-dasharray: 40;
+  animation: mgBeamGrow 1.8s 0.35s infinite ease-out;
+}
+
+.mg-dial-sym {
+  font-size: 1.15rem;
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.mg-dial-sym.sym-tri { color: #f472b6; }
+.mg-dial-sym.sym-cir { color: #38bdf8; }
+.mg-dial-sym.sym-sqr { color: #4ade80; }
+
+.mg-dial-step {
+  width: 58px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: linear-gradient(180deg, #334155, #1e293b);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-dial-step:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mg-dial-step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mg-dial-drum {
+  width: 68px;
+  height: 82px;
+  border-radius: 12px;
+  border: 2px solid #d97706;
+  background: linear-gradient(180deg, #020617 0%, #1e293b 48%, #020617 100%);
+  box-shadow: inset 0 6px 12px rgba(0, 0, 0, 0.8), 0 4px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.mg-drum-ghost {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(148, 163, 184, 0.38);
+  line-height: 1;
+}
+
+.mg-drum-val {
+  font-size: 1.7rem;
+  font-weight: 900;
+  color: #fef3c7;
+  line-height: 1;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.35);
+}
+
+/* ===== 8. 盲測溶液調配室 (chemistry-lab) ===== */
+.mg-chem-lab {
+  background: radial-gradient(circle at top, #132238 0%, #090e1a 88%);
+  gap: 18px;
+}
+
+.mg-chem-shield {
+  font-size: 0.78rem;
+  opacity: 0.25;
+  filter: grayscale(1);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.mg-chem-shield.on {
+  opacity: 1;
+  filter: none;
+}
+
+.mg-chem-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.mg-chem-target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mg-chem-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.mg-chem-t-name {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.mg-chem-t-desc {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.mg-chem-ph-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1.5px dashed rgba(250, 204, 21, 0.45);
+  color: #fef3c7;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.mg-chem-ph-zone.is-drop-hover {
+  border-style: solid;
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(253, 224, 71, 0.45);
+  transform: scale(1.04);
+}
+
+.mg-ph-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.mg-ph-strip {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.mg-ph-strip.idle,
+.mg-ph-strip.neutral {
+  background: rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+}
+
+.mg-ph-strip.acid {
+  background: rgba(239, 68, 68, 0.28);
+  color: #fca5a5;
+}
+
+.mg-ph-strip.base {
+  background: rgba(59, 130, 246, 0.28);
+  color: #93c5fd;
+}
+
+.mg-chem-rack {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.mg-chem-reagent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid rgba(148, 163, 184, 0.18);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
+}
+
+.mg-chem-reagent.selected {
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.28);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  transform: translateY(-2px);
+}
+
+.mg-chem-reg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 4px;
+}
+
+.mg-chem-reg-name {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.mg-chem-reg-code {
+  font-size: 0.62rem;
+  font-family: monospace;
+  color: #7dd3fc;
+}
+
+.mg-chem-bottle-svg {
+  width: 38px;
+  height: 44px;
+}
+
+.mg-chem-reg-trait {
+  font-size: 0.63rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.mg-chem-bench {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  gap: 10px;
+  align-items: end;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.55) 0%, rgba(15, 23, 42, 0.85) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.mg-chem-vessel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(148, 163, 184, 0.2);
+  background: rgba(2, 6, 23, 0.5);
+  cursor: pointer;
+  touch-action: none;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.mg-chem-vessel.main {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(6, 78, 59, 0.22);
+}
+
+.mg-chem-vessel.selected {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+}
+
+.mg-chem-vessel.is-drop-hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+  transform: scale(1.03);
+}
+
+.mg-chem-v-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.mg-chem-clr {
+  font-size: 0.62rem;
+  padding: 2px 5px;
+}
+
+.mg-chem-glass {
+  width: 68px;
+  height: 78px;
+  border-radius: 4px 4px 14px 14px;
+  border: 2px solid rgba(148, 163, 184, 0.6);
+  border-top: 2px solid rgba(226, 232, 240, 0.35);
+  background: rgba(2, 6, 23, 0.72);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.mg-chem-glass.flask {
+  width: 78px;
+  height: 90px;
+  border-radius: 12px 12px 22px 22px;
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.mg-chem-liq {
+  width: 100%;
+  transition: height 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.4s ease;
+}
+
+.mg-chem-v-lbl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #f8fafc;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  text-align: center;
+  padding: 0 4px;
+  pointer-events: none;
+}
+
+.mg-chem-seq {
+  font-size: 0.64rem;
+  font-family: monospace;
+  color: #94a3b8;
+  height: 14px;
+}
+
+.mg-chem-foot-note {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+/* ===== ARS 風格等待室名牌牆 ===== */
+@keyframes arsPopIn {
+  0% { opacity: 0; transform: scale(0.6) translateY(8px); }
+  65% { opacity: 1; transform: scale(1.08) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.player-list.ars-lobby-wall {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 4px 0;
+  max-height: 280px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.ars-player-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid color-mix(in srgb, var(--ars-c, #38bdf8) 55%, transparent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  font-size: 0.86rem;
+  color: #f8fafc;
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.ars-player-chip.is-me {
+  border-color: #fbbf24;
+  background: rgba(120, 53, 15, 0.35);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.3);
+}
+
+.ars-player-chip.offline {
+  opacity: 0.45;
+}
+
+.ars-avatar {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.ars-name {
+  font-weight: 800;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ars-kick-btn {
+  margin-left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+  font-size: 0.8rem;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ars-kick-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.ars-pop-in {
+  animation: arsPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.board-player-chip {
+  border-color: color-mix(in srgb, var(--ars-c, #38bdf8) 60%, transparent);
+  gap: 8px;
+}

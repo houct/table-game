@@ -57,22 +57,18 @@ const POTION_VARIANTS = [
   },
 ];
 
-// 經邏輯驗證具「唯一解」的暗室迷宮變體（座標 X:1~5 左→右，Y:1~5 下→上）
+// 經程式驗證可解之 6 張暗室迷宮變體（座標 X:1~5 左→右，Y:1~5 下→上，支援禁連上 / 禁連右）
 const MAZE_VARIANTS = [
   {
     id: 'm1',
     start: [1, 1],
     exit: [5, 5],
     keyPos: [4, 2],
-    traps: [
-      [2, 2],
-      [3, 4],
-      [4, 3],
-      [1, 4],
-    ],
-    maxConsecutiveUp: 2,
+    traps: [[2, 2], [3, 4], [4, 3], [1, 3]],
+    forbiddenDir: 'up',
+    maxConsecutiveDir: 1,
     clues: [
-      '【導航規則 A】座標 (2,2)、(3,4)、(4,3)、(1,4) 是地刺陷阱；且「不能連續往上走超過 2 步」。',
+      '【導航規則 A】座標 (2,2)、(3,4)、(4,3)、(1,3) 是地刺陷阱；且「不能連續往上走 2 步」。',
       '【導航規則 B】必須先踩到座標 (4,2) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
     ],
   },
@@ -81,15 +77,11 @@ const MAZE_VARIANTS = [
     start: [1, 1],
     exit: [5, 5],
     keyPos: [2, 4],
-    traps: [
-      [2, 1],
-      [3, 3],
-      [4, 4],
-      [1, 3],
-    ],
-    maxConsecutiveUp: 2,
+    traps: [[3, 2], [3, 4], [4, 3], [1, 3]],
+    forbiddenDir: 'up',
+    maxConsecutiveDir: 1,
     clues: [
-      '【導航規則 A】座標 (2,1)、(3,3)、(4,4)、(1,3) 是地刺陷阱；且「不能連續往上走超過 2 步」。',
+      '【導航規則 A】座標 (3,2)、(3,4)、(4,3)、(1,3) 是地刺陷阱；且「不能連續往上走 2 步」。',
       '【導航規則 B】必須先踩到座標 (2,4) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
     ],
   },
@@ -98,19 +90,424 @@ const MAZE_VARIANTS = [
     start: [1, 1],
     exit: [5, 5],
     keyPos: [5, 2],
-    traps: [
-      [2, 3],
-      [3, 2],
-      [4, 4],
-      [2, 5],
-    ],
-    maxConsecutiveUp: 2,
+    traps: [[2, 3], [3, 2], [4, 4], [2, 5]],
+    forbiddenDir: 'up',
+    maxConsecutiveDir: 1,
     clues: [
-      '【導航規則 A】座標 (2,3)、(3,2)、(4,4)、(2,5) 是地刺陷阱；且「不能連續往上走超過 2 步」。',
+      '【導航規則 A】座標 (2,3)、(3,2)、(4,4)、(2,5) 是地刺陷阱；且「不能連續往上走 2 步」。',
       '【導航規則 B】必須先踩到座標 (5,2) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
     ],
   },
+  {
+    id: 'm4',
+    start: [1, 1],
+    exit: [5, 5],
+    keyPos: [2, 4],
+    traps: [[2, 2], [4, 3], [3, 5], [3, 1]],
+    forbiddenDir: 'right',
+    maxConsecutiveDir: 1,
+    clues: [
+      '【導航規則 A】座標 (2,2)、(4,3)、(3,5)、(3,1) 是地刺陷阱；且「不能連續往右走 2 步」。',
+      '【導航規則 B】必須先踩到座標 (2,4) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+    ],
+  },
+  {
+    id: 'm5',
+    start: [1, 1],
+    exit: [5, 5],
+    keyPos: [4, 3],
+    traps: [[2, 3], [3, 1], [4, 4], [2, 5]],
+    forbiddenDir: 'right',
+    maxConsecutiveDir: 1,
+    clues: [
+      '【導航規則 A】座標 (2,3)、(3,1)、(4,4)、(2,5) 是地刺陷阱；且「不能連續往右走 2 步」。',
+      '【導航規則 B】必須先踩到座標 (4,3) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+    ],
+  },
+  {
+    id: 'm6',
+    start: [1, 1],
+    exit: [5, 5],
+    keyPos: [3, 5],
+    traps: [[3, 2], [2, 4], [4, 3], [5, 4]],
+    forbiddenDir: 'right',
+    maxConsecutiveDir: 1,
+    clues: [
+      '【導航規則 A】座標 (3,2)、(2,4)、(4,3)、(5,4) 是地刺陷阱；且「不能連續往右走 2 步」。',
+      '【導航規則 B】必須先踩到座標 (3,5) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+    ],
+  },
 ];
+
+// 經程式驗證 000~999 唯一解之 6 組三元聯立密碼鎖變體（每位數皆為 0~9 整數）
+const LOCK_VARIANTS = [
+  {
+    id: 'l1',
+    equation: '▲ × ● + ■ = 29',
+    answer: '378',
+    clues: [
+      '【密碼規則 A】▲ + ■ = 11',
+      '【密碼規則 B】● 為奇數，且 ▲ < ■',
+    ],
+  },
+  {
+    id: 'l2',
+    equation: '▲ × ■ + ● = 31',
+    answer: '734',
+    clues: [
+      '【密碼規則 A】▲ + ● = 10',
+      '【密碼規則 B】■ 為偶數，且 ▲ > ●',
+    ],
+  },
+  {
+    id: 'l3',
+    equation: '● × ■ + ▲ = 13',
+    answer: '143',
+    clues: [
+      '【密碼規則 A】▲ + ● = 5',
+      '【密碼規則 B】■ 為奇數，且 ▲ < ●',
+    ],
+  },
+  {
+    id: 'l4',
+    equation: '▲ × ● - ■ = 16',
+    answer: '375',
+    clues: [
+      '【密碼規則 A】▲ + ■ = 8',
+      '【密碼規則 B】● 為質數，且 ▲ < ■',
+    ],
+  },
+  {
+    id: 'l5',
+    equation: '● × ■ - ▲ = 13',
+    answer: '382',
+    clues: [
+      '【密碼規則 A】▲ + ■ = 5',
+      '【密碼規則 B】● 為偶數，且 ▲ > ■',
+    ],
+  },
+  {
+    id: 'l6',
+    equation: '▲ × ■ - ● = 13',
+    answer: '325',
+    clues: [
+      '【密碼規則 A】▲ + ● = 5',
+      '【密碼規則 B】■ 為奇數，且 ▲ > ●',
+    ],
+  },
+];
+
+// 經程式窮舉驗證之 6 張關卡三機制「盲眼雷射光學陣」（分光稜鏡一分二＋雙寶石單/混色，座標 A-F / 1-6）
+const OPTICAL_COLS = ['A', 'B', 'C', 'D', 'E', 'F'];
+const OPTICAL_DIRS = {
+  UP: { dr: -1, dc: 0 },
+  DOWN: { dr: 1, dc: 0 },
+  LEFT: { dr: 0, dc: -1 },
+  RIGHT: { dr: 0, dc: 1 },
+};
+function opticalReflect(dirName, mirrorState) {
+  if (mirrorState === 1) {
+    if (dirName === 'RIGHT') return 'DOWN';
+    if (dirName === 'DOWN') return 'RIGHT';
+    if (dirName === 'LEFT') return 'UP';
+    if (dirName === 'UP') return 'LEFT';
+  } else if (mirrorState === 2) {
+    if (dirName === 'RIGHT') return 'UP';
+    if (dirName === 'UP') return 'RIGHT';
+    if (dirName === 'LEFT') return 'DOWN';
+    if (dirName === 'DOWN') return 'LEFT';
+  }
+  return dirName;
+}
+function opticalColorMix(colorSet) {
+  if (!colorSet || colorSet.size === 0) return null;
+  const r = colorSet.has('RED');
+  const g = colorSet.has('GREEN');
+  const b = colorSet.has('BLUE');
+  if (r && g && b) return 'WHITE';
+  if (r && b) return 'MAGENTA';
+  if (r && g) return 'YELLOW';
+  if (g && b) return 'CYAN';
+  if (r) return 'RED';
+  if (g) return 'GREEN';
+  if (b) return 'BLUE';
+  return null;
+}
+
+const OPTICAL_VARIANTS = [
+  // 1-2：黑牆 ＋ 分光稜鏡
+  {
+    id: 'opt1',
+    maxRef: 4,
+    emitters: [
+      { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
+      { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
+    ],
+    mirrors: [
+      { r: 1, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 4 }, { r: 3, c: 3 }, { r: 1, c: 4 },
+    ],
+    gems: [
+      { r: 5, c: 1, required: 'RED' },
+      { r: 3, c: 4, required: 'YELLOW' },
+    ],
+    walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
+    filters: [],
+    splitters: [{ r: 3, c: 1, type: 1 }],
+    clues: [
+      '【光學情報 A】F5 與 D3 為吸光黑牆（撞上即消散）；B6 寶石需純紅光。',
+      '【光學情報 B】B4 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E4 寶石需黃光（紅＋綠）。',
+    ],
+  },
+  {
+    id: 'opt2',
+    maxRef: 4,
+    emitters: [
+      { r: 1, c: 0, dir: 'RIGHT', color: 'RED' },
+      { r: 5, c: 5, dir: 'LEFT', color: 'BLUE' },
+    ],
+    mirrors: [
+      { r: 1, c: 1 }, { r: 1, c: 4 }, { r: 4, c: 2 }, { r: 5, c: 4 }, { r: 3, c: 2 },
+    ],
+    gems: [
+      { r: 1, c: 5, required: 'RED' },
+      { r: 4, c: 4, required: 'MAGENTA' },
+    ],
+    walls: [{ r: 2, c: 4 }, { r: 4, c: 0 }],
+    filters: [],
+    splitters: [{ r: 1, c: 2, type: 1 }],
+    clues: [
+      '【光學情報 A】E3 與 A5 為吸光黑牆（撞上即消散）；F2 寶石需純紅光。',
+      '【光學情報 B】C2 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E5 寶石需洋紅（紅＋藍）。',
+    ],
+  },
+  // 3-4：黑牆 ＋ 單色濾光片
+  {
+    id: 'opt3',
+    maxRef: 4,
+    emitters: [
+      { r: 1, c: 0, dir: 'RIGHT', color: 'RED' },
+      { r: 5, c: 2, dir: 'UP', color: 'BLUE' },
+    ],
+    mirrors: [
+      { r: 1, c: 1 }, { r: 1, c: 3 }, { r: 2, c: 2 }, { r: 2, c: 4 }, { r: 3, c: 1 }, { r: 4, c: 1 },
+    ],
+    gems: [
+      { r: 3, c: 4, required: 'MAGENTA' },
+    ],
+    walls: [{ r: 1, c: 2 }, { r: 1, c: 4 }, { r: 3, c: 0 }, { r: 4, c: 3 }],
+    filters: [{ r: 3, c: 3, allowColor: 'RED' }],
+    splitters: [],
+    clues: [
+      '【光學情報 A】C2、E2、A4、D5 為吸光黑牆（撞上即消散）；E4 寶石需洋紅（紅＋藍）。',
+      '【光學情報 B】D4 為「紅光濾光片」（僅允許紅光穿透，其餘色光阻擋）。',
+    ],
+  },
+  {
+    id: 'opt4',
+    maxRef: 4,
+    emitters: [
+      { r: 0, c: 0, dir: 'RIGHT', color: 'GREEN' },
+      { r: 5, c: 5, dir: 'LEFT', color: 'RED' },
+    ],
+    mirrors: [
+      { r: 0, c: 1 }, { r: 3, c: 1 }, { r: 5, c: 4 }, { r: 0, c: 4 }, { r: 5, c: 1 },
+    ],
+    gems: [
+      { r: 3, c: 4, required: 'YELLOW' },
+    ],
+    walls: [{ r: 0, c: 2 }, { r: 2, c: 4 }, { r: 4, c: 1 }],
+    filters: [{ r: 3, c: 3, allowColor: 'GREEN' }],
+    splitters: [],
+    clues: [
+      '【光學情報 A】C1、E3、B5 為吸光黑牆（撞上即消散）；E4 寶石需黃光（紅＋綠）。',
+      '【光學情報 B】D4 為「綠光濾光片」（僅允許綠光穿透，其餘色光阻擋）。',
+    ],
+  },
+  // 5-6：黑牆 ＋ 濾光片 ＋ 分光稜鏡（三者共存）
+  {
+    id: 'opt5',
+    maxRef: 4,
+    emitters: [
+      { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
+      { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
+    ],
+    mirrors: [
+      { r: 1, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 4 }, { r: 1, c: 4 }, { r: 4, c: 1 },
+    ],
+    gems: [
+      { r: 5, c: 1, required: 'RED' },
+      { r: 3, c: 4, required: 'YELLOW' },
+    ],
+    walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
+    filters: [{ r: 3, c: 3, allowColor: 'RED' }],
+    splitters: [{ r: 3, c: 1, type: 1 }],
+    clues: [
+      '【光學情報 A】F5 與 D3 為吸光黑牆（撞上即消散）；B6 寶石需純紅光；D4 為「紅光濾光片」（僅允許紅光穿透）。',
+      '【光學情報 B】B4 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E4 寶石需黃光（紅＋綠）。',
+    ],
+  },
+  {
+    id: 'opt6',
+    maxRef: 4,
+    emitters: [
+      { r: 0, c: 4, dir: 'DOWN', color: 'BLUE' },
+      { r: 5, c: 0, dir: 'RIGHT', color: 'RED' },
+    ],
+    mirrors: [
+      { r: 1, c: 4 }, { r: 5, c: 3 }, { r: 1, c: 3 }, { r: 1, c: 1 }, { r: 2, c: 2 },
+    ],
+    gems: [
+      { r: 5, c: 4, required: 'BLUE' },
+      { r: 3, c: 1, required: 'MAGENTA' },
+    ],
+    walls: [{ r: 4, c: 1 }, { r: 0, c: 3 }],
+    filters: [{ r: 3, c: 2, allowColor: 'BLUE' }],
+    splitters: [{ r: 3, c: 4, type: 2 }],
+    clues: [
+      '【光學情報 A】B5 與 D1 為吸光黑牆（撞上即消散）；E6 寶石需純藍光；C4 為「藍光濾光片」（僅允許藍光穿透）。',
+      '【光學情報 B】E4 為「╱ 分光稜鏡」（一半直穿、一半依 ╱ 反射 90°）；B4 寶石需洋紅（紅＋藍）。',
+    ],
+  },
+];
+
+// 盲測溶液調配室變體（4 瓶無色試劑 ＋ 雙預混燒杯 ＋ 免費 pH 試紙 ＋ 安全禁忌）
+const CHEMISTRY_VARIANTS = [
+  {
+    id: 'chem1',
+    targetStyle: 'EMERALD',
+    targetName: '澄清翠綠色',
+    targetReqDesc: '需「亮黃＋深藍」合流，安全順序匯入',
+    reagents: [
+      { id: 'A', label: '甲', code: 'CH-04', trait: '微冒氣泡', icon: '🫧' },
+      { id: 'B', label: '乙', code: 'CH-07', trait: '靜止無異狀', icon: '💧' },
+      { id: 'C', label: '丙', code: 'CH-02', trait: '高黏稠度', icon: '🍯' },
+      { id: 'D', label: '丁', code: 'CH-09', trait: '瓶身微溫', icon: '🌡️' },
+    ],
+    noFirst: 'D',
+    noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-09）具高揮發性，不可第一個倒入空容器！',
+    noPair: ['A', 'C'],
+    noPairMsg: '【隔離違規】偶數編號 CH-04 與 CH-02 純液不可直接同杯，會產生劇毒沉澱！',
+    pair1: { ids: ['A', 'B'], state: 'YELLOW', label: '亮黃色溶液', ph: 'ACID' },
+    pair2: { ids: ['C', 'D'], state: 'BLUE', label: '深藍色溶液', ph: 'BASE' },
+    finalOrder: 'ACID_FIRST',
+    clues: [
+      '【顯色配方 A】目標「澄清翠綠色」需「亮黃＋深藍」兩杯合流；其中【微溫】不可先倒空杯。',
+      '【安全規範 B】兩個偶數編號純液不可直接同杯；最終合流必須「先酸後鹼」（請用 pH 試紙測酸鹼）。',
+    ],
+  },
+  {
+    id: 'chem2',
+    targetStyle: 'AMBER',
+    targetName: '琥珀金黃液',
+    targetReqDesc: '需「猩紅＋青藍」合流，安全順序匯入',
+    reagents: [
+      { id: 'A', label: '甲', code: 'CH-06', trait: '高黏稠度', icon: '🍯' },
+      { id: 'B', label: '乙', code: 'CH-01', trait: '微冒氣泡', icon: '🫧' },
+      { id: 'C', label: '丙', code: 'CH-05', trait: '瓶身微溫', icon: '🌡️' },
+      { id: 'D', label: '丁', code: 'CH-08', trait: '靜止無異狀', icon: '💧' },
+    ],
+    noFirst: 'B',
+    noFirstMsg: '【強酸濺射】編號最小試劑（CH-01）為濃縮酸，不可第一個倒入空容器！',
+    noPair: ['B', 'C'],
+    noPairMsg: '【隔離違規】奇數編號 CH-01 與 CH-05 純液不可直接同杯，會瞬間劇烈氣化！',
+    pair1: { ids: ['A', 'B'], state: 'RED', label: '猩紅酸性液', ph: 'ACID' },
+    pair2: { ids: ['C', 'D'], state: 'CYAN', label: '緩衝青藍液', ph: 'BASE' },
+    finalOrder: 'ACID_FIRST',
+    clues: [
+      '【顯色配方 A】目標「琥珀金黃液」需「猩紅＋青藍」兩杯合流；其中編號最小的試劑不可先倒空杯。',
+      '【安全規範 B】兩個奇數編號純液不可直接同杯；最終合流必須「先酸後鹼」（請用 pH 試紙測酸鹼）。',
+    ],
+  },
+  {
+    id: 'chem3',
+    targetStyle: 'VIOLET',
+    targetName: '澄澈紫羅蘭',
+    targetReqDesc: '需「緋紅＋靛藍」合流，注意酸鹼順序',
+    reagents: [
+      { id: 'A', label: '甲', code: 'CH-03', trait: '瓶身微溫', icon: '🌡️' },
+      { id: 'B', label: '乙', code: 'CH-06', trait: '靜止無異狀', icon: '💧' },
+      { id: 'C', label: '丙', code: 'CH-08', trait: '微冒氣泡', icon: '🫧' },
+      { id: 'D', label: '丁', code: 'CH-05', trait: '高黏稠度', icon: '🍯' },
+    ],
+    noFirst: 'A',
+    noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-03）不可第一個倒入空容器！',
+    noPair: ['B', 'C'],
+    noPairMsg: '【隔離違規】偶數編號 CH-06 與 CH-08 純液不可直接同杯，會產生沉澱！',
+    pair1: { ids: ['A', 'B'], state: 'RED', label: '緋紅催化液', ph: 'BASE' },
+    pair2: { ids: ['C', 'D'], state: 'BLUE', label: '靛藍穩定液', ph: 'ACID' },
+    finalOrder: 'BASE_FIRST',
+    clues: [
+      '【顯色配方 A】目標「澄澈紫羅蘭」需「緋紅＋靛藍」兩杯合流；其中【微溫】不可先倒空杯。',
+      '【安全規範 B】兩個偶數編號純液不可直接同杯；本批最終合流必須「先鹼後酸」（請測 pH 試紙）。',
+    ],
+  },
+  {
+    id: 'chem4',
+    targetStyle: 'TEAL',
+    targetName: '霓虹青碧液',
+    targetReqDesc: '需「檸檬黃＋冰藍」合流，注意酸鹼順序',
+    reagents: [
+      { id: 'A', label: '甲', code: 'CH-02', trait: '靜止無異狀', icon: '💧' },
+      { id: 'B', label: '乙', code: 'CH-07', trait: '微冒氣泡', icon: '🫧' },
+      { id: 'C', label: '丙', code: 'CH-04', trait: '瓶身微溫', icon: '🌡️' },
+      { id: 'D', label: '丁', code: 'CH-09', trait: '高黏稠度', icon: '🍯' },
+    ],
+    noFirst: 'C',
+    noFirstMsg: '【安全違規】「瓶身微溫」試劑（CH-04）不可第一個倒入空容器！',
+    noPair: ['B', 'D'],
+    noPairMsg: '【隔離違規】奇數編號 CH-07 與 CH-09 純液不可直接同杯，會產生白色沉澱！',
+    pair1: { ids: ['A', 'B'], state: 'YELLOW', label: '檸檬黃液', ph: 'BASE' },
+    pair2: { ids: ['C', 'D'], state: 'CYAN', label: '冰藍穩定液', ph: 'ACID' },
+    finalOrder: 'BASE_FIRST',
+    clues: [
+      '【顯色配方 A】目標「霓虹青碧液」需「檸檬黃＋冰藍」兩杯合流；其中【微溫】不可先倒空杯。',
+      '【安全規範 B】兩個奇數編號純液不可直接同杯；最終合流必須「先鹼後酸」（請測 pH 試紙）。',
+    ],
+  },
+];
+
+function evaluateChemMix(v, items) {
+  if (!items || items.length === 0) return { state: 'EMPTY', label: '空容器', ph: null };
+  const matchSet = (arr, ids) => arr.length === 2 && ids.every((id) => arr.includes(id));
+
+  if (items.length === 1) {
+    if (items[0] === v.noFirst) return { state: 'ERROR', reason: v.noFirstMsg };
+    const reg = v.reagents.find((r) => r.id === items[0]);
+    return { state: 'CLEAR', label: `單液 (${reg ? reg.label : items[0]})`, ph: null };
+  }
+
+  if (items.length === 2) {
+    if (matchSet(items, v.noPair)) return { state: 'ERROR', reason: v.noPairMsg };
+    if (matchSet(items, v.pair1.ids)) return { state: v.pair1.state, label: v.pair1.label, ph: v.pair1.ph };
+    if (matchSet(items, v.pair2.ids)) return { state: v.pair2.state, label: v.pair2.label, ph: v.pair2.ph };
+    return { state: 'DULL', label: '無顯色廢液', ph: 'NEUTRAL' };
+  }
+
+  if (items.length === 3) {
+    return { state: 'DULL', label: '比例失衡灰液', ph: 'NEUTRAL' };
+  }
+
+  if (items.length === 4) {
+    const firstTwo = items.slice(0, 2);
+    const lastTwo = items.slice(2, 4);
+    const p1First = matchSet(firstTwo, v.pair1.ids) && matchSet(lastTwo, v.pair2.ids);
+    const p2First = matchSet(firstTwo, v.pair2.ids) && matchSet(lastTwo, v.pair1.ids);
+    if (!p1First && !p2First) {
+      return { state: 'ERROR', reason: '【合流失敗】未先在預混燒杯調出兩種正確中間色，直接混合產生混濁沉澱！' };
+    }
+    const firstPh = p1First ? v.pair1.ph : v.pair2.ph;
+    const secondPh = p1First ? v.pair2.ph : v.pair1.ph;
+    if (v.finalOrder === 'ACID_FIRST' && !(firstPh === 'ACID' && secondPh === 'BASE')) {
+      return { state: 'ERROR', reason: '【暴沸違規】合流順序顛倒！必須先倒入酸性液，再倒入鹼性液！' };
+    }
+    if (v.finalOrder === 'BASE_FIRST' && !(firstPh === 'BASE' && secondPh === 'ACID')) {
+      return { state: 'ERROR', reason: '【暴沸違規】合流順序顛倒！必須先倒入鹼性液，再倒入酸性液！' };
+    }
+    return { state: v.targetStyle, label: v.targetName, ph: 'NEUTRAL' };
+  }
+
+  return { state: 'ERROR', reason: '【容器溢滿】超過單一容器最大容量（4 份）！' };
+}
 
 // 經邏輯驗證具「唯一解」的怪獸點餐機變體（6隻怪獸依序排在 2x3 格子，index 0 為左上角）
 const MONSTER_VARIANTS = [
@@ -171,32 +568,85 @@ function pickDifferent(arr, prevId) {
 }
 
 function createCoinRound(prevFake) {
-  const coins = [1, 2, 3, 4, 5, 6];
+  const coins = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const fakeCandidates = coins.filter((c) => c !== prevFake);
   const fakeCoin = fakeCandidates[Math.floor(Math.random() * fakeCandidates.length)];
-  const realPool = coins.filter((c) => c !== fakeCoin);
-  // 隨機挑兩枚確定為真幣
-  for (let i = realPool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [realPool[i], realPool[j]] = [realPool[j], realPool[i]];
-  }
-  const realPair = [realPool[0], realPool[1]].sort((a, b) => a - b);
+  const fakeDir = Math.random() < 0.5 ? 'lighter' : 'heavier';
   return {
     fakeCoin,
-    realPair,
+    fakeDir,
     weighsUsed: 0,
     maxWeighs: 2,
     history: [],
     clues: [
-      '【天平規則 A】這 6 枚金幣裡只有 1 枚假幣，且假幣重量「比真幣輕」。',
-      `【天平規則 B】${realPair[0]} 號和 ${realPair[1]} 號剛剛已經驗過了，確定是真幣！`,
+      '【天平規則 A】這 9 枚金幣裡只有 1 枚假幣，其餘 8 枚重量完全相同，最多只能秤 2 次。',
+      `【天平規則 B】本局的假幣重量「${fakeDir === 'lighter' ? '比真幣輕' : '比真幣重'}」！`,
     ],
   };
 }
 
-function createMinigameState(type, prevState = null) {
+function getDefaultWrongConfig(type) {
+  if (type === 'potion-bench' || type === 'monster-diner' || type === 'symbol-lock') {
+    return { wrongPolicy: 'retry-then-reroll', maxRetries: 1 };
+  }
+  if (type === 'blind-maze') {
+    return { wrongPolicy: 'reset-position', maxRetries: 0 };
+  }
+  return { wrongPolicy: 'immediate-reroll', maxRetries: 0 };
+}
+
+function pickVariant(list, prevId, variantIndex) {
+  if (typeof variantIndex === 'number' && list.length > 0) {
+    return list[((variantIndex % list.length) + list.length) % list.length];
+  }
+  return pickDifferent(list, prevId);
+}
+
+function getMinigameVariantCount(type) {
+  if (type === 'potion-bench') return POTION_VARIANTS.length;
+  if (type === 'blind-maze') return MAZE_VARIANTS.length;
+  if (type === 'monster-diner') return MONSTER_VARIANTS.length;
+  if (type === 'symbol-lock') return LOCK_VARIANTS.length;
+  if (type === 'laser-array') return OPTICAL_VARIANTS.length;
+  if (type === 'chemistry-lab') return CHEMISTRY_VARIANTS.length;
+  if (type === 'hanoi-tower') return 2;
+  return 1;
+}
+
+function getMinigameAnswerSummary(st) {
+  if (!st) return '';
+  if (st.type === 'potion-bench') return `魔藥順序：${(st.answerOrder || []).map((c) => POTION_COLORS[c]?.label || c).join(' → ')}`;
+  if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeType === 'heavy' ? '較重' : '較輕'}）`;
+  if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos?.r},${st.keyPos?.c}) → 出口 (${st.exitPos?.r},${st.exitPos?.c})`;
+  if (st.type === 'monster-diner') return `出餐順序：${(st.answerIds || []).join(' → ')}`;
+  if (st.type === 'hanoi-tower') return `目標柱：${st.targetPeg === 1 ? '中柱' : '右柱'}`;
+  if (st.type === 'symbol-lock') return `密碼：${st.answer || ''}`;
+  if (st.type === 'laser-array') {
+    const walls = (st.walls || []).map((w) => `${OPTICAL_COLS[w.c]}${w.r + 1}`).join('、') || '無';
+    const split = (st.splitters || []).map((s) => `${OPTICAL_COLS[s.c]}${s.r + 1}(${s.type === 1 ? '╲' : '╱'})`).join('、') || '無';
+    const filt = (st.filters || []).map((f) => `${OPTICAL_COLS[f.c]}${f.r + 1}(${f.allowColor})`).join('、') || '無';
+    return `變體 ${st.variantId}｜黑牆：${walls}｜濾光：${filt}｜分光：${split}`;
+  }
+  if (st.type === 'chemistry-lab') {
+    const v = CHEMISTRY_VARIANTS.find((x) => x.id === st.variantId);
+    if (!v) return '';
+    return `變體 ${v.id}｜${v.pair1.label}(${v.pair1.ids.join('+')}, ${v.pair1.ph}) ＋ ${v.pair2.label}(${v.pair2.ids.join('+')}, ${v.pair2.ph})｜順序：${v.finalOrder === 'ACID_FIRST' ? '先酸後鹼' : '先鹼後酸'}`;
+  }
+  return '';
+}
+
+function createMinigameState(type, prevState = null, options = {}) {
+  const defaults = getDefaultWrongConfig(type);
+  const wrongPolicy = options.wrongPolicy || prevState?.wrongPolicy || defaults.wrongPolicy;
+  const maxRetries =
+    typeof options.maxRetries === 'number'
+      ? options.maxRetries
+      : typeof prevState?.maxRetries === 'number'
+        ? prevState.maxRetries
+        : defaults.maxRetries;
+
   if (type === 'potion-bench') {
-    const v = pickDifferent(POTION_VARIANTS, prevState?.variantId);
+    const v = pickVariant(POTION_VARIANTS, prevState?.variantId, options.variantIndex);
     // 固定顯示順序或隨機打亂瓶子擺放順序
     const bottleIds = Object.keys(POTION_COLORS);
     for (let i = bottleIds.length - 1; i > 0; i--) {
@@ -215,6 +665,9 @@ function createMinigameState(type, prevState = null) {
       })),
       answer: v.answer,
       clues: v.clues,
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
   }
@@ -224,12 +677,15 @@ function createMinigameState(type, prevState = null) {
     return {
       type,
       ...round,
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
   }
 
   if (type === 'blind-maze') {
-    const v = pickDifferent(MAZE_VARIANTS, prevState?.variantId);
+    const v = pickVariant(MAZE_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
       type,
       variantId: v.id,
@@ -238,23 +694,120 @@ function createMinigameState(type, prevState = null) {
       pos: [...v.start],
       keyPos: [...v.keyPos],
       traps: v.traps.map((t) => [...t]),
-      maxConsecutiveUp: v.maxConsecutiveUp,
-      consecutiveUp: 0,
+      forbiddenDir: v.forbiddenDir || 'up',
+      maxConsecutiveDir: v.maxConsecutiveDir || 1,
+      consecutiveDir: 0,
       hasKey: false,
       visited: [`${v.start[0]},${v.start[1]}`],
       clues: v.clues,
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
   }
 
   if (type === 'monster-diner') {
-    const v = pickDifferent(MONSTER_VARIANTS, prevState?.variantId);
+    const v = pickVariant(MONSTER_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
       type,
       variantId: v.id,
       monsters: v.monsters.map((m) => ({ ...m })),
       answer: [...v.answer],
       clues: v.clues,
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'hanoi-tower') {
+    const pegNames = ['左柱', '中柱', '右柱'];
+    const startChoices = [0, 1, 2].filter((i) => i !== prevState?.startIdx);
+    const startIdx = startChoices[Math.floor(Math.random() * startChoices.length)];
+    const targetChoices = [0, 1, 2].filter((i) => i !== startIdx);
+    const targetIdx = targetChoices[Math.floor(Math.random() * targetChoices.length)];
+    const pegs = [[], [], []];
+    pegs[startIdx] = [5, 4, 3, 2, 1];
+    return {
+      type,
+      startIdx,
+      targetIdx,
+      pegs,
+      moves: 0,
+      minMoves: 31,
+      clues: [
+        `【河內塔規則 A】必須將全部 5 個圓環完整移動到「${pegNames[targetIdx]}」！`,
+        '【河內塔規則 B】五環最少只需 31 步！秘訣：「先鋒（最小環）總先對準目標柱」，且大環不能壓在小環上。',
+      ],
+      wrongPolicy: 'reset-position',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'symbol-lock') {
+    const v = pickVariant(LOCK_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      equation: v.equation,
+      answer: v.answer,
+      clues: v.clues,
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'laser-array') {
+    const v = pickVariant(OPTICAL_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      maxRef: v.maxRef,
+      emitters: v.emitters.map((e) => ({ ...e })),
+      mirrors: v.mirrors.map((m) => ({ r: m.r, c: m.c, state: 0 })),
+      gems: v.gems.map((g) => ({ ...g })),
+      walls: v.walls.map((w) => ({ ...w })),
+      filters: (v.filters || []).map((f) => ({ ...f })),
+      splitters: (v.splitters || []).map((s) => ({ ...s })),
+      energyLeft: 3,
+      maxEnergy: 3,
+      lastTrace: null,
+      traceStale: false,
+      clues: v.clues,
+      wrongPolicy: 'immediate-reroll',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'chemistry-lab') {
+    const v = pickVariant(CHEMISTRY_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      targetStyle: v.targetStyle,
+      targetName: v.targetName,
+      targetReqDesc: v.targetReqDesc,
+      reagents: v.reagents.map((r) => ({ ...r })),
+      vessels: {
+        beakerA: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
+        beakerB: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
+        finalFlask: { items: [], state: 'EMPTY', label: '待合成', ph: null },
+      },
+      lastPhTest: null,
+      safetyLeft: 3,
+      maxSafety: 3,
+      clues: v.clues,
+      wrongPolicy: 'immediate-reroll',
+      maxRetries: 0,
+      retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
   }
@@ -265,12 +818,18 @@ function createMinigameState(type, prevState = null) {
 // 只回傳給前端的安全狀態（絕不洩漏答案、陷阱或假幣編號）
 function getClientMinigameState(st) {
   if (!st) return null;
+  const common = {
+    wrongPolicy: st.wrongPolicy || 'immediate-reroll',
+    maxRetries: st.maxRetries || 0,
+    retriesUsed: st.retriesUsed || 0,
+    attempts: st.attempts || 0,
+  };
   if (st.type === 'potion-bench') {
     return {
       type: st.type,
       variantId: st.variantId,
       bottles: st.bottles,
-      attempts: st.attempts || 0,
+      ...common,
     };
   }
   if (st.type === 'balance-scale') {
@@ -279,7 +838,7 @@ function getClientMinigameState(st) {
       weighsUsed: st.weighsUsed,
       maxWeighs: st.maxWeighs,
       history: st.history,
-      attempts: st.attempts || 0,
+      ...common,
     };
   }
   if (st.type === 'blind-maze') {
@@ -293,7 +852,7 @@ function getClientMinigameState(st) {
       consecutiveUp: st.consecutiveUp,
       maxConsecutiveUp: st.maxConsecutiveUp,
       visited: st.visited,
-      attempts: st.attempts || 0,
+      ...common,
     };
   }
   if (st.type === 'monster-diner') {
@@ -301,7 +860,54 @@ function getClientMinigameState(st) {
       type: st.type,
       variantId: st.variantId,
       monsters: st.monsters,
-      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'hanoi-tower') {
+    return {
+      type: st.type,
+      startIdx: st.startIdx,
+      pegs: st.pegs.map((p) => [...p]),
+      moves: st.moves || 0,
+      minMoves: st.minMoves || 31,
+      ...common,
+    };
+  }
+  if (st.type === 'symbol-lock') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      equation: st.equation,
+      ...common,
+    };
+  }
+  if (st.type === 'laser-array') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      emitters: st.emitters,
+      mirrors: st.mirrors,
+      gems: st.gems.map((g) => ({ r: g.r, c: g.c })),
+      energyLeft: st.energyLeft,
+      maxEnergy: st.maxEnergy,
+      lastTrace: st.lastTrace,
+      traceStale: !!st.traceStale,
+      ...common,
+    };
+  }
+  if (st.type === 'chemistry-lab') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      targetStyle: st.targetStyle,
+      targetName: st.targetName,
+      targetReqDesc: st.targetReqDesc,
+      reagents: st.reagents,
+      vessels: st.vessels,
+      lastPhTest: st.lastPhTest,
+      safetyLeft: st.safetyLeft,
+      maxSafety: st.maxSafety,
+      ...common,
     };
   }
   return null;
@@ -345,12 +951,27 @@ function handleMinigameAction(st, action, payload = {}) {
     if (isCorrect) {
       return { solved: true, message: '✨ 魔藥完美融合，散發出金色光芒！' };
     }
+    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+      st.retriesUsed = (st.retriesUsed || 0) + 1;
+      const rem = (st.maxRetries || 0) - st.retriesUsed;
+      return {
+        solved: false,
+        rerolled: false,
+        wrongSubmit: true,
+        retriesLeft: rem,
+        message:
+          rem > 0
+            ? `💨 魔藥比例不對！尚未洗牌，還有 ${rem} 次修正機會，請再與隊友核對規則！`
+            : '💨 魔藥比例不對！這是最後一次修正機會，下次再錯將重新洗牌！',
+      };
+    }
     const nextState = createMinigameState('potion-bench', st);
     return {
       solved: false,
       rerolled: true,
+      wrongSubmit: true,
       nextState,
-      message: '💨 大釜冒出黑煙！配方已重置，請隊友確認更新後的魔藥規則！',
+      message: '💨 大釜冒出濃濃黑煙！配方已重新洗牌，請隊友確認更新後的魔藥規則！',
     };
   }
 
@@ -359,8 +980,8 @@ function handleMinigameAction(st, action, payload = {}) {
       if (st.weighsUsed >= st.maxWeighs) {
         return { error: `最多只能秤 ${st.maxWeighs} 次！請直接指認假幣或按重置。` };
       }
-      const left = Array.isArray(payload.left) ? [...new Set(payload.left.map(Number))].filter((n) => n >= 1 && n <= 6) : [];
-      const right = Array.isArray(payload.right) ? [...new Set(payload.right.map(Number))].filter((n) => n >= 1 && n <= 6) : [];
+      const left = Array.isArray(payload.left) ? [...new Set(payload.left.map(Number))].filter((n) => n >= 1 && n <= 9) : [];
+      const right = Array.isArray(payload.right) ? [...new Set(payload.right.map(Number))].filter((n) => n >= 1 && n <= 9) : [];
       if (left.length === 0 || right.length === 0) {
         return { error: '左右兩盤都至少要放 1 枚金幣！' };
       }
@@ -368,7 +989,8 @@ function handleMinigameAction(st, action, payload = {}) {
         return { error: '同一枚金幣不能同時放在左右兩盤！' };
       }
 
-      const weightOf = (arr) => arr.reduce((sum, c) => sum + (c === st.fakeCoin ? 9 : 10), 0);
+      const fakeWeight = st.fakeDir === 'heavier' ? 11 : 9;
+      const weightOf = (arr) => arr.reduce((sum, c) => sum + (c === st.fakeCoin ? fakeWeight : 10), 0);
       const lw = weightOf(left);
       const rw = weightOf(right);
       const result = lw > rw ? 'left-heavy' : rw > lw ? 'right-heavy' : 'balanced';
@@ -381,9 +1003,9 @@ function handleMinigameAction(st, action, payload = {}) {
         result,
         message:
           result === 'left-heavy'
-            ? '⚖️ 左盤比較重（較輕的在右盤或盤外）'
+            ? '⚖️ 左盤比較重！'
             : result === 'right-heavy'
-              ? '⚖️ 右盤比較重（較輕的在左盤或盤外）'
+              ? '⚖️ 右盤比較重！'
               : '⚖️ 兩盤一樣重！',
       };
     }
@@ -400,14 +1022,24 @@ function handleMinigameAction(st, action, payload = {}) {
 
     if (action === 'submit') {
       const guess = Number(payload.coin);
-      if (!(guess >= 1 && guess <= 6)) return { error: '請先選擇要指認的假幣編號（1～6）！' };
+      if (!(guess >= 1 && guess <= 9)) return { error: '請先選擇要指認的假幣編號（1～9）！' };
       if (guess === st.fakeCoin) {
-        return { solved: true, message: `✨ 賓果！${guess} 號就是較輕的假幣！` };
+        return { solved: true, message: `✨ 賓果！${guess} 號就是較${st.fakeDir === 'heavier' ? '重' : '輕'}的假幣！` };
+      }
+      if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+        st.retriesUsed = (st.retriesUsed || 0) + 1;
+        return {
+          solved: false,
+          rerolled: false,
+          wrongSubmit: true,
+          message: `❌ ${guess} 號其實是真幣！還有修正機會，下次再錯將重新洗牌！`,
+        };
       }
       const nextState = createMinigameState('balance-scale', st);
       return {
         solved: false,
         rerolled: true,
+        wrongSubmit: true,
         nextState,
         message: `❌ ${guess} 號其實是真幣！金幣已重新洗牌，請隊友確認更新後的線索！`,
       };
@@ -418,7 +1050,7 @@ function handleMinigameAction(st, action, payload = {}) {
     if (action === 'reset') {
       st.pos = [...st.start];
       st.hasKey = false;
-      st.consecutiveUp = 0;
+      st.consecutiveDir = 0;
       st.visited = [`${st.start[0]},${st.start[1]}`];
       return { solved: false, message: '🔄 已回到起點 (1,1)' };
     }
@@ -436,32 +1068,21 @@ function handleMinigameAction(st, action, payload = {}) {
         return { hitWall: true, message: '🧱 撞到邊界牆壁了，無法再往外走！' };
       }
 
-      const nextUp = dir === 'up' ? st.consecutiveUp + 1 : 0;
-      if (nextUp > st.maxConsecutiveUp) {
-        st.pos = [...st.start];
-        st.hasKey = false;
-        st.consecutiveUp = 0;
-        st.visited = [`${st.start[0]},${st.start[1]}`];
-        return {
-          hitTrap: true,
-          message: `⚠️ 觸犯禁忌：連續往上超過 ${st.maxConsecutiveUp} 步！傳回起點 (1,1)！`,
-        };
-      }
-
+      const nextConsec = dir === (st.forbiddenDir || 'up') ? (st.consecutiveDir || 0) + 1 : 0;
       const isTrap = st.traps.some(([tx, ty]) => tx === x && ty === y);
-      if (isTrap) {
+      if (nextConsec > (st.maxConsecutiveDir || 1) || isTrap) {
         st.pos = [...st.start];
         st.hasKey = false;
-        st.consecutiveUp = 0;
+        st.consecutiveDir = 0;
         st.visited = [`${st.start[0]},${st.start[1]}`];
         return {
           hitTrap: true,
-          message: `💥 踩到 (${x},${y}) 地刺陷阱！傳回起點 (1,1)！`,
+          message: '💥 觸發暗室機關，被傳回起點 (1,1)！請向隊友確認路線與移動禁忌。',
         };
       }
 
       st.pos = [x, y];
-      st.consecutiveUp = nextUp;
+      st.consecutiveDir = nextConsec;
       const keyStr = `${x},${y}`;
       if (!st.visited.includes(keyStr)) st.visited.push(keyStr);
 
@@ -487,13 +1108,318 @@ function handleMinigameAction(st, action, payload = {}) {
     if (isCorrect) {
       return { solved: true, message: '🍽️ 完美上菜！怪獸客人超級滿意！' };
     }
+    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+      st.retriesUsed = (st.retriesUsed || 0) + 1;
+      const rem = (st.maxRetries || 0) - st.retriesUsed;
+      return {
+        solved: false,
+        rerolled: false,
+        wrongSubmit: true,
+        retriesLeft: rem,
+        message:
+          rem > 0
+            ? `💢 餐點順序有誤！尚未換菜單，還有 ${rem} 次修正機會！`
+            : '💢 餐點順序有誤！這是最後一次修正機會，下次再錯將重抽新菜單！',
+      };
+    }
     const nextState = createMinigameState('monster-diner', st);
     return {
       solved: false,
       rerolled: true,
+      wrongSubmit: true,
       nextState,
       message: '💢 送錯餐點了！怪獸換了一批新菜單，請隊友確認更新後的點餐規則！',
     };
+  }
+
+  if (st.type === 'hanoi-tower') {
+    if (action === 'reset') {
+      st.pegs = [[], [], []];
+      st.pegs[st.startIdx] = [5, 4, 3, 2, 1];
+      st.moves = 0;
+      return { solved: false, message: '🔄 已重置五環回起點！' };
+    }
+    if (action === 'move') {
+      const from = Number(payload.from);
+      const to = Number(payload.to);
+      if (!(from >= 0 && from <= 2 && to >= 0 && to <= 2)) return { error: '無效的柱子編號' };
+      if (from === to) return { solved: false, message: '' };
+      if (!st.pegs[from] || st.pegs[from].length === 0) return { error: '來源柱沒有圓環' };
+
+      const ring = st.pegs[from][st.pegs[from].length - 1];
+      const topTo = st.pegs[to][st.pegs[to].length - 1];
+      if (topTo && ring > topTo) {
+        return { hitWall: true, message: '⚠️ 大環不能壓在小環上面！' };
+      }
+
+      st.pegs[from].pop();
+      st.pegs[to].push(ring);
+      st.moves = (st.moves || 0) + 1;
+
+      if (st.pegs[st.targetIdx].length === 5) {
+        if (st.moves <= st.minMoves) {
+          return { solved: true, message: `🏛️ 完美通關！僅用 ${st.moves} 步將五環移至目標柱！` };
+        }
+        return {
+          hitTrap: true,
+          message: `⏳ 已移至目標柱，但用了 ${st.moves} 步（超過最少 ${st.minMoves} 步），請點「↺ 重置」再試！`,
+        };
+      }
+
+      if (st.moves > st.minMoves) {
+        return {
+          hitWall: true,
+          message: `⚠️ 已達 ${st.moves} 步（超過最少 ${st.minMoves} 步），建議點「↺ 重置」重來！`,
+        };
+      }
+      return { solved: false, message: `已移動第 ${st.moves} / ${st.minMoves} 步` };
+    }
+  }
+
+  if (st.type === 'symbol-lock' && action === 'submit') {
+    const codeStr = String(payload.code || '').trim();
+    if (!/^\d{3}$/.test(codeStr)) return { error: '請撥動 ▲●■ 三個轉輪設定三位數密碼！' };
+    if (codeStr === st.answer) {
+      return { solved: true, message: `🔓 喀嚓！密碼 ${codeStr} 正確，保險箱已開啟！` };
+    }
+    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+      st.retriesUsed = (st.retriesUsed || 0) + 1;
+      const rem = (st.maxRetries || 0) - st.retriesUsed;
+      return {
+        solved: false,
+        rerolled: false,
+        wrongSubmit: true,
+        retriesLeft: rem,
+        message: '🔒 密碼錯誤！尚未更換題目，還有 1 次修正機會，請再與隊友核對算式！',
+      };
+    }
+    const nextState = createMinigameState('symbol-lock', st);
+    return {
+      solved: false,
+      rerolled: true,
+      wrongSubmit: true,
+      nextState,
+      message: '🔒 密碼鎖已自動重置！算式與隊友提示皆已更新，請重新推理！',
+    };
+  }
+
+  if (st.type === 'laser-array') {
+    if (action === 'toggleMirror') {
+      const m = st.mirrors.find((item) => item.r === Number(payload.r) && item.c === Number(payload.c));
+      if (!m) return { error: '找不到該鏡座' };
+      m.state = (m.state + 1) % 3;
+      if (st.lastTrace) st.traceStale = true;
+      return { solved: false, message: '' };
+    }
+    if (action === 'clearMirrors') {
+      st.mirrors.forEach((m) => {
+        m.state = 0;
+      });
+      if (st.lastTrace) st.traceStale = true;
+      return { solved: false, message: '🧹 已收起全部鏡面' };
+    }
+    if (action === 'reset') {
+      const nextState = createMinigameState('laser-array', st);
+      return {
+        solved: false,
+        rerolled: true,
+        nextState,
+        message: '🔄 已切換新的光學陣並補滿 3 格能量，請隊友確認更新後的線索！',
+      };
+    }
+    if (action === 'fire') {
+      if (st.energyLeft <= 0) {
+        return { error: '試射能量已耗盡，請換一張光學陣重抽！' };
+      }
+      const segments = [];
+      const sparks = [];
+      const gemHits = {};
+      let overload = false;
+
+      const queue = st.emitters.map((e) => ({
+        r: e.r,
+        c: e.c,
+        dir: e.dir,
+        color: e.color,
+        ref: 0,
+        step: 0,
+      }));
+
+      while (queue.length > 0) {
+        const b = queue.shift();
+        if (b.step > 25) continue;
+        const d = OPTICAL_DIRS[b.dir];
+        const nr = b.r + d.dr;
+        const nc = b.c + d.dc;
+
+        if (nr < 0 || nr >= 6 || nc < 0 || nc >= 6) {
+          segments.push({ r1: b.r, c1: b.c, r2: b.r + d.dr * 0.45, c2: b.c + d.dc * 0.45, color: b.color, step: b.step });
+          continue;
+        }
+        segments.push({ r1: b.r, c1: b.c, r2: nr, c2: nc, color: b.color, step: b.step });
+
+        if (st.walls.some((w) => w.r === nr && w.c === nc)) {
+          sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+          continue;
+        }
+        const flt = (st.filters || []).find((f) => f.r === nr && f.c === nc);
+        if (flt && flt.allowColor !== b.color) {
+          sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+          continue;
+        }
+        const gm = st.gems.find((g) => g.r === nr && g.c === nc);
+        if (gm) {
+          const gKey = `${nr},${nc}`;
+          if (!gemHits[gKey]) gemHits[gKey] = [];
+          if (!gemHits[gKey].includes(b.color)) gemHits[gKey].push(b.color);
+          continue;
+        }
+        if (st.emitters.some((e) => e.r === nr && e.c === nc)) {
+          sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+          continue;
+        }
+        const sp = st.splitters.find((s) => s.r === nr && s.c === nc);
+        if (sp) {
+          queue.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
+          if (b.ref + 1 > st.maxRef) {
+            overload = true;
+            sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+          } else {
+            queue.push({ r: nr, c: nc, dir: opticalReflect(b.dir, sp.type), color: b.color, ref: b.ref + 1, step: b.step + 1 });
+          }
+          continue;
+        }
+        const mir = st.mirrors.find((m) => m.r === nr && m.c === nc);
+        if (mir && (mir.state === 1 || mir.state === 2)) {
+          if (b.ref + 1 > st.maxRef) {
+            overload = true;
+            sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+            continue;
+          }
+          queue.push({ r: nr, c: nc, dir: opticalReflect(b.dir, mir.state), color: b.color, ref: b.ref + 1, step: b.step + 1 });
+          continue;
+        }
+        queue.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
+      }
+
+      const gemMixed = {};
+      for (const [k, arr] of Object.entries(gemHits)) {
+        gemMixed[k] = opticalColorMix(new Set(arr));
+      }
+      const allMatched = !overload && st.gems.every((g) => gemMixed[`${g.r},${g.c}`] === g.required);
+      st.lastTrace = { segments, sparks, gemMixed, matched: allMatched };
+      st.traceStale = false;
+
+      if (allMatched) {
+        return { solved: true, message: '💎 光學陣列充能完成！全部寶石皆以正確光譜點亮！' };
+      }
+
+      st.energyLeft = Math.max(0, st.energyLeft - 1);
+      const sp0 = sparks[0];
+      const posHint = sp0 ? `光束於 ${OPTICAL_COLS[sp0.c]}${sp0.r + 1} 受阻消散` : '寶石尚未接收到正確光譜';
+      return {
+        solved: false,
+        hitTrap: true,
+        message:
+          st.energyLeft > 0
+            ? `⚡ ${posHint}（剩餘 ${st.energyLeft} 次試射），請向隊友核對條件！`
+            : `💥 ${posHint}！試射能量已耗盡，請換一張光學陣重抽！`,
+      };
+    }
+  }
+
+  if (st.type === 'chemistry-lab') {
+    const v = CHEMISTRY_VARIANTS.find((item) => item.id === st.variantId) || CHEMISTRY_VARIANTS[0];
+    const resetVessel = (id) => ({
+      items: [],
+      state: 'EMPTY',
+      label: id === 'finalFlask' ? '待合成' : '空燒杯',
+      ph: null,
+    });
+
+    if (action === 'reset') {
+      if (st.safetyLeft > 0) return { error: '安全額度尚未耗盡，可先清空燒杯重調！' };
+      const nextState = createMinigameState('chemistry-lab', st);
+      let updatedCarriers = [];
+      if (room && cardCode) updatedCarriers = syncRuntimeCluesForCard(room, cardCode, nextState.clues);
+      return {
+        solved: false,
+        replacedState: nextState,
+        updatedCarriers,
+        message: '🔄 已更換新的盲測配方與實驗題組，請與隊友重新核對情報！',
+      };
+    }
+
+    if (st.safetyLeft <= 0) {
+      return { error: '安全額度已耗盡，請點擊「換題重抽」按鈕！' };
+    }
+
+    if (action === 'clearVessel') {
+      const vesselId = String(payload?.vesselId || '');
+      if (!['beakerA', 'beakerB', 'finalFlask'].includes(vesselId)) return { error: '無效容器' };
+      st.vessels[vesselId] = resetVessel(vesselId);
+      return { solved: false, message: '🧹 已清空並潤洗該容器（不扣安全額度）。' };
+    }
+
+    if (action === 'testPh') {
+      const vesselId = String(payload?.vesselId || '');
+      if (!['beakerA', 'beakerB', 'finalFlask'].includes(vesselId)) return { error: '無效容器' };
+      const vs = st.vessels[vesselId];
+      if (!vs || vs.items.length === 0) return { error: '空容器無法沾取試紙' };
+      const ph = vs.ph || 'NEUTRAL';
+      st.lastPhTest = { vesselId, ph, label: vs.label };
+      const phText =
+        ph === 'ACID'
+          ? '🧪 石蕊試紙變【紅色（酸性）】！'
+          : ph === 'BASE'
+            ? '🧪 石蕊試紙變【藍色（鹼性）】！'
+            : '🧪 石蕊試紙呈【中性／無明顯酸鹼】！';
+      return { solved: false, message: `${phText}（免費化驗不扣安全額度）` };
+    }
+
+    const applyMix = (vesselId, newItems) => {
+      const vs = st.vessels[vesselId];
+      const combined = [...vs.items, ...newItems];
+      const res = evaluateChemMix(v, combined);
+      if (res.state === 'ERROR') {
+        st.safetyLeft = Math.max(0, st.safetyLeft - 1);
+        st.vessels[vesselId] = resetVessel(vesselId);
+        return {
+          solved: false,
+          hitTrap: true,
+          message:
+            st.safetyLeft > 0
+              ? `${res.reason}（剩餘安全額度 ${st.safetyLeft}/${st.maxSafety}）`
+              : `💥 ${res.reason} 安全額度已耗盡，請換題重抽！`,
+        };
+      }
+      st.vessels[vesselId] = { items: combined, state: res.state, label: res.label, ph: res.ph || null };
+      if (vesselId === 'finalFlask' && res.state === v.targetStyle) {
+        return { solved: true, message: `⚗️ 完美合成！最終反應瓶已穩定呈現「${v.targetName}」！` };
+      }
+      return { solved: false, message: `🧪 已加入容器，目前呈現「${res.label}」。` };
+    };
+
+    if (action === 'pourReagent') {
+      const reagentId = String(payload?.reagentId || '');
+      const vesselId = String(payload?.vesselId || '');
+      if (!v.reagents.some((r) => r.id === reagentId)) return { error: '無效試劑' };
+      if (!['beakerA', 'beakerB', 'finalFlask'].includes(vesselId)) return { error: '無效容器' };
+      return applyMix(vesselId, [reagentId]);
+    }
+
+    if (action === 'pourBeaker') {
+      const fromId = String(payload?.fromId || '');
+      const toId = String(payload?.toId || '');
+      if (!['beakerA', 'beakerB'].includes(fromId) || toId !== 'finalFlask') {
+        return { error: '只能將預混燒杯倒入最終反應瓶' };
+      }
+      const fromVs = st.vessels[fromId];
+      if (!fromVs || fromVs.items.length === 0) return { error: '預混燒杯是空的' };
+      const itemsToTransfer = [...fromVs.items];
+      st.vessels[fromId] = resetVessel(fromId);
+      return applyMix('finalFlask', itemsToTransfer);
+    }
   }
 
   return { error: '不支援的小遊戲操作' };
@@ -502,6 +1428,8 @@ function handleMinigameAction(st, action, payload = {}) {
 module.exports = {
   createMinigameState,
   getClientMinigameState,
+  getMinigameVariantCount,
+  getMinigameAnswerSummary,
   syncRuntimeCluesForCard,
   handleMinigameAction,
 };

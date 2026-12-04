@@ -366,6 +366,8 @@
                 <input id="gm-preview-only-missions" type="checkbox" />
                 <span>只看任務</span>
               </label>
+              <button type="button" id="btn-gm-preview-reset" class="btn btn-ghost btn-xs">↺ 重置本卡</button>
+              <button type="button" id="btn-gm-preview-variant" class="btn btn-secondary btn-xs">🔀 換題庫</button>
               <button type="button" id="btn-gm-preview-answer" class="btn btn-secondary btn-xs">🔑 看答案</button>
               <button type="button" id="btn-gm-preview-exit" class="btn btn-danger btn-xs">↩️ 返回</button>
             </div>
@@ -638,6 +640,8 @@
           <canvas id="pv-canvas"></canvas>
         </div>
       </div>
+
+      <div id="pv-rule-footer" class="pv-rule-footer hidden"></div>
 
       <!-- 虛擬道具舞台：費氏時鐘互動模擬器（整合於看圖頁籤中） -->
       <div id="pv-virtual-fib" class="pv-virtual-stage hidden">

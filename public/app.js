@@ -438,7 +438,7 @@ function playFxSound(type) {
       osc.stop(now + start + dur + 0.02);
     };
 
-    if (type === 'solve') {
+    if (type === 'solve' || type === 'correct') {
       // 清脆上升和弦琶音＋高頻閃亮尾音
       tone(523.25, 0, 0.16, 'triangle', 0.16);
       tone(659.25, 0.09, 0.18, 'triangle', 0.16);
@@ -464,9 +464,37 @@ function playFxSound(type) {
       tone(659.25, 0, 0.22, 'sine', 0.15);
       tone(880.0, 0.16, 0.24, 'sine', 0.15);
       tone(1046.5, 0.32, 0.48, 'sine', 0.14);
+    } else if (type === 'pour') {
+      // 魔藥倒入冒泡聲
+      tone(320, 0, 0.08, 'sine', 0.11, 480);
+      tone(460, 0.07, 0.09, 'sine', 0.09, 680);
+    } else if (type === 'coin') {
+      // 金幣輕脆叮噹聲
+      tone(1318.5, 0, 0.07, 'sine', 0.1, 1568);
+      tone(1760, 0.05, 0.12, 'triangle', 0.08);
+    } else if (type === 'weigh') {
+      // 天平黃銅擺動聲
+      tone(392, 0, 0.12, 'triangle', 0.12, 330);
+      tone(523.25, 0.1, 0.18, 'sine', 0.09);
+    } else if (type === 'step') {
+      // 石板輕腳步聲
+      tone(190, 0, 0.06, 'triangle', 0.1, 120);
+    } else if (type === 'key') {
+      // 拾取鑰匙閃亮提示音
+      tone(880, 0, 0.1, 'sine', 0.13);
+      tone(1174.66, 0.08, 0.12, 'sine', 0.14);
+      tone(1567.98, 0.16, 0.26, 'triangle', 0.14);
+    } else if (type === 'ding') {
+      // 餐廳點餐出餐鈴
+      tone(1046.5, 0, 0.16, 'sine', 0.13);
+      tone(2093, 0.02, 0.22, 'sine', 0.06);
+    } else if (type === 'pop') {
+      // 輕點／退回音效
+      tone(520, 0, 0.06, 'sine', 0.08, 360);
     }
   } catch {}
 }
+window.playFxSound = playFxSound;
 
 function playBoardSound(type) {
   if (!boardSoundEnabled) return;
@@ -732,12 +760,20 @@ function normalizeLocalAnswer(str) {
 
 function buildGmPreviewState(deck, onlyMissions) {
   const isBadge = deck.deckMode === 'badge';
-  const rawCards = (deck.cards || []).filter((c) => {
+  const filteredCards = (deck.cards || []).filter((c) => {
     if (!onlyMissions) return true;
     return isBadge ? !!c.mission : true;
   });
+  // 預覽模式中，互動關卡牌組採逆向排序（最新關卡排在第一張方便測試）
+  const rawCards = isBadge ? filteredCards : [...filteredCards].reverse();
 
-  const myCards = rawCards.map((c) => {
+  const rolePool = Array.isArray(deck.candidateRoles) ? [...deck.candidateRoles] : [];
+  for (let i = rolePool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rolePool[i], rolePool[j]] = [rolePool[j], rolePool[i]];
+  }
+
+  const myCards = rawCards.map((c, idx) => {
     if (isBadge) {
       const m = c.mission;
       return {
@@ -768,21 +804,28 @@ function buildGmPreviewState(deck, onlyMissions) {
           : null,
       };
     }
+    const pickedRole = rolePool.length > 0 ? rolePool[idx % rolePool.length] : null;
     return {
       code: c.code,
       isBadge: false,
       title: c.title || c.code,
+      character: pickedRole ? pickedRole.name : c.character || '',
+      trait: pickedRole ? pickedRole.trait || '' : c.trait || '',
       type: c.type || 'text',
       verifyType: c.verifyType || 'text',
       minuteStep: c.minuteStep || 1,
       minigame: c.minigame || null,
       puzzle: c.puzzle,
+      detailRule: c.detailRule || '',
+      wrongPolicy: c.wrongPolicy || null,
+      maxRetries: typeof c.maxRetries === 'number' ? c.maxRetries : undefined,
+      wrongCooldownMs: typeof c.wrongCooldownMs === 'number' ? c.wrongCooldownMs : 1800,
       answers: c.answers || [],
       propImages: c.propImages || [],
       requiredClueCount: (c.requiredClues || []).length,
       receivedClues: [],
-      clues: (c.requiredClues || []).map((text, idx) => ({
-        id: `pv_${c.code}_${idx}`,
+      clues: (c.requiredClues || []).map((text, idx2) => ({
+        id: `pv_${c.code}_${idx2}`,
         targetCode: c.code,
         text,
         delivered: false,
@@ -812,6 +855,52 @@ function buildGmPreviewState(deck, onlyMissions) {
   };
 }
 
+let gmPreviewSessionSeed = Date.now().toString(36);
+
+async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, action = null, payload = null) {
+  if (!card || card.type !== 'minigame' || !card.minigame) return null;
+  const sessionKey = `${gmPreviewSessionSeed}_${card.code}`;
+  const res = await fetch('/api/gm/preview-minigame', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sessionKey,
+      type: card.minigame,
+      mode,
+      variantIndex,
+      action,
+      payload,
+    }),
+  });
+  const data = await res.json();
+  if (!data || !data.ok) return data;
+  if (data.clientState) card.minigameState = data.clientState;
+  card.previewVariantIndex = data.variantIndex;
+  card.previewVariantCount = data.variantCount;
+  card.previewAnswerSummary = data.answerSummary || '';
+  if (Array.isArray(data.clues) && data.clues.length > 0) {
+    card.clues = data.clues.map((text, idx2) => ({
+      id: `pv_${card.code}_${data.variantIndex}_${idx2}`,
+      targetCode: card.code,
+      text,
+      delivered: false,
+    }));
+  }
+  updateGmPreviewVariantBtn(card);
+  return data;
+}
+
+function updateGmPreviewVariantBtn(card) {
+  const btn = document.getElementById('btn-gm-preview-variant');
+  if (!btn) return;
+  if (card && card.type === 'minigame' && (card.previewVariantCount || 0) > 1) {
+    btn.classList.remove('hidden');
+    btn.textContent = `🔀 題庫 ${(card.previewVariantIndex || 0) + 1}/${card.previewVariantCount}`;
+  } else {
+    btn.classList.add('hidden');
+  }
+}
+
 async function launchGmPlayerPreview(onlyMissions) {
   const sel = document.getElementById('select-preview-deck');
   const deckId = sel?.value || el.selectDeck.value;
@@ -821,6 +910,7 @@ async function launchGmPlayerPreview(onlyMissions) {
     const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}`);
     if (!res.ok) throw new Error('讀取劇本失敗');
     gmPreviewRawDeck = await res.json();
+    gmPreviewSessionSeed = Date.now().toString(36);
     isGmPreviewMode = true;
     document.body.classList.add('is-gm-preview');
     document.getElementById('gm-preview-bar')?.classList.remove('hidden');
@@ -828,9 +918,15 @@ async function launchGmPlayerPreview(onlyMissions) {
     if (chk) chk.checked = !!onlyMissions;
 
     currentState = buildGmPreviewState(gmPreviewRawDeck, onlyMissions);
+    await Promise.all(
+      (currentState.myCards || [])
+        .filter((c) => c.type === 'minigame' && c.minigame)
+        .map((c) => syncGmPreviewMinigame(c, 'init', 0))
+    );
     activeHandCardCode = currentState.myCards[0]?.code || null;
     switchView('game');
     renderMyCards(currentState);
+    updateGmPreviewVariantBtn(currentState.myCards[0]);
     showToast(`已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`, 'success');
   } catch {
     showToast('載入劇本失敗，請稍後再試', 'error');
@@ -878,6 +974,49 @@ document.getElementById('gm-preview-only-missions')?.addEventListener('change', 
   activeHandCardCode = currentState.myCards[0]?.code || null;
   renderMyCards(currentState);
 });
+document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async () => {
+  if (!currentState || !currentState.isPreview) return;
+  const visible = getVisibleHandCards(currentState);
+  const card = visible[selectedHandIndex] || visible[0];
+  if (!card) return;
+  card.solved = false;
+  card.solvedBy = null;
+  if (card.mission) {
+    card.mission.solved = false;
+    card.mission.solvedBy = null;
+  }
+  if (card.type === 'minigame' && card.minigame) {
+    await syncGmPreviewMinigame(card, 'reset', card.previewVariantIndex || 0);
+  }
+  renderMyCards(currentState);
+  if (!el.puzzleModal.classList.contains('hidden')) {
+    const modalTarget = document.getElementById('pm-minigame-slot');
+    if (modalTarget && currentMinigameCardCode === card.code) {
+      mountMinigameForContainer(modalTarget, card.code);
+    }
+  }
+  showToast(`↺ 已重置「${card.title || card.code}」至初始狀態`, 'info');
+});
+
+document.getElementById('btn-gm-preview-variant')?.addEventListener('click', async () => {
+  if (!currentState || !currentState.isPreview) return;
+  const visible = getVisibleHandCards(currentState);
+  const card = visible[selectedHandIndex] || visible[0];
+  if (!card || card.type !== 'minigame' || !card.minigame) return;
+  const nextIdx = ((card.previewVariantIndex || 0) + 1) % Math.max(1, card.previewVariantCount || 1);
+  card.solved = false;
+  card.solvedBy = null;
+  await syncGmPreviewMinigame(card, 'switch', nextIdx);
+  renderMyCards(currentState);
+  if (!el.puzzleModal.classList.contains('hidden')) {
+    const modalTarget = document.getElementById('pm-minigame-slot');
+    if (modalTarget && currentMinigameCardCode === card.code) {
+      mountMinigameForContainer(modalTarget, card.code);
+    }
+  }
+  showToast(`🔀 已切換至第 ${nextIdx + 1}/${card.previewVariantCount || 1} 組題庫（提示已同步更新）`, 'success');
+});
+
 document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () => {
   if (!currentState || !currentState.isPreview) return;
   const visible = getVisibleHandCards(currentState);
@@ -885,7 +1024,9 @@ document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () =
   if (!card) return;
   const target = card.isBadge ? card.mission : card;
   if (!target) return showToast('此張為純線索／道具角色，沒有謎題答案', 'info');
-  if (target.verifyType === 'gm-approve') {
+  if (target.type === 'minigame' && card.previewAnswerSummary) {
+    showToast(`🔑 ${target.code}：${card.previewAnswerSummary}`, 'success');
+  } else if (target.verifyType === 'gm-approve') {
     showToast(`📦 ${target.code} 為實體成品，由 GM 審核過關`, 'info');
   } else {
     showToast(`🔑 ${target.code} 標準答案：${(target.answers || []).join(' / ')}`, 'success');
@@ -1590,12 +1731,23 @@ function setupPvSlide() {
   const isVirtual = isVirtualFib || isVirtualFourHole || isVirtualSB || isVirtualMg;
 
   const toolbarEl = document.getElementById('pv-toolbar');
+  const ruleFooterEl = document.getElementById('pv-rule-footer');
   const virtualFibEl = document.getElementById('pv-virtual-fib');
   const virtualFhcEl = document.getElementById('pv-virtual-four-hole');
   const virtualSbEl = document.getElementById('pv-virtual-shadow-blocks');
   const virtualMgEl = document.getElementById('pv-virtual-minigame');
 
-  if (toolbarEl) toolbarEl.classList.toggle('hidden', isVirtual);
+  const hideToolbar = isVirtual || !!activeItem?.hideToolbar;
+  if (toolbarEl) toolbarEl.classList.toggle('hidden', hideToolbar);
+  if (ruleFooterEl) {
+    if (typeof activeItem?.enterGameIdx === 'number') {
+      ruleFooterEl.classList.remove('hidden');
+      ruleFooterEl.innerHTML = `<button type="button" class="btn btn-primary btn-full pv-enter-game-btn" onclick="switchPvTab(${activeItem.enterGameIdx})">🕹️ 進入互動挑戰 ▸</button>`;
+    } else {
+      ruleFooterEl.classList.add('hidden');
+      ruleFooterEl.innerHTML = '';
+    }
+  }
   if (pvStageEl) pvStageEl.classList.toggle('hidden', isVirtual);
   if (virtualFibEl) virtualFibEl.classList.toggle('hidden', !isVirtualFib);
   if (virtualFhcEl) virtualFhcEl.classList.toggle('hidden', !isVirtualFourHole);
@@ -1675,21 +1827,27 @@ function setupPvSlide() {
     }
   }
 
-  el.pvTabs.innerHTML = pvState.items
-    .map(
-      (it, idx) =>
-        `<button type="button" class="pv-tab-btn ${idx === pvState.activeIdx ? 'active' : ''}" onclick="switchPvTab(${idx})">${escapeHtml(it.label || it.code || `圖 ${idx + 1}`)}</button>`
-    )
-    .join('');
+  if (el.pvTabs) {
+    el.pvTabs.classList.toggle('hidden', !!pvState.hideTabs);
+    el.pvTabs.innerHTML = pvState.hideTabs
+      ? ''
+      : pvState.items
+          .map(
+            (it, idx) =>
+              `<button type="button" class="pv-tab-btn ${idx === pvState.activeIdx ? 'active' : ''}" onclick="switchPvTab(${idx})">${escapeHtml(it.label || it.code || `圖 ${idx + 1}`)}</button>`
+          )
+          .join('');
+  }
 }
 
-function openPropViewer({ title, items = [], activeIdx = 0, blankKey = null, readOnly = false, inspectPlayerId = null, titleLabel = '' }) {
+function openPropViewer({ title, items = [], activeIdx = 0, blankKey = null, readOnly = false, inspectPlayerId = null, titleLabel = '', hideTabs = false }) {
   pvState.items = items;
   pvState.activeIdx = activeIdx;
   pvState.blankKey = blankKey;
   pvState.readOnly = !!readOnly;
   pvState.inspectPlayerId = inspectPlayerId;
   pvState.titleLabel = titleLabel;
+  pvState.hideTabs = !!hideTabs;
   el.pvTitle.textContent = title || '🖼️ 道具檢視';
   el.modalPropViewer.classList.remove('hidden');
   setupPvSlide();
@@ -2776,7 +2934,33 @@ el.btnVictoryLobby.addEventListener('click', () => {
   });
 });
 
+// ===== ARS 進房名牌視覺與頭像配發 =====
+const ARS_AVATARS = ['🦊', '🐱', '🐶', '🐼', '🐨', '🐸', '🦁', '🐯', '🐰', '🐻', '🦄', '🦉', '🐙', '🐳', '🐧', '🐝'];
+const ARS_PALETTE = ['#38bdf8', '#a78bfa', '#f472b6', '#34d399', '#fbbf24', '#fb7185', '#2dd4bf', '#818cf8'];
+const knownLobbyPlayerIds = new Set();
+const knownBoardLobbyIds = new Set();
+
+function getPlayerArsStyle(seed) {
+  const s = String(seed || 'player');
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  }
+  return {
+    avatar: ARS_AVATARS[h % ARS_AVATARS.length],
+    accent: ARS_PALETTE[h % ARS_PALETTE.length],
+  };
+}
+
 // ===== Socket 接收最新房間狀態 =====
+socket.on('room:kicked', ({ reason }) => {
+  localStorage.removeItem('mystery_session');
+  currentState = null;
+  knownLobbyPlayerIds.clear();
+  if (!isBoardMode) switchView('home');
+  showToast(reason || '你已被移出等待室', 'error');
+});
+
 socket.on('room:state', (state) => {
   currentState = state;
   if (state.status === 'lobby') {
@@ -2955,17 +3139,29 @@ function renderBoard(bState) {
       el.boardLobbyQrImg.dataset.roomId = bState.roomId;
     }
     el.boardLobbyCount.textContent = bState.leaderboard.length;
+    let hasNewBoardPlayer = false;
     el.boardLobbyPlayers.innerHTML = bState.leaderboard.length
       ? bState.leaderboard
-          .map(
-            (p) => `
-          <span class="board-player-chip ${p.online ? '' : 'offline'}">
+          .map((p) => {
+            const key = p.id || p.name;
+            const isNew = !knownBoardLobbyIds.has(key);
+            if (isNew) {
+              knownBoardLobbyIds.add(key);
+              hasNewBoardPlayer = true;
+            }
+            const ars = getPlayerArsStyle(key);
+            return `
+          <span class="board-player-chip ${p.online ? '' : 'offline'} ${isNew ? 'ars-pop-in' : ''}" style="--ars-c:${ars.accent};">
+            <span class="ars-avatar">${ars.avatar}</span>
             <span class="dot ${p.online ? '' : 'offline'}"></span>
-            ${escapeHtml(p.name)}
-          </span>`
-          )
+            <span>${escapeHtml(p.name)}</span>
+          </span>`;
+          })
           .join('')
       : `<span class="muted-text">等待偵探們掃碼入座中...</span>`;
+    if (hasNewBoardPlayer && bState.leaderboard.length > 0 && typeof playFxSound === 'function') {
+      playFxSound('pop');
+    }
     return;
   }
 
@@ -3035,24 +3231,56 @@ function renderLobby(state) {
     ? `${normalPlayersCount} 位玩家 + 主持人`
     : `${state.players.length}`;
 
+  const isHost = state.me && state.me.isHost;
+  let hasNewLobbyPlayer = false;
+  el.lobbyPlayerList.classList.add('ars-lobby-wall');
   el.lobbyPlayerList.innerHTML = state.players
-    .map(
-      (p) => `
-      <li class="player-item ${p.online ? '' : 'offline'}">
-        <div class="player-meta">
-          <span class="dot ${p.online ? '' : 'offline'}"></span>
-          <strong>${escapeHtml(p.name)}</strong>
-          ${p.isGM ? '<span class="tag tag-gm">🎙️ 主持人</span>' : p.isHost ? '<span class="tag tag-host">房主</span>' : ''}
-          ${state.me && p.id === state.me.id ? '<span class="tag tag-me">我</span>' : ''}
-        </div>
-        <span class="muted-text small">${p.online ? '在線' : '離線中'}</span>
-      </li>`
-    )
+    .map((p) => {
+      const isMe = !!(state.me && p.id === state.me.id);
+      const isNew = !knownLobbyPlayerIds.has(p.id);
+      if (isNew) {
+        knownLobbyPlayerIds.add(p.id);
+        hasNewLobbyPlayer = true;
+      }
+      const ars = getPlayerArsStyle(p.id);
+      const roleTag = p.isGM
+        ? '<span class="tag tag-gm">🎙️ 主持人</span>'
+        : p.isHost
+          ? '<span class="tag tag-host">房主</span>'
+          : isMe
+            ? '<span class="tag tag-me">我</span>'
+            : '';
+      const kickBtn =
+        isHost && !isMe
+          ? `<button type="button" class="ars-kick-btn" data-kick-pid="${escapeHtml(p.id)}" title="移出等待室">×</button>`
+          : '';
+      return `
+      <li class="ars-player-chip ${p.online ? '' : 'offline'} ${isMe ? 'is-me' : ''} ${isNew ? 'ars-pop-in' : ''}" style="--ars-c:${ars.accent};">
+        <span class="ars-avatar">${ars.avatar}</span>
+        <span class="dot ${p.online ? '' : 'offline'}"></span>
+        <strong class="ars-name">${escapeHtml(p.name)}</strong>
+        ${roleTag}
+        ${kickBtn}
+      </li>`;
+    })
     .join('');
+
+  if (hasNewLobbyPlayer && state.players.length > 1 && typeof playFxSound === 'function') {
+    playFxSound('pop');
+  }
+
+  el.lobbyPlayerList.querySelectorAll('[data-kick-pid]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetPlayerId = btn.dataset.kickPid;
+      socket.emit('room:kickPlayer', { targetPlayerId }, (res) => {
+        if (res && res.error) showToast(res.error, 'error');
+      });
+    });
+  });
 
   el.lobbySelectedSummary.textContent = `本局挑選：${state.selectedCardCount} / ${state.deckTotalCards} 張`;
 
-  const isHost = state.me && state.me.isHost;
   const isGM = state.me && state.me.isGM;
   el.hostDeckSwitcher.classList.toggle('hidden', !isHost);
   el.lobbyCardPicker.classList.toggle('hidden', !isHost);
@@ -3664,12 +3892,13 @@ function renderSharedCards(state) {
           </article>`;
       }
 
+      const sharedDispName = isPokemonDeck(state) ? card.character || card.title : card.code;
       return `
         <article class="puzzle-card ${card.solved ? 'solved' : ''}">
           <div class="card-top">
             <div class="card-code-wrap">
-              <span class="card-code">${escapeHtml(card.code)}</span>
-              <span class="card-title">${escapeHtml(card.title)}</span>
+              ${isPokemonDeck(state) ? `<span class="dc-pokeball-seal">◓</span>` : `<span class="card-code">${escapeHtml(card.code)}</span>`}
+              <span class="card-title">${escapeHtml(isPokemonDeck(state) ? `${sharedDispName}${card.title && card.title !== sharedDispName ? ` · ${card.title}` : ''}` : card.title)}</span>
             </div>
             <span class="card-status-badge ${card.solved ? 'status-solved' : 'status-open'}">
               ${card.solved ? `✅ ${escapeHtml(card.solvedBy || '')} 已解` : `持牌：${escapeHtml(card.ownerName)}`}
@@ -3686,7 +3915,7 @@ function renderSharedCards(state) {
                 (cl) => `
               <div class="clue-item">
                 <div class="clue-header">
-                  <span class="clue-target">🔑 給 ${escapeHtml(cl.targetCode)} 的線索</span>
+                  <span class="clue-target">🔑 給 ${escapeHtml(getCardDisplayName(state, cl.targetCode))} 的線索</span>
                 </div>
                 <div>${escapeHtml(cl.text)}</div>
               </div>`
@@ -3696,7 +3925,7 @@ function renderSharedCards(state) {
           <div class="card-actions">
             ${
               !card.solved && !isGM
-                ? `<button class="btn btn-primary btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">🔍 展開解謎</button>`
+                ? `<button class="btn btn-primary btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">${isPokemonDeck(state) ? '🕹️ 挑戰任務' : '🔍 展開解謎'}</button>`
                 : `<button class="btn btn-ghost btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">📜 檢視詳情</button>`
             }
             ${
@@ -3708,6 +3937,22 @@ function renderSharedCards(state) {
         </article>`;
     })
     .join('');
+}
+
+function isPokemonDeck(state) {
+  return !!(state && state.deckId === 'minigame-lab');
+}
+
+function getCardDisplayName(state, code) {
+  if (!state || !code) return code || '';
+  if (!isPokemonDeck(state)) return code;
+  const found =
+    (state.myCards || []).find((c) => c.code === code) ||
+    (state.sharedCards || []).find((c) => c.code === code) ||
+    (state.overview || []).find((o) => o.code === code || o.cardCode === code);
+  if (found && found.character) return found.character;
+  if (found && found.title) return found.title;
+  return code;
 }
 
 function getVisibleHandCards(state) {
@@ -3735,6 +3980,9 @@ function renderMyCards(state, opts = {}) {
     if (selectedHandIndex < 0 || selectedHandIndex >= cards.length) {
       selectedHandIndex = 0;
     }
+    if (state.isPreview) {
+      updateGmPreviewVariantBtn(cards[selectedHandIndex] || cards[0]);
+    }
   } else if (cards.length === 0) {
     return;
   }
@@ -3754,11 +4002,19 @@ function renderMyCards(state, opts = {}) {
               (c.mission && c.mission.code.toUpperCase().includes(keyword)) ||
               (c.notes || []).some((n) => n.toUpperCase().includes(keyword))
             : c.code.toUpperCase().includes(keyword) ||
+              (c.character || '').toUpperCase().includes(keyword) ||
               c.title.toUpperCase().includes(keyword) ||
-              c.clues.some((cl) => cl.targetCode.toUpperCase().includes(keyword) || cl.text.toUpperCase().includes(keyword)));
+              c.clues.some(
+                (cl) =>
+                  cl.targetCode.toUpperCase().includes(keyword) ||
+                  getCardDisplayName(state, cl.targetCode).toUpperCase().includes(keyword) ||
+                  cl.text.toUpperCase().includes(keyword)
+              ));
         const label = c.isBadge
           ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
-          : `${c.solved ? '✅' : ''}${escapeHtml(c.code)}`;
+          : isPokemonDeck(state)
+            ? `${c.solved ? '✅' : ''}${escapeHtml(c.character || c.title)}`
+            : `${c.solved ? '✅' : ''}${escapeHtml(c.code)}`;
         return `
           <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
             ${label}
@@ -3930,12 +4186,16 @@ function renderMyCards(state, opts = {}) {
       ? `<span class="dc-clue-count self">✨ 外部提示：0 條</span>`
       : `<span class="dc-clue-count">🔎 外部提示：共 ${reqCount} 條</span>${dotsHtml}`;
 
-  let answerAreaHtml = `<div class="badge-solved-bar">✨ 此謎題已破解！</div>`;
-  if (!card.solved) {
-    if (card.type === 'minigame' && card.minigame) {
+  const isPoke = isPokemonDeck(state);
+  const isMinigameCard = card.type === 'minigame' && card.minigame;
+
+  let answerAreaHtml = isPoke ? '' : `<div class="badge-solved-bar">✨ 此謎題已破解！</div>`;
+  if (!card.solved && !isPoke) {
+    if (isMinigameCard) {
       answerAreaHtml = `
-        <button type="button" class="btn btn-primary btn-full" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
-          🎮 開啟互動燈箱（圖卡／小遊戲）
+        <button type="button" class="dc-mg-status-bar" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
+          <span class="dc-mg-status-text">點擊開啟互動機關開始挑戰</span>
+          <span class="dc-mg-status-cta">進入機關 ▸</span>
         </button>`;
     } else if (card.type && card.type !== 'text') {
       answerAreaHtml = `
@@ -3962,11 +4222,14 @@ function renderMyCards(state, opts = {}) {
           .map((cl, idx) => {
             const clueKey = `${card.code}_${idx}`;
             const isUsed = usedClues.has(clueKey);
-            const matchTarget = keyword && cl.targetCode.toUpperCase().includes(keyword);
+            const targetDisp = getCardDisplayName(state, cl.targetCode);
+            const matchTarget =
+              keyword &&
+              (cl.targetCode.toUpperCase().includes(keyword) || targetDisp.toUpperCase().includes(keyword));
             return `
               <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''}">
                 <div class="clue-header">
-                  <span class="clue-target">🔑 給 ${escapeHtml(cl.targetCode)}</span>
+                  <span class="clue-target">🔑 給 ${escapeHtml(targetDisp)}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
                     已用畢
@@ -3979,7 +4242,7 @@ function renderMyCards(state, opts = {}) {
       : `<div class="muted-text small">（無給他人的提示）</div>`;
 
   targetEl.innerHTML = `
-    <article class="detective-card fairytale-card ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
+    <article class="detective-card fairytale-card ${isPoke ? 'dc-poke-card' : ''} ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
       <div class="dc-corner dc-tl"></div>
       <div class="dc-corner dc-tr"></div>
       <div class="dc-corner dc-bl"></div>
@@ -3988,33 +4251,56 @@ function renderMyCards(state, opts = {}) {
       <div class="dc-fixed-top">
         <div class="dc-head-top">
           <div class="dc-seal-wrap">
-            <span class="dc-wax-seal">${escapeHtml(card.code)}</span>
-            <h3 class="dc-title">${escapeHtml(card.title)}</h3>
+            ${isPoke ? `<span class="dc-pokeball-seal">◓</span>` : `<span class="dc-wax-seal">${escapeHtml(card.code)}</span>`}
+            <div class="fc-id-text">
+              <h3 class="dc-title">${escapeHtml(card.character || card.title)}</h3>
+              ${card.trait ? `<div class="fc-trait-sub">特色：${escapeHtml(card.trait)}</div>` : ''}
+            </div>
           </div>
           <div class="dc-mini-tools">
-            <button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
-            <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
-              ✏️${personalNote.trim() ? '●' : ''}
-            </button>
+            ${
+              isPoke
+                ? ''
+                : `<button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
+                   <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
+                     ✏️${personalNote.trim() ? '●' : ''}
+                   </button>`
+            }
             <button type="button" class="btn ${card.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(card.code)}')" title="${card.isShared ? '收回桌面' : '放到桌面'}">
               ${card.isShared ? '📥' : '📤'}
             </button>
           </div>
         </div>
-        <div class="dc-note-drawer ${noteOpen ? '' : 'hidden'}">
-          <textarea
-            id="dc-note-${escapeHtml(card.code)}"
-            class="dc-note-input"
-            rows="2"
-            placeholder="隨手抄寫線索或算式..."
-            oninput="onCardNoteInput('${escapeHtml(card.code)}', this.value)"
-          >${escapeHtml(personalNote)}</textarea>
-        </div>
+        ${
+          isPoke
+            ? ''
+            : `<div class="dc-note-drawer ${noteOpen ? '' : 'hidden'}">
+                <textarea
+                  id="dc-note-${escapeHtml(card.code)}"
+                  class="dc-note-input"
+                  rows="2"
+                  placeholder="隨手抄寫線索或算式..."
+                  oninput="onCardNoteInput('${escapeHtml(card.code)}', this.value)"
+                >${escapeHtml(personalNote)}</textarea>
+              </div>`
+        }
       </div>
 
       <div class="dc-scroll-body">
-        <div class="dc-puzzle-parchment">
-          <div class="dc-puzzle-text">${escapeHtml(card.puzzle)}</div>
+        <div class="dc-puzzle-parchment ${isMinigameCard ? 'dc-puzzle-has-action' : ''}">
+          <div class="dc-puzzle-row">
+            <div class="dc-puzzle-col">
+              ${card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
+              <div class="dc-puzzle-text">${escapeHtml(card.puzzle)}</div>
+            </div>
+            ${
+              isMinigameCard
+                ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
+                    ${card.solved ? '📜 查看任務' : '🕹️ 挑戰任務'}
+                  </button>`
+                : ''
+            }
+          </div>
           ${card.hintRevealed ? `<div class="hint-box">💡 主持人提示：${escapeHtml(card.hint)}</div>` : ''}
         </div>
 
@@ -4030,7 +4316,7 @@ function renderMyCards(state, opts = {}) {
         </div>
       </div>
 
-      <div class="dc-fixed-bottom">${answerAreaHtml}</div>
+      ${answerAreaHtml ? `<div class="dc-fixed-bottom">${answerAreaHtml}</div>` : ''}
     </article>`;
   if (!skipChrome) {
     bindTimeWheelsInContainer(targetEl);
@@ -4057,11 +4343,12 @@ function renderAnswerSelector(state) {
 }
 
 function renderOverview(state) {
+  const isPoke = isPokemonDeck(state);
   el.overviewGrid.innerHTML = state.overview
     .map(
       (o) => `
       <div class="ov-cell ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" onclick="selectOverviewCard('${escapeHtml(o.code)}')">
-        <span class="ov-code">${escapeHtml(o.code)}</span>
+        <span class="ov-code">${escapeHtml(isPoke ? o.character || o.title || o.code : o.code)}</span>
         <span class="ov-owner">${o.solved ? '✅ 已解' : escapeHtml(o.ownerName)}</span>
       </div>`
     )
@@ -4230,26 +4517,47 @@ function buildTextCardSvgUrl(card) {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  const raw = String(card.puzzle || '請切換到「🎮 2. 互動機關」頁籤開始挑戰！');
+  const raw = String(card.detailRule || card.puzzle || '請點擊下方「進入互動挑戰」開始！');
   const lines = [];
-  for (let i = 0; i < raw.length; i += 20) {
-    lines.push(raw.slice(i, i + 20));
-  }
+  raw.split(/\r?\n/).forEach((para) => {
+    const trimmed = para.trim();
+    if (!trimmed) {
+      lines.push('');
+      return;
+    }
+    for (let i = 0; i < trimmed.length; i += 21) {
+      lines.push(trimmed.slice(i, i + 21));
+    }
+  });
+  const hasRole = !!(card.character && card.character !== card.title);
+  const startY = hasRole ? 305 : 265;
   const tspans = lines
-    .slice(0, 10)
-    .map((ln, idx) => `<text x="70" y="${270 + idx * 48}" font-size="30" fill="#3a2515" font-family="sans-serif">${escXml(ln)}</text>`)
+    .slice(0, 11)
+    .map(
+      (ln, idx) =>
+        `<text x="68" y="${startY + idx * 44}" font-size="27" fill="#3a2515" font-family="sans-serif">${escXml(ln)}</text>`
+    )
     .join('');
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="900" viewBox="0 0 800 900">
-    <rect width="800" height="900" rx="28" fill="#fbf3e2" stroke="#c9933b" stroke-width="10"/>
-    <rect x="24" y="24" width="752" height="852" rx="18" fill="none" stroke="#d9b26f" stroke-width="3" stroke-dasharray="10 6"/>
-    <rect x="65" y="70" width="130" height="52" rx="26" fill="#b52b2b"/>
-    <text x="130" y="106" text-anchor="middle" font-size="28" font-weight="bold" fill="#fff6df" font-family="sans-serif">${escXml(card.code)}</text>
-    <text x="215" y="108" font-size="38" font-weight="bold" fill="#4a2611" font-family="sans-serif">${escXml(card.title || card.code)}</text>
-    <line x1="65" y1="150" x2="735" y2="150" stroke="#c9933b" stroke-width="3"/>
-    <text x="70" y="205" font-size="24" font-weight="bold" fill="#8c4a11" font-family="sans-serif">📜 詳細任務圖卡（可使用上方 ✏️ 畫筆作記號）</text>
+  const roleBanner = hasRole
+    ? `<rect x="65" y="164" width="670" height="58" rx="14" fill="#fef3c7" stroke="#e5b869" stroke-width="2"/>
+       <text x="86" y="201" font-size="24" font-weight="bold" fill="#78350f" font-family="sans-serif">⭐ 角色：${escXml(card.character)}　｜　${escXml((card.trait || '').slice(0, 20))}</text>`
+    : '';
+
+  const headerLeft = hasRole
+    ? `<text x="68" y="108" font-size="38" font-weight="bold" fill="#4a2611" font-family="sans-serif">◓ ${escXml(card.title || card.character)}</text>`
+    : `<rect x="65" y="70" width="130" height="52" rx="26" fill="#b52b2b"/>
+       <text x="130" y="106" text-anchor="middle" font-size="28" font-weight="bold" fill="#fff6df" font-family="sans-serif">${escXml(card.code)}</text>
+       <text x="215" y="108" font-size="38" font-weight="bold" fill="#4a2611" font-family="sans-serif">${escXml(card.title || card.code)}</text>`;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="860" viewBox="0 0 800 860">
+    <rect width="800" height="860" rx="28" fill="#fbf3e2" stroke="#c9933b" stroke-width="10"/>
+    <rect x="24" y="24" width="752" height="812" rx="18" fill="none" stroke="#d9b26f" stroke-width="3" stroke-dasharray="10 6"/>
+    ${headerLeft}
+    <line x1="65" y1="144" x2="735" y2="144" stroke="#c9933b" stroke-width="3"/>
+    ${roleBanner}
+    <text x="68" y="${hasRole ? 256 : 206}" font-size="23" font-weight="bold" fill="#8c4a11" font-family="sans-serif">📜 任務規則說明</text>
     ${tspans}
-    <text x="400" y="830" text-anchor="middle" font-size="24" font-weight="bold" fill="#1d4ed8" font-family="sans-serif">👉 看完題目後，請點上方「🎮 2. 互動機關」頁籤操作！</text>
   </svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -4262,37 +4570,56 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
   if (!card) return;
 
   const canOperate = !!myCard || !!currentState.isPreview;
-  const runAction = (action, payload) => {
+  const runAction = async (action, payload) => {
     if (currentState.isPreview) {
-      const res = window.MinigameUI.handlePreviewAction(card, action, payload);
-      if (res.error) return showToast(res.error, 'error');
-      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : res.hitTrap ? 'err' : '' } : null;
+      const res = card.minigameState
+        ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
+        : window.MinigameUI.handlePreviewAction(card, action, payload);
+      if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
+      const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
+      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' } : null;
       if (res.solved) {
         card.solved = true;
         card.solvedBy = '預覽試玩';
         playFxSound('correct');
+        launchLocalConfetti();
         renderMyCards(currentState);
+      } else if (isErr) {
+        playFxSound('wrong');
+        triggerScreenFlash('wrong');
+        if (res.cooldownMs && window.MinigameUI.setCooldown) {
+          window.MinigameUI.setCooldown(card.code, res.cooldownMs);
+        }
       }
-      window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, true);
+      window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, !card.minigameState);
+      renderMyCards(currentState);
       return;
     }
 
     socket.emit('game:minigameAction', { cardCode: card.code, action, payload }, (res) => {
-      if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
+      if (!res || res.error) {
+        if (res && res.cooldownMs && window.MinigameUI.setCooldown) {
+          window.MinigameUI.setCooldown(card.code, res.cooldownMs);
+          window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, { text: res.error, type: 'err' }, false);
+        }
+        return showToast((res && res.error) || '操作失敗', 'error');
+      }
       if (res.clientState) card.minigameState = res.clientState;
+      const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
       if (res.solved) {
         playFxSound('correct');
         triggerHaptic([40, 30, 80]);
         launchLocalConfetti();
         showToast(res.message || '🎉 破解成功！', 'success');
-      } else if (res.rerolled || res.hitTrap) {
+      } else if (isErr) {
         playFxSound('wrong');
         triggerHaptic([80, 40, 80]);
         triggerScreenFlash('wrong');
+        if (res.cooldownMs && window.MinigameUI.setCooldown) {
+          window.MinigameUI.setCooldown(card.code, res.cooldownMs);
+        }
       }
-      const fb = res.message
-        ? { text: res.message, type: res.solved ? 'ok' : res.rerolled || res.hitTrap ? 'err' : '' }
-        : null;
+      const fb = res.message ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' } : null;
       window.MinigameUI.renderIntoSlot(
         containerEl,
         card,
@@ -4302,6 +4629,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         fb,
         false
       );
+      renderMyCards(currentState);
     });
   };
 
@@ -4312,7 +4640,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
     !!card.solved,
     runAction,
     null,
-    !!currentState.isPreview
+    !!currentState.isPreview && !card.minigameState
   );
 }
 
@@ -4323,34 +4651,21 @@ window.openMinigameLightbox = (cardCode) => {
     (currentState.sharedCards || []).find((c) => c.code === cardCode);
   if (!card) return;
 
-  const page1Items =
-    card.propImages && card.propImages.length > 0
-      ? card.propImages.map((p, idx) => ({
-          ...p,
-          label: idx === 0 ? `📜 1. ${p.label || '題目圖卡'}` : p.label,
-        }))
-      : [
-          {
-            code: `${card.code}_card`,
-            label: '📜 1. 題目圖卡',
-            url: buildTextCardSvgUrl(card),
-          },
-        ];
-
   const items = [
-    ...page1Items,
     {
       code: `${card.code}_mg`,
-      label: '🎮 2. 互動機關',
+      label: '🕹️ 互動機關',
       virtualTool: 'minigame',
       cardCode: card.code,
     },
   ];
 
+  const titleName = card.character ? `${card.character}｜${card.title || '互動機關'}` : card.title || card.code;
   openPropViewer({
-    title: `🎮 ${card.code}｜${card.title || '互動機關'}`,
+    title: `🕹️ ${titleName}`,
     items,
     activeIdx: 0,
+    hideTabs: true,
   });
 };
 

@@ -9,11 +9,14 @@ const { registerSimulator } = require('./simulator');
 const {
   createMinigameState,
   getClientMinigameState,
+  getMinigameVariantCount,
+  getMinigameAnswerSummary,
   syncRuntimeCluesForCard,
   handleMinigameAction,
 } = require('./minigames');
 
 const app = express();
+app.use(express.json());
 const server = http.createServer(app);
 const io = new Server(server);
 
@@ -113,6 +116,10 @@ function normalizeDeck(rawDeck) {
       minuteStep: c.minuteStep || 1,
       tool: c.tool || null,
       minigame: c.minigame || null,
+      detailRule: c.detailRule || '',
+      wrongPolicy: c.wrongPolicy || null,
+      maxRetries: typeof c.maxRetries === 'number' ? c.maxRetries : undefined,
+      wrongCooldownMs: typeof c.wrongCooldownMs === 'number' ? c.wrongCooldownMs : 1800,
       requiredClues,
     };
   });
@@ -120,6 +127,7 @@ function normalizeDeck(rawDeck) {
   return {
     ...rawDeck,
     deckMode: 'puzzle',
+    candidateRoles: Array.isArray(rawDeck.candidateRoles) ? rawDeck.candidateRoles : [],
     maxSharedSlots: rawDeck.maxSharedSlots || 3,
     missionCount: cards.length,
     cards,
@@ -205,6 +213,54 @@ app.get('/api/gm/deck/:deckId', (req, res) => {
   const deck = getDeckById(req.params.deckId);
   if (!deck) return res.status(404).json({ error: '找不到指定的劇本' });
   res.json(deck);
+});
+
+// GM 專用：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
+const gmPreviewStore = new Map();
+app.post('/api/gm/preview-minigame', (req, res) => {
+  const { sessionKey, type, mode = 'init', variantIndex = 0, action, payload } = req.body || {};
+  if (!sessionKey || !type) return res.status(400).json({ error: '缺少必要參數' });
+
+  const count = getMinigameVariantCount(type);
+  const normIdx = ((Number(variantIndex) || 0) % count + count) % count;
+
+  let entry = gmPreviewStore.get(sessionKey);
+  if (mode === 'init' || mode === 'reset' || mode === 'switch' || !entry || entry.state.type !== type) {
+    const st = createMinigameState(type, null, { variantIndex: normIdx });
+    if (!st) return res.status(400).json({ error: '不支援的小遊戲類型' });
+    entry = { state: st, variantIndex: normIdx, variantCount: count };
+    gmPreviewStore.set(sessionKey, entry);
+    return res.json({
+      ok: true,
+      clientState: getClientMinigameState(st),
+      clues: st.clues || [],
+      answerSummary: getMinigameAnswerSummary(st),
+      variantIndex: entry.variantIndex,
+      variantCount: entry.variantCount,
+    });
+  }
+
+  if (mode === 'action') {
+    const result = handleMinigameAction(entry.state, action, payload, null, sessionKey);
+    if (result.error) return res.json({ ok: false, error: result.error });
+    if (result.replacedState) {
+      entry.state = result.replacedState;
+      entry.variantIndex = (entry.variantIndex + 1) % count;
+    }
+    return res.json({
+      ok: true,
+      solved: !!result.solved,
+      hitTrap: !!result.hitTrap,
+      message: result.message || '',
+      clientState: getClientMinigameState(entry.state),
+      clues: entry.state.clues || [],
+      answerSummary: getMinigameAnswerSummary(entry.state),
+      variantIndex: entry.variantIndex,
+      variantCount: entry.variantCount,
+    });
+  }
+
+  res.status(400).json({ error: '不支援的預覽模式' });
 });
 
 // 房間狀態儲存（記憶體內）
@@ -312,15 +368,30 @@ function mountCluesForActiveCards(room) {
   const activeCards = getActiveCards(room);
   const runtimeClues = {};
   room.minigameStates = {};
-  for (const c of activeCards) {
+  room.cardRoles = {};
+  const rolePool =
+    room.deck && Array.isArray(room.deck.candidateRoles) && room.deck.candidateRoles.length > 0
+      ? shuffle(room.deck.candidateRoles)
+      : [];
+
+  activeCards.forEach((c, idx) => {
     runtimeClues[c.code] = [];
+    if (rolePool.length > 0) {
+      const picked = rolePool[idx % rolePool.length];
+      if (picked && picked.name) {
+        room.cardRoles[c.code] = { name: picked.name, trait: picked.trait || '' };
+      }
+    }
     if (c.minigame) {
-      const mgState = createMinigameState(c.minigame);
+      const mgState = createMinigameState(c.minigame, null, {
+        wrongPolicy: c.wrongPolicy,
+        maxRetries: c.maxRetries,
+      });
       if (mgState) {
         room.minigameStates[c.code] = mgState;
       }
     }
-  }
+  });
 
   // 建立每張牌目前的持有人對照表
   const ownerByCard = new Map();
@@ -467,10 +538,13 @@ function buildClientState(room, playerToken) {
           delivered: deliveredList.some((d) => d.id === cl.id),
         };
       });
+      const assignedRole = room.cardRoles && room.cardRoles[c.code];
       return {
         code: c.code,
         isBadge: false,
         title: c.title || c.code,
+        character: assignedRole ? assignedRole.name : c.character || '',
+        trait: assignedRole ? assignedRole.trait : c.trait || '',
         type: c.type || 'text',
         verifyType: c.verifyType || 'text',
         minuteStep: c.minuteStep || 1,
@@ -478,6 +552,9 @@ function buildClientState(room, playerToken) {
         minigame: c.minigame || null,
         minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
         puzzle: c.puzzle,
+        detailRule: c.detailRule || '',
+        wrongPolicy: c.wrongPolicy || null,
+        wrongCooldownMs: c.wrongCooldownMs || 1800,
         propImages: c.propImages || [],
         requiredClueCount: (c.requiredClues || []).length,
         receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
@@ -531,10 +608,13 @@ function buildClientState(room, playerToken) {
       }
 
       const progress = room.cardProgress[code] || {};
+      const assignedRole = room.cardRoles && room.cardRoles[c.code];
       return {
         code: c.code,
         isBadge: false,
         title: c.title || c.code,
+        character: assignedRole ? assignedRole.name : c.character || '',
+        trait: assignedRole ? assignedRole.trait : c.trait || '',
         type: c.type || 'text',
         verifyType: c.verifyType || 'text',
         minuteStep: c.minuteStep || 1,
@@ -542,6 +622,9 @@ function buildClientState(room, playerToken) {
         minigame: c.minigame || null,
         minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
         puzzle: c.puzzle,
+        detailRule: c.detailRule || '',
+        wrongPolicy: c.wrongPolicy || null,
+        wrongCooldownMs: c.wrongCooldownMs || 1800,
         propImages: c.propImages || [],
         clues: room.runtimeClues[c.code] || [],
         ownerName: owner ? owner.name : '未知',
@@ -558,10 +641,12 @@ function buildClientState(room, playerToken) {
   const overview = activeMissions.map((m) => {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
     const progress = room.cardProgress[m.missionCode] || {};
+    const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
     return {
       code: m.missionCode,
       cardCode: m.cardCode,
       title: m.title,
+      character: assignedRole ? assignedRole.name : m.character || '',
       type: m.type || 'text',
       verifyType: m.verifyType || 'text',
       ownerId: owner ? owner.id : null,
@@ -1112,6 +1197,30 @@ io.on('connection', (socket) => {
     room.selectedCardCodes = deck.cards.map((c) => c.code);
     room.manualAssignments = {};
     addSystemMessage(room, `劇本已切換為「${deck.title}」（預設全選 ${deck.cards.length} 張牌卡）。`);
+    callback?.({ ok: true });
+    broadcastRoomState(room);
+  });
+
+  // 大廳踢除玩家（限大廳 & 房主／主持人，防鬧場暱稱）
+  socket.on('room:kickPlayer', ({ targetPlayerId }, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || !player) return callback?.({ error: '未加入房間' });
+    if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以移除玩家' });
+    if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法移除玩家' });
+    if (!targetPlayerId || targetPlayerId === room.hostId) return callback?.({ error: '無法移除房主自己' });
+
+    const idx = room.players.findIndex((p) => p.id === targetPlayerId);
+    if (idx === -1) return callback?.({ error: '找不到該玩家' });
+
+    const [removed] = room.players.splice(idx, 1);
+    for (const [code, pid] of Object.entries(room.manualAssignments || {})) {
+      if (pid === targetPlayerId) delete room.manualAssignments[code];
+    }
+
+    if (removed.socketId) {
+      io.to(removed.socketId).emit('room:kicked', { reason: '主持人已將你移出等待室，請重新掃碼並以正式名稱加入。' });
+    }
+    addSystemMessage(room, `主持人已將「${removed.name}」移出等待室。`);
     callback?.({ ok: true });
     broadcastRoomState(room);
   });
@@ -1712,9 +1821,14 @@ io.on('connection', (socket) => {
       return callback?.({ error: '此任務沒有互動小遊戲狀態' });
     }
 
+    const cardDef = room.deck && room.deck.cards.find((c) => c.code === mCode);
+    const cdMs = (cardDef && typeof cardDef.wrongCooldownMs === 'number' ? cardDef.wrongCooldownMs : 1800);
+
     const now = Date.now();
-    if (action === 'submit' && player.lastWrongAt && now - player.lastWrongAt < 1800) {
-      return callback?.({ error: '請稍候再試一次' });
+    if (action === 'submit' && player.lastWrongAt && now - player.lastWrongAt < cdMs) {
+      const remMs = cdMs - (now - player.lastWrongAt);
+      const waitSec = Math.ceil(remMs / 1000);
+      return callback?.({ error: `冷卻中，請稍候 ${waitSec} 秒再試！`, cooldownMs: remMs });
     }
 
     const res = handleMinigameAction(room.minigameStates[mCode], action, payload);
@@ -1732,11 +1846,15 @@ io.on('connection', (socket) => {
           wrongAttempts: room.wrongAttempts,
         });
       }
+      const isPoke = room.deck && room.deck.deckId === 'minigame-lab';
+      const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
+      const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
+
       if (updatedCarriers.length > 0) {
-        addSystemMessage(room, `🔄 ${player.name} 重置了 ${mCode}（${mission.title}），相關線索已即時更新！`);
+        addSystemMessage(room, `🔄 ${player.name} 重置了 ${displayLabel}，相關線索已即時更新！`);
         io.to(room.id).emit('room:clueUpdated', {
           targetCode: mCode,
-          title: mission.title || mCode,
+          title: isPoke && roleName ? roleName : mission.title || mCode,
           carrierCodes: updatedCarriers,
         });
       }
@@ -1745,6 +1863,29 @@ io.on('connection', (socket) => {
         ok: true,
         solved: false,
         rerolled: true,
+        wrongSubmit: action === 'submit',
+        cooldownMs: action === 'submit' ? cdMs : 0,
+        message: res.message,
+        clientState: getClientMinigameState(room.minigameStates[mCode]),
+      });
+    }
+
+    if (res.wrongSubmit && !res.solved) {
+      room.wrongAttempts += 1;
+      player.lastWrongAt = now;
+      io.to(room.id).emit('board:wrong', {
+        cardCode: mCode,
+        playerName: player.name,
+        wrongAttempts: room.wrongAttempts,
+      });
+      broadcastRoomState(room);
+      return callback?.({
+        ok: true,
+        solved: false,
+        rerolled: false,
+        wrongSubmit: true,
+        retriesLeft: res.retriesLeft,
+        cooldownMs: cdMs,
         message: res.message,
         clientState: getClientMinigameState(room.minigameStates[mCode]),
       });
@@ -1759,11 +1900,15 @@ io.on('connection', (socket) => {
       };
       player.solvedCount = (player.solvedCount || 0) + 1;
 
+      const isPoke = room.deck && room.deck.deckId === 'minigame-lab';
+      const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
+      const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
+
       const totalActive = activeMissions.length;
       const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
       addSystemMessage(
         room,
-        `🎮 ${player.name} 破解了互動機關 ${mCode}（${mission.title || ''}）！目前進度 ${totalSolved} / ${totalActive}`
+        `🎮 ${player.name} 破解了互動機關 ${displayLabel}！目前進度 ${totalSolved} / ${totalActive}`
       );
 
       if (totalSolved >= totalActive) {

@@ -1,6 +1,10 @@
-// 4 款手機直式互動小遊戲 UI（魔藥調配台、天平秤重、暗室迷宮、怪獸點餐機）
+// 4 款高質感實物工藝互動小遊戲 UI（對齊 triratio 工藝與手勢標準：去方框化、留白、真拖放＋輕點雙軌、SVG 柔邊聚光燈＋Touch Puck 教學）
 (function () {
-  const localSelections = new Map(); // cardCode -> UI暫存狀態
+  const localSelections = new Map();
+  const cooldownUntilMap = new Map();
+  const cooldownTimers = new Map();
+  let activeMazeKeyHandler = null;
+  let activeTutCleanup = null;
 
   function esc(str) {
     return String(str ?? '')
@@ -10,6 +14,12 @@
       .replace(/"/g, '&quot;');
   }
 
+  function playSfx(type) {
+    if (typeof window.playFxSound === 'function') {
+      window.playFxSound(type);
+    }
+  }
+
   function getUiState(code, initFn) {
     if (!localSelections.has(code)) {
       localSelections.set(code, initFn());
@@ -17,50 +27,230 @@
     return localSelections.get(code);
   }
 
-  // ===== 1. 魔藥調配台 SVG =====
-  function renderBottleSvg(shape, hex) {
+  function getCooldownRemainingSec(code) {
+    const until = cooldownUntilMap.get(code) || 0;
+    const rem = until - Date.now();
+    return rem > 0 ? Math.ceil(rem / 1000) : 0;
+  }
+
+  function setCooldown(code, ms) {
+    if (!ms || ms <= 0) return;
+    cooldownUntilMap.set(code, Date.now() + ms);
+  }
+
+  function bindCooldownButton(code, btn, normalLabel, isDisabledBase) {
+    if (!btn) return;
+    if (cooldownTimers.has(code)) {
+      clearInterval(cooldownTimers.get(code));
+      cooldownTimers.delete(code);
+    }
+    const update = () => {
+      const sec = getCooldownRemainingSec(code);
+      if (sec > 0) {
+        btn.disabled = true;
+        btn.textContent = `⏳ ${sec}s`;
+        return true;
+      }
+      btn.textContent = normalLabel;
+      btn.disabled = !!isDisabledBase;
+      return false;
+    };
+    if (update()) {
+      const id = setInterval(() => {
+        if (!document.body.contains(btn) || !update()) {
+          clearInterval(id);
+          cooldownTimers.delete(code);
+        }
+      }, 250);
+      cooldownTimers.set(code, id);
+    }
+  }
+
+  function clearMazeKeyboard() {
+    if (activeMazeKeyHandler) {
+      window.removeEventListener('keydown', activeMazeKeyHandler);
+      activeMazeKeyHandler = null;
+    }
+  }
+
+  // ===== 共用 Pointer Events 物理拖放 ＋ 輕點雙軌系統（含觸控防遮擋上移 44px） =====
+  function bindDragAndTap(el, { dropSelector, onTap, onDrop, disabled }) {
+    if (!el || disabled) return;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const isTouch = e.pointerType === 'touch';
+      let dragging = false;
+      let ghost = null;
+      let currentHover = null;
+
+      const clearHover = () => {
+        if (currentHover) {
+          currentHover.classList.remove('is-drop-hover');
+          currentHover = null;
+        }
+      };
+
+      const findDropZone = (cx, cy) => {
+        const zones = document.querySelectorAll(dropSelector);
+        for (const z of zones) {
+          const r = z.getBoundingClientRect();
+          if (cx >= r.left - 8 && cx <= r.right + 8 && cy >= r.top - 8 && cy <= r.bottom + 8) {
+            return z;
+          }
+        }
+        return null;
+      };
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!dragging && Math.hypot(dx, dy) >= 8) {
+          dragging = true;
+          el.classList.add('is-dragging-src');
+          ghost = el.cloneNode(true);
+          ghost.className = `${el.className} mg-drag-ghost`;
+          const r = el.getBoundingClientRect();
+          ghost.style.width = `${r.width}px`;
+          ghost.style.height = `${r.height}px`;
+          document.body.appendChild(ghost);
+          playSfx('pop');
+        }
+        if (dragging && ghost) {
+          const offsetY = isTouch ? -44 : 0;
+          const gx = ev.clientX;
+          const gy = ev.clientY + offsetY;
+          ghost.style.left = `${gx}px`;
+          ghost.style.top = `${gy}px`;
+
+          const hit = findDropZone(gx, gy);
+          if (hit !== currentHover) {
+            clearHover();
+            if (hit) {
+              hit.classList.add('is-drop-hover');
+              currentHover = hit;
+            }
+          }
+        }
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        el.classList.remove('is-dragging-src');
+        clearHover();
+        if (ghost && ghost.parentElement) ghost.parentElement.removeChild(ghost);
+      };
+
+      const onUp = (ev) => {
+        const offsetY = isTouch ? -44 : 0;
+        const hit = dragging ? findDropZone(ev.clientX, ev.clientY + offsetY) : null;
+        const wasDragging = dragging;
+        cleanup();
+        if (!wasDragging) {
+          if (onTap) onTap();
+        } else if (hit && onDrop) {
+          onDrop(hit);
+        }
+      };
+
+      const onCancel = () => cleanup();
+
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onCancel);
+    });
+  }
+
+  function retryDotsHtml(st) {
+    if (st.wrongPolicy !== 'retry-then-reroll' || !st.maxRetries) return '';
+    const rem = Math.max(0, (st.maxRetries || 0) - (st.retriesUsed || 0));
+    return `<span class="mg-led-pill">🛡️ 修正 ${rem}/${st.maxRetries}</span>`;
+  }
+
+  function tutBtnHtml() {
+    return `<button type="button" class="mg-tut-pill-btn" data-mg-tut="1" title="查看操作教學">❓ 教學</button>`;
+  }
+
+  // ===== 1. 煉金木桌魔藥台 =====
+  function renderBottleSvg(shape, hex, mini = false) {
+    const cls = mini ? 'mg-bottle-mini-svg' : 'mg-bottle-svg';
+    const gloss = `<ellipse cx="26" cy="40" rx="2.8" ry="7" fill="rgba(255,255,255,0.48)" transform="rotate(-12 26 40)"/>`;
     if (shape === 'square') {
-      return `<svg viewBox="0 0 64 76" class="mg-bottle-svg">
-        <rect x="24" y="6" width="16" height="10" rx="2" fill="#d6b88d" stroke="#5c4028" stroke-width="2"/>
-        <rect x="22" y="15" width="20" height="8" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-        <rect x="12" y="23" width="40" height="46" rx="6" fill="rgba(255,255,255,0.65)" stroke="#475569" stroke-width="2.5"/>
-        <rect x="15" y="34" width="34" height="32" rx="4" fill="${hex}" opacity="0.9"/>
-        <circle cx="24" cy="44" r="3" fill="rgba(255,255,255,0.5)"/>
+      return `<svg viewBox="0 0 64 76" class="${cls}">
+        <rect x="24" y="6" width="16" height="10" rx="2.5" fill="#d6a86e" stroke="#5c3a1d" stroke-width="2"/>
+        <rect x="21" y="15" width="22" height="8" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <rect x="12" y="23" width="40" height="46" rx="7" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" stroke-width="2.2"/>
+        <rect x="15" y="34" width="34" height="32" rx="5" fill="${hex}" opacity="0.94"/>
+        ${gloss}
       </svg>`;
     }
     if (shape === 'round') {
-      return `<svg viewBox="0 0 64 76" class="mg-bottle-svg">
-        <rect x="24" y="6" width="16" height="10" rx="2" fill="#d6b88d" stroke="#5c4028" stroke-width="2"/>
-        <rect x="22" y="15" width="20" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-        <circle cx="32" cy="47" r="22" fill="rgba(255,255,255,0.65)" stroke="#475569" stroke-width="2.5"/>
-        <path d="M12 48 A20 20 0 0 0 52 48 Z" fill="${hex}" opacity="0.9"/>
-        <ellipse cx="32" cy="48" rx="20" ry="5" fill="${hex}" opacity="0.75"/>
+      return `<svg viewBox="0 0 64 76" class="${cls}">
+        <rect x="24" y="6" width="16" height="10" rx="2.5" fill="#d6a86e" stroke="#5c3a1d" stroke-width="2"/>
+        <rect x="21" y="15" width="22" height="10" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+        <circle cx="32" cy="47" r="22" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" stroke-width="2.2"/>
+        <path d="M12 48 A20 20 0 0 0 52 48 Z" fill="${hex}" opacity="0.94"/>
+        <ellipse cx="32" cy="48" rx="20" ry="5" fill="${hex}" opacity="0.8"/>
+        ${gloss}
       </svg>`;
     }
     if (shape === 'flask') {
-      return `<svg viewBox="0 0 64 76" class="mg-bottle-svg">
-        <rect x="25" y="6" width="14" height="9" rx="2" fill="#d6b88d" stroke="#5c4028" stroke-width="2"/>
+      return `<svg viewBox="0 0 64 76" class="${cls}">
+        <rect x="25" y="6" width="14" height="9" rx="2.5" fill="#d6a86e" stroke="#5c3a1d" stroke-width="2"/>
         <rect x="23" y="14" width="18" height="12" rx="2" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-        <polygon points="24,26 40,26 56,66 8,66" fill="rgba(255,255,255,0.65)" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
-        <polygon points="18,43 46,43 53,64 11,64" fill="${hex}" opacity="0.9"/>
+        <polygon points="24,26 40,26 56,66 8,66" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" stroke-width="2.2" stroke-linejoin="round"/>
+        <polygon points="17,42 47,42 53,64 11,64" fill="${hex}" opacity="0.94"/>
+        ${gloss}
       </svg>`;
     }
     if (shape === 'tall') {
-      return `<svg viewBox="0 0 64 76" class="mg-bottle-svg">
-        <rect x="25" y="5" width="14" height="9" rx="2" fill="#d6b88d" stroke="#5c4028" stroke-width="2"/>
-        <rect x="21" y="14" width="22" height="56" rx="10" fill="rgba(255,255,255,0.65)" stroke="#475569" stroke-width="2.5"/>
-        <rect x="23" y="30" width="18" height="38" rx="8" fill="${hex}" opacity="0.9"/>
+      return `<svg viewBox="0 0 64 76" class="${cls}">
+        <rect x="25" y="5" width="14" height="9" rx="2.5" fill="#d6a86e" stroke="#5c3a1d" stroke-width="2"/>
+        <rect x="20" y="14" width="24" height="56" rx="11" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" stroke-width="2.2"/>
+        <rect x="22" y="30" width="20" height="38" rx="9" fill="${hex}" opacity="0.94"/>
+        ${gloss}
       </svg>`;
     }
-    // star
-    return `<svg viewBox="0 0 64 76" class="mg-bottle-svg">
-      <rect x="25" y="5" width="14" height="9" rx="2" fill="#d6b88d" stroke="#5c4028" stroke-width="2"/>
-      <polygon points="32,16 39,31 55,33 43,44 46,61 32,53 18,61 21,44 9,33 25,31" fill="rgba(255,255,255,0.65)" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
-      <polygon points="32,24 37,35 49,37 40,45 42,57 32,51 22,57 24,45 15,37 27,35" fill="${hex}" opacity="0.9"/>
+    return `<svg viewBox="0 0 64 76" class="${cls}">
+      <rect x="25" y="5" width="14" height="9" rx="2.5" fill="#d6a86e" stroke="#5c3a1d" stroke-width="2"/>
+      <polygon points="32,16 39,31 55,33 43,44 46,61 32,53 18,61 21,44 9,33 25,31" fill="rgba(255,255,255,0.18)" stroke="rgba(255,255,255,0.55)" stroke-width="2.2" stroke-linejoin="round"/>
+      <polygon points="32,24 37,35 49,37 40,45 42,57 32,51 22,57 24,45 15,37 27,35" fill="${hex}" opacity="0.94"/>
+    </svg>`;
+  }
+
+  function renderCauldronSvg(liquidHex, count, isSolved, isErr) {
+    const glow = isSolved ? '#facc15' : isErr ? '#94a3b8' : liquidHex;
+    const fill = isSolved ? '#facc15' : count === 0 ? '#1c1917' : liquidHex;
+    const bubbles =
+      count > 0 || isSolved
+        ? `<circle cx="72" cy="24" r="4" fill="${glow}" opacity="0.88" class="mg-bubble b1"/>
+           <circle cx="94" cy="18" r="5.5" fill="${glow}" opacity="0.75" class="mg-bubble b2"/>
+           <circle cx="110" cy="26" r="3.5" fill="${glow}" opacity="0.85" class="mg-bubble b3"/>`
+        : '';
+    return `<svg viewBox="0 0 180 104" class="mg-cauldron-svg">
+      <defs>
+        <radialGradient id="cauldronGlow" cx="50%" cy="32%" r="60%">
+          <stop offset="0%" stop-color="${glow}" stop-opacity="0.58"/>
+          <stop offset="100%" stop-color="${glow}" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="90" cy="36" rx="68" ry="28" fill="url(#cauldronGlow)"/>
+      ${bubbles}
+      <path d="M40 40 C32 76 54 90 90 90 C126 90 148 76 140 40 Z" fill="#292524" stroke="#78716c" stroke-width="2.8"/>
+      <path d="M52 86 L46 96 M128 86 L134 96" stroke="#44403c" stroke-width="5" stroke-linecap="round"/>
+      <path d="M74 97 Q90 88 106 97" fill="none" stroke="#f97316" stroke-width="3" opacity="0.7"/>
+      <ellipse cx="90" cy="40" rx="52" ry="12" fill="#0c0a09" stroke="#78716c" stroke-width="2.8"/>
+      <ellipse cx="90" cy="40" rx="44" ry="8" fill="${fill}" opacity="${count > 0 || isSolved ? '0.94' : '0.45'}"/>
+      <text x="90" y="72" text-anchor="middle" font-size="13" font-weight="bold" fill="#fef3c7">${isSolved ? '✨ 完美煉製' : `${count} / 5`}</text>
     </svg>`;
   }
 
   function renderPotionBench(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ sequence: [], variantId: st.variantId }));
     if (ui.variantId !== st.variantId) {
       ui.sequence = [];
@@ -69,81 +259,121 @@
 
     const bottles = st.bottles || [];
     const bottleMap = new Map(bottles.map((b) => [b.color, b]));
+    const lastBottle = ui.sequence.length ? bottleMap.get(ui.sequence[ui.sequence.length - 1]) : null;
+    const liquidHex = lastBottle ? lastBottle.hex : '#f59e0b';
 
-    const slotsHtml = [0, 1, 2, 3, 4]
+    const runesHtml = [0, 1, 2, 3, 4]
       .map((i) => {
         const col = ui.sequence[i];
         const b = col ? bottleMap.get(col) : null;
-        return `<div class="mg-potion-slot ${b ? 'filled' : ''}" style="${b ? `border-color:${b.hex};background:${b.hex}22;` : ''}">
-          <span class="mg-slot-num">${i + 1}</span>
-          <span>${b ? esc(b.label) : '空'}</span>
-        </div>`;
+        return `<button type="button" class="mg-rune-slot ${b ? 'filled' : ''}" data-slot-idx="${i}" ${!b || !isOwner || isSolved ? 'disabled' : ''} title="${b ? `點擊退回 ${b.label}` : `第 ${i + 1} 瓶`}">
+          <span class="mg-rune-idx">${i + 1}</span>
+          ${b ? renderBottleSvg(b.shape, b.hex, true) : `<span class="mg-rune-empty">＋</span>`}
+        </button>`;
       })
       .join('');
 
     const bottlesHtml = bottles
       .map((b) => {
         const usedIdx = ui.sequence.indexOf(b.color);
-        const disabled = !isOwner || isSolved || usedIdx !== -1;
-        return `<button type="button" class="mg-bottle-btn ${usedIdx !== -1 ? 'used' : ''}" ${disabled ? 'disabled' : ''} data-color="${esc(b.color)}">
-          ${usedIdx !== -1 ? `<span class="mg-order-badge">${usedIdx + 1}</span>` : ''}
+        const isUsed = usedIdx !== -1;
+        return `<div class="mg-shelf-bottle ${isUsed ? 'used' : ''}" data-color="${esc(b.color)}" title="${esc(b.label)}（${esc(b.shapeLabel)}）">
           ${renderBottleSvg(b.shape, b.hex)}
-          <span class="mg-bottle-name">${esc(b.label)}</span>
-          <span class="mg-bottle-shape">${esc(b.shapeLabel)}</span>
-        </button>`;
+          <span class="mg-shelf-label">${esc(b.label.replace('藥水', ''))}・${esc(b.shapeLabel)}</span>
+        </div>`;
       })
       .join('');
 
     container.innerHTML = `
-      <div class="mg-stage">
-        <div class="mg-stage-head">
-          <span>🧪 魔藥調配台</span>
-          <span class="mg-badge-muted">依序倒入 5 瓶</span>
+      <div class="mg-apparatus mg-wood-alchemy">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🧪 煉金魔藥台</span>
+          <div class="mg-top-right">
+            ${retryDotsHtml(st)}
+            ${tutBtnHtml()}
+          </div>
         </div>
-        <div class="mg-potion-slots">${slotsHtml}</div>
-        <div class="mg-bottles-grid">${bottlesHtml}</div>
-        ${feedback ? `<div class="mg-feedback ${feedback.type || ''}">${esc(feedback.text)}</div>` : ''}
-        <div class="mg-actions-row">
-          <button type="button" class="btn btn-ghost btn-sm" id="mg-potion-undo" ${!isOwner || isSolved || ui.sequence.length === 0 ? 'disabled' : ''}>↩️ 退回</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="mg-potion-clear" ${!isOwner || isSolved || ui.sequence.length === 0 ? 'disabled' : ''}>🧹 清空</button>
-          <button type="button" class="btn btn-primary btn-sm" id="mg-potion-submit" ${!isOwner || isSolved || ui.sequence.length !== 5 ? 'disabled' : ''}>✨ 煉製魔藥</button>
+
+        <div class="mg-cauldron-zone mg-drop-zone ${feedback?.type === 'err' ? 'shake' : ''}" data-drop="cauldron">
+          <div class="mg-cauldron-head-row">
+            ${renderCauldronSvg(liquidHex, ui.sequence.length, isSolved, feedback?.type === 'err')}
+            <button type="button" class="mg-inline-clear-btn" id="mg-potion-clear" ${!isOwner || isSolved || ui.sequence.length === 0 ? 'disabled' : ''}>🧹 倒空</button>
+          </div>
+          <div class="mg-runes-row">${runesHtml}</div>
+        </div>
+
+        <div class="mg-wood-shelf">${bottlesHtml}</div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>拖曳或輕點藥水倒入大釜，點已放入的瓶子可退回</span></div>`}
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-amber" id="mg-potion-submit">✨ 開始煉製</button>
         </div>
       </div>`;
 
-    container.querySelectorAll('.mg-bottle-btn').forEach((btn) => {
+    const pourBottle = (col) => {
+      if (!isOwner || isSolved || ui.sequence.includes(col) || ui.sequence.length >= 5) return;
+      ui.sequence.push(col);
+      playSfx('pour');
+      renderPotionBench(container, card, st, isOwner, isSolved, onAction, null);
+    };
+
+    container.querySelectorAll('.mg-shelf-bottle').forEach((el) => {
+      const col = el.dataset.color;
+      const isUsed = ui.sequence.includes(col);
+      bindDragAndTap(el, {
+        dropSelector: '[data-drop="cauldron"]',
+        disabled: !isOwner || isSolved || isUsed,
+        onTap: () => pourBottle(col),
+        onDrop: () => pourBottle(col),
+      });
+    });
+
+    container.querySelectorAll('.mg-rune-slot.filled').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const c = btn.dataset.color;
-        if (ui.sequence.length < 5 && !ui.sequence.includes(c)) {
-          ui.sequence.push(c);
+        const idx = Number(btn.dataset.slotIdx);
+        if (idx >= 0 && idx < ui.sequence.length) {
+          ui.sequence.splice(idx, 1);
+          playSfx('pop');
           renderPotionBench(container, card, st, isOwner, isSolved, onAction, null);
         }
       });
     });
 
-    const undoBtn = container.querySelector('#mg-potion-undo');
-    if (undoBtn) {
-      undoBtn.addEventListener('click', () => {
-        ui.sequence.pop();
-        renderPotionBench(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    }
     const clearBtn = container.querySelector('#mg-potion-clear');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         ui.sequence = [];
+        playSfx('pop');
         renderPotionBench(container, card, st, isOwner, isSolved, onAction, null);
       });
     }
+
     const submitBtn = container.querySelector('#mg-potion-submit');
+    bindCooldownButton(card.code, submitBtn, '✨ 開始煉製', !isOwner || isSolved || ui.sequence.length !== 5);
     if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
-        onAction('submit', { sequence: [...ui.sequence] });
-      });
+      submitBtn.addEventListener('click', () => onAction('submit', { sequence: [...ui.sequence] }));
     }
   }
 
-  // ===== 2. 天平秤重找假幣 =====
+  // ===== 2. 墨綠絨布黃銅天平室（真拖放左盤 / 右盤 / 鑑定凹槽） =====
+  function renderPanCoinsSvg(nums, cx, cy) {
+    if (!nums.length) return '';
+    const spacing = nums.length > 4 ? 10.5 : 13.5;
+    const startX = cx - ((nums.length - 1) * spacing) / 2;
+    return nums
+      .map((n, i) => {
+        const x = startX + i * spacing;
+        return `<g transform="translate(${x}, ${cy})">
+          <circle r="6.2" fill="url(#coinGrad)" stroke="#78350f" stroke-width="1.3"/>
+          <text y="2.8" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#451a03">${n}</text>
+        </g>`;
+      })
+      .join('');
+  }
+
   function renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ left: [], right: [], guess: null, attempts: st.attempts || 0 }));
     if (ui.attempts !== (st.attempts || 0)) {
       ui.left = [];
@@ -155,96 +385,148 @@
     const lastHist = st.history && st.history.length ? st.history[st.history.length - 1] : null;
     const tiltDeg = lastHist
       ? lastHist.result === 'left-heavy'
-        ? -11
+        ? -12
         : lastHist.result === 'right-heavy'
-          ? 11
+          ? 12
           : 0
       : 0;
-
-    const coinsHtml = [1, 2, 3, 4, 5, 6]
-      .map((n) => {
-        const pos = ui.left.includes(n) ? 'left' : ui.right.includes(n) ? 'right' : 'tray';
-        const posLabel = pos === 'left' ? '左盤' : pos === 'right' ? '右盤' : '盤外';
-        return `<button type="button" class="mg-coin-btn pos-${pos}" data-coin="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>
-          <span class="mg-coin-num">${n}</span>
-          <span class="mg-coin-pos">${posLabel}</span>
-        </button>`;
-      })
-      .join('');
-
-    const guessBtnsHtml = [1, 2, 3, 4, 5, 6]
-      .map(
-        (n) => `<button type="button" class="mg-guess-coin ${ui.guess === n ? 'active' : ''}" data-guess="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>${n}號</button>`
-      )
-      .join('');
-
-    const histHtml =
-      st.history && st.history.length
-        ? st.history
-            .map((h, i) => {
-              const resTxt =
-                h.result === 'left-heavy' ? '左盤重' : h.result === 'right-heavy' ? '右盤重' : '一樣重';
-              return `<div class="mg-scale-log-item">第 ${i + 1} 次：<code>[${h.left.join(',')}]</code> vs <code>[${h.right.join(',')}]</code> → <strong>${resTxt}</strong></div>`;
-            })
-            .join('')
-        : `<div class="mg-scale-log-empty">點擊下方金幣可輪流放入「左盤 / 右盤 / 盤外」</div>`;
-
     const remWeighs = Math.max(0, (st.maxWeighs || 2) - (st.weighsUsed || 0));
 
+    const trayCoins = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
+      const inLeft = ui.left.includes(n);
+      const inRight = ui.right.includes(n);
+      const isGuess = ui.guess === n;
+      const placed = inLeft || inRight || isGuess;
+      return `<div class="mg-velvet-coin ${placed ? 'placed' : ''}" data-coin="${n}">
+        <span class="mg-coin-metal">${n}</span>
+      </div>`;
+    });
+
+    const leftChips = ui.left
+      .map((n) => `<button type="button" class="mg-pan-chip" data-remove-coin="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>${n}</button>`)
+      .join('');
+    const rightChips = ui.right
+      .map((n) => `<button type="button" class="mg-pan-chip" data-remove-coin="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>${n}</button>`)
+      .join('');
+
+    const histIcons =
+      st.history && st.history.length
+        ? st.history
+            .map(
+              (h, i) =>
+                `<div class="mg-hist-mini"><em>第${i + 1}次</em><code>[${h.left.join(',')}]</code><b>${h.result === 'left-heavy' ? '◀左重' : h.result === 'right-heavy' ? '右重▶' : '═平衡'}</b><code>[${h.right.join(',')}]</code></div>`
+            )
+            .join('')
+        : '';
+
     container.innerHTML = `
-      <div class="mg-stage">
-        <div class="mg-stage-head">
-          <span>⚖️ 天平秤重找假幣</span>
-          <span class="mg-badge-muted">剩餘秤重：${remWeighs} / ${st.maxWeighs || 2} 次</span>
+      <div class="mg-apparatus mg-velvet-scale">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">⚖️ 黃銅天平鑑定台</span>
+          <div class="mg-top-right">
+            <span class="mg-led-pill">剩餘秤重 ${remWeighs}/${st.maxWeighs || 2}</span>
+            ${tutBtnHtml()}
+          </div>
         </div>
-        <div class="mg-scale-visual">
-          <svg viewBox="0 0 220 92" class="mg-scale-svg">
-            <rect x="98" y="78" width="24" height="8" rx="3" fill="#78350f"/>
-            <rect x="107" y="24" width="6" height="56" fill="#92400e"/>
-            <g transform="rotate(${tiltDeg} 110 26)">
-              <rect x="34" y="23" width="152" height="5" rx="2.5" fill="#b45309"/>
-              <line x1="42" y1="26" x2="42" y2="52" stroke="#78350f" stroke-width="2"/>
-              <path d="M22 52 Q42 64 62 52 Z" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
-              <text x="42" y="47" text-anchor="middle" font-size="10" fill="#78350f" font-weight="bold">${ui.left.join(',') || '左'}</text>
-              <line x1="178" y1="26" x2="178" y2="52" stroke="#78350f" stroke-width="2"/>
-              <path d="M158 52 Q178 64 198 52 Z" fill="#fbbf24" stroke="#92400e" stroke-width="2"/>
-              <text x="178" y="47" text-anchor="middle" font-size="10" fill="#78350f" font-weight="bold">${ui.right.join(',') || '右'}</text>
+
+        <div class="mg-scale-section">
+          ${histIcons ? `<div class="mg-scale-hist-row">${histIcons}</div>` : ''}
+          <svg viewBox="0 0 240 106" class="mg-scale-svg">
+            <defs>
+              <linearGradient id="brassBeam" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fde68a"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <radialGradient id="coinGrad" cx="35%" cy="35%" r="65%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="100%" stop-color="#d97706"/>
+              </radialGradient>
+            </defs>
+            <rect x="86" y="90" width="68" height="10" rx="5" fill="#451a03" stroke="#d97706" stroke-width="1.5"/>
+            <rect x="116" y="28" width="8" height="64" rx="3" fill="url(#brassBeam)"/>
+            <g class="mg-scale-beam" style="transform: rotate(${tiltDeg}deg); transform-origin: 120px 30px;">
+              <rect x="34" y="27" width="172" height="6" rx="3" fill="url(#brassBeam)"/>
+              <line x1="46" y1="30" x2="34" y2="64" stroke="#d97706" stroke-width="1.6"/>
+              <line x1="46" y1="30" x2="58" y2="64" stroke="#d97706" stroke-width="1.6"/>
+              <path d="M18 64 Q46 78 74 64 Z" fill="url(#brassBeam)" stroke="#92400e" stroke-width="1.8"/>
+              ${renderPanCoinsSvg(ui.left, 46, 56)}
+              <line x1="194" y1="30" x2="182" y2="64" stroke="#d97706" stroke-width="1.6"/>
+              <line x1="194" y1="30" x2="206" y2="64" stroke="#d97706" stroke-width="1.6"/>
+              <path d="M166 64 Q194 78 222 64 Z" fill="url(#brassBeam)" stroke="#92400e" stroke-width="1.8"/>
+              ${renderPanCoinsSvg(ui.right, 194, 56)}
             </g>
-            <circle cx="110" cy="26" r="5" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+            <circle cx="120" cy="30" r="6.5" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
           </svg>
+
+          <div class="mg-pan-pair">
+            <div class="mg-pan-zone mg-drop-zone" data-drop="left">
+              <span class="mg-pan-caption">左盤</span>
+              <div class="mg-pan-chips">${leftChips || '<span class="mg-pan-empty">拖入</span>'}</div>
+            </div>
+            <div class="mg-pan-zone mg-drop-zone" data-drop="right">
+              <span class="mg-pan-caption">右盤</span>
+              <div class="mg-pan-chips">${rightChips || '<span class="mg-pan-empty">拖入</span>'}</div>
+            </div>
+          </div>
+
+          <div class="mg-scale-mid-actions">
+            <button type="button" class="mg-key-ghost" id="mg-scale-clear" ${!isOwner || isSolved || (ui.left.length === 0 && ui.right.length === 0) ? 'disabled' : ''}>🧹 清空雙盤</button>
+            ${
+              remWeighs > 0
+                ? `<button type="button" class="mg-key-brass" id="mg-scale-weigh" ${!isOwner || isSolved || ui.left.length === 0 || ui.right.length === 0 ? 'disabled' : ''}>⚖️ 開始秤重</button>`
+                : `<button type="button" class="mg-key-brass" id="mg-scale-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 用完次數，換一組重抽</button>`
+            }
+          </div>
         </div>
-        <div class="mg-coins-tray">${coinsHtml}</div>
-        <div class="mg-actions-row">
-          <button type="button" class="btn btn-primary btn-sm" id="mg-scale-weigh" ${!isOwner || isSolved || remWeighs <= 0 || ui.left.length === 0 || ui.right.length === 0 ? 'disabled' : ''}>⚖️ 開始秤重</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="mg-scale-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 洗牌重置</button>
-        </div>
-        <div class="mg-scale-log">${histHtml}</div>
-        ${feedback ? `<div class="mg-feedback ${feedback.type || ''}">${esc(feedback.text)}</div>` : ''}
-        <div class="mg-guess-box">
-          <div class="mg-guess-label">🎯 指認較輕的假幣：</div>
-          <div class="mg-guess-row">${guessBtnsHtml}</div>
-          <button type="button" class="btn btn-primary btn-full btn-sm" id="mg-scale-submit" ${!isOwner || isSolved || !ui.guess ? 'disabled' : ''}>🔓 確認指認 ${ui.guess ? `${ui.guess} 號` : ''}</button>
+
+        <div class="mg-velvet-tray">${trayCoins.join('')}</div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>拖金幣進左右盤秤重，確認後拖入下方鑑定槽指認</span></div>`}
+
+        <div class="mg-suspect-row">
+          <div class="mg-pan-zone suspect mg-drop-zone" data-drop="suspect">
+            <span class="mg-pan-caption">🔍 假幣鑑定槽</span>
+            <div class="mg-pan-chips">
+              ${ui.guess ? `<button type="button" class="mg-pan-chip gold" data-remove-coin="${ui.guess}" ${!isOwner || isSolved ? 'disabled' : ''}>${ui.guess}</button>` : '<span class="mg-pan-empty">拖入假幣</span>'}
+            </div>
+          </div>
+          <button type="button" class="mg-key-amber" id="mg-scale-submit">🔓 指認假幣</button>
         </div>
       </div>`;
 
-    container.querySelectorAll('.mg-coin-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const n = Number(btn.dataset.coin);
-        if (ui.left.includes(n)) {
-          ui.left = ui.left.filter((x) => x !== n);
-          ui.right.push(n);
-        } else if (ui.right.includes(n)) {
-          ui.right = ui.right.filter((x) => x !== n);
-        } else {
-          ui.left.push(n);
-        }
-        renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
+    const placeCoin = (n, target) => {
+      if (!isOwner || isSolved) return;
+      ui.left = ui.left.filter((x) => x !== n);
+      ui.right = ui.right.filter((x) => x !== n);
+      if (ui.guess === n) ui.guess = null;
+      if (target === 'left') ui.left.push(n);
+      else if (target === 'right') ui.right.push(n);
+      else if (target === 'suspect') ui.guess = n;
+      playSfx('coin');
+      renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
+    };
+
+    container.querySelectorAll('.mg-velvet-coin').forEach((el) => {
+      const n = Number(el.dataset.coin);
+      const placed = ui.left.includes(n) || ui.right.includes(n) || ui.guess === n;
+      bindDragAndTap(el, {
+        dropSelector: '[data-drop="left"], [data-drop="right"], [data-drop="suspect"]',
+        disabled: !isOwner || isSolved || placed,
+        onTap: () => {
+          // 輕點自動補到人數較少的秤盤
+          placeCoin(n, ui.left.length <= ui.right.length ? 'left' : 'right');
+        },
+        onDrop: (zone) => placeCoin(n, zone.dataset.drop),
       });
     });
 
-    container.querySelectorAll('.mg-guess-coin').forEach((btn) => {
+    container.querySelectorAll('[data-remove-coin]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ui.guess = Number(btn.dataset.guess);
+        const n = Number(btn.dataset.removeCoin);
+        ui.left = ui.left.filter((x) => x !== n);
+        ui.right = ui.right.filter((x) => x !== n);
+        if (ui.guess === n) ui.guess = null;
+        playSfx('pop');
         renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
       });
     });
@@ -252,33 +534,47 @@
     const weighBtn = container.querySelector('#mg-scale-weigh');
     if (weighBtn) {
       weighBtn.addEventListener('click', () => {
+        playSfx('weigh');
         onAction('weigh', { left: [...ui.left], right: [...ui.right] });
       });
     }
+
+    const clearScaleBtn = container.querySelector('#mg-scale-clear');
+    if (clearScaleBtn) {
+      clearScaleBtn.addEventListener('click', () => {
+        ui.left = [];
+        ui.right = [];
+        playSfx('pop');
+        renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    }
+
     const resetBtn = container.querySelector('#mg-scale-reset');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
         ui.left = [];
         ui.right = [];
         ui.guess = null;
+        playSfx('pop');
         onAction('reset', {});
       });
     }
+
     const submitBtn = container.querySelector('#mg-scale-submit');
+    const submitLabel = ui.guess ? `🔓 指認 ${ui.guess} 號` : '🔓 指認假幣';
+    bindCooldownButton(card.code, submitBtn, submitLabel, !isOwner || isSolved || !ui.guess);
     if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
-        onAction('submit', { coin: ui.guess });
-      });
+      submitBtn.addEventListener('click', () => onAction('submit', { coin: ui.guess }));
     }
   }
 
-  // ===== 3. 暗室盲走迷宮 =====
+  // ===== 3. 古老石磚暗室迷宮（純淨棋盤＋質感十字鈕＋兼容滑動與點按） =====
   function renderBlindMaze(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
     const [px, py] = st.pos || [1, 1];
     const [ex, ey] = st.exit || [5, 5];
     const visited = new Set(st.visited || ['1,1']);
 
-    // 由上而下 Y=5..1，由左而右 X=1..5
     let rowsHtml = '';
     for (let y = 5; y >= 1; y--) {
       rowsHtml += `<div class="mg-maze-row"><span class="mg-maze-axis-y">${y}</span>`;
@@ -287,54 +583,115 @@
         const isExit = x === ex && y === ey;
         const isStart = x === 1 && y === 1;
         const isVisited = visited.has(`${x},${y}`);
+        const dist = Math.abs(x - px) + Math.abs(y - py);
+        const isAdj = dist === 1;
+        const adjDir = isAdj ? (y > py ? 'up' : y < py ? 'down' : x > px ? 'right' : 'left') : '';
+
+        const fogClass = isHere ? 'lit-here' : isAdj ? 'lit-near' : isVisited || isExit ? 'lit-dim' : 'in-fog';
         let content = '';
-        if (isHere) content = '🧭';
+        if (isHere) content = '🕯️';
         else if (isExit) content = st.hasKey ? '🚪' : '🔒';
         else if (isStart) content = '🚩';
         else if (isVisited) content = '·';
 
-        rowsHtml += `<div class="mg-maze-cell ${isHere ? 'here' : ''} ${isExit ? 'exit' : ''} ${isVisited ? 'visited' : ''}" title="(${x},${y})">${content}</div>`;
+        const tag = isAdj && isOwner && !isSolved ? 'button' : 'div';
+        const attrs =
+          tag === 'button' ? `type="button" data-step-dir="${adjDir}"` : '';
+
+        rowsHtml += `<${tag} class="mg-stone-cell ${fogClass} ${isHere ? 'here' : ''} ${isExit ? (st.hasKey ? 'exit unlocked' : 'exit') : ''} ${isAdj ? 'steppable' : ''}" ${attrs}>
+          <span class="mg-stone-icon">${content}</span>
+        </${tag}>`;
       }
       rowsHtml += `</div>`;
     }
 
     container.innerHTML = `
-      <div class="mg-stage">
-        <div class="mg-stage-head">
-          <span>🕯️ 暗室盲走迷宮</span>
-          <span class="mg-badge-muted">座標 (${px},${py}) · ${st.hasKey ? '🗝️ 已持鑰匙' : '🔑 未取鑰匙'}</span>
+      <div class="mg-apparatus mg-stone-maze">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🕯️ 暗室迷宮</span>
+          <div class="mg-top-right">
+            <button type="button" class="mg-tut-pill-btn" id="mg-maze-reset" ${!isOwner || isSolved ? 'disabled' : ''}>↺ 重置</button>
+            ${tutBtnHtml()}
+          </div>
         </div>
-        <div class="mg-maze-meta">連續往上：<strong>${st.consecutiveUp || 0} / ${st.maxConsecutiveUp || 2}</strong>（陷阱與鑰匙位置需問導航隊友！）</div>
-        <div class="mg-maze-board">
+
+        <div class="mg-maze-status-strip">
+          <span class="mg-led-pill">位置 (${px},${py})</span>
+          <span class="mg-led-pill ${st.hasKey ? 'lit' : ''}">${st.hasKey ? '🗝️ 已持鑰匙' : '🔑 未取鑰匙'}</span>
+        </div>
+
+        <div class="mg-stone-board ${feedback?.type === 'err' ? 'shake' : ''}" id="mg-swipe-board">
           ${rowsHtml}
           <div class="mg-maze-axis-x"><span></span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
         </div>
-        ${feedback ? `<div class="mg-feedback ${feedback.type || ''}">${esc(feedback.text)}</div>` : ''}
-        <div class="mg-dpad">
-          <div></div>
-          <button type="button" class="btn btn-secondary mg-dir-btn" data-dir="up" ${!isOwner || isSolved ? 'disabled' : ''}>⬆️</button>
-          <div></div>
-          <button type="button" class="btn btn-secondary mg-dir-btn" data-dir="left" ${!isOwner || isSolved ? 'disabled' : ''}>⬅️</button>
-          <button type="button" class="btn btn-ghost mg-dir-btn" id="mg-maze-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄</button>
-          <button type="button" class="btn btn-secondary mg-dir-btn" data-dir="right" ${!isOwner || isSolved ? 'disabled' : ''}>➡️</button>
-          <div></div>
-          <button type="button" class="btn btn-secondary mg-dir-btn" data-dir="down" ${!isOwner || isSolved ? 'disabled' : ''}>⬇️</button>
-          <div></div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>報出目前位置給隊友確認安全後再移動</span></div>`}
+
+        <div class="mg-dpad-wrap">
+          <div class="mg-stone-dpad">
+            <button type="button" class="mg-dpad-key up" data-dir="up" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="上">▲</button>
+            <button type="button" class="mg-dpad-key left" data-dir="left" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="左">◀</button>
+            <span class="mg-dpad-core"></span>
+            <button type="button" class="mg-dpad-key right" data-dir="right" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="右">▶</button>
+            <button type="button" class="mg-dpad-key down" data-dir="down" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="下">▼</button>
+          </div>
         </div>
       </div>`;
 
-    container.querySelectorAll('.mg-dir-btn[data-dir]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        onAction('move', { dir: btn.dataset.dir });
-      });
+    const doMove = (dir) => {
+      if (!isOwner || isSolved) return;
+      playSfx('step');
+      onAction('move', { dir });
+    };
+
+    container.querySelectorAll('.mg-dpad-key[data-dir], .mg-stone-cell[data-step-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => doMove(btn.dataset.dir || btn.dataset.stepDir));
     });
+
+    const board = container.querySelector('#mg-swipe-board');
+    if (board && isOwner && !isSolved) {
+      let sx = 0;
+      let sy = 0;
+      board.addEventListener('pointerdown', (e) => {
+        sx = e.clientX;
+        sy = e.clientY;
+      });
+      board.addEventListener('pointerup', (e) => {
+        const dx = e.clientX - sx;
+        const dy = e.clientY - sy;
+        if (Math.hypot(dx, dy) < 28) return;
+        if (Math.abs(dx) > Math.abs(dy)) doMove(dx > 0 ? 'right' : 'left');
+        else doMove(dy > 0 ? 'down' : 'up');
+      });
+    }
+
     const resetBtn = container.querySelector('#mg-maze-reset');
     if (resetBtn) {
-      resetBtn.addEventListener('click', () => onAction('reset', {}));
+      resetBtn.addEventListener('click', () => {
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+
+    if (isOwner && !isSolved) {
+      activeMazeKeyHandler = (e) => {
+        if (!document.body.contains(container) || container.classList.contains('hidden')) {
+          clearMazeKeyboard();
+          return;
+        }
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        const map = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+        if (map[e.code]) {
+          e.preventDefault();
+          doMove(map[e.code]);
+        }
+      };
+      window.addEventListener('keydown', activeMazeKeyHandler);
     }
   }
 
-  // ===== 4. 怪獸點餐機 =====
+  // ===== 4. 奇幻小酒館怪獸點餐機 =====
   const MONSTER_HEX = {
     purple: '#a855f7',
     blue: '#3b82f6',
@@ -344,23 +701,22 @@
     yellow: '#eab308',
   };
 
-  function renderMonsterSvg(m) {
+  function renderMonsterSvg(m, mini = false) {
     const bodyCol = MONSTER_HEX[m.color] || '#94a3b8';
     const wingsSvg = m.wings
-      ? `<path d="M14 48 Q2 32 10 24 Q18 32 22 44 Z" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-         <path d="M66 48 Q78 32 70 24 Q62 32 58 44 Z" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>`
+      ? `<path d="M14 48 Q2 32 10 24 Q18 32 22 44 Z" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+         <path d="M66 48 Q78 32 70 24 Q62 32 58 44 Z" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>`
       : '';
 
     let bodySvg = '';
     if (m.shape === 'round') {
-      bodySvg = `<circle cx="40" cy="50" r="22" fill="${bodyCol}" stroke="#1e293b" stroke-width="2.5"/>`;
+      bodySvg = `<circle cx="40" cy="50" r="22" fill="${bodyCol}" stroke="#1c1917" stroke-width="2.5"/>`;
     } else if (m.shape === 'square') {
-      bodySvg = `<rect x="18" y="28" width="44" height="44" rx="8" fill="${bodyCol}" stroke="#1e293b" stroke-width="2.5"/>`;
+      bodySvg = `<rect x="18" y="28" width="44" height="44" rx="9" fill="${bodyCol}" stroke="#1c1917" stroke-width="2.5"/>`;
     } else {
-      bodySvg = `<polygon points="40,24 64,70 16,70" fill="${bodyCol}" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round"/>`;
+      bodySvg = `<polygon points="40,24 64,70 16,70" fill="${bodyCol}" stroke="#1c1917" stroke-width="2.5" stroke-linejoin="round"/>`;
     }
 
-    // 眼睛 (1..4)
     const eyeCoords =
       m.eyes === 1
         ? [[40, 46]]
@@ -372,31 +728,32 @@
     const eyesSvg = eyeCoords
       .map(
         ([ex, ey]) =>
-          `<circle cx="${ex}" cy="${ey}" r="4.5" fill="#fff" stroke="#1e293b" stroke-width="1.5"/>
-           <circle cx="${ex}" cy="${ey}" r="2" fill="#0f172a"/>`
+          `<circle cx="${ex}" cy="${ey}" r="4.6" fill="#fff" stroke="#1c1917" stroke-width="1.6"/>
+           <circle cx="${ex}" cy="${ey}" r="2.1" fill="#0f172a"/>
+           <circle cx="${ex - 1}" cy="${ey - 1}" r="0.8" fill="#fff"/>`
       )
       .join('');
 
-    // 帽子
     let hatSvg = '';
     if (m.hat === 'crown') {
       hatSvg = `<polygon points="26,28 29,14 35,22 40,12 45,22 51,14 54,28" fill="#facc15" stroke="#854d0e" stroke-width="2" stroke-linejoin="round"/>`;
     } else if (m.hat && m.hat !== 'none') {
       const hatCol = MONSTER_HEX[m.hat] || '#ef4444';
-      hatSvg = `<path d="M24 28 Q40 12 56 28 Z" fill="${hatCol}" stroke="#1e293b" stroke-width="2"/>
-                <rect x="20" y="25" width="40" height="5" rx="2" fill="${hatCol}" stroke="#1e293b" stroke-width="2"/>`;
+      hatSvg = `<path d="M24 28 Q40 12 56 28 Z" fill="${hatCol}" stroke="#1c1917" stroke-width="2"/>
+                <rect x="20" y="25" width="40" height="5" rx="2.5" fill="${hatCol}" stroke="#1c1917" stroke-width="2"/>`;
     }
 
-    return `<svg viewBox="0 0 80 80" class="mg-monster-svg">
+    return `<svg viewBox="0 0 80 80" class="${mini ? 'mg-monster-mini-svg' : 'mg-monster-svg'}">
       ${wingsSvg}
       ${bodySvg}
       ${eyesSvg}
-      <path d="M33 60 Q40 65 47 60" fill="none" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M33 60 Q40 66 47 60" fill="none" stroke="#1c1917" stroke-width="2.2" stroke-linecap="round"/>
       ${hatSvg}
     </svg>`;
   }
 
   function renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ sequence: [], variantId: st.variantId }));
     if (ui.variantId !== st.variantId) {
       ui.sequence = [];
@@ -404,40 +761,80 @@
     }
 
     const monsters = st.monsters || [];
-    const cardsHtml = monsters
-      .map((m, idx) => {
-        const order = ui.sequence.indexOf(m.id);
-        return `<button type="button" class="mg-monster-card ${order !== -1 ? 'selected' : ''}" data-mid="${esc(m.id)}" ${!isOwner || isSolved ? 'disabled' : ''}>
-          ${idx === 0 ? `<span class="mg-corner-tag">左上角</span>` : ''}
-          ${order !== -1 ? `<span class="mg-order-badge">第${order + 1}道</span>` : ''}
-          ${renderMonsterSvg(m)}
+    const monsterMap = new Map(monsters.map((m) => [m.id, m]));
+
+    const platesHtml = [0, 1, 2]
+      .map((i) => {
+        const mid = ui.sequence[i];
+        const m = mid ? monsterMap.get(mid) : null;
+        return `<button type="button" class="mg-ceramic-plate ${m ? 'filled' : ''}" data-plate-idx="${i}" ${!m || !isOwner || isSolved ? 'disabled' : ''} title="${m ? '點擊退點' : `第 ${i + 1} 道`}">
+          ${m ? renderMonsterSvg(m, true) : `<span class="mg-plate-num">${i + 1}</span>`}
         </button>`;
       })
       .join('');
 
+    const charsHtml = monsters
+      .map((m, idx) => {
+        const used = ui.sequence.includes(m.id);
+        return `<div class="mg-tavern-char ${used ? 'used' : ''}" data-mid="${esc(m.id)}">
+          ${idx === 0 ? `<span class="mg-tl-seal">左上</span>` : ''}
+          ${renderMonsterSvg(m)}
+        </div>`;
+      })
+      .join('');
+
     container.innerHTML = `
-      <div class="mg-stage">
-        <div class="mg-stage-head">
-          <span>👾 怪獸點餐機</span>
-          <span class="mg-badge-muted">依序點選 3 隻上菜（已選 ${ui.sequence.length}/3）</span>
+      <div class="mg-apparatus mg-tavern-diner">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">👾 奇幻酒館吧台</span>
+          <div class="mg-top-right">
+            ${retryDotsHtml(st)}
+            ${tutBtnHtml()}
+          </div>
         </div>
-        <div class="mg-monsters-grid">${cardsHtml}</div>
-        ${feedback ? `<div class="mg-feedback ${feedback.type || ''}">${esc(feedback.text)}</div>` : ''}
-        <div class="mg-actions-row">
-          <button type="button" class="btn btn-ghost btn-sm" id="mg-monster-clear" ${!isOwner || isSolved || ui.sequence.length === 0 ? 'disabled' : ''}>🧹 重選</button>
-          <button type="button" class="btn btn-primary btn-sm" id="mg-monster-submit" ${!isOwner || isSolved || ui.sequence.length !== 3 ? 'disabled' : ''}>🍽️ 送出餐點</button>
+
+        <div class="mg-tavern-counter-wrap mg-drop-zone ${feedback?.type === 'err' ? 'shake' : ''}" data-drop="counter">
+          <div class="mg-counter-head">
+            <span>🍽️ 出餐托盤（${ui.sequence.length}/3）</span>
+            <button type="button" class="mg-inline-clear-btn" id="mg-monster-clear" ${!isOwner || isSolved || ui.sequence.length === 0 ? 'disabled' : ''}>🧹 清空</button>
+          </div>
+          <div class="mg-tavern-counter">${platesHtml}</div>
+        </div>
+
+        <div class="mg-tavern-stage">${charsHtml}</div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>拖曳或輕點 3 隻怪獸上餐盤，點餐盤可單獨退點</span></div>`}
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-amber" id="mg-monster-submit">🔔 出餐</button>
         </div>
       </div>`;
 
-    container.querySelectorAll('.mg-monster-card').forEach((btn) => {
+    const addMonster = (id) => {
+      if (!isOwner || isSolved || ui.sequence.includes(id) || ui.sequence.length >= 3) return;
+      ui.sequence.push(id);
+      playSfx('ding');
+      renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, null);
+    };
+
+    container.querySelectorAll('.mg-tavern-char').forEach((el) => {
+      const id = el.dataset.mid;
+      bindDragAndTap(el, {
+        dropSelector: '[data-drop="counter"]',
+        disabled: !isOwner || isSolved || ui.sequence.includes(id),
+        onTap: () => addMonster(id),
+        onDrop: () => addMonster(id),
+      });
+    });
+
+    container.querySelectorAll('.mg-ceramic-plate.filled').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const id = btn.dataset.mid;
-        if (ui.sequence.includes(id)) {
-          ui.sequence = ui.sequence.filter((x) => x !== id);
-        } else if (ui.sequence.length < 3) {
-          ui.sequence.push(id);
+        const idx = Number(btn.dataset.plateIdx);
+        if (idx >= 0 && idx < ui.sequence.length) {
+          ui.sequence.splice(idx, 1);
+          playSfx('pop');
+          renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, null);
         }
-        renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, null);
       });
     });
 
@@ -445,18 +842,1310 @@
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
         ui.sequence = [];
+        playSfx('pop');
         renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, null);
       });
     }
+
     const submitBtn = container.querySelector('#mg-monster-submit');
+    bindCooldownButton(card.code, submitBtn, '🔔 出餐', !isOwner || isSolved || ui.sequence.length !== 3);
     if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
-        onAction('submit', { sequence: [...ui.sequence] });
+      submitBtn.addEventListener('click', () => onAction('submit', { sequence: [...ui.sequence] }));
+    }
+  }
+
+  // ===== 5. 五環河內塔（胡桃木黃銅三柱台座：提起懸浮＋放回原柱不計步＋拖放雙軌） =====
+  function renderHanoiTower(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ liftedFrom: null, attempts: st.attempts || 0 }));
+    if (ui.attempts !== (st.attempts || 0)) {
+      ui.liftedFrom = null;
+      ui.attempts = st.attempts || 0;
+    }
+
+    const pegs = st.pegs || [[], [], []];
+    const pegNames = ['左柱', '中柱', '右柱'];
+    const liftedRing =
+      ui.liftedFrom !== null && pegs[ui.liftedFrom] && pegs[ui.liftedFrom].length > 0
+        ? pegs[ui.liftedFrom][pegs[ui.liftedFrom].length - 1]
+        : null;
+    if (liftedRing === null) ui.liftedFrom = null;
+
+    const pegsHtml = [0, 1, 2]
+      .map((pi) => {
+        const rings = pegs[pi] || [];
+        const topRing = rings.length > 0 ? rings[rings.length - 1] : null;
+        const isLiftedSrc = ui.liftedFrom === pi;
+        const canDropHere =
+          ui.liftedFrom !== null && ui.liftedFrom !== pi && (!topRing || (liftedRing && liftedRing < topRing));
+
+        const ringsHtml = rings
+          .map((sz, idx) => {
+            const isTop = idx === rings.length - 1;
+            const isLifted = isTop && isLiftedSrc;
+            return `<div class="mg-hanoi-ring r-${sz} ${isTop ? 'is-top' : ''} ${isLifted ? 'lifted' : ''}" data-ring-peg="${pi}">
+              <span>${sz}</span>
+            </div>`;
+          })
+          .join('');
+
+        return `<div class="mg-hanoi-peg mg-drop-zone ${isLiftedSrc ? 'src-active' : ''} ${canDropHere ? 'can-drop' : ''}" data-drop-peg="${pi}">
+          <div class="mg-peg-pole"></div>
+          <div class="mg-peg-rings">${ringsHtml}</div>
+          <div class="mg-peg-label">${pegNames[pi]}</div>
+        </div>`;
+      })
+      .join('');
+
+    const overLimit = (st.moves || 0) > (st.minMoves || 31);
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-hanoi-wood">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🏛️ 五環河內塔</span>
+          <div class="mg-top-right">
+            <span class="mg-led-pill ${overLimit ? 'warn' : ''}">步數 ${st.moves || 0}/${st.minMoves || 31}</span>
+            <button type="button" class="mg-tut-pill-btn" id="mg-hanoi-reset" ${!isOwner || isSolved ? 'disabled' : ''}>↺ 重置</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-hanoi-stage ${feedback?.type === 'err' ? 'shake' : ''}">
+          <div class="mg-hanoi-pegs">${pegsHtml}</div>
+          <div class="mg-hanoi-base"></div>
+        </div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>提起或拖曳頂端圓環移動（放回原柱不計步數）</span></div>`}
+      </div>`;
+
+    const handlePegTap = (pi) => {
+      if (!isOwner || isSolved) return;
+      if (ui.liftedFrom === null) {
+        if ((pegs[pi] || []).length === 0) return;
+        ui.liftedFrom = pi;
+        playSfx('pop');
+        renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
+        return;
+      }
+      if (ui.liftedFrom === pi) {
+        // 放回原柱：不計步數
+        ui.liftedFrom = null;
+        playSfx('pop');
+        renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
+        return;
+      }
+      const from = ui.liftedFrom;
+      ui.liftedFrom = null;
+      playSfx('step');
+      onAction('move', { from, to: pi });
+    };
+
+    container.querySelectorAll('.mg-hanoi-peg').forEach((pegEl) => {
+      const pi = Number(pegEl.dataset.dropPeg);
+      const topRingEl = pegEl.querySelector('.mg-hanoi-ring.is-top');
+      if (topRingEl && isOwner && !isSolved) {
+        bindDragAndTap(topRingEl, {
+          dropSelector: '[data-drop-peg]',
+          disabled: !isOwner || isSolved,
+          onTap: () => handlePegTap(pi),
+          onDrop: (zone) => {
+            const to = Number(zone.dataset.dropPeg);
+            ui.liftedFrom = null;
+            if (to === pi) {
+              playSfx('pop');
+              renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
+              return;
+            }
+            playSfx('step');
+            onAction('move', { from: pi, to });
+          },
+        });
+      }
+      pegEl.addEventListener('click', (e) => {
+        if (e.target.closest('.mg-hanoi-ring.is-top')) return;
+        handlePegTap(pi);
+      });
+    });
+
+    const resetBtn = container.querySelector('#mg-hanoi-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        ui.liftedFrom = null;
+        playSfx('pop');
+        onAction('reset', {});
       });
     }
   }
 
-  // ===== 預覽模式本地模擬器（免開房試玩） =====
+  // ===== 6. 三元聯立幾何密碼鎖（對齊奧茲時鐘物理慣性無限循環轉輪） =====
+  function renderSymbolLock(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ digits: [0, 0, 0], variantId: st.variantId }));
+    if (ui.variantId !== st.variantId) {
+      ui.digits = [0, 0, 0];
+      ui.variantId = st.variantId;
+    }
+
+    const symbols = [
+      { sym: '▲', cls: 'sym-tri', label: '三角' },
+      { sym: '●', cls: 'sym-cir', label: '圓形' },
+      { sym: '■', cls: 'sym-sqr', label: '方塊' },
+    ];
+    const digitsArr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const trackItemsHtml = [...digitsArr, ...digitsArr, ...digitsArr]
+      .map((d) => `<div class="tw-item">${d}</div>`)
+      .join('');
+
+    const colsHtml = symbols
+      .map(
+        (item, idx) => `<div class="tw-col-group mg-lock-col">
+          <div class="mg-dial-sym ${item.cls}">${item.sym}</div>
+          <button type="button" class="tw-step-btn" data-lock-step="${idx}" data-delta="-1" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="${item.label}上一位">▲</button>
+          <div class="tw-viewport mg-lock-vp" data-lock-dial="${idx}">
+            <div class="tw-center-band"></div>
+            <div class="tw-track">${trackItemsHtml}</div>
+          </div>
+          <button type="button" class="tw-step-btn" data-lock-step="${idx}" data-delta="1" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="${item.label}下一位">▼</button>
+        </div>`
+      )
+      .join('');
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-vault-lock">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🔐 幾何密碼鎖</span>
+          <div class="mg-top-right">
+            ${retryDotsHtml(st)}
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-lock-plaque ${feedback?.type === 'err' ? 'shake' : ''}">
+          <div class="mg-plaque-sub">保險箱銘文算式</div>
+          <div class="mg-plaque-eq">${esc(st.equation || '')}</div>
+        </div>
+
+        <div class="tw-wheel-picker mg-lock-picker">${colsHtml}</div>
+
+        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>甩動、滑輪或輕點轉輪上下緣調整密碼，問隊友線索</span></div>`}
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-amber" id="mg-lock-submit">🔓 解鎖密碼</button>
+        </div>
+      </div>`;
+
+    const submitBtn = container.querySelector('#mg-lock-submit');
+    const syncSubmitText = () => {
+      if (!submitBtn) return;
+      if (getCooldownRemainingSec(card.code) > 0) return;
+      submitBtn.textContent = `🔓 解鎖密碼（${ui.digits.join('')}）`;
+    };
+    bindCooldownButton(card.code, submitBtn, `🔓 解鎖密碼（${ui.digits.join('')}）`, !isOwner || isSolved);
+
+    const ITEM_H = 40;
+    const COUNT = 10;
+    const CYCLE_H = COUNT * ITEM_H;
+    const controllers = {};
+
+    container.querySelectorAll('.mg-lock-vp').forEach((vp) => {
+      const idx = Number(vp.dataset.lockDial);
+      const track = vp.querySelector('.tw-track');
+      const items = [...track.querySelectorAll('.tw-item')];
+      let offset = (ui.digits[idx] || 0) * ITEM_H;
+      let velocity = 0;
+      let rafId = null;
+      let targetOffset = null;
+      let dragging = false;
+      let startY = 0;
+      let movedPx = 0;
+      let lastY = 0;
+      let lastTime = 0;
+      let lastDigit = ui.digits[idx] || 0;
+
+      const wrapOffset = (val) => ((val % CYCLE_H) + CYCLE_H) % CYCLE_H;
+
+      const renderTrack = (silent = false) => {
+        const w = wrapOffset(offset);
+        const translateY = ITEM_H - (w + CYCLE_H);
+        track.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
+        const activeIdx = Math.round(w / ITEM_H) % COUNT;
+        if (activeIdx !== lastDigit) {
+          lastDigit = activeIdx;
+          if (!silent) playSfx('pop');
+        }
+        ui.digits[idx] = activeIdx;
+        const centerGlobalIdx = COUNT + activeIdx;
+        items.forEach((it, i) => it.classList.toggle('active', i === centerGlobalIdx));
+        syncSubmitText();
+      };
+
+      const stopAnim = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        targetOffset = null;
+      };
+
+      const animateToNearest = () => {
+        const nearest = Math.round(offset / ITEM_H) * ITEM_H;
+        targetOffset = nearest;
+        const stepSnap = () => {
+          if (targetOffset === null) return;
+          const diff = targetOffset - offset;
+          if (Math.abs(diff) < 0.4) {
+            offset = wrapOffset(targetOffset);
+            targetOffset = null;
+            rafId = null;
+            renderTrack();
+            return;
+          }
+          offset += diff * 0.24;
+          renderTrack();
+          rafId = requestAnimationFrame(stepSnap);
+        };
+        rafId = requestAnimationFrame(stepSnap);
+      };
+
+      const startInertia = () => {
+        let prevTs = performance.now();
+        const tick = (ts) => {
+          const dt = Math.min(32, Math.max(8, ts - prevTs));
+          prevTs = ts;
+          offset += velocity * dt;
+          velocity *= Math.pow(0.92, dt / 16);
+          renderTrack();
+          if (Math.abs(velocity) < 0.05) {
+            velocity = 0;
+            animateToNearest();
+            return;
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        rafId = requestAnimationFrame(tick);
+      };
+
+      const stepBy = (deltaSteps) => {
+        if (!isOwner || isSolved) return;
+        const base = targetOffset !== null ? targetOffset : Math.round(offset / ITEM_H) * ITEM_H;
+        stopAnim();
+        targetOffset = base + deltaSteps * ITEM_H;
+        const stepSmooth = () => {
+          if (targetOffset === null) return;
+          const diff = targetOffset - offset;
+          if (Math.abs(diff) < 0.4) {
+            offset = wrapOffset(targetOffset);
+            targetOffset = null;
+            rafId = null;
+            renderTrack();
+            return;
+          }
+          offset += diff * 0.28;
+          renderTrack();
+          rafId = requestAnimationFrame(stepSmooth);
+        };
+        rafId = requestAnimationFrame(stepSmooth);
+      };
+
+      if (isOwner && !isSolved) {
+        vp.addEventListener('pointerdown', (e) => {
+          vp.setPointerCapture(e.pointerId);
+          stopAnim();
+          dragging = true;
+          velocity = 0;
+          startY = e.clientY;
+          movedPx = 0;
+          lastY = e.clientY;
+          lastTime = performance.now();
+        });
+
+        vp.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const now = performance.now();
+          const dy = lastY - e.clientY;
+          movedPx = Math.max(movedPx, Math.abs(e.clientY - startY));
+          const dt = Math.max(1, now - lastTime);
+          offset += dy;
+          const instantV = dy / dt;
+          velocity = velocity * 0.55 + instantV * 0.45;
+          lastY = e.clientY;
+          lastTime = now;
+          renderTrack();
+        });
+
+        const endDrag = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          if (movedPx < 5 && e && typeof e.clientY === 'number') {
+            const rect = vp.getBoundingClientRect();
+            const relY = e.clientY - rect.top;
+            if (relY < rect.height * 0.36) return stepBy(-1);
+            if (relY > rect.height * 0.64) return stepBy(1);
+          }
+          const idleMs = performance.now() - lastTime;
+          if (idleMs > 90 || Math.abs(velocity) < 0.08) {
+            velocity = 0;
+            animateToNearest();
+          } else {
+            velocity = Math.max(-2.6, Math.min(2.6, velocity));
+            startInertia();
+          }
+        };
+
+        vp.addEventListener('pointerup', endDrag);
+        vp.addEventListener('pointercancel', endDrag);
+        vp.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault();
+            stepBy(e.deltaY > 0 ? 1 : -1);
+          },
+          { passive: false }
+        );
+      }
+
+      controllers[idx] = { stepBy };
+      renderTrack(true);
+    });
+
+    container.querySelectorAll('[data-lock-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.lockStep);
+        const delta = Number(btn.dataset.delta);
+        if (controllers[idx]) controllers[idx].stepBy(delta);
+      });
+    });
+
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => onAction('submit', { code: ui.digits.join('') }));
+    }
+  }
+
+  // ===== 7. 盲眼雷射光學陣（純座標 6x6、空白格/寶石標記、SVG 雷射延伸動畫） =====
+  const LASER_COLORS = {
+    RED: { hex: '#ff3b5c', label: '紅', short: '紅' },
+    GREEN: { hex: '#22c55e', label: '綠', short: '綠' },
+    BLUE: { hex: '#38bdf8', label: '藍', short: '藍' },
+    YELLOW: { hex: '#facc15', label: '黃', short: '黃' },
+    CYAN: { hex: '#2dd4bf', label: '青', short: '青' },
+    MAGENTA: { hex: '#e879f9', label: '洋紅', short: '紫' },
+    WHITE: { hex: '#f8fafc', label: '白', short: '白' },
+  };
+  const LASER_DIR_SYM = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
+  const GEM_MARK_LIST = ['RED', 'GREEN', 'BLUE', 'YELLOW', 'CYAN', 'MAGENTA'];
+  const FILTER_MARK_LIST = ['RED', 'GREEN', 'BLUE'];
+  const CELL_MARK_CYCLE = [null, 'wall', 'filter', 'splitter-b', 'splitter-f'];
+
+  function renderFilterSvg(color, isMini) {
+    const ci = LASER_COLORS[color] || LASER_COLORS.RED;
+    const cls = isMini ? 'mg-lg-svg' : 'mg-mark-svg';
+    return `<svg viewBox="0 0 44 44" class="${cls}">
+      <line x1="6" y1="22" x2="34" y2="22" stroke="${ci.hex}" stroke-width="3" stroke-linecap="round"/>
+      <polygon points="31,17 40,22 31,27" fill="${ci.hex}"/>
+      <rect x="19" y="6" width="6" height="32" rx="3" fill="${ci.hex}" fill-opacity="0.45" stroke="${ci.hex}" stroke-width="2"/>
+    </svg>`;
+  }
+
+  function renderSplitterSvg(type, isMini) {
+    const cls = isMini ? 'mg-lg-svg' : 'mg-mark-svg';
+    const isB = type === 1;
+    const m = isB ? 'x1="9" y1="9" x2="35" y2="35"' : 'x1="35" y1="9" x2="9" y2="35"';
+    const rx2 = isB ? 36 : 8;
+    const rArrow = isB ? '32,18 40,22 32,26' : '12,18 4,22 12,26';
+    return `<svg viewBox="0 0 44 44" class="${cls}">
+      <line x1="22" y1="4" x2="22" y2="36" stroke="#bae6fd" stroke-width="2.4" stroke-linecap="round"/>
+      <polygon points="18,33 22,40 26,33" fill="#bae6fd"/>
+      <line x1="22" y1="22" x2="${rx2}" y2="22" stroke="#bae6fd" stroke-width="2.4" stroke-linecap="round"/>
+      <polygon points="${rArrow}" fill="#bae6fd"/>
+      <line ${m} stroke="#38bdf8" stroke-width="3.2" stroke-dasharray="5 3" stroke-linecap="round" opacity="0.88"/>
+    </svg>`;
+  }
+
+  function renderCellMark(mark, filterColor) {
+    if (mark === 'wall') return `<span class="mg-mark-ic">⬛</span>`;
+    if (mark === 'filter') return renderFilterSvg(filterColor || 'RED', false);
+    if (mark === 'splitter-b') return renderSplitterSvg(1, false);
+    if (mark === 'splitter-f') return renderSplitterSvg(2, false);
+    return '';
+  }
+
+  function renderEmitterSvg(dir, hex) {
+    const rot = dir === 'RIGHT' ? 0 : dir === 'DOWN' ? 90 : dir === 'LEFT' ? 180 : -90;
+    return `<svg viewBox="0 0 44 44" class="mg-em-svg" style="transform:rotate(${rot}deg);">
+      <rect x="6" y="13" width="18" height="18" rx="4" fill="#1e293b" stroke="${hex}" stroke-width="2.4"/>
+      <polygon points="24,10 39,22 24,34" fill="${hex}"/>
+      <circle cx="15" cy="22" r="4" fill="#fff" opacity="0.9"/>
+    </svg>`;
+  }
+
+  function renderGemSvg(hex, isLit, hasMark) {
+    const stroke = hex || '#94a3b8';
+    const fill = isLit && hex ? hex : hasMark && hex ? `${hex}55` : 'rgba(148, 163, 184, 0.16)';
+    return `<svg viewBox="0 0 44 44" class="mg-gem-svg ${isLit ? 'lit' : ''}">
+      <polygon points="22,4 38,16 32,39 12,39 6,16" fill="${fill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
+      <polygon points="22,4 30,16 22,39 14,16" fill="rgba(255,255,255,0.18)"/>
+      <line x1="6" y1="16" x2="38" y2="16" stroke="${stroke}" stroke-width="1.4" opacity="0.7"/>
+    </svg>`;
+  }
+
+  function renderLaserArray(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({
+      cellMarks: {},
+      filterColors: {},
+      gemMarks: {},
+      editingGemKey: null,
+      editingFilterKey: null,
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.cellMarks = {};
+      ui.filterColors = {};
+      ui.gemMarks = {};
+      ui.editingGemKey = null;
+      ui.editingFilterKey = null;
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+    }
+
+    const emitters = st.emitters || [];
+    const mirrors = st.mirrors || [];
+    const gems = st.gems || [];
+    const trace = st.lastTrace || null;
+    const isStale = !!st.traceStale;
+    const gemMixed = (!isStale && trace && trace.gemMixed) || {};
+
+    let gridHtml = '';
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 6; c++) {
+        const key = `${r},${c}`;
+        const em = emitters.find((e) => e.r === r && e.c === c);
+        const mir = mirrors.find((m) => m.r === r && m.c === c);
+        const gm = gems.find((g) => g.r === r && g.c === c);
+
+        if (em) {
+          const ci = LASER_COLORS[em.color] || LASER_COLORS.RED;
+          gridHtml += `<div class="mg-opt-cell emitter" style="--lc:${ci.hex};" title="${ci.label}光發射器">
+            ${renderEmitterSvg(em.dir, ci.hex)}
+          </div>`;
+        } else if (mir) {
+          const ms = mir.state || 0;
+          const bar =
+            ms === 0
+              ? `<span class="mg-mir-idle"></span>`
+              : `<span class="mg-mir-bar ${ms === 1 ? 'slash-b' : 'slash-f'}"></span>`;
+          gridHtml += `<button type="button" class="mg-opt-cell mirror ${ms ? 'active' : ''}" data-mir-r="${r}" data-mir-c="${c}" ${!isOwner || isSolved ? 'disabled' : ''} title="點擊切換鏡面角度">${bar}</button>`;
+        } else if (gm) {
+          const hitCol = gemMixed[key];
+          const markCol = ui.gemMarks[key] || null;
+          const showCol = hitCol || markCol;
+          const ci = showCol ? LASER_COLORS[showCol] : null;
+          const isLit = !!(hitCol && trace?.matched);
+          const isEditing = ui.editingGemKey === key;
+          gridHtml += `<button type="button" class="mg-opt-cell gem ${isLit ? 'lit' : ''} ${isEditing ? 'editing' : ''}" data-gem-key="${key}" ${!isOwner || isSolved ? 'disabled' : ''} style="${ci ? `--gc:${ci.hex};` : ''}" title="點擊標記寶石目標色">
+            ${renderGemSvg(ci ? ci.hex : null, isLit, !!markCol)}
+            ${markCol ? `<span class="mg-gem-tag" style="color:${LASER_COLORS[markCol].hex};">${LASER_COLORS[markCol].short}</span>` : ''}
+          </button>`;
+        } else {
+          const cm = ui.cellMarks[key] || null;
+          const isEditingFilter = ui.editingFilterKey === key;
+          gridHtml += `<button type="button" class="mg-opt-cell empty ${cm ? 'marked' : ''} ${isEditingFilter ? 'editing' : ''}" data-empty-key="${key}" ${!isOwner || isSolved ? 'disabled' : ''} title="點擊標記黑牆/濾光/分光">
+            ${renderCellMark(cm, ui.filterColors[key])}
+          </button>`;
+        }
+      }
+    }
+
+    // SVG 雷射光束層（未調整鏡面時播放延伸動畫；調整鏡面後以半透明殘影保留參考）
+    let svgContent = '';
+    const beamCls = isStale ? 'mg-beam-stale' : 'mg-beam-anim';
+    const sparkCls = isStale ? 'mg-spark-stale' : 'mg-spark-anim';
+    if (trace && Array.isArray(trace.segments)) {
+      svgContent += trace.segments
+        .map((seg) => {
+          const x1 = seg.c1 * 100 + 50;
+          const y1 = seg.r1 * 100 + 50;
+          const x2 = seg.c2 * 100 + 50;
+          const y2 = seg.r2 * 100 + 50;
+          const col = (LASER_COLORS[seg.color] || LASER_COLORS.RED).hex;
+          const delay = isStale ? 0 : (seg.step || 0) * 95;
+          return `
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="13" stroke-linecap="round" opacity="0.5" class="${beamCls}" style="animation-delay:${delay}ms;"/>
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" class="${beamCls}" style="animation-delay:${delay}ms;"/>`;
+        })
+        .join('');
+    }
+    if (trace && Array.isArray(trace.sparks)) {
+      svgContent += trace.sparks
+        .map((sp) => {
+          const cx = sp.c * 100 + 50;
+          const cy = sp.r * 100 + 50;
+          const col = (LASER_COLORS[sp.color] || LASER_COLORS.RED).hex;
+          const delay = isStale ? 0 : ((sp.step || 0) + 1) * 95;
+          return `<circle cx="${cx}" cy="${cy}" r="20" fill="${col}" stroke="#ffffff" stroke-width="3" class="${sparkCls}" style="animation-delay:${delay}ms;"/>`;
+        })
+        .join('');
+    }
+
+    const energyLeft = typeof st.energyLeft === 'number' ? st.energyLeft : 3;
+    const maxEnergy = st.maxEnergy || 3;
+    const energyDots = Array.from({ length: maxEnergy })
+      .map((_, i) => `<span class="mg-energy-bar ${i < energyLeft ? 'on' : ''}"></span>`)
+      .join('');
+
+    const paletteHtml = ui.editingGemKey
+      ? `<div class="mg-gem-palette">
+          <span class="mg-pal-title">目標色：</span>
+          ${GEM_MARK_LIST.map((col) => `<button type="button" class="mg-pal-dot ${ui.gemMarks[ui.editingGemKey] === col ? 'active' : ''}" data-pick-gem-col="${col}" style="background:${LASER_COLORS[col].hex};" title="${LASER_COLORS[col].label}">${LASER_COLORS[col].short}</button>`).join('')}
+          <button type="button" class="mg-pal-clear" data-pick-gem-col="CLEAR">清除</button>
+        </div>`
+      : ui.editingFilterKey
+        ? `<div class="mg-gem-palette">
+            <span class="mg-pal-title">濾光只過：</span>
+            ${FILTER_MARK_LIST.map((col) => `<button type="button" class="mg-pal-dot ${(ui.filterColors[ui.editingFilterKey] || 'RED') === col ? 'active' : ''}" data-pick-filter-col="${col}" style="background:${LASER_COLORS[col].hex};" title="${LASER_COLORS[col].label}">${LASER_COLORS[col].short}</button>`).join('')}
+            <button type="button" class="mg-pal-clear" data-pick-filter-col="DONE">完成</button>
+          </div>`
+        : '';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-laser-lab">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">⚡ 盲眼雷射光學陣</span>
+          <div class="mg-top-right">
+            <span class="mg-led-pill">能量 ${energyLeft}/${maxEnergy} ${energyDots}</span>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-opt-legend">
+          <span><em class="lg-em">▶</em>發射</span>
+          <span><em class="lg-mir">╲</em>鏡座</span>
+          <span><em class="lg-gem">◆</em>寶石</span>
+          <span>⬛黑牆</span>
+          <span class="lg-svg">${renderFilterSvg('RED', true)}濾光</span>
+          <span class="lg-svg">${renderSplitterSvg(1, true)}分光</span>
+        </div>
+
+        <div class="mg-opt-board-wrap">
+          <div class="mg-opt-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="mg-opt-grid-box">
+              <div class="mg-opt-grid">${gridHtml}</div>
+              <svg viewBox="0 0 600 600" class="mg-opt-svg ${isStale ? 'stale' : ''}">${svgContent}</svg>
+            </div>
+          </div>
+        </div>
+
+        ${
+          paletteHtml
+            ? `<div class="mg-msg-slot">${paletteHtml}</div>`
+            : feedback
+              ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+              : `<div class="mg-msg-slot whisper"><span>點鏡座調角度、點空白格標記障礙、點寶石選目標色</span></div>`
+        }
+
+        <div class="mg-bottom-bar">
+          <button type="button" class="mg-key-ghost" id="mg-laser-clear" ${!isOwner || isSolved ? 'disabled' : ''}>🧹 收起鏡面</button>
+          ${
+            energyLeft > 0
+              ? `<button type="button" class="mg-key-amber" id="mg-laser-fire">⚡ 啟動脈衝試射</button>`
+              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 能量耗盡，換圖重抽</button>`
+          }
+        </div>
+      </div>`;
+
+    container.querySelectorAll('[data-mir-r]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.editingGemKey = null;
+        ui.editingFilterKey = null;
+        playSfx('pop');
+        onAction('toggleMirror', { r: Number(btn.dataset.mirR), c: Number(btn.dataset.mirC) });
+      });
+    });
+
+    container.querySelectorAll('[data-empty-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.editingGemKey = null;
+        const key = btn.dataset.emptyKey;
+        const cur = ui.cellMarks[key] || null;
+        const next = CELL_MARK_CYCLE[(CELL_MARK_CYCLE.indexOf(cur) + 1) % CELL_MARK_CYCLE.length];
+        if (next) {
+          ui.cellMarks[key] = next;
+          if (next === 'filter') {
+            ui.filterColors[key] = ui.filterColors[key] || 'RED';
+            ui.editingFilterKey = key;
+          } else {
+            ui.editingFilterKey = null;
+          }
+        } else {
+          delete ui.cellMarks[key];
+          delete ui.filterColors[key];
+          ui.editingFilterKey = null;
+        }
+        playSfx('pop');
+        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    });
+
+    container.querySelectorAll('[data-gem-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.gemKey;
+        ui.editingFilterKey = null;
+        ui.editingGemKey = ui.editingGemKey === key ? null : key;
+        playSfx('pop');
+        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    });
+
+    container.querySelectorAll('[data-pick-gem-col]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!ui.editingGemKey) return;
+        const col = btn.dataset.pickGemCol;
+        if (col === 'CLEAR') delete ui.gemMarks[ui.editingGemKey];
+        else ui.gemMarks[ui.editingGemKey] = col;
+        ui.editingGemKey = null;
+        playSfx('coin');
+        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    });
+
+    container.querySelectorAll('[data-pick-filter-col]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!ui.editingFilterKey) return;
+        const col = btn.dataset.pickFilterCol;
+        if (col !== 'DONE') ui.filterColors[ui.editingFilterKey] = col;
+        ui.editingFilterKey = null;
+        playSfx('coin');
+        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
+      });
+    });
+
+    const clearBtn = container.querySelector('#mg-laser-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        ui.editingGemKey = null;
+        ui.editingFilterKey = null;
+        playSfx('pop');
+        onAction('clearMirrors', {});
+      });
+    }
+
+    const fireBtn = container.querySelector('#mg-laser-fire');
+    bindCooldownButton(card.code, fireBtn, '⚡ 啟動脈衝試射', !isOwner || isSolved);
+    if (fireBtn) {
+      fireBtn.addEventListener('click', () => {
+        ui.editingGemKey = null;
+        ui.editingFilterKey = null;
+        playSfx('weigh');
+        onAction('fire', {});
+      });
+    }
+
+    const resetBtn = container.querySelector('#mg-laser-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        ui.editingGemKey = null;
+        ui.editingFilterKey = null;
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+  }
+
+  // ===== 8. 盲測溶液調配室 (chemistry-lab) =====
+  const CHEM_STYLES = {
+    EMPTY:   { bg: 'transparent', glow: 'transparent' },
+    CLEAR:   { bg: 'rgba(226, 232, 240, 0.34)', glow: 'rgba(226, 232, 240, 0.25)' },
+    DULL:    { bg: 'rgba(100, 116, 139, 0.55)', glow: 'rgba(100, 116, 139, 0.2)' },
+    YELLOW:  { bg: '#facc15', glow: 'rgba(250, 204, 21, 0.45)' },
+    BLUE:    { bg: '#2563eb', glow: 'rgba(37, 99, 235, 0.45)' },
+    RED:     { bg: '#e11d48', glow: 'rgba(225, 29, 72, 0.45)' },
+    CYAN:    { bg: '#06b6d4', glow: 'rgba(6, 182, 212, 0.45)' },
+    VIOLET:  { bg: '#9333ea', glow: 'rgba(147, 51, 234, 0.5)' },
+    EMERALD: { bg: '#10b981', glow: 'rgba(16, 185, 129, 0.5)' },
+    AMBER:   { bg: '#f59e0b', glow: 'rgba(245, 158, 11, 0.5)' },
+    TEAL:    { bg: '#14b8a6', glow: 'rgba(20, 184, 166, 0.5)' },
+  };
+
+  function renderChemBottleSvg() {
+    return `<svg viewBox="0 0 44 52" class="mg-chem-bottle-svg">
+      <rect x="17" y="3" width="10" height="7" rx="2" fill="#94a3b8"/>
+      <path d="M18 10 L18 17 L9 27 L9 44 Q9 48 14 48 L30 48 Q35 48 35 44 L35 27 L26 17 L26 10 Z" fill="rgba(226,232,240,0.14)" stroke="rgba(226,232,240,0.72)" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M11 31 L33 31 L33 44 Q33 46 30 46 L14 46 Q11 46 11 44 Z" fill="rgba(226,232,240,0.28)"/>
+      <line x1="14" y1="36" x2="28" y2="36" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderChemistryLab(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ selected: null, variantId: st.variantId, attempts: st.attempts || 0 }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.selected = null;
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+    }
+
+    const reagents = st.reagents || [];
+    const vessels = st.vessels || {};
+    const safetyLeft = typeof st.safetyLeft === 'number' ? st.safetyLeft : 3;
+    const maxSafety = st.maxSafety || 3;
+    const disabled = !isOwner || isSolved || safetyLeft <= 0;
+
+    const shieldsHtml = Array.from({ length: maxSafety })
+      .map((_, i) => `<span class="mg-chem-shield ${i < safetyLeft ? 'on' : ''}">🛡️</span>`)
+      .join('');
+
+    const targetCol = (CHEM_STYLES[st.targetStyle] || CHEM_STYLES.EMERALD).bg;
+    const phTest = st.lastPhTest;
+    const phBadge = !phTest
+      ? `<span class="mg-ph-strip idle">⚪ 待測</span>`
+      : phTest.ph === 'ACID'
+        ? `<span class="mg-ph-strip acid">🔴 偏酸</span>`
+        : phTest.ph === 'BASE'
+          ? `<span class="mg-ph-strip base">🔵 偏鹼</span>`
+          : `<span class="mg-ph-strip neutral">⚪ 中性</span>`;
+
+    const rackHtml = reagents
+      .map((r) => {
+        const isSel = ui.selected && ui.selected.type === 'reagent' && ui.selected.id === r.id;
+        return `<div class="mg-chem-reagent ${isSel ? 'selected' : ''}" data-chem-reg="${esc(r.id)}">
+          <div class="mg-chem-reg-top">
+            <span class="mg-chem-reg-name">${esc(r.label)}瓶</span>
+            <span class="mg-chem-reg-code">${esc(r.code)}</span>
+          </div>
+          ${renderChemBottleSvg()}
+          <div class="mg-chem-reg-trait">${r.icon} ${esc(r.trait)}</div>
+        </div>`;
+      })
+      .join('');
+
+    const renderVessel = (vId, title, isMain) => {
+      const v = vessels[vId] || { items: [], state: 'EMPTY', label: isMain ? '待合成' : '空燒杯' };
+      const cs = CHEM_STYLES[v.state] || CHEM_STYLES.EMPTY;
+      const pct = Math.min(88, (v.items?.length || 0) * (isMain ? 22 : 42));
+      const isSel = ui.selected && ui.selected.type === 'vessel' && ui.selected.id === vId;
+      const seqNames = (v.items || []).map((id) => (reagents.find((r) => r.id === id) || {}).label || id).join('→');
+      return `<div class="mg-chem-vessel ${isMain ? 'main' : 'beaker'} ${isSel ? 'selected' : ''}" data-chem-vessel="${vId}" data-chem-drop="${vId}">
+        <div class="mg-chem-v-head">
+          <span>${title}</span>
+          <button type="button" class="mg-inline-clear-btn mg-chem-clr" data-chem-clear="${vId}" ${disabled || !(v.items && v.items.length) ? 'disabled' : ''}>倒掉</button>
+        </div>
+        <div class="mg-chem-glass ${isMain ? 'flask' : ''}" style="--liq:${cs.bg};--lglow:${cs.glow};">
+          <div class="mg-chem-liq" style="height:${pct}%;background:${cs.bg};box-shadow:0 0 12px ${cs.glow};"></div>
+          <span class="mg-chem-v-lbl">${esc(v.label)}</span>
+        </div>
+        <div class="mg-chem-seq">${seqNames || '無成分'}</div>
+      </div>`;
+    };
+
+    const hintMsg = ui.selected
+      ? ui.selected.type === 'reagent'
+        ? `已拿起 ${(reagents.find((r) => r.id === ui.selected.id) || {}).label || ''}瓶，請點下方燒杯或反應瓶倒入`
+        : '已端起預混燒杯，請點中央「最終反應瓶」匯入或點「pH 試紙」測酸鹼'
+      : '拖曳或輕點試劑進燒杯試色，再用 pH 試紙免費測酸鹼';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-chem-lab">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">⚗️ 盲測溶液調配室</span>
+          <div class="mg-top-right">
+            <span class="mg-led-pill">安全 ${safetyLeft}/${maxSafety} ${shieldsHtml}</span>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-chem-top-strip">
+          <div class="mg-chem-target">
+            <span class="mg-chem-swatch" style="background:${targetCol};"></span>
+            <div>
+              <div class="mg-chem-t-name">目標：${esc(st.targetName)}</div>
+              <div class="mg-chem-t-desc">${esc(st.targetReqDesc)}</div>
+            </div>
+          </div>
+          <button type="button" class="mg-chem-ph-zone" data-chem-drop="ph" id="mg-chem-ph" ${disabled ? 'disabled' : ''} title="點擊或拖曳燒杯至此免費測酸鹼">
+            <span class="mg-ph-title">🧪 pH 試紙</span>
+            ${phBadge}
+          </button>
+        </div>
+
+        <div class="mg-chem-rack">${rackHtml}</div>
+
+        <div class="mg-chem-bench">
+          ${renderVessel('beakerA', '預混燒杯 A', false)}
+          ${renderVessel('finalFlask', '★ 最終反應瓶', true)}
+          ${renderVessel('beakerB', '預混燒杯 B', false)}
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(hintMsg)}</span></div>`
+        }
+
+        <div class="mg-bottom-bar">
+          ${
+            safetyLeft > 0
+              ? `<span class="mg-chem-foot-note">💡 試色不扣額度；觸犯安全禁忌才會扣 🛡️</span>`
+              : `<button type="button" class="mg-key-amber" id="mg-chem-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 安全額度耗盡，換題重抽</button>`
+          }
+        </div>
+      </div>`;
+
+    // 綁定試劑瓶拖曳＋輕點
+    container.querySelectorAll('[data-chem-reg]').forEach((el) => {
+      const regId = el.dataset.chemReg;
+      bindDragAndTap(el, {
+        disabled,
+        dropSelector: '[data-chem-drop="beakerA"], [data-chem-drop="beakerB"], [data-chem-drop="finalFlask"]',
+        onTap: () => {
+          ui.selected = ui.selected && ui.selected.type === 'reagent' && ui.selected.id === regId ? null : { type: 'reagent', id: regId };
+          playSfx('pop');
+          renderChemistryLab(container, card, st, isOwner, isSolved, onAction, null);
+        },
+        onDrop: (target) => {
+          const vesselId = target.dataset.chemDrop;
+          ui.selected = null;
+          playSfx('pop');
+          onAction('pourReagent', { reagentId: regId, vesselId });
+        },
+      });
+    });
+
+    // 綁定預混燒杯拖曳（至最終反應瓶或 pH 試紙）＋輕點
+    container.querySelectorAll('[data-chem-vessel]').forEach((el) => {
+      const vId = el.dataset.chemVessel;
+      const vItems = (vessels[vId] && vessels[vId].items) || [];
+      const handleTap = () => {
+        if (disabled) return;
+        if (ui.selected && ui.selected.type === 'reagent') {
+          const rId = ui.selected.id;
+          ui.selected = null;
+          playSfx('pop');
+          onAction('pourReagent', { reagentId: rId, vesselId: vId });
+          return;
+        }
+        if (ui.selected && ui.selected.type === 'vessel') {
+          const fromId = ui.selected.id;
+          ui.selected = null;
+          if (fromId === vId) {
+            renderChemistryLab(container, card, st, isOwner, isSolved, onAction, null);
+            return;
+          }
+          if (vId === 'finalFlask') {
+            playSfx('coin');
+            onAction('pourBeaker', { fromId, toId: 'finalFlask' });
+            return;
+          }
+          renderChemistryLab(container, card, st, isOwner, isSolved, onAction, { type: 'err', text: '預混燒杯之間不可互相傾倒，請匯入中央最終反應瓶！' });
+          return;
+        }
+        if ((vId === 'beakerA' || vId === 'beakerB') && vItems.length > 0) {
+          ui.selected = { type: 'vessel', id: vId };
+          playSfx('pop');
+          renderChemistryLab(container, card, st, isOwner, isSolved, onAction, null);
+        }
+      };
+
+      if ((vId === 'beakerA' || vId === 'beakerB') && vItems.length > 0) {
+        bindDragAndTap(el, {
+          disabled,
+          dropSelector: '[data-chem-drop="finalFlask"], [data-chem-drop="ph"]',
+          onTap: handleTap,
+          onDrop: (target) => {
+            const dropId = target.dataset.chemDrop;
+            ui.selected = null;
+            if (dropId === 'ph') {
+              playSfx('pop');
+              onAction('testPh', { vesselId: vId });
+            } else if (dropId === 'finalFlask') {
+              playSfx('coin');
+              onAction('pourBeaker', { fromId: vId, toId: 'finalFlask' });
+            }
+          },
+        });
+      } else {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('[data-chem-clear]')) return;
+          handleTap();
+        });
+      }
+    });
+
+    // 清空按鈕（就近位於容器右上角）
+    container.querySelectorAll('[data-chem-clear]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (disabled) return;
+        ui.selected = null;
+        playSfx('pop');
+        onAction('clearVessel', { vesselId: btn.dataset.chemClear });
+      });
+    });
+
+    // 點擊 pH 試紙區（若已選燒杯）
+    const phBtn = container.querySelector('#mg-chem-ph');
+    if (phBtn) {
+      phBtn.addEventListener('click', () => {
+        if (disabled) return;
+        if (ui.selected && ui.selected.type === 'vessel') {
+          const fromId = ui.selected.id;
+          ui.selected = null;
+          playSfx('pop');
+          onAction('testPh', { vesselId: fromId });
+        } else {
+          renderChemistryLab(container, card, st, isOwner, isSolved, onAction, {
+            type: 'info',
+            text: '請先點選（或拖曳）已調配液體的預混燒杯，再沾取 pH 試紙！',
+          });
+        }
+      });
+    }
+
+    const chemResetBtn = container.querySelector('#mg-chem-reset');
+    if (chemResetBtn) {
+      chemResetBtn.addEventListener('click', () => {
+        ui.selected = null;
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+  }
+
+  // ===== triratio 同款：SVG 羽化聚光燈 ＋ Touch Puck 首次操作示範 =====
+  const TUTORIAL_STEPS = {
+    'potion-bench': [
+      {
+        selector: '.mg-shelf-bottle',
+        targetSelector: '.mg-cauldron-zone',
+        drag: true,
+        text: '先問隊友「瓶型與顏色順序規則」，再將魔藥拖曳或輕點倒入大釜。',
+      },
+      {
+        selector: '.mg-runes-row',
+        text: '倒錯順序時，輕點大釜下方對應的符文圓槽就能單獨退回該瓶。',
+      },
+      {
+        selector: '#mg-potion-submit',
+        tap: true,
+        text: '倒滿 5 瓶後按下煉製！第 1 次失誤可修正，第 2 次仍錯將洗牌重抽。',
+      },
+    ],
+    'balance-scale': [
+      {
+        selector: '.mg-velvet-coin',
+        targetSelector: '[data-drop="left"]',
+        drag: true,
+        text: '將金幣拖入「左盤」或「右盤」（輕點亦可自動補盤），先向隊友確認假幣比較輕還是重！',
+      },
+      {
+        selector: '#mg-scale-weigh',
+        tap: true,
+        text: '9 枚金幣限秤 2 次！建議第 1 次放 3 vs 3，觀察傾斜後再秤第 2 次鎖定假幣。',
+      },
+      {
+        selector: '.mg-velvet-coin',
+        targetSelector: '[data-drop="suspect"]',
+        drag: true,
+        text: '鎖定唯一假幣後，將該枚金幣拖入「假幣鑑定槽」並按下指認！',
+      },
+    ],
+    'blind-maze': [
+      {
+        selector: '.mg-stone-board',
+        text: '你在黑暗起點 (1,1)，看不見陷阱與鑰匙！每走一步前先問隊友哪裡安全。',
+      },
+      {
+        selector: '.mg-stone-dpad button',
+        tap: true,
+        text: '點擊下方十字鈕（或在棋盤滑動／輕點相鄰亮格）即可移動！',
+      },
+      {
+        selector: '.mg-maze-status-strip',
+        text: '必須先踩到隊友告知的「鑰匙格」，右上角出口大門才會打開。',
+      },
+    ],
+    'monster-diner': [
+      {
+        selector: '.mg-tavern-char',
+        targetSelector: '.mg-ceramic-plate',
+        drag: true,
+        text: '向隊友形容怪獸的「體型、顏色、眼睛、翅膀、帽子」，依序拖入或輕點 3 隻上盤。',
+      },
+      {
+        selector: '.mg-tavern-counter-wrap',
+        text: '點錯菜色時，輕點吧台陶瓷盤上的怪獸即可單獨退點。',
+      },
+      {
+        selector: '#mg-monster-submit',
+        tap: true,
+        text: '選滿 3 道後按「出餐」！第 1 次失誤可修正，第 2 次仍錯將換新菜單。',
+      },
+    ],
+    'hanoi-tower': [
+      {
+        selector: '.mg-hanoi-stage',
+        text: '先向隊友確認「目標柱」是左、中還是右柱，目標是以最少 31 步移過去！',
+      },
+      {
+        selector: '.mg-hanoi-ring.is-top',
+        targetSelector: '.mg-hanoi-peg:not(.src-active)',
+        drag: true,
+        text: '可拖曳頂端圓環到其他柱子，或輕點柱子高高提起環再點目標柱放下（放回原柱不計步！）。',
+      },
+      {
+        selector: '.mg-top-right',
+        text: '大環不能壓在小環上；若不小心超過 31 步，隨時可點右上角「↺ 重置」重來。',
+      },
+    ],
+    'symbol-lock': [
+      {
+        selector: '.mg-lock-plaque',
+        text: '面板上只有一條算式，先向兩位隊友分別問出「第二條算式」與「數論限制條件」！',
+      },
+      {
+        selector: '.mg-lock-vp',
+        swipeY: true,
+        text: '上下甩動（或滑輪、輕點上下緣）撥動 ▲、●、■ 三個物理轉輪設定密碼！',
+      },
+      {
+        selector: '#mg-lock-submit',
+        tap: true,
+        text: '設定完成後按下解鎖！第 1 次失誤可修正，第 2 次仍錯將換新算式並更新提示。',
+      },
+    ],
+    'laser-array': [
+      {
+        selector: '.mg-opt-board-wrap',
+        text: '光束從發射器射出，目標是同時點亮兩顆寶石！先問隊友哪裡有隱藏黑牆、分光稜鏡與寶石需求色。',
+      },
+      {
+        selector: '.mg-opt-cell.mirror',
+        tap: true,
+        demoSvg: `<svg viewBox="0 0 180 68" class="mg-demo-reflect-svg">
+          <rect x="4" y="4" width="172" height="60" rx="10" fill="#0b1120" stroke="#334155"/>
+          <circle cx="24" cy="34" r="9" fill="#22c55e" opacity="0.9"/>
+          <text x="24" y="38" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">→</text>
+          <line x1="34" y1="34" x2="88" y2="34" stroke="#4ade80" stroke-width="4" stroke-linecap="round" class="mg-demo-b1"/>
+          <line x1="76" y1="22" x2="100" y2="46" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
+          <line x1="88" y1="34" x2="88" y2="54" stroke="#4ade80" stroke-width="4" stroke-linecap="round" class="mg-demo-b2"/>
+          <text x="142" y="31" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">點擊鏡座</text>
+          <text x="142" y="47" text-anchor="middle" font-size="11" fill="#94a3b8">○ → ╲ → ╱</text>
+        </svg>`,
+        text: '點擊鏡座可切換反射角度（╲ 或 ╱）讓光線轉 90°；寶石也可輕點標記目標色！',
+      },
+      {
+        selector: '.mg-opt-cell.empty',
+        tap: true,
+        demoSvg: `<svg viewBox="0 0 300 104" class="mg-demo-trio-svg">
+          <rect x="2" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+          <text x="48" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">⬛ 黑牆</text>
+          <line x1="14" y1="52" x2="50" y2="52" stroke="#f87171" stroke-width="3.6" stroke-linecap="round" class="mg-demo-b1"/>
+          <rect x="50" y="34" width="18" height="36" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
+          <text x="48" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">撞牆消散</text>
+
+          <rect x="104" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+          <text x="150" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">濾光片</text>
+          <line x1="114" y1="43" x2="178" y2="43" stroke="#ef4444" stroke-width="3.4" stroke-linecap="round" class="mg-demo-b1"/>
+          <polygon points="175,39 185,43 175,47" fill="#ef4444" class="mg-demo-b2"/>
+          <line x1="114" y1="61" x2="147" y2="61" stroke="#4ade80" stroke-width="3.4" stroke-linecap="round" class="mg-demo-b1"/>
+          <rect x="147" y="33" width="6" height="38" rx="3" fill="#ef4444" fill-opacity="0.55" stroke="#ef4444" stroke-width="1.6"/>
+          <text x="150" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">僅同色穿透</text>
+
+          <rect x="206" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+          <text x="252" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">╲ 分光</text>
+          <line x1="248" y1="29" x2="248" y2="52" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b1"/>
+          <line x1="248" y1="52" x2="248" y2="71" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b2"/>
+          <polygon points="244,68 248,76 252,68" fill="#bae6fd" class="mg-demo-b2"/>
+          <line x1="248" y1="52" x2="274" y2="52" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b2"/>
+          <polygon points="271,48 280,52 271,56" fill="#bae6fd" class="mg-demo-b2"/>
+          <line x1="234" y1="38" x2="262" y2="66" stroke="#38bdf8" stroke-width="3.6" stroke-dasharray="4.5 3" stroke-linecap="round"/>
+          <text x="252" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">直穿＋轉90°</text>
+        </svg>`,
+        text: '點擊空白格可循環標記：⬛ 黑牆 → 濾光片（可選紅/綠/藍）→ ╲ / ╱ 分光稜鏡，幫隊友對位備忘！',
+      },
+      {
+        selector: '#mg-laser-fire',
+        tap: true,
+        text: '擺好鏡面後按下試射！每局只有 3 次能量，耗盡會換新圖重抽。',
+      },
+    ],
+    'chemistry-lab': [
+      {
+        selector: '.mg-chem-reagent',
+        targetSelector: '[data-chem-vessel="beakerA"]',
+        drag: true,
+        text: '先問隊友安全禁忌！將試劑拖進左右「預混燒杯」安全調出中間色（誤觸禁忌才扣 🛡️）。',
+      },
+      {
+        selector: '[data-chem-vessel="beakerA"]',
+        targetSelector: '#mg-chem-ph',
+        drag: true,
+        text: '調出中間色後，可將燒杯拖到「pH 試紙」免費測酸鹼，或點燒杯右上角「倒掉」重試。',
+      },
+      {
+        selector: '[data-chem-vessel="beakerA"]',
+        targetSelector: '[data-chem-vessel="finalFlask"]',
+        drag: true,
+        text: '兩杯都調好後，依正確酸鹼順序將燒杯拖進中央「★ 最終反應瓶」合成目標色！',
+      },
+    ],
+  };
+
+  function closeTutorial() {
+    if (typeof activeTutCleanup === 'function') {
+      activeTutCleanup();
+      activeTutCleanup = null;
+    }
+  }
+
+  function startTutorial(container, type, force = false) {
+    const steps = TUTORIAL_STEPS[type];
+    if (!steps || steps.length === 0) return;
+    const storageKey = `mg_tut_v2_${type}`;
+    if (!force) {
+      try {
+        if (localStorage.getItem(storageKey) === '1') return;
+      } catch {}
+    }
+
+    closeTutorial();
+    const host = container.closest('.pv-modal-content') || document.body;
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'mg-coach-overlay';
+    host.appendChild(overlay);
+
+    let stepIdx = 0;
+
+    const markSeen = () => {
+      try {
+        localStorage.setItem(storageKey, '1');
+      } catch {}
+    };
+
+    const renderStep = () => {
+      if (!document.body.contains(container) || container.classList.contains('hidden')) {
+        closeTutorial();
+        return;
+      }
+      const step = steps[stepIdx];
+      const hostRect = host.getBoundingClientRect();
+      const rootW = Math.max(1, hostRect.width);
+      const rootH = Math.max(1, hostRect.height);
+
+      const getBox = (sel) => {
+        const el = sel ? container.querySelector(sel) : null;
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          left: r.left - hostRect.left - 6,
+          top: r.top - hostRect.top - 6,
+          width: r.width + 12,
+          height: r.height + 12,
+          cx: r.left - hostRect.left + r.width / 2,
+          cy: r.top - hostRect.top + r.height / 2,
+        };
+      };
+
+      const pBox = getBox(step.selector);
+      const sBox = step.targetSelector ? getBox(step.targetSelector) : null;
+      const boxes = [pBox, sBox].filter(Boolean);
+
+      const holesSvg = boxes
+        .map(
+          (b) =>
+            `<rect x="${b.left}" y="${b.top}" width="${b.width}" height="${b.height}" rx="16" fill="black" filter="url(#mgCoachFeather)"/>`
+        )
+        .join('');
+
+      const rimGlowSvg = boxes
+        .map(
+          (b) =>
+            `<rect x="${b.left + 2}" y="${b.top + 2}" width="${Math.max(4, b.width - 4)}" height="${Math.max(4, b.height - 4)}" rx="14" fill="none" stroke="rgba(253, 224, 71, 0.72)" stroke-width="2"/>`
+        )
+        .join('');
+
+      const dragLineSvg =
+        step.drag && pBox && sBox
+          ? `<line x1="${pBox.cx}" y1="${pBox.cy}" x2="${sBox.cx}" y2="${sBox.cy}" stroke="rgba(253, 224, 71, 0.88)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>`
+          : '';
+
+      const puckHtml =
+        step.drag && pBox && sBox
+          ? `<div class="mg-touch-puck" style="--sx:${pBox.cx}px;--sy:${pBox.cy}px;--ex:${sBox.cx}px;--ey:${sBox.cy}px;"></div>`
+          : step.swipeY && pBox
+            ? `<div class="mg-touch-puck swipe-y" style="--sx:${pBox.cx}px;--sy:${pBox.cy + 18}px;--ex:${pBox.cx}px;--ey:${pBox.cy - 22}px;"></div>`
+            : step.tap && pBox
+              ? `<div class="mg-touch-puck tap" style="left:${pBox.cx}px;top:${pBox.cy}px;"></div>`
+              : '';
+
+      const bubbleTop = pBox && pBox.top > rootH * 0.52 ? Math.max(14, pBox.top - 122) : Math.min(rootH - 134, (pBox ? pBox.top + pBox.height : rootH * 0.4) + 14);
+
+      overlay.innerHTML = `
+        <svg class="mg-coach-svg" viewBox="0 0 ${rootW} ${rootH}" preserveAspectRatio="none">
+          <defs>
+            <filter id="mgCoachFeather" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" />
+            </filter>
+            <mask id="mgCoachMask">
+              <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="white"/>
+              ${holesSvg}
+            </mask>
+          </defs>
+          <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="rgba(2, 6, 23, 0.88)" mask="url(#mgCoachMask)"/>
+          ${rimGlowSvg}
+          ${dragLineSvg}
+        </svg>
+        ${puckHtml}
+        <div class="mg-coach-bubble" style="top:${bubbleTop}px;">
+          <div class="mg-coach-meta">
+            <span>引導 ${stepIdx + 1}/${steps.length}</span>
+            <button type="button" class="mg-coach-skip">跳過</button>
+          </div>
+          <p class="mg-coach-text">${esc(step.text)}</p>
+          ${step.demoSvg ? `<div class="mg-coach-demo">${step.demoSvg}</div>` : ''}
+          <div class="mg-coach-foot">輕點畫面繼續 ▸</div>
+        </div>`;
+
+      const bubbleEl = overlay.querySelector('.mg-coach-bubble');
+      if (bubbleEl) {
+        const maxTop = Math.max(12, rootH - bubbleEl.offsetHeight - 12);
+        const clampedTop = Math.max(12, Math.min(maxTop, bubbleTop));
+        bubbleEl.style.top = `${clampedTop}px`;
+      }
+
+      overlay.querySelector('.mg-coach-skip').addEventListener('click', (e) => {
+        e.stopPropagation();
+        markSeen();
+        closeTutorial();
+      });
+    };
+
+    overlay.addEventListener('click', () => {
+      playSfx('pop');
+      if (stepIdx < steps.length - 1) {
+        stepIdx += 1;
+        renderStep();
+      } else {
+        markSeen();
+        closeTutorial();
+      }
+    });
+
+    const onResize = () => renderStep();
+    window.addEventListener('resize', onResize);
+    activeTutCleanup = () => {
+      window.removeEventListener('resize', onResize);
+      if (overlay.parentElement) overlay.parentElement.removeChild(overlay);
+    };
+
+    requestAnimationFrame(renderStep);
+  }
+
+  // ===== 預覽模式本地模擬器 =====
   const previewStates = new Map();
   function getPreviewMinigameState(card) {
     if (previewStates.has(card.code)) return previewStates.get(card.code);
@@ -465,6 +2154,10 @@
       init = {
         type: 'potion-bench',
         variantId: 'preview-v1',
+        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
+        retriesUsed: 0,
+        attempts: 0,
         bottles: [
           { color: 'red', label: '紅藥水', hex: '#ef4444', shape: 'square', shapeLabel: '方瓶' },
           { color: 'yellow', label: '黃藥水', hex: '#eab308', shape: 'flask', shapeLabel: '三角瓶' },
@@ -475,7 +2168,18 @@
         _answer: ['red', 'yellow', 'green', 'purple', 'blue'],
       };
     } else if (card.minigame === 'balance-scale') {
-      init = { type: 'balance-scale', weighsUsed: 0, maxWeighs: 2, history: [], _fakeCoin: 2 };
+      init = {
+        type: 'balance-scale',
+        wrongPolicy: card.wrongPolicy || 'immediate-reroll',
+        maxRetries: 0,
+        retriesUsed: 0,
+        attempts: 0,
+        weighsUsed: 0,
+        maxWeighs: 2,
+        history: [],
+        _fakeCoin: 5,
+        _fakeDir: 'lighter',
+      };
     } else if (card.minigame === 'blind-maze') {
       init = {
         type: 'blind-maze',
@@ -484,15 +2188,19 @@
         pos: [1, 1],
         hasKey: false,
         consecutiveUp: 0,
-        maxConsecutiveUp: 2,
+        maxConsecutiveUp: 1,
         visited: ['1,1'],
         _keyPos: [4, 2],
-        _traps: [[2, 2], [3, 4], [4, 3], [1, 4]],
+        _traps: [[2, 2], [3, 4], [4, 3], [1, 3]],
       };
     } else if (card.minigame === 'monster-diner') {
       init = {
         type: 'monster-diner',
         variantId: 'preview-d1',
+        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
+        retriesUsed: 0,
+        attempts: 0,
         monsters: [
           { id: 'm0', color: 'purple', shape: 'round', eyes: 3, wings: true, hat: 'yellow' },
           { id: 'm1', color: 'blue', shape: 'square', eyes: 2, wings: false, hat: 'none' },
@@ -503,6 +2211,71 @@
         ],
         _answer: ['m1', 'm3', 'm4'],
       };
+    } else if (card.minigame === 'hanoi-tower') {
+      init = {
+        type: 'hanoi-tower',
+        startIdx: 0,
+        _targetIdx: 2,
+        pegs: [[5, 4, 3, 2, 1], [], []],
+        moves: 0,
+        minMoves: 31,
+      };
+    } else if (card.minigame === 'symbol-lock') {
+      init = {
+        type: 'symbol-lock',
+        variantId: 'preview-l1',
+        equation: '▲ × ● + ■ = 29',
+        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
+        retriesUsed: 0,
+        attempts: 0,
+        _answer: '378',
+      };
+    } else if (card.minigame === 'laser-array') {
+      init = {
+        type: 'laser-array',
+        variantId: 'preview-opt1',
+        maxRef: 3,
+        emitters: [
+          { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
+          { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
+        ],
+        mirrors: [
+          { r: 1, c: 1, state: 0 }, { r: 4, c: 2, state: 0 }, { r: 4, c: 4, state: 0 },
+          { r: 3, c: 3, state: 0 }, { r: 1, c: 4, state: 0 },
+        ],
+        gems: [
+          { r: 5, c: 1, required: 'RED' },
+          { r: 3, c: 4, required: 'YELLOW' },
+        ],
+        _walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
+        _splitters: [{ r: 3, c: 1, type: 1 }],
+        energyLeft: 3,
+        maxEnergy: 3,
+        lastTrace: null,
+      };
+    } else if (card.minigame === 'chemistry-lab') {
+      init = {
+        type: 'chemistry-lab',
+        variantId: 'preview-chem1',
+        targetStyle: 'EMERALD',
+        targetName: '澄清翠綠色',
+        targetReqDesc: '需「亮黃＋深藍」合流，安全順序匯入',
+        reagents: [
+          { id: 'A', label: '甲', code: 'CH-04', trait: '微冒氣泡', icon: '🫧' },
+          { id: 'B', label: '乙', code: 'CH-07', trait: '靜止無異狀', icon: '💧' },
+          { id: 'C', label: '丙', code: 'CH-02', trait: '高黏稠度', icon: '🍯' },
+          { id: 'D', label: '丁', code: 'CH-09', trait: '瓶身微溫', icon: '🌡️' },
+        ],
+        vessels: {
+          beakerA: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
+          beakerB: { items: [], state: 'EMPTY', label: '空燒杯', ph: null },
+          finalFlask: { items: [], state: 'EMPTY', label: '待合成', ph: null },
+        },
+        lastPhTest: null,
+        safetyLeft: 3,
+        maxSafety: 3,
+      };
     }
     if (init) previewStates.set(card.code, init);
     return init;
@@ -511,11 +2284,18 @@
   function handlePreviewAction(card, action, payload) {
     const st = getPreviewMinigameState(card);
     if (!st) return { error: '無預覽狀態' };
+    const cdMs = card.wrongCooldownMs || 1800;
+
     if (st.type === 'potion-bench' && action === 'submit') {
       const ok = st._answer.every((c, i) => payload.sequence[i] === c);
-      return ok
-        ? { solved: true, message: '✨（預覽試玩）魔藥煉製成功！' }
-        : { solved: false, message: '💨（預覽試玩）配方不對，大釜冒黑煙重置！' };
+      if (ok) return { solved: true, message: '✨（預覽試玩）魔藥煉製成功！' };
+      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
+        st.retriesUsed += 1;
+        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '💨（預覽試玩）配方有誤！還有 1 次修正機會！' };
+      }
+      st.retriesUsed = 0;
+      st.attempts += 1;
+      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '💨（預覽試玩）配方不對，大釜冒黑煙重置！' };
     }
     if (st.type === 'balance-scale') {
       if (action === 'weigh') {
@@ -534,9 +2314,11 @@
         return { solved: false, message: '🔄 已重置天平' };
       }
       if (action === 'submit') {
-        return Number(payload.coin) === st._fakeCoin
-          ? { solved: true, message: '✨（預覽試玩）答對了！2 號就是假幣！' }
-          : { solved: false, message: '❌（預覽試玩）不是這枚（預覽預設 2 號為假幣）' };
+        if (Number(payload.coin) === st._fakeCoin) return { solved: true, message: `✨（預覽試玩）答對了！${st._fakeCoin} 號就是假幣！` };
+        st.weighsUsed = 0;
+        st.history = [];
+        st.attempts += 1;
+        return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: `❌（預覽試玩）不是這枚（預覽預設 ${st._fakeCoin} 號為較輕假幣）` };
       }
     }
     if (st.type === 'blind-maze') {
@@ -555,33 +2337,193 @@
         else if (payload.dir === 'right') x += 1;
         if (x < 1 || x > 5 || y < 1 || y > 5) return { hitWall: true, message: '🧱 撞到邊界牆壁！' };
         const nextUp = payload.dir === 'up' ? st.consecutiveUp + 1 : 0;
-        if (nextUp > 2 || st._traps.some(([tx, ty]) => tx === x && ty === y)) {
+        if (nextUp > (st.maxConsecutiveUp || 1) || st._traps.some(([tx, ty]) => tx === x && ty === y)) {
           st.pos = [1, 1];
           st.hasKey = false;
           st.consecutiveUp = 0;
           st.visited = ['1,1'];
-          return { hitTrap: true, message: '💥 踩到陷阱或連上超過 2 步！傳回 (1,1)！' };
+          return { hitTrap: true, message: '💥 觸發暗室機關，被傳回起點 (1,1)！請向隊友確認路線與移動禁忌。' };
         }
         st.pos = [x, y];
         st.consecutiveUp = nextUp;
         if (!st.visited.includes(`${x},${y}`)) st.visited.push(`${x},${y}`);
         if (x === st._keyPos[0] && y === st._keyPos[1]) {
           st.hasKey = true;
+          playSfx('key');
           return { solved: false, message: `🗝️ 在 (${x},${y}) 拿到鑰匙！` };
         }
         if (x === 5 && y === 5) {
-          return st.hasKey
-            ? { solved: true, message: '✨（預覽試玩）順利逃出迷宮！' }
-            : { solved: false, message: '🔒 大門鎖著，請先去 (4,2) 拿鑰匙！' };
+          return st.hasKey ? { solved: true, message: '✨（預覽試玩）順利逃出迷宮！' } : { solved: false, message: '🔒 大門鎖著，請先去 (4,2) 拿鑰匙！' };
         }
         return { solved: false, message: `移動至 (${x},${y})` };
       }
     }
     if (st.type === 'monster-diner' && action === 'submit') {
       const ok = st._answer.every((id, i) => payload.sequence[i] === id);
-      return ok
-        ? { solved: true, message: '🍽️（預覽試玩）完美上菜！' }
-        : { solved: false, message: '💢（預覽試玩）送錯餐點，請再核對怪獸特徵！' };
+      if (ok) return { solved: true, message: '🍽️（預覽試玩）完美上菜！' };
+      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
+        st.retriesUsed += 1;
+        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '💢（預覽試玩）餐點順序有誤！還有 1 次修正機會！' };
+      }
+      st.retriesUsed = 0;
+      st.attempts += 1;
+      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '💢（預覽試玩）送錯餐點，菜單已重新洗牌！' };
+    }
+    if (st.type === 'hanoi-tower') {
+      if (action === 'reset') {
+        st.pegs = [[], [], []];
+        st.pegs[st.startIdx] = [5, 4, 3, 2, 1];
+        st.moves = 0;
+        return { solved: false, message: '🔄（預覽試玩）已重置回起點！' };
+      }
+      if (action === 'move') {
+        const { from, to } = payload;
+        if (from === to) return { solved: false, message: '' };
+        const ring = st.pegs[from][st.pegs[from].length - 1];
+        const topTo = st.pegs[to][st.pegs[to].length - 1];
+        if (topTo && ring > topTo) return { hitWall: true, message: '⚠️ 大環不能壓在小環上面！' };
+        st.pegs[from].pop();
+        st.pegs[to].push(ring);
+        st.moves += 1;
+        if (st.pegs[st._targetIdx].length === 5) {
+          return st.moves <= 31
+            ? { solved: true, message: `🏛️（預覽試玩）${st.moves} 步移至右柱通關！` }
+            : { hitTrap: true, message: `⏳ 用了 ${st.moves} 步（超過 31 步），請點重置！` };
+        }
+        return { solved: false, message: `已移動第 ${st.moves} / 31 步（預覽目標為右柱）` };
+      }
+    }
+    if (st.type === 'symbol-lock' && action === 'submit') {
+      if (String(payload.code) === st._answer) {
+        return { solved: true, message: `🔓（預覽試玩）密碼 ${st._answer} 正確，保險箱已開啟！` };
+      }
+      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
+        st.retriesUsed += 1;
+        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '🔒（預覽試玩）密碼錯誤！還有 1 次修正機會！' };
+      }
+      st.retriesUsed = 0;
+      st.attempts += 1;
+      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '🔒（預覽試玩）密碼鎖已重置！' };
+    }
+    if (st.type === 'laser-array') {
+      if (action === 'toggleMirror') {
+        const m = st.mirrors.find((item) => item.r === Number(payload.r) && item.c === Number(payload.c));
+        if (m) m.state = (m.state + 1) % 3;
+        if (st.lastTrace) st.traceStale = true;
+        return { solved: false, message: '' };
+      }
+      if (action === 'clearMirrors') {
+        st.mirrors.forEach((m) => { m.state = 0; });
+        if (st.lastTrace) st.traceStale = true;
+        return { solved: false, message: '🧹（預覽試玩）已收起鏡面' };
+      }
+      if (action === 'reset') {
+        st.energyLeft = 3;
+        st.mirrors.forEach((m) => { m.state = 0; });
+        st.lastTrace = null;
+        st.traceStale = false;
+        return { solved: false, message: '🔄（預覽試玩）已重置能量與鏡面！' };
+      }
+      if (action === 'fire') {
+        if (st.energyLeft <= 0) return { error: '能量已耗盡，請重置！' };
+        const DIRS = { UP: [-1, 0], DOWN: [1, 0], LEFT: [0, -1], RIGHT: [0, 1] };
+        const ref = (d, ms) => (ms === 1 ? (d === 'RIGHT' ? 'DOWN' : d === 'DOWN' ? 'RIGHT' : d === 'LEFT' ? 'UP' : 'LEFT') : (d === 'RIGHT' ? 'UP' : d === 'UP' ? 'RIGHT' : d === 'LEFT' ? 'DOWN' : 'LEFT'));
+        const mix = (s) => (!s || !s.size ? null : s.has('RED') && s.has('GREEN') ? 'YELLOW' : s.has('RED') ? 'RED' : s.has('GREEN') ? 'GREEN' : 'BLUE');
+        const segments = [], sparks = [], gemHits = {};
+        let overload = false;
+        const q = st.emitters.map((e) => ({ ...e, ref: 0, step: 0 }));
+        while (q.length) {
+          const b = q.shift();
+          if (b.step > 25) continue;
+          const [dr, dc] = DIRS[b.dir];
+          const nr = b.r + dr, nc = b.c + dc;
+          if (nr < 0 || nr >= 6 || nc < 0 || nc >= 6) {
+            segments.push({ r1: b.r, c1: b.c, r2: b.r + dr * 0.45, c2: b.c + dc * 0.45, color: b.color, step: b.step });
+            continue;
+          }
+          segments.push({ r1: b.r, c1: b.c, r2: nr, c2: nc, color: b.color, step: b.step });
+          if (st._walls.some((w) => w.r === nr && w.c === nc)) { sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
+          const gm = st.gems.find((g) => g.r === nr && g.c === nc);
+          if (gm) { (gemHits[`${nr},${nc}`] = gemHits[`${nr},${nc}`] || new Set()).add(b.color); continue; }
+          if (st.emitters.some((e) => e.r === nr && e.c === nc)) { sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
+          const sp = st._splitters.find((s) => s.r === nr && s.c === nc);
+          if (sp) {
+            q.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
+            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); }
+            else q.push({ r: nr, c: nc, dir: ref(b.dir, sp.type), color: b.color, ref: b.ref + 1, step: b.step + 1 });
+            continue;
+          }
+          const mir = st.mirrors.find((m) => m.r === nr && m.c === nc);
+          if (mir && (mir.state === 1 || mir.state === 2)) {
+            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
+            q.push({ r: nr, c: nc, dir: ref(b.dir, mir.state), color: b.color, ref: b.ref + 1, step: b.step + 1 });
+            continue;
+          }
+          q.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
+        }
+        const gemMixed = {};
+        for (const [k, set] of Object.entries(gemHits)) gemMixed[k] = mix(set);
+        const ok = !overload && st.gems.every((g) => gemMixed[`${g.r},${g.c}`] === g.required);
+        st.lastTrace = { segments, sparks, gemMixed, matched: ok };
+        st.traceStale = false;
+        if (ok) return { solved: true, message: '💎（預覽試玩）光學陣列充能完成！' };
+        st.energyLeft -= 1;
+        return { solved: false, hitTrap: true, message: `⚡（預覽試玩）未通過（剩 ${st.energyLeft} 次試射）` };
+      }
+    } else if (st.type === 'chemistry-lab') {
+      const resetV = (id) => ({ items: [], state: 'EMPTY', label: id === 'finalFlask' ? '待合成' : '空燒杯', ph: null });
+      if (action === 'reset') {
+        previewStates.delete(card.code);
+        getPreviewMinigameState(card);
+        return { solved: false, message: '🔄（預覽試玩）已重置實驗台' };
+      }
+      if (action === 'clearVessel') {
+        st.vessels[payload.vesselId] = resetV(payload.vesselId);
+        return { solved: false, message: '🧹（預覽試玩）已清空容器' };
+      }
+      if (action === 'testPh') {
+        const vs = st.vessels[payload.vesselId];
+        if (!vs || !vs.items.length) return { error: '空容器無法測酸鹼' };
+        st.lastPhTest = { vesselId: payload.vesselId, ph: vs.ph || 'NEUTRAL', label: vs.label };
+        return { solved: false, message: vs.ph === 'ACID' ? '🧪 試紙變紅（酸性）' : vs.ph === 'BASE' ? '🧪 試紙變藍（鹼性）' : '🧪 試紙呈中性' };
+      }
+      const evalMix = (items) => {
+        const has = (arr, x, y) => arr.length === 2 && arr.includes(x) && arr.includes(y);
+        if (!items.length) return resetV('beakerA');
+        if (items.length === 1) return items[0] === 'D' ? { state: 'ERROR', reason: '【安全違規】微溫不可先倒空杯！' } : { state: 'CLEAR', label: '單液', ph: null };
+        if (items.length === 2) {
+          if (has(items, 'A', 'C')) return { state: 'ERROR', reason: '【隔離違規】兩偶數編號純液不可同杯！' };
+          if (has(items, 'A', 'B')) return { state: 'YELLOW', label: '亮黃色溶液', ph: 'ACID' };
+          if (has(items, 'C', 'D')) return { state: 'BLUE', label: '深藍色溶液', ph: 'BASE' };
+          return { state: 'DULL', label: '無顯色廢液', ph: 'NEUTRAL' };
+        }
+        if (items.length === 4) {
+          const f = items.slice(0, 2);
+          const l = items.slice(2, 4);
+          if (has(f, 'A', 'B') && has(l, 'C', 'D')) return { state: 'EMERALD', label: '澄清翠綠色', ph: 'NEUTRAL' };
+          if (has(f, 'C', 'D') && has(l, 'A', 'B')) return { state: 'ERROR', reason: '【暴沸違規】必須先酸後鹼！' };
+          return { state: 'ERROR', reason: '【合流失敗】混合產生混濁沉澱！' };
+        }
+        return { state: 'DULL', label: '比例失衡', ph: 'NEUTRAL' };
+      };
+      const apply = (vId, add) => {
+        const comb = [...st.vessels[vId].items, ...add];
+        const res = evalMix(comb);
+        if (res.state === 'ERROR') {
+          st.safetyLeft = Math.max(0, st.safetyLeft - 1);
+          st.vessels[vId] = resetV(vId);
+          return { solved: false, hitTrap: true, message: res.reason };
+        }
+        st.vessels[vId] = { items: comb, state: res.state, label: res.label, ph: res.ph || null };
+        if (vId === 'finalFlask' && res.state === 'EMERALD') return { solved: true, message: '⚗️（預覽試玩）完美合成澄清翠綠色！' };
+        return { solved: false, message: `🧪 目前呈現「${res.label}」` };
+      };
+      if (action === 'pourReagent') return apply(payload.vesselId, [payload.reagentId]);
+      if (action === 'pourBeaker') {
+        const items = [...st.vessels[payload.fromId].items];
+        st.vessels[payload.fromId] = resetV(payload.fromId);
+        return apply('finalFlask', items);
+      }
     }
     return { solved: false };
   }
@@ -594,23 +2536,30 @@
       return;
     }
     container.classList.remove('hidden');
+    if (st.type === 'potion-bench') renderPotionBench(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'balance-scale') renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'blind-maze') renderBlindMaze(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'monster-diner') renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'hanoi-tower') renderHanoiTower(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'symbol-lock') renderSymbolLock(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'laser-array') renderLaserArray(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'chemistry-lab') renderChemistryLab(container, card, st, isOwner, isSolved, onAction, feedback);
 
-    if (st.type === 'potion-bench') {
-      renderPotionBench(container, card, st, isOwner, isSolved, onAction, feedback);
-    } else if (st.type === 'balance-scale') {
-      renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback);
-    } else if (st.type === 'blind-maze') {
-      renderBlindMaze(container, card, st, isOwner, isSolved, onAction, feedback);
-    } else if (st.type === 'monster-diner') {
-      renderMonsterDiner(container, card, st, isOwner, isSolved, onAction, feedback);
-    } else {
-      container.classList.add('hidden');
-      container.innerHTML = '';
+    const tutBtn = container.querySelector('[data-mg-tut]');
+    if (tutBtn) {
+      tutBtn.addEventListener('click', () => {
+        playSfx('pop');
+        startTutorial(container, st.type, true);
+      });
+    }
+    if (!isSolved && !feedback) {
+      startTutorial(container, st.type, false);
     }
   }
 
   window.MinigameUI = {
     renderIntoSlot,
     handlePreviewAction,
+    setCooldown,
   };
 })();
