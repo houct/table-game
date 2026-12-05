@@ -3682,7 +3682,7 @@ function renderPuzzleModal(state) {
         return `
           <div class="clue-item ${isUsed ? 'used' : ''}">
             <div class="clue-header">
-              <span class="clue-target">🔑 給 ${escapeHtml(cl.targetCode)} 的線索</span>
+              <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(cl.targetCode)} 的線索`}</span>
               ${
                 myCard
                   ? `<label class="clue-used-toggle">
@@ -3995,7 +3995,7 @@ function renderSharedCards(state) {
                 (cl) => `
               <div class="clue-item">
                 <div class="clue-header">
-                  <span class="clue-target">🔑 給 ${escapeHtml(getCardDisplayName(state, cl.targetCode))} 的線索</span>
+                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(getCardDisplayName(state, cl.targetCode))} 的線索`}</span>
                 </div>
                 <div>${escapeHtml(cl.text)}</div>
               </div>`
@@ -4302,14 +4302,15 @@ function renderMyCards(state, opts = {}) {
           .map((cl, idx) => {
             const clueKey = `${card.code}_${idx}`;
             const isUsed = usedClues.has(clueKey);
-            const targetDisp = getCardDisplayName(state, cl.targetCode);
+            const targetDisp = cl.hideTarget ? '' : getCardDisplayName(state, cl.targetCode);
             const matchTarget =
+              !cl.hideTarget &&
               keyword &&
               (cl.targetCode.toUpperCase().includes(keyword) || targetDisp.toUpperCase().includes(keyword));
             return `
               <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''}">
                 <div class="clue-header">
-                  <span class="clue-target">🔑 給 ${escapeHtml(targetDisp)}</span>
+                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
                     已用畢
@@ -4368,9 +4369,10 @@ function renderMyCards(state, opts = {}) {
 
       <div class="dc-scroll-body">
         <div class="dc-puzzle-parchment ${isMinigameCard || (isPoke && card.propImages && card.propImages.length) ? 'dc-puzzle-has-action' : ''}">
+          ${isPoke ? `<div class="dc-section-head"><h4>🎯 任務${card.character && card.title && card.character !== card.title ? `：${escapeHtml(card.title)}` : ''}</h4></div>` : ''}
           <div class="dc-puzzle-row">
             <div class="dc-puzzle-col">
-              ${card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
+              ${!isPoke && card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
               <div class="dc-puzzle-text">${escapeHtml(card.puzzle)}</div>
             </div>
             ${

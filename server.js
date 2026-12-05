@@ -116,6 +116,8 @@ function normalizeDeck(rawDeck) {
       minuteStep: c.minuteStep || 1,
       tool: c.tool || null,
       minigame: c.minigame || null,
+      fixedRole: c.fixedRole || null,
+      fixedClues: Array.isArray(c.fixedClues) ? c.fixedClues : null,
       detailRule: c.detailRule || '',
       wrongPolicy: c.wrongPolicy || null,
       maxRetries: typeof c.maxRetries === 'number' ? c.maxRetries : undefined,
@@ -373,15 +375,59 @@ function mountCluesForActiveCards(room) {
   const runtimeClues = {};
   room.minigameStates = {};
   room.cardRoles = {};
-  const rolePool =
+  const allRoles =
     room.deck && Array.isArray(room.deck.candidateRoles) && room.deck.candidateRoles.length > 0
-      ? shuffle(room.deck.candidateRoles)
+      ? room.deck.candidateRoles
       : [];
+  const roleByName = new Map(allRoles.map((r) => [r.name, r]));
+  const reservedNames = new Set();
 
-  activeCards.forEach((c, idx) => {
+  for (const c of activeCards) {
     runtimeClues[c.code] = [];
-    if (rolePool.length > 0) {
-      const picked = rolePool[idx % rolePool.length];
+    if (c.fixedRole && roleByName.has(c.fixedRole)) {
+      const r = roleByName.get(c.fixedRole);
+      room.cardRoles[c.code] = { name: r.name, trait: r.trait || '' };
+      reservedNames.add(r.name);
+    }
+    if (Array.isArray(c.fixedClues)) {
+      for (const fc of c.fixedClues) {
+        if (fc && fc.carrierRole) reservedNames.add(fc.carrierRole);
+      }
+    }
+  }
+
+  // 建立每張牌目前的持有人對照表（提前建立以利分配 fixedClues 角色）
+  const ownerByCardPre = new Map();
+  for (const p of room.players) {
+    if (p.role === 'gm') continue;
+    for (const code of p.hand) ownerByCardPre.set(code, p.id);
+  }
+
+  // 將 fixedClues 指定的攜帶角色（如伊布家族）優先指派給其他未綁定角色的卡片
+  for (const c of activeCards) {
+    if (!Array.isArray(c.fixedClues)) continue;
+    const missionOwner = ownerByCardPre.get(c.code);
+    for (const fc of c.fixedClues) {
+      if (!fc || !fc.carrierRole) continue;
+      const alreadyHas = Object.values(room.cardRoles).some((r) => r.name === fc.carrierRole);
+      if (alreadyHas) continue;
+      const unassigned = activeCards.filter((ac) => ac.code !== c.code && !room.cardRoles[ac.code]);
+      const diffOwner = unassigned.filter((ac) => ownerByCardPre.get(ac.code) !== missionOwner);
+      const targetCard = (diffOwner.length > 0 ? diffOwner : unassigned)[0];
+      if (targetCard) {
+        const roleObj = roleByName.get(fc.carrierRole) || { name: fc.carrierRole, trait: '' };
+        room.cardRoles[targetCard.code] = { name: roleObj.name, trait: roleObj.trait || '' };
+      }
+    }
+  }
+
+  const remainingPool = shuffle(allRoles.filter((r) => !reservedNames.has(r.name)));
+  let poolIdx = 0;
+
+  activeCards.forEach((c) => {
+    if (!room.cardRoles[c.code] && remainingPool.length > 0) {
+      const picked = remainingPool[poolIdx % remainingPool.length];
+      poolIdx += 1;
       if (picked && picked.name) {
         room.cardRoles[c.code] = { name: picked.name, trait: picked.trait || '' };
       }
@@ -412,6 +458,20 @@ function mountCluesForActiveCards(room) {
   const shuffledCards = shuffle(activeCards);
 
   for (const card of shuffledCards) {
+    if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
+      card.fixedClues.forEach((fc, idx) => {
+        const carrierEntry = Object.entries(room.cardRoles).find(([, r]) => r && r.name === fc.carrierRole);
+        const chosenCarrier = carrierEntry ? carrierEntry[0] : allCodes.find((code) => code !== card.code) || card.code;
+        runtimeClues[chosenCarrier].push({
+          id: `clue_${card.code}_${idx}`,
+          targetCode: card.code,
+          text: fc.text,
+          hideTarget: !!fc.hideTarget,
+        });
+      });
+      continue;
+    }
+
     const dynamicMg = room.minigameStates && room.minigameStates[card.code];
     const cluesToMount = (dynamicMg && Array.isArray(dynamicMg.clues) ? dynamicMg.clues : card.requiredClues) || [];
     const cardOwner = ownerByCard.get(card.code);
