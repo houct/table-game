@@ -1,7 +1,7 @@
 {
   "deckId": "minigame-lab",
   "title": "寶可夢・全明星",
-  "description": "收錄 40 隻寶可夢隨機角色與 4 大「操作在你這，規則在別人那」不對稱互動機關關卡：魔藥調配台、天平秤重找假幣、暗室盲走迷宮、怪獸點餐機。",
+  "description": "收錄 40 隻寶可夢隨機角色、13 大「操作在你這，規則在別人那」不對稱互動機關與解謎關卡（含地震波定位台），以及 27 張純線索協力支援卡。",
   "maxSharedSlots": 3,
   "candidateRoles": [
     {
@@ -335,10 +335,26 @@
       "digits": 4,
       "fixedRole": "夢幻",
       "fixedClues": [
-        { "carrierRole": "伊布", "text": "溪水精靈伴竹北朝陽", "hideTarget": true },
-        { "carrierRole": "太陽伊布", "text": "師長教誨語誠意悠長", "hideTarget": true },
-        { "carrierRole": "月亮伊布", "text": "廣博視野如鯨躍大海", "hideTarget": true },
-        { "carrierRole": "仙子伊布", "text": "豆子埔畔雅韻正飛揚", "hideTarget": true }
+        {
+          "carrierRole": "伊布",
+          "text": "溪水精靈伴竹北朝陽",
+          "hideTarget": true
+        },
+        {
+          "carrierRole": "太陽伊布",
+          "text": "師長教誨語誠意悠長",
+          "hideTarget": true
+        },
+        {
+          "carrierRole": "月亮伊布",
+          "text": "廣博視野如鯨躍大海",
+          "hideTarget": true
+        },
+        {
+          "carrierRole": "仙子伊布",
+          "text": "豆子埔畔雅韻正飛揚",
+          "hideTarget": true
+        }
       ],
       "puzzle": "找出竹北高中的守護箴言，破解奧秘。",
       "detailRule": "夢幻擁有所有寶可夢的基因，伊布則蘊含多種進化的可能。\n夢幻發出召喚——邀請伊布家族的成員，分享各自守護的詩句。\n找出竹北高中的「守護箴言」，依序撥動下方的密碼轉輪，解開奧秘！",
@@ -386,6 +402,221 @@
         "只有「水系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。",
         "無領航員在岸邊看管時，「電系與火系」不可同岸，「火系與草系」也不可同岸。"
       ]
+    },
+    {
+      "code": "MG13",
+      "title": "地震波定位台",
+      "fixedCharacter": "固拉多",
+      "type": "minigame",
+      "minigame": "seismic-locator",
+      "wrongPolicy": "retry-then-reroll",
+      "maxRetries": 1,
+      "wrongCooldownMs": 1800,
+      "puzzle": "與持有波速、規模手冊的隊友合作定位震央並發布速報。",
+      "detailRule": "請唸出甲、乙、丙三站的「地質代號、Δt、最大振幅」與「震源深度 h」。\n・持有「地質波速手冊」的隊友負責換算水平震央距 D。\n・持有「場址與規模手冊」的隊友負責還原振幅並查出芮氏規模。\n・調整三圓滑桿找交會點並標記震央，選好規模後按下發布速報！",
+      "hint": "深源地震須先將 R = k × Δt 透過 D = √(R² − h²) 換算水平震央距；規模則找還原後剛好為 1、10 或 100 mm 的測站查表。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG14",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG15",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG16",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG17",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG18",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG19",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG20",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG21",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG22",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG23",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG24",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG25",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG26",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG27",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG28",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG29",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG30",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG31",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG32",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG33",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG34",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG35",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG36",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG37",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG38",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG39",
+      "title": "磁極雙子・正極 N",
+      "fixedCharacter": "正電拍拍",
+      "type": "minigame",
+      "minigame": "magnet-twins",
+      "linkedGroup": "magnet-twins-1",
+      "twinRole": "A",
+      "puzzle": "與負電拍拍同屏操作！發射磁力脈衝互相渡越深淵並抵達 🚩A。",
+      "detailRule": "你與持有負電拍拍的隊友在同一張 6×6 磁力室裡：\n・你可踩下 🔴 紅板開啟紅門，並發射「🧲 磁力脈衝」。\n・當隊友切換為「S 異極」時，脈衝會將你吸過深淵；切換為「N 同極」時，脈衝會將隊友推飛過深淵！",
+      "hint": "先讓負電拍拍切 S 異極把你吸過底部深淵；踩 🔴 開紅門讓隊友到頂部，再讓隊友切 N 同極被你推飛過左側深淵踩 🔵！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG40",
+      "title": "磁極雙子・負極 S",
+      "fixedCharacter": "負電拍拍",
+      "type": "minigame",
+      "minigame": "magnet-twins",
+      "linkedGroup": "magnet-twins-1",
+      "twinRole": "B",
+      "puzzle": "與正電拍拍同屏操作！切換正負極性互相渡越深淵並抵達 🚩B。",
+      "detailRule": "你與持有正電拍拍的隊友在同一張 6×6 磁力室裡：\n・你可隨時切換「S 異極（相吸）」或「N 同極（相斥）」，並可踩下 🔵 藍板開啟藍門。\n・站在隊友同行或同列即可配合磁力脈衝！",
+      "hint": "先保持 S 異極讓正電拍拍飛過來踩 🔴；等他開紅門讓你走到 (3,1) 後，切換 N 同極被他推飛過深淵踩 🔵 開藍門，等他進終點後你再往下走進 🚩B！",
+      "requiredClues": []
     }
   ]
 }

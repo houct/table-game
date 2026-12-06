@@ -253,6 +253,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
     return res.json({
       ok: true,
       solved: !!result.solved,
+      floorCleared: !!result.floorCleared,
       rerolled: !!result.rerolled,
       hitTrap: !!result.hitTrap,
       conflictIds: result.conflictIds || [],
@@ -336,7 +337,9 @@ function getActiveCards(room) {
 function getActiveMissions(room) {
   const activeCards = getActiveCards(room);
   if (!room.deck || room.deck.deckMode !== 'badge') {
-    return activeCards.map((c) => ({
+    return activeCards
+      .filter((c) => c.type !== 'clue-only')
+      .map((c) => ({
       missionCode: c.code,
       cardCode: c.code,
       character: c.title || c.code,
@@ -412,8 +415,10 @@ function mountCluesForActiveCards(room) {
       const alreadyHas = Object.values(room.cardRoles).some((r) => r.name === fc.carrierRole);
       if (alreadyHas) continue;
       const unassigned = activeCards.filter((ac) => ac.code !== c.code && !room.cardRoles[ac.code]);
-      const diffOwner = unassigned.filter((ac) => ownerByCardPre.get(ac.code) !== missionOwner);
-      const targetCard = (diffOwner.length > 0 ? diffOwner : unassigned)[0];
+      const clueOnlyUnassigned = unassigned.filter((ac) => ac.type === 'clue-only');
+      const basePool = clueOnlyUnassigned.length > 0 ? clueOnlyUnassigned : unassigned;
+      const diffOwner = basePool.filter((ac) => ownerByCardPre.get(ac.code) !== missionOwner);
+      const targetCard = (diffOwner.length > 0 ? diffOwner : basePool)[0];
       if (targetCard) {
         const roleObj = roleByName.get(fc.carrierRole) || { name: fc.carrierRole, trait: '' };
         room.cardRoles[targetCard.code] = { name: roleObj.name, trait: roleObj.trait || '' };
@@ -423,6 +428,7 @@ function mountCluesForActiveCards(room) {
 
   const remainingPool = shuffle(allRoles.filter((r) => !reservedNames.has(r.name)));
   let poolIdx = 0;
+  const linkedMinigameStates = new Map();
 
   activeCards.forEach((c) => {
     if (!room.cardRoles[c.code] && remainingPool.length > 0) {
@@ -433,14 +439,19 @@ function mountCluesForActiveCards(room) {
       }
     }
     if (c.minigame) {
-      const mgState = createMinigameState(c.minigame, null, {
-        wrongPolicy: c.wrongPolicy,
-        maxRetries: c.maxRetries,
-        answers: c.answers,
-        digits: c.digits,
-      });
-      if (mgState) {
-        room.minigameStates[c.code] = mgState;
+      if (c.linkedGroup && linkedMinigameStates.has(c.linkedGroup)) {
+        room.minigameStates[c.code] = linkedMinigameStates.get(c.linkedGroup);
+      } else {
+        const mgState = createMinigameState(c.minigame, null, {
+          wrongPolicy: c.wrongPolicy,
+          maxRetries: c.maxRetries,
+          answers: c.answers,
+          digits: c.digits,
+        });
+        if (mgState) {
+          room.minigameStates[c.code] = mgState;
+          if (c.linkedGroup) linkedMinigameStates.set(c.linkedGroup, mgState);
+        }
       }
     }
   });
@@ -456,6 +467,8 @@ function mountCluesForActiveCards(room) {
 
   const allCodes = activeCards.map((c) => c.code);
   const shuffledCards = shuffle(activeCards);
+
+  const cardByCode = new Map(activeCards.map((c) => [c.code, c]));
 
   for (const card of shuffledCards) {
     if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
@@ -478,7 +491,10 @@ function mountCluesForActiveCards(room) {
     const usedCarriersForCard = new Set();
     const usedOwnersForCard = new Set();
 
-    cluesToMount.forEach((text, idx) => {
+    cluesToMount.forEach((rawClue, idx) => {
+      const clueText = typeof rawClue === 'string' ? rawClue : (rawClue && rawClue.text) || '';
+      const clueImageUrl = rawClue && typeof rawClue === 'object' ? rawClue.imageUrl || null : null;
+
       // 優先序 1：不同玩家、且該玩家與該牌尚未承載此題的線索（多條線索盡量分散不同人）
       let candidates = allCodes.filter(
         (code) =>
@@ -512,6 +528,12 @@ function mountCluesForActiveCards(room) {
         candidates = [card.code];
       }
 
+      // 若為圖卡線索（或場上有純線索支援卡），優先分配給無自身任務的 clue-only 卡片
+      const clueOnlyCandidates = candidates.filter((code) => cardByCode.get(code)?.type === 'clue-only');
+      if (clueImageUrl && clueOnlyCandidates.length > 0) {
+        candidates = clueOnlyCandidates;
+      }
+
       // 挑目前承載線索數最少的牌卡（同數量隨機挑選，讓分配均勻）
       let minCount = Infinity;
       for (const code of candidates) {
@@ -529,7 +551,8 @@ function mountCluesForActiveCards(room) {
       runtimeClues[chosenCarrier].push({
         id: `clue_${card.code}_${idx}`,
         targetCode: card.code,
-        text,
+        text: clueText,
+        ...(clueImageUrl ? { imageUrl: clueImageUrl } : {}),
       });
     });
   }
@@ -605,6 +628,13 @@ function buildClientState(room, playerToken) {
         };
       });
       const assignedRole = room.cardRoles && room.cardRoles[c.code];
+      const dynamicMgState = room.minigameStates && room.minigameStates[c.code];
+      const reqClueTotal =
+        Array.isArray(c.fixedClues) && c.fixedClues.length > 0
+          ? c.fixedClues.length
+          : dynamicMgState && Array.isArray(dynamicMgState.clues)
+            ? dynamicMgState.clues.length
+            : (c.requiredClues || []).length;
       return {
         code: c.code,
         isBadge: false,
@@ -616,13 +646,14 @@ function buildClientState(room, playerToken) {
         minuteStep: c.minuteStep || 1,
         tool: c.tool || null,
         minigame: c.minigame || null,
-        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
+        twinRole: c.twinRole || null,
+        minigameState: getClientMinigameState(dynamicMgState),
         puzzle: c.puzzle,
         detailRule: c.detailRule || '',
         wrongPolicy: c.wrongPolicy || null,
         wrongCooldownMs: c.wrongCooldownMs || 1800,
         propImages: c.propImages || [],
-        requiredClueCount: (c.requiredClues || []).length,
+        requiredClueCount: reqClueTotal,
         receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
         clues: carriedClues,
         solved: !!progress.solved,
@@ -686,6 +717,7 @@ function buildClientState(room, playerToken) {
         minuteStep: c.minuteStep || 1,
         tool: c.tool || null,
         minigame: c.minigame || null,
+        twinRole: c.twinRole || null,
         minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
         puzzle: c.puzzle,
         detailRule: c.detailRule || '',
@@ -1959,13 +1991,22 @@ io.on('connection', (socket) => {
     }
 
     if (res.solved) {
-      room.cardProgress[mCode] = {
-        ...(room.cardProgress[mCode] || {}),
-        solved: true,
-        solvedBy: player.name,
-        solvedAt: now,
-      };
-      player.solvedCount = (player.solvedCount || 0) + 1;
+      const groupCards =
+        cardDef && cardDef.linkedGroup
+          ? getActiveCards(room).filter((ac) => ac.linkedGroup === cardDef.linkedGroup)
+          : [cardDef || { code: mCode }];
+      for (const gc of groupCards) {
+        if (!room.cardProgress[gc.code]?.solved) {
+          room.cardProgress[gc.code] = {
+            ...(room.cardProgress[gc.code] || {}),
+            solved: true,
+            solvedBy: player.name,
+            solvedAt: now,
+          };
+          const gcOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(gc.code));
+          if (gcOwner) gcOwner.solvedCount = (gcOwner.solvedCount || 0) + 1;
+        }
+      }
 
       const isPoke = room.deck && room.deck.deckId === 'minigame-lab';
       const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
@@ -2008,6 +2049,7 @@ io.on('connection', (socket) => {
       solved: false,
       hitTrap: !!res.hitTrap,
       hitWall: !!res.hitWall,
+      floorCleared: !!res.floorCleared,
       conflictIds: res.conflictIds || [],
       conflictSide: res.conflictSide || null,
       result: res.result || null,

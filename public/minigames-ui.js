@@ -168,8 +168,22 @@
 
   function retryDotsHtml(st) {
     if (st.wrongPolicy !== 'retry-then-reroll' || !st.maxRetries) return '';
-    const rem = Math.max(0, (st.maxRetries || 0) - (st.retriesUsed || 0));
-    return `<span class="mg-led-pill">🛡️ 修正 ${rem}/${st.maxRetries}</span>`;
+    const totalLives = (st.maxRetries || 0) + 1;
+    const livesLeft = Math.max(0, totalLives - (st.retriesUsed || 0));
+    const themeMap = {
+      'blind-maze': { icon: '🕯️', label: '燭火' },
+      'monster-diner': { icon: '🍽️', label: '耐心' },
+      'potion-bench': { icon: '⚗️', label: '爐火' },
+      'chemical-mix': { icon: '🧪', label: '穩定' },
+      'symbol-lock': { icon: '🛡️', label: '安全' },
+      'seismic-locator': { icon: '📡', label: '額度' },
+    };
+    const meta = themeMap[st.type] || { icon: '🛡️', label: '穩定' };
+    const dots = Array.from({ length: totalLives }, (_, i) =>
+      `<span class="mg-life-dot ${i < livesLeft ? 'on' : 'off'}"></span>`
+    ).join('');
+    const isWarn = livesLeft <= 1;
+    return `<span class="mg-led-pill mg-life-pill ${isWarn ? 'warn' : ''}" title="共 ${totalLives} 次機會，熄滅歸零將重新洗牌">${meta.icon} ${meta.label} <span class="mg-life-dots">${dots}</span></span>`;
   }
 
   function tutBtnHtml() {
@@ -384,7 +398,10 @@
     }
 
     const lastHist = st.history && st.history.length ? st.history[st.history.length - 1] : null;
-    const tiltDeg = lastHist
+    const sameArrays = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+    const matchesLastWeigh =
+      lastHist && sameArrays(ui.left, lastHist.left || []) && sameArrays(ui.right, lastHist.right || []);
+    const tiltDeg = matchesLastWeigh
       ? lastHist.result === 'left-heavy'
         ? -12
         : lastHist.result === 'right-heavy'
@@ -619,6 +636,7 @@
         <div class="mg-maze-status-strip">
           <span class="mg-led-pill">位置 (${px},${py})</span>
           <span class="mg-led-pill ${st.hasKey ? 'lit' : ''}">${st.hasKey ? '🗝️ 已持鑰匙' : '🔑 未取鑰匙'}</span>
+          ${retryDotsHtml(st)}
         </div>
 
         <div class="mg-stone-board ${feedback?.type === 'err' ? 'shake' : ''}" id="mg-swipe-board">
@@ -2079,6 +2097,32 @@
         text: '拖曳或輕點岸邊的精靈讓牠登船（最多 2 隻），再點擊「⛵ 開船渡河」前往對岸！',
       },
     ],
+    'seismic-locator': [
+      {
+        selector: '.mg-seis-list',
+        text: '唸出三站的「地質代號、Δt、最大振幅」與上方「震源深度 h」，請持有手冊的隊友換算水平震央距！',
+      },
+      {
+        selector: '.mg-seis-sliders',
+        text: '拖動三站圓規滑桿畫出半徑，找出三圓交會點並點擊地圖標記震央！',
+      },
+      {
+        selector: '.mg-seis-submit-bar',
+        tap: true,
+        text: '向隊友確認場址修正後的「芮氏規模 (ML)」，選好後按下「🚨 發布速報」！',
+      },
+    ],
+    'magnet-twins': [
+      {
+        selector: '.mg-mt-board',
+        text: '兩人同在這張 6×6 磁力室！紅隊(⚡)踩 🔴 開紅門、藍隊(🔋)踩 🔵 開藍門，各自抵達終點 🚩A 與 🚩B。',
+      },
+      {
+        selector: '.mg-mt-actions',
+        tap: true,
+        text: '站在同一行／列時，紅隊可發射「🧲 磁力脈衝」：藍隊切「S 異極」把紅隊吸過深淵；切「N 同極」把藍隊推飛過深淵！',
+      },
+    ],
   };
 
   function closeTutorial() {
@@ -2152,7 +2196,8 @@
       const rimGlowSvg = boxes
         .map(
           (b) =>
-            `<rect x="${b.left + 2}" y="${b.top + 2}" width="${Math.max(4, b.width - 4)}" height="${Math.max(4, b.height - 4)}" rx="14" fill="none" stroke="rgba(253, 224, 71, 0.72)" stroke-width="2"/>`
+            `<rect x="${b.left + 1}" y="${b.top + 1}" width="${Math.max(4, b.width - 2)}" height="${Math.max(4, b.height - 2)}" rx="15" fill="rgba(255, 250, 224, 0.10)" stroke="rgba(253, 224, 71, 0.28)" stroke-width="7"/>
+             <rect x="${b.left + 2}" y="${b.top + 2}" width="${Math.max(4, b.width - 4)}" height="${Math.max(4, b.height - 4)}" rx="14" fill="none" stroke="rgba(253, 224, 71, 0.92)" stroke-width="2.2"/>`
         )
         .join('');
 
@@ -2190,7 +2235,7 @@
               ${holesSvg}
             </mask>
           </defs>
-          <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="rgba(2, 6, 23, 0.88)" mask="url(#mgCoachMask)"/>
+          <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="rgba(2, 6, 23, 0.58)" mask="url(#mgCoachMask)"/>
           ${rimGlowSvg}
           ${dragLineSvg}
         </svg>
@@ -2245,7 +2290,8 @@
   // ===== 預覽模式本地模擬器 =====
   const previewStates = new Map();
   function getPreviewMinigameState(card) {
-    if (previewStates.has(card.code)) return previewStates.get(card.code);
+    const pvKey = card.linkedGroup || card.code;
+    if (previewStates.has(pvKey)) return previewStates.get(pvKey);
     let init = null;
     if (card.minigame === 'potion-bench') {
       init = {
@@ -2289,6 +2335,9 @@
         visited: ['1,1'],
         _keyPos: [4, 2],
         _traps: [[2, 2], [3, 4], [4, 3], [1, 3]],
+        wrongPolicy: 'retry-then-reroll',
+        maxRetries: 2,
+        retriesUsed: 0,
       };
     } else if (card.minigame === 'monster-diner') {
       init = {
@@ -2404,6 +2453,30 @@
         retriesUsed: 0,
         attempts: 0,
       };
+    } else if (card.minigame === 'magnet-twins') {
+      init = {
+        type: 'magnet-twins',
+        variantId: '1F',
+        floorIdx: 0,
+        totalFloors: 3,
+        floorTitle: '1F・錨點二段跳',
+        posA: [0, 5],
+        posB: [1, 5],
+        startA: [0, 5],
+        startB: [1, 5],
+        goalA: [5, 0],
+        goalB: [3, 1],
+        chasms: [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [3, 2]],
+        walls: [[5, 2], [4, 0]],
+        redPlate: [3, 3],
+        redGate: [4, 2],
+        bluePlate: [3, 0],
+        blueGate: [5, 1],
+        polarityB: 'S',
+        pulsesLeft: 5,
+        maxPulses: 5,
+        attempts: 0,
+      };
     } else if (card.minigame === 'river-crossing') {
       init = {
         type: 'river-crossing',
@@ -2417,8 +2490,49 @@
         safetyLeft: 2,
         maxSafety: 2,
       };
+    } else if (card.minigame === 'seismic-locator') {
+      init = {
+        type: 'seismic-locator',
+        variantId: 'pv-eq1',
+        depth: 18,
+        stations: [
+          { id: '甲', r: 1, c: 3, geo: 'GEO-S', color: '#38bdf8', tp: 8.0, ts: 13.0, dt: 5.0, amp: 20 },
+          { id: '乙', r: 4, c: 0, geo: 'GEO-A', color: '#a855f7', tp: 10.0, ts: 16.0, dt: 6.0, amp: 100 },
+          { id: '丙', r: 4, c: 6, geo: 'GEO-R', color: '#f43f5e', tp: 12.0, ts: 15.75, dt: 3.75, amp: 10 },
+        ],
+        _epicenter: 'D5',
+        _magnitude: '3.2',
+        wrongPolicy: 'retry-then-reroll',
+        maxRetries: 1,
+        retriesUsed: 0,
+        attempts: 0,
+      };
+    } else if (card.minigame === 'magnet-twins') {
+      init = {
+        type: 'magnet-twins',
+        variantId: '1F',
+        floorIdx: 0,
+        totalFloors: 3,
+        floorTitle: '1F・錨點二段跳',
+        posA: [0, 5],
+        posB: [1, 5],
+        startA: [0, 5],
+        startB: [1, 5],
+        goalA: [5, 0],
+        goalB: [3, 1],
+        chasms: [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [3, 2]],
+        walls: [[5, 2], [4, 0]],
+        redPlate: [3, 3],
+        redGate: [4, 2],
+        bluePlate: [3, 0],
+        blueGate: [5, 1],
+        polarityB: 'S',
+        pulsesLeft: 5,
+        maxPulses: 5,
+        attempts: 0,
+      };
     }
-    if (init) previewStates.set(card.code, init);
+    if (init) previewStates.set(pvKey, init);
     return init;
   }
 
@@ -2483,7 +2597,24 @@
           st.hasKey = false;
           st.consecutiveUp = 0;
           st.visited = ['1,1'];
-          return { hitTrap: true, message: '💥 觸發暗室機關，被傳回起點 (1,1)！請向隊友確認路線與移動禁忌。' };
+          if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+            st.retriesUsed = (st.retriesUsed || 0) + 1;
+            const livesLeft = (st.maxRetries || 0) + 1 - st.retriesUsed;
+            return {
+              hitTrap: true,
+              rerolled: false,
+              message:
+                livesLeft > 1
+                  ? `💥 觸發暗室機關傳回起點！燭火剩 ${livesLeft} 盞。`
+                  : '🕯️ 觸發暗室機關傳回起點！僅剩最後 1 盞燭火，再錯將換圖重抽！',
+            };
+          }
+          st.retriesUsed = 0;
+          return {
+            hitTrap: true,
+            rerolled: true,
+            message: '🕯️（預覽試玩）燭火全數熄滅，暗室機關已重組換圖！',
+          };
         }
         st.pos = [x, y];
         st.consecutiveUp = nextUp;
@@ -2757,6 +2888,145 @@
           return fail('已達 7 趟上限，拉普拉斯體力耗盡返回南岸！', [], 'boat');
         }
         return { solved: false, message: nextSide === 'R' ? '⛵ 拉普拉斯已靠泊北岸！' : '⛵ 拉普拉斯已返回南岸！' };
+      }
+    }
+    if (st.type === 'seismic-locator' && action === 'submit') {
+      const epi = String(payload?.epicenter || '').trim().toUpperCase();
+      const mag = String(payload?.magnitude || '').trim();
+      if (!epi || !mag) return { error: '請先點選震央並選擇規模！' };
+      if (epi === st._epicenter && mag === st._magnitude) {
+        return { solved: true, message: `📡（預覽試玩）速報正確！震央 ${epi}、規模 ML ${mag}！` };
+      }
+      const issues = [];
+      if (epi !== st._epicenter) issues.push('震央座標偏移');
+      if (mag !== st._magnitude) issues.push('芮氏規模誤差');
+      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
+        st.retriesUsed += 1;
+        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: `⚠️（預覽）${issues.join('、')}，還有 1 次修正機會！` };
+      }
+      st.retriesUsed = 0;
+      st.attempts = (st.attempts || 0) + 1;
+      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '📡（預覽）警報額度耗盡，已重新測報！' };
+    }
+    if (st.type === 'magnet-twins') {
+      const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+      const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+      const isRedOpen = (pA = st.posA) => samePos(pA, st.redPlate);
+      const isBlueOpen = (pB = st.posB) => samePos(pB, st.bluePlate);
+      const isRayBlocked = (p, pA = st.posA, pB = st.posB) => (
+        hasPos(st.walls, p)
+        || (samePos(p, st.redGate) && !isRedOpen(pA))
+        || (samePos(p, st.blueGate) && !isBlueOpen(pB))
+      );
+      const pinchLeaveMsg = (role) => {
+        if (role === 'A' && samePos(st.posA, st.redPlate) && samePos(st.posB, st.redGate)) {
+          return '⚠️ 負電拍拍還在紅門下，請等他通過再離開紅開關！';
+        }
+        if (role === 'B' && samePos(st.posB, st.bluePlate) && samePos(st.posA, st.blueGate)) {
+          return '⚠️ 正電拍拍還在藍門下，請等他通過再離開藍開關！';
+        }
+        return '';
+      };
+      const isSolidWalkable = (p, forRole, pA = st.posA, pB = st.posB) => {
+        const [x, y] = p;
+        if (x < 0 || x > 5 || y < 0 || y > 5) return false;
+        if (hasPos(st.walls, p) || hasPos(st.chasms, p)) return false;
+        if (samePos(p, st.redGate) && !isRedOpen(pA)) return false;
+        if (samePos(p, st.blueGate) && !isBlueOpen(pB)) return false;
+        if (forRole === 'A' && samePos(p, st.posB)) return false;
+        if (forRole === 'B' && samePos(p, st.posA)) return false;
+        return true;
+      };
+      const checkWon = () => {
+        if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
+          const curIdx = st.floorIdx || 0;
+          const PV_FLOORS = [
+            { id: '1F', title: '1F・錨點二段跳', maxPulses: 5, startA: [0, 5], startB: [1, 5], goalA: [5, 0], goalB: [3, 1], chasms: [[2,0],[2,1],[2,2],[2,3],[2,4],[2,5],[3,2]], walls: [[5,2],[4,0]], redPlate: [3,3], redGate: [4,2], bluePlate: [3,0], blueGate: [5,1] },
+            { id: '2F', title: '2F・氣閘室', maxPulses: 4, startA: [5, 0], startB: [3, 1], goalA: [0, 5], goalB: [0, 3], chasms: [[1,3],[3,3]], walls: [[2,0],[2,1],[2,2],[2,3],[0,4],[4,1],[4,2]], redPlate: [5,2], redGate: [2,4], bluePlate: [1,4], blueGate: [2,5] },
+            { id: '3F', title: '3F・終極核心', maxPulses: 5, startA: [0, 5], startB: [0, 3], goalA: [5, 0], goalB: [5, 1], chasms: [[3,1],[3,2],[3,3],[3,5],[4,2],[2,2],[5,3],[5,2],[1,5]], walls: [[5,5],[1,4],[2,1]], redPlate: [4,0], redGate: [3,4], bluePlate: [1,3], blueGate: [3,0] },
+          ];
+          if (curIdx + 1 < PV_FLOORS.length) {
+            const nf = PV_FLOORS[curIdx + 1];
+            Object.assign(st, {
+              variantId: nf.id, floorIdx: curIdx + 1, floorTitle: nf.title,
+              posA: [...nf.startA], posB: [...nf.startB], startA: [...nf.startA], startB: [...nf.startB],
+              goalA: [...nf.goalA], goalB: [...nf.goalB], chasms: nf.chasms.map((p) => [...p]),
+              walls: nf.walls.map((p) => [...p]), redPlate: [...nf.redPlate], redGate: [...nf.redGate],
+              bluePlate: [...nf.bluePlate], blueGate: [...nf.blueGate], polarityB: 'S',
+              pulsesLeft: nf.maxPulses, maxPulses: nf.maxPulses,
+            });
+            return { solved: false, floorCleared: true, message: `✨ 登上【${nf.title}】！` };
+          }
+          return { solved: true, message: '🧲⚡（預覽試玩）三層磁力塔全數突破！' };
+        }
+        return null;
+      };
+      if (action === 'reset') {
+        st.posA = [...st.startA];
+        st.posB = [...st.startB];
+        st.polarityB = 'S';
+        st.pulsesLeft = st.maxPulses || 5;
+        return { solved: false, message: `🔄 已重置 ${st.floorTitle || '本樓'}` };
+      }
+      if (action === 'togglePolarity') {
+        st.polarityB = st.polarityB === 'S' ? 'N' : 'S';
+        return { solved: false, message: st.polarityB === 'S' ? '🔵 極性切換：S 極（相吸）' : '🔴 極性切換：N 極（相斥）' };
+      }
+      if (action === 'move') {
+        const role = payload?.role === 'B' ? 'B' : 'A';
+        const cur = role === 'A' ? st.posA : st.posB;
+        let [nx, ny] = cur;
+        if (payload?.dir === 'up') ny -= 1;
+        else if (payload?.dir === 'down') ny += 1;
+        else if (payload?.dir === 'left') nx -= 1;
+        else if (payload?.dir === 'right') nx += 1;
+        const pinchMsg = pinchLeaveMsg(role);
+        if (pinchMsg) return { message: pinchMsg };
+        if (!isSolidWalkable([nx, ny], role)) return { message: '🚧 無法移動到該格！' };
+        if (role === 'A') st.posA = [nx, ny];
+        else st.posB = [nx, ny];
+        return checkWon() || { solved: false, message: `${role === 'A' ? '⚡ 正電拍拍' : '🔋 負電拍拍'} 移動至 (${nx + 1},${ny + 1})` };
+      }
+      if (action === 'pulse') {
+        const [ax, ay] = st.posA;
+        const [bx, by] = st.posB;
+        if (ax !== bx && ay !== by) return { message: '🧲 必須在同一行或同一列才能發射磁力脈衝！' };
+        const dx = Math.sign(bx - ax);
+        const dy = Math.sign(by - ay);
+        let cx = ax + dx;
+        let cy = ay + dy;
+        const flyer = st.polarityB === 'S' ? 'A' : 'B';
+        const pinchMsg = pinchLeaveMsg(flyer);
+        if (pinchMsg) return { message: pinchMsg };
+        const effA = flyer === 'A' ? [-1, -1] : st.posA;
+        const effB = flyer === 'B' ? [-1, -1] : st.posB;
+        while (cx !== bx || cy !== by) {
+          if (isRayBlocked([cx, cy], effA, effB)) return { message: '🚧 中間有石牆或關閉的電磁門阻擋磁力線！' };
+          cx += dx;
+          cy += dy;
+        }
+        if (st.polarityB === 'S') {
+          const land = [bx - dx, by - dy];
+          if (samePos(land, st.posA)) return { message: '🧲 已經緊鄰隊友身旁！' };
+          if (!isSolidWalkable(land, 'A', effA, effB)) return { message: '🚧 隊友身旁沒有安全格可降落！' };
+          st.posA = land;
+          return checkWon() || { solved: false, message: '🧲✨ 異極相吸！正電拍拍飛越深淵！' };
+        }
+        let tx = bx + dx;
+        let ty = by + dy;
+        let landed = null;
+        while (tx >= 0 && tx <= 5 && ty >= 0 && ty <= 5) {
+          if (isRayBlocked([tx, ty], effA, effB)) break;
+          if (!hasPos(st.chasms, [tx, ty])) {
+            landed = [tx, ty];
+            break;
+          }
+          tx += dx;
+          ty += dy;
+        }
+        if (!landed) return { message: '🚧 隊友後方沒有安全落點！' };
+        st.posB = landed;
+        return checkWon() || { solved: false, message: '🧲💥 同極相斥！負電拍拍被推飛到對岸！' };
       }
     }
     return { solved: false };
@@ -3290,8 +3560,466 @@
     }
   }
 
+  // ===== 11. 地震波震央與規模定位台 =====
+  function renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    const MAGS = ['1.9', '2.2', '2.5', '2.8', '2.9', '3.2', '3.5', '3.8', '3.9', '4.2', '4.5', '4.8'];
+    const ui = getUiState(card.code, () => ({ radii: [0, 0, 0], epi: '', mag: '', attempts: st.attempts || 0 }));
+    if (ui.attempts !== (st.attempts || 0)) {
+      ui.radii = [0, 0, 0];
+      ui.epi = '';
+      ui.mag = '';
+      ui.attempts = st.attempts || 0;
+    }
+
+    const disabled = !isOwner || isSolved;
+    const stations = st.stations || [];
+
+    const seisHtml = stations
+      .map((s) => {
+        const coord = `${COLS[s.c]}${s.r + 1}`;
+        const pX = 24;
+        const sX = Math.min(188, pX + s.dt * 14);
+        let pts = `0,16 ${pX},16 `;
+        for (let x = pX + 4; x < sX; x += 5) {
+          pts += `${x},${16 + (x % 2 === 0 ? -1 : 1) * (2 + (x % 3))} `;
+        }
+        const sAmp = s.amp >= 200 ? 13 : s.amp >= 40 ? 10 : 7;
+        for (let x = sX; x <= 240; x += 4) {
+          const decay = Math.max(0.25, 1 - (x - sX) / 130);
+          pts += `${x},${(16 + (Math.floor(x / 4) % 2 === 0 ? -1 : 1) * sAmp * decay).toFixed(1)} `;
+        }
+        return `<div class="mg-seis-row">
+          <div class="mg-seis-info">
+            <span class="mg-seis-head-l"><i class="mg-seis-dot" style="background:${s.color};"></i><b>${s.id}(${coord})</b></span>
+            <span class="mg-seis-geo">${s.geo}</span>
+            <span class="mg-seis-val">Δt <em>${s.dt}s</em> · <em>${s.amp}mm</em></span>
+          </div>
+          <svg viewBox="0 0 240 32" class="mg-seis-wave">
+            <line x1="0" y1="16" x2="240" y2="16" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
+            <line x1="${pX}" y1="0" x2="${pX}" y2="32" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2"/>
+            <line x1="${sX}" y1="0" x2="${sX}" y2="32" stroke="#f43f5e" stroke-width="1" stroke-dasharray="2 2"/>
+            <polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </div>`;
+      })
+      .join('');
+
+    let cellsHtml = '';
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const coord = `${COLS[c]}${r + 1}`;
+        const stAt = stations.find((s) => s.r === r && s.c === c);
+        const isSel = ui.epi === coord;
+        cellsHtml += `<button type="button" class="mg-seis-cell ${isSel ? 'selected' : ''}" data-seis-cell="${coord}" ${disabled ? 'disabled' : ''}>
+          ${stAt ? `<span class="mg-seis-pin" style="border-color:${stAt.color};background:${stAt.color}33;">${stAt.id}</span>` : ''}
+        </button>`;
+      }
+    }
+
+    const buildSvgOverlay = () => {
+      const PX_PER_KM = 40 / 8;
+      const circles = stations
+        .map((s, idx) => {
+          const rKm = ui.radii[idx] || 0;
+          if (rKm <= 0) return '';
+          const cx = s.c * 40 + 20;
+          const cy = s.r * 40 + 20;
+          return `<circle cx="${cx}" cy="${cy}" r="${rKm * PX_PER_KM}" fill="${s.color}" fill-opacity="0.08" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 3"/>`;
+        })
+        .join('');
+      let pin = '';
+      if (ui.epi) {
+        const ec = COLS.indexOf(ui.epi[0]);
+        const er = Number(ui.epi.slice(1)) - 1;
+        if (ec >= 0 && er >= 0) {
+          const px = ec * 40 + 20;
+          const py = er * 40 + 20;
+          pin = `<circle cx="${px}" cy="${py}" r="11" fill="none" stroke="#fbbf24" stroke-width="2.2"/><circle cx="${px}" cy="${py}" r="4.5" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>`;
+        }
+      }
+      return circles + pin;
+    };
+
+    const slidersHtml = stations
+      .map((s, idx) => {
+        const coord = `${COLS[s.c]}${s.r + 1}`;
+        return `<div class="mg-seis-slider-item">
+          <div class="mg-seis-sl-head">
+            <span><i class="mg-seis-dot" style="background:${s.color};"></i>${s.id}(${coord})</span>
+            <strong id="mg-seis-rval-${idx}">${ui.radii[idx] || 0} km</strong>
+          </div>
+          <input type="range" min="0" max="56" step="8" value="${ui.radii[idx] || 0}" data-seis-range="${idx}" ${disabled ? 'disabled' : ''}/>
+        </div>`;
+      })
+      .join('');
+
+    const magOpts = MAGS.map(
+      (m) => `<option value="${m}" ${ui.mag === m ? 'selected' : ''}>ML ${m}</option>`
+    ).join('');
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-seismic-lab">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🌋 地震波定位台</span>
+          <div class="mg-top-right">
+            ${retryDotsHtml(st)}
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-seis-layout">
+          <div class="mg-seis-col-map">
+            <div class="mg-seis-map-wrap">
+              <div class="mg-seis-axis-x"><span></span>${COLS.map((c) => `<span>${c}</span>`).join('')}</div>
+              <div class="mg-seis-map-body">
+                <div class="mg-seis-axis-y">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<span>${n}</span>`).join('')}</div>
+                <div class="mg-seis-grid-box">
+                  <div class="mg-seis-grid">${cellsHtml}</div>
+                  <svg viewBox="0 0 320 320" class="mg-seis-svg" id="mg-seis-svg">${buildSvgOverlay()}</svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mg-seis-col-side">
+            <div class="mg-seis-badges">
+              <span class="mg-led-pill">1格 = 8km</span>
+              <span class="mg-led-pill warn">震源深度 h = ${st.depth} km</span>
+            </div>
+
+            <div class="mg-seis-list">${seisHtml}</div>
+
+            <div class="mg-seis-sliders">${slidersHtml}</div>
+
+            ${
+              feedback
+                ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+                : `<div class="mg-msg-slot whisper"><span>依手冊換算震央距與規模，點選座標發布速報</span></div>`
+            }
+
+            <div class="mg-bottom-bar mg-seis-submit-bar">
+              <span class="mg-led-pill ${ui.epi ? 'lit' : ''}" id="mg-seis-epi-pill">震央 ${ui.epi || '未選'}</span>
+              <select class="mg-seis-mag-select" id="mg-seis-mag" ${disabled ? 'disabled' : ''}>
+                <option value="">選規模</option>
+                ${magOpts}
+              </select>
+              <button type="button" class="mg-key-amber" id="mg-seis-submit">🚨 發布速報</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    container.querySelectorAll('[data-seis-cell]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (disabled) return;
+        ui.epi = btn.dataset.seisCell;
+        playSfx('step');
+        container.querySelectorAll('.mg-seis-cell').forEach((el) => el.classList.toggle('selected', el === btn));
+        const pill = container.querySelector('#mg-seis-epi-pill');
+        if (pill) {
+          pill.textContent = `震央 ${ui.epi}`;
+          pill.classList.add('lit');
+        }
+        const svg = container.querySelector('#mg-seis-svg');
+        if (svg) svg.innerHTML = buildSvgOverlay();
+      });
+    });
+
+    container.querySelectorAll('[data-seis-range]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.dataset.seisRange);
+        ui.radii[idx] = Number(inp.value);
+        const lbl = container.querySelector(`#mg-seis-rval-${idx}`);
+        if (lbl) lbl.textContent = `${ui.radii[idx]} km`;
+        const svg = container.querySelector('#mg-seis-svg');
+        if (svg) svg.innerHTML = buildSvgOverlay();
+      });
+    });
+
+    const magSel = container.querySelector('#mg-seis-mag');
+    if (magSel) {
+      magSel.addEventListener('change', () => {
+        ui.mag = magSel.value;
+      });
+    }
+
+    const submitBtn = container.querySelector('#mg-seis-submit');
+    bindCooldownButton(card.code, submitBtn, '🚨 發布速報', disabled);
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        onAction('submit', { epicenter: ui.epi, magnitude: ui.mag });
+      });
+    }
+  }
+
+  // ===== 12. 雙人磁極雙子（同圖即時連動） =====
+  function renderPlusleSvg() {
+    return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <ellipse cx="13" cy="10" rx="4.2" ry="9" transform="rotate(-18 13 10)" fill="#fffbeb" stroke="#dc2626" stroke-width="1.6"/>
+      <ellipse cx="12.5" cy="7" rx="3" ry="4.5" transform="rotate(-18 12.5 7)" fill="#ef4444"/>
+      <ellipse cx="27" cy="10" rx="4.2" ry="9" transform="rotate(18 27 10)" fill="#fffbeb" stroke="#dc2626" stroke-width="1.6"/>
+      <ellipse cx="27.5" cy="7" rx="3" ry="4.5" transform="rotate(18 27.5 7)" fill="#ef4444"/>
+      <circle cx="20" cy="23" r="12.5" fill="#fffbeb" stroke="#dc2626" stroke-width="1.8"/>
+      <circle cx="15.5" cy="21" r="1.8" fill="#1e293b"/>
+      <circle cx="24.5" cy="21" r="1.8" fill="#1e293b"/>
+      <circle cx="11.5" cy="25" r="3.4" fill="#ef4444"/>
+      <circle cx="28.5" cy="25" r="3.4" fill="#ef4444"/>
+      <path d="M10.2 25h2.6M11.5 23.7v2.6M27.2 25h2.6M28.5 23.7v2.6" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M18.3 25.5q1.7 1.6 3.4 0" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderMinunSvg() {
+    return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <ellipse cx="13" cy="10" rx="4.2" ry="9" transform="rotate(-18 13 10)" fill="#fffbeb" stroke="#2563eb" stroke-width="1.6"/>
+      <ellipse cx="12.5" cy="7" rx="3" ry="4.5" transform="rotate(-18 12.5 7)" fill="#3b82f6"/>
+      <ellipse cx="27" cy="10" rx="4.2" ry="9" transform="rotate(18 27 10)" fill="#fffbeb" stroke="#2563eb" stroke-width="1.6"/>
+      <ellipse cx="27.5" cy="7" rx="3" ry="4.5" transform="rotate(18 27.5 7)" fill="#3b82f6"/>
+      <circle cx="20" cy="23" r="12.5" fill="#fffbeb" stroke="#2563eb" stroke-width="1.8"/>
+      <circle cx="15.5" cy="21" r="1.8" fill="#1e293b"/>
+      <circle cx="24.5" cy="21" r="1.8" fill="#1e293b"/>
+      <circle cx="11.5" cy="25" r="3.4" fill="#3b82f6"/>
+      <circle cx="28.5" cy="25" r="3.4" fill="#3b82f6"/>
+      <path d="M10.1 25h2.8M27.1 25h2.8" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M18.3 25.5q1.7 1.6 3.4 0" fill="none" stroke="#1e293b" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderMtWallSvg() {
+    return `<svg viewBox="0 0 36 36" class="mg-mt-wall-svg">
+      <rect x="0" y="0" width="36" height="36" rx="4" fill="#334155"/>
+      <rect x="2" y="2" width="15" height="9" rx="1.5" fill="#64748b" stroke="#1e293b" stroke-width="1"/>
+      <rect x="19" y="2" width="15" height="9" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+      <rect x="2" y="13" width="9" height="9" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+      <rect x="13" y="13" width="14" height="9" rx="1.5" fill="#64748b" stroke="#1e293b" stroke-width="1"/>
+      <rect x="29" y="13" width="5" height="9" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+      <rect x="2" y="24" width="16" height="10" rx="1.5" fill="#64748b" stroke="#1e293b" stroke-width="1"/>
+      <rect x="20" y="24" width="14" height="10" rx="1.5" fill="#475569" stroke="#1e293b" stroke-width="1"/>
+      <path d="M3 3 H16 M20 3 H33 M14 14 H26 M3 25 H17" stroke="#94a3b8" stroke-width="1" stroke-linecap="round" opacity="0.55"/>
+    </svg>`;
+  }
+
+  function renderMtPlateSvg(color, active) {
+    const main = color === 'red' ? '#ef4444' : '#3b82f6';
+    const glow = color === 'red' ? '#fca5a5' : '#93c5fd';
+    return `<svg viewBox="0 0 36 36" class="mg-mt-plate-svg">
+      <rect x="4" y="4" width="28" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+      <circle cx="18" cy="18" r="10.5" fill="#0f172a" stroke="${main}" stroke-width="1.5" opacity="0.9"/>
+      <circle cx="18" cy="${active ? '18.5' : '17.2'}" r="7.5" fill="${main}" opacity="${active ? '1' : '0.82'}"/>
+      <ellipse cx="16.5" cy="${active ? '16.5' : '15.2'}" rx="3.2" ry="1.8" fill="${glow}" opacity="0.7"/>
+    </svg>`;
+  }
+
+  function renderMtStairsSvg(role) {
+    const col = role === 'A' ? '#f87171' : '#60a5fa';
+    const hi = role === 'A' ? '#fca5a5' : '#bfdbfe';
+    return `<svg viewBox="0 0 36 36" class="mg-mt-goal-svg">
+      <path d="M6 29 H13 V23 H20 V17 H27 V29 Z" fill="${col}" opacity="0.9"/>
+      <path d="M6 23 H13 M13 17 H20 M20 11 H27" stroke="${hi}" stroke-width="1.4" opacity="0.7"/>
+      <path d="M21 7 H29 V15 M29 7 L19 17" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function renderMtPortalSvg(role) {
+    const col = role === 'A' ? '#ef4444' : '#3b82f6';
+    const light = role === 'A' ? '#fca5a5' : '#93c5fd';
+    return `<svg viewBox="0 0 36 36" class="mg-mt-goal-svg">
+      <ellipse cx="18" cy="28" rx="11" ry="4" fill="${col}" fill-opacity="0.32" stroke="${light}" stroke-width="1.4"/>
+      <line x1="14" y1="27" x2="14" y2="7" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M15 8 L28 12 L15 17 Z" fill="${col}" stroke="${light}" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="14" cy="6.5" r="2" fill="#fde047"/>
+    </svg>`;
+  }
+
+  function renderMtLaserGateSvg(color) {
+    const c = color === 'red' ? '#f87171' : '#60a5fa';
+    return `<svg viewBox="0 0 36 36" class="mg-mt-gate-svg">
+      <rect x="2" y="10" width="4" height="16" rx="1.5" fill="#475569"/>
+      <rect x="30" y="10" width="4" height="16" rx="1.5" fill="#475569"/>
+      <line x1="6" y1="14" x2="30" y2="14" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="6" y1="22" x2="30" y2="22" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const activeRole = isPreview ? ui.previewRole : card.twinRole || 'A';
+    const disabled = !isOwner || isSolved;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const isRedOpen = samePos(st.posA, st.redPlate);
+    const isBlueOpen = samePos(st.posB, st.bluePlate);
+    const isFinalFloor = (st.floorIdx || 0) >= (st.totalFloors || 3) - 1;
+
+    const myPos = activeRole === 'A' ? st.posA : st.posB;
+    let boardHtml = '';
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 6; x++) {
+        const p = [x, y];
+        const isChasm = hasPos(st.chasms, p);
+        const isWall = hasPos(st.walls, p);
+        const isRedP = samePos(p, st.redPlate);
+        const isBlueP = samePos(p, st.bluePlate);
+        const isRedG = samePos(p, st.redGate);
+        const isBlueG = samePos(p, st.blueGate);
+        const isGoalA = samePos(p, st.goalA);
+        const isGoalB = samePos(p, st.goalB);
+        const hasA = samePos(p, st.posA);
+        const hasB = samePos(p, st.posB);
+
+        const dist = Math.abs(x - myPos[0]) + Math.abs(y - myPos[1]);
+        const adjDir = dist === 1 ? (y < myPos[1] ? 'up' : y > myPos[1] ? 'down' : x < myPos[0] ? 'left' : 'right') : '';
+        const cls = [
+          'mg-mt-cell',
+          isChasm ? 'chasm' : '',
+          isWall ? 'wall' : '',
+          isRedG ? (isRedOpen ? 'gate-open red' : 'gate-closed red') : '',
+          isBlueG ? (isBlueOpen ? 'gate-open blue' : 'gate-closed blue') : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        let inner = '';
+        if (isWall) inner += renderMtWallSvg();
+        else if (isChasm) inner += '<span class="mg-mt-chasm-mark"></span>';
+        if (isRedP) inner += renderMtPlateSvg('red', samePos(st.posA, st.redPlate));
+        if (isBlueP) inner += renderMtPlateSvg('blue', samePos(st.posB, st.bluePlate));
+        if (isRedG && !isRedOpen) inner += renderMtLaserGateSvg('red');
+        if (isBlueG && !isBlueOpen) inner += renderMtLaserGateSvg('blue');
+        if (isGoalA) inner += isFinalFloor ? renderMtPortalSvg('A') : renderMtStairsSvg('A');
+        if (isGoalB) inner += isFinalFloor ? renderMtPortalSvg('B') : renderMtStairsSvg('B');
+        if (hasA) {
+          inner += `<span class="mg-mt-token role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}">${renderPlusleSvg()}<em class="mg-mt-pol-badge plus">N</em></span>`;
+        }
+        if (hasB) {
+          const isPull = st.polarityB === 'S';
+          inner += `<span class="mg-mt-token role-b ${isPull ? 'pol-pull' : 'pol-push'} ${activeRole === 'B' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}">${renderMinunSvg()}<em class="mg-mt-pol-badge ${isPull ? 'minus' : 'plus'}">${isPull ? 'S' : 'N'}</em></span>`;
+        }
+
+        boardHtml += `<button type="button" class="${cls}" ${adjDir && !disabled ? `data-mt-dir="${adjDir}"` : 'disabled'}>${inner}</button>`;
+      }
+    }
+
+    const rolePill = isPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-mt-switch">⇄ ${activeRole === 'A' ? '⚡正電' : '🔋負電'}</button>`
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '⚡ 正電' : '🔋 負電'}</span>`;
+
+    const skillBtn =
+      activeRole === 'A'
+        ? `<button type="button" class="mg-key-amber mg-mt-skill-btn" id="mg-mt-pulse" ${disabled ? 'disabled' : ''}>🧲 發射磁力</button>`
+        : `<button type="button" class="mg-key-brass mg-mt-skill-btn ${st.polarityB === 'S' ? 'is-pull' : 'is-push'}" id="mg-mt-polarity" ${disabled ? 'disabled' : ''}>${
+            st.polarityB === 'S' ? '🔵 目前：S 極' : '🔴 目前：N 極'
+          }</button>`;
+
+    const floorIdx = st.floorIdx || 0;
+    if (ui.lastFloorIdx === undefined) {
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx > ui.lastFloorIdx || feedback?.floorCleared) {
+      ui.bannerUntil = Date.now() + 1450;
+      ui.bannerTitle = st.floorTitle || `${floorIdx + 1}F`;
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx < ui.lastFloorIdx) {
+      ui.lastFloorIdx = floorIdx;
+      ui.bannerUntil = 0;
+    }
+    const showFloorBanner = !isSolved && ui.bannerUntil && Date.now() < ui.bannerUntil;
+    const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
+    const [bMain, bSub] = rawTitle.includes('・') ? rawTitle.split('・') : [rawTitle, '雙子磁力挑戰'];
+    container.innerHTML = `
+      <div class="mg-apparatus mg-magnet-lab floor-${floorIdx}">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🧲 磁極雙子</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-mt-reset" ${disabled ? 'disabled' : ''}>↺ 重置</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">🏢 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          <span class="mg-led-pill ${(st.pulsesLeft ?? 5) <= 1 ? 'warn' : ''}">🧲 脈衝 ${st.pulsesLeft ?? 5}/${st.maxPulses ?? 5}</span>
+        </div>
+
+        <div class="mg-mt-board ${showFloorBanner ? 'floor-enter' : ''} ${isSolved ? 'solved' : ''}">${boardHtml}${
+          showFloorBanner
+            ? `<div class="mg-mt-floor-banner"><strong>⬆️ 登上 ${esc(bMain)}</strong><span>${esc(bSub)}</span></div>`
+            : ''
+        }</div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${isFinalFloor ? '同時抵達終點旗幟即可通關！' : '兩人一起踏上階梯前往下一層！'}</span></div>`
+        }
+
+        <div class="mg-mt-actions">
+          <div class="mg-stone-dpad mg-mt-dpad">
+            <button type="button" class="mg-dpad-key up" data-mt-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
+            <button type="button" class="mg-dpad-key left" data-mt-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
+            <span class="mg-dpad-core"></span>
+            <button type="button" class="mg-dpad-key right" data-mt-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
+            <button type="button" class="mg-dpad-key down" data-mt-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
+          </div>
+          ${skillBtn}
+        </div>
+      </div>`;
+
+    container.querySelectorAll('[data-mt-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx('step');
+        onAction('move', { role: activeRole, dir: btn.dataset.mtDir });
+      });
+    });
+
+    const pulseBtn = container.querySelector('#mg-mt-pulse');
+    if (pulseBtn) {
+      pulseBtn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx(st.polarityB === 'S' ? 'mag-pull' : 'mag-push');
+        onAction('pulse', { role: 'A' });
+      });
+    }
+
+    const polBtn = container.querySelector('#mg-mt-polarity');
+    if (polBtn) {
+      polBtn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx('gate-click');
+        onAction('togglePolarity', { role: 'B' });
+      });
+    }
+
+    const resetBtn = container.querySelector('#mg-mt-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+
+    const swBtn = container.querySelector('#mg-mt-switch');
+    if (swBtn) {
+      swBtn.addEventListener('click', () => {
+        ui.previewRole = activeRole === 'A' ? 'B' : 'A';
+        playSfx('pop');
+        const nextFb = {
+          text: ui.previewRole === 'A' ? '⚡ 已切換為【正電拍拍 (N)】視角，可移動紅隊與發射磁力！' : '🔋 已切換為【負電拍拍 (S)】視角，可移動藍隊與切換極性！',
+          type: '',
+        };
+        renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, nextFb, isPreview);
+      });
+    }
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
-    const st = isPreview ? getPreviewMinigameState(card) : card.minigameState;
+    const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     if (!st) {
       container.classList.add('hidden');
       container.innerHTML = '';
@@ -3309,6 +4037,25 @@
     else if (st.type === 'dial-lock') renderDialLock(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'bridge-path') renderBridgePath(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'river-crossing') renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+
+    if (feedback && feedback.type === 'err') {
+      const appEl = container.querySelector('.mg-apparatus');
+      if (appEl) {
+        appEl.classList.remove('mg-err-shake');
+        void appEl.offsetWidth;
+        appEl.classList.add('mg-err-shake');
+      }
+      const lifePill = container.querySelector('.mg-life-pill');
+      if (lifePill) {
+        const lostDot = lifePill.querySelector('.mg-life-dot.off');
+        if (lostDot) {
+          lostDot.classList.add('just-lost');
+          lifePill.classList.add('mg-life-drop');
+        }
+      }
+    }
 
     const tutBtn = container.querySelector('[data-mg-tut]');
     if (tutBtn) {

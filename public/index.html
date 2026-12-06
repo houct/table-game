@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261205l" />
+  <link rel="stylesheet" href="/style.css?v=20261206h" />
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -135,6 +135,7 @@
             <div id="lobby-gm-tools-bar" class="lobby-gm-tools-bar hidden">
               <span id="lobby-gm-pin-pill" class="gm-pin-pill">🔑 GM 同步碼：----</span>
               <button id="btn-lobby-open-board" class="btn btn-amber btn-xs">📺 切換大螢幕記分板</button>
+              <button id="btn-lobby-popout-board" class="btn btn-ghost btn-xs" title="另開獨立視窗顯示記分板，不影響本機控場">🪟 另開視窗</button>
             </div>
           </div>
           <div id="lobby-qr-wrap" class="lobby-qr-wrap" title="點擊放大讓現場玩家掃碼加入">
@@ -272,6 +273,7 @@
             <div class="gm-quick-actions">
               <button id="btn-gm-finish-debrief" class="btn btn-primary btn-xs">🎓 結束並復盤</button>
               <button id="btn-gm-open-board" class="btn btn-amber btn-xs">📺 切換記分板</button>
+              <button id="btn-gm-popout-board" class="btn btn-ghost btn-xs" title="另開獨立視窗顯示記分板，不影響本機控場">🪟 另開視窗</button>
               <button id="btn-gm-redistribute" class="btn btn-secondary btn-xs">🔀 重發</button>
               <button id="btn-gm-return-lobby" class="btn btn-danger btn-xs">↩️ 回大廳</button>
             </div>
@@ -887,7 +889,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/minigames-ui.js?v=20261205i"></script>
-  <script src="/app.js?v=20261205l"></script>
+  <script src="/minigames-ui.js?v=20261206h"></script>
+  <script src="/app.js?v=20261206h"></script>
 </body>
 </html>

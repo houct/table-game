@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>斜視幾何錯視圖產生器｜Anamorphic Puzzle Generator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #0b1120;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    header p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+    }
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      height: fit-content;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #e2e8f0;
+    }
+    .field label span.val {
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    textarea, select {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 15px;
+      font-family: inherit;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 68px;
+      line-height: 1.4;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, transform 0.1s;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: #334155;
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #475569; }
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-sim {
+      grid-column: 1 / -1;
+      background: #0284c7;
+      color: #fff;
+    }
+    .btn-sim.active {
+      background: #10b981;
+      color: #052e16;
+    }
+
+    .stage {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      overflow: hidden;
+    }
+    .canvas-wrap {
+      width: 100%;
+      max-width: 620px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border-radius: 6px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      perspective: 700px;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+    .canvas-wrap.sim-bottom canvas {
+      transform: rotateX(74deg) scaleY(1.05);
+      transform-origin: center center;
+    }
+    .canvas-wrap.sim-side canvas {
+      transform: rotateY(74deg) scaleX(1.05);
+      transform-origin: center center;
+    }
+    .tip {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+      max-width: 620px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>斜視幾何錯視圖產生器（Anamorphic Puzzle）</h1>
+      <p>專為繁體中文解謎設計：即時微調拉伸倍率、字體粗細與幾何干擾，並支援一鍵模擬斜看驗收</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="controls">
+      <div class="field">
+        <label for="textInput">隱藏密語（每行一段）</label>
+        <textarea id="textInput">豆子埔溪畔
+成長的搖籃</textarea>
+      </div>
+
+      <div class="field">
+        <label for="modeSelect">觀看方向模式</label>
+        <select id="modeSelect">
+          <option value="vertical">從下往上斜看（垂直拉伸，最穩定）</option>
+          <option value="horizontal">從側邊斜看（水平拉伸）</option>
+          <option value="crossed">雙向交錯（第1行下看 / 第2行側看）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>拉伸倍率 <span class="val" id="stretchVal">5.0x</span></label>
+        <input id="stretchRange" type="range" min="2.5" max="9.5" step="0.5" value="5.0" />
+      </div>
+
+      <div class="field">
+        <label>字體粗細／大小 <span class="val" id="weightVal">900</span></label>
+        <input id="weightRange" type="range" min="500" max="900" step="100" value="900" />
+      </div>
+
+      <div class="field">
+        <label for="layoutSelect">水平鋪滿方式</label>
+        <select id="layoutSelect">
+          <option value="justify">分散鋪滿全寬（推薦，字不擠在一起）</option>
+          <option value="fill">強制撐滿整格（字體同步加寬）</option>
+          <option value="center">置中排列（依下方字距）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>字距微調 <span class="val" id="spacingVal">4 px</span></label>
+        <input id="spacingRange" type="range" min="-10" max="140" step="2" value="4" />
+      </div>
+
+      <div class="field">
+        <label>網格切割線密度 <span class="val" id="gridVal">14</span></label>
+        <input id="gridRange" type="range" min="0" max="32" step="2" value="14" />
+      </div>
+
+      <div class="field">
+        <label>干擾斜線數量 <span class="val" id="diagVal">8</span></label>
+        <input id="diagRange" type="range" min="0" max="24" step="1" value="8" />
+      </div>
+
+      <div class="field">
+        <label>幾何黑方塊數量（慎用） <span class="val" id="blockVal">6</span></label>
+        <input id="blockRange" type="range" min="0" max="24" step="1" value="6" />
+      </div>
+
+      <label class="checkbox-row">
+        <input id="hintArrow" type="checkbox" checked />
+        <span>在外框加上極小方向暗示（▲）避免玩家找錯邊</span>
+      </label>
+
+      <div class="btn-row">
+        <button class="btn-sim" id="simBtn" type="button">👀 按此模擬「低角度斜看」驗收</button>
+        <button class="btn-secondary" id="rerollBtn" type="button">🎲 重排干擾線</button>
+        <button class="btn-primary" id="downloadBtn" type="button">⬇️ 下載 PNG (1200px)</button>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="puzzleCanvas" width="1200" height="1200"></canvas>
+      </div>
+      <div class="tip">
+        💡 <b>調校秘訣</b>：繁體字（「溪、畔、搖、籃」）建議拉伸倍率設在 <b>4.5x～5.5x</b>，黑方塊不要過多以免遮蔽偏旁；點擊上方「模擬低角度斜看」可立即驗證壓縮後的文字清晰度！
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("puzzleCanvas");
+    const ctx = canvas.getContext("2d");
+    const canvasWrap = document.getElementById("canvasWrap");
+
+    const els = {
+      text: document.getElementById("textInput"),
+      mode: document.getElementById("modeSelect"),
+      layout: document.getElementById("layoutSelect"),
+      stretch: document.getElementById("stretchRange"),
+      weight: document.getElementById("weightRange"),
+      spacing: document.getElementById("spacingRange"),
+      grid: document.getElementById("gridRange"),
+      diag: document.getElementById("diagRange"),
+      block: document.getElementById("blockRange"),
+      hintArrow: document.getElementById("hintArrow"),
+      simBtn: document.getElementById("simBtn"),
+      rerollBtn: document.getElementById("rerollBtn"),
+      downloadBtn: document.getElementById("downloadBtn"),
+    };
+
+    let seed = 42;
+    let simState = 0; // 0: normal, 1: bottom tilt, 2: side tilt
+
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+
+    function updateLabels() {
+      document.getElementById("stretchVal").textContent = `${Number(els.stretch.value).toFixed(1)}x`;
+      document.getElementById("weightVal").textContent = els.weight.value;
+      document.getElementById("spacingVal").textContent = `${els.spacing.value} px`;
+      document.getElementById("gridVal").textContent = els.grid.value;
+      document.getElementById("diagVal").textContent = els.diag.value;
+      document.getElementById("blockVal").textContent = els.block.value;
+    }
+
+    function drawStretchedTextLine(line, cx, cy, boxW, boxH, stretch, weight, spacing, axis, layoutMode) {
+      if (!line.trim()) return;
+      const chars = [...line.trim()];
+      const count = chars.length;
+
+      const unstretchedW = axis === "vertical" ? boxW : boxW / stretch;
+      const unstretchedH = axis === "vertical" ? boxH / stretch : boxH;
+      const fontSize = Math.min(unstretchedH * 0.92, (unstretchedW - Math.min(spacing, 20) * (count - 1)) / count * 0.96);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      if (layoutMode === "fill" && count > 0) {
+        const baseW = count * fontSize + Math.max(0, count - 1) * Math.min(spacing, 24);
+        const scaleX = unstretchedW / Math.max(1, baseW);
+        ctx.scale(axis === "vertical" ? scaleX : stretch, axis === "vertical" ? stretch : scaleX);
+      } else {
+        ctx.scale(axis === "vertical" ? 1 : stretch, axis === "vertical" ? stretch : 1);
+      }
+
+      ctx.font = `${weight} ${Math.max(12, fontSize)}px "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif`;
+      ctx.fillStyle = "#000000";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (layoutMode === "justify" && count > 1) {
+        const usableW = unstretchedW - fontSize;
+        const step = usableW / (count - 1);
+        const startX = -usableW / 2;
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, startX + idx * step, 0);
+        });
+      } else {
+        const effSpacing = layoutMode === "fill" ? Math.min(spacing, 24) : spacing;
+        const totalW = count * fontSize + (count - 1) * effSpacing;
+        const startX = -totalW / 2 + fontSize / 2;
+        chars.forEach((ch, idx) => {
+          ctx.fillText(ch, startX + idx * (fontSize + effSpacing), 0);
+        });
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      updateLabels();
+      const W = canvas.width;
+      const H = canvas.height;
+      const pad = 48;
+      const inner = W - pad * 2;
+
+      // Reset deterministic random per render using current seed base
+      const savedSeed = seed;
+
+      // White background
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad, pad, inner, inner);
+      ctx.clip();
+
+      const lines = els.text.value.split("\n").filter(l => l.trim().length > 0);
+      const stretch = parseFloat(els.stretch.value);
+      const weight = els.weight.value;
+      const spacing = parseFloat(els.spacing.value);
+      const mode = els.mode.value;
+      const layoutMode = els.layout.value;
+
+      // 1. Draw stretched text
+      if (mode === "vertical") {
+        const rowH = inner / Math.max(1, lines.length);
+        lines.forEach((line, i) => {
+          drawStretchedTextLine(
+            line,
+            W / 2,
+            pad + rowH * (i + 0.5),
+            inner * 0.94,
+            rowH * 0.94,
+            stretch,
+            weight,
+            spacing,
+            "vertical",
+            layoutMode
+          );
+        });
+      } else if (mode === "horizontal") {
+        // Rotate 90 deg so horizontal compression reads naturally from right/left
+        const colH = inner / Math.max(1, lines.length);
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.translate(-W / 2, -H / 2);
+        lines.forEach((line, i) => {
+          drawStretchedTextLine(
+            line,
+            W / 2,
+            pad + colH * (i + 0.5),
+            inner * 0.94,
+            colH * 0.94,
+            stretch,
+            weight,
+            spacing,
+            "vertical",
+            layoutMode
+          );
+        });
+        ctx.restore();
+      } else if (mode === "crossed") {
+        // Line 1: vertical stretch (read from bottom)
+        if (lines[0]) {
+          drawStretchedTextLine(
+            lines[0],
+            W / 2,
+            H / 2,
+            inner * 0.92,
+            inner * 0.86,
+            stretch,
+            weight,
+            spacing,
+            "vertical",
+            layoutMode
+          );
+        }
+        // Line 2+: horizontal stretch (rotated 90 deg, read from side)
+        if (lines[1]) {
+          ctx.save();
+          ctx.translate(W / 2, H / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.translate(-W / 2, -H / 2);
+          drawStretchedTextLine(
+            lines[1],
+            W / 2,
+            H / 2,
+            inner * 0.92,
+            inner * 0.86,
+            stretch,
+            weight,
+            spacing,
+            "vertical",
+            layoutMode
+          );
+          ctx.restore();
+        }
+      }
+
+      // 2. Grid noise lines (Mondrian-style thin bars)
+      const gridCount = parseInt(els.grid.value, 10);
+      ctx.fillStyle = "#000000";
+      for (let i = 0; i < gridCount; i++) {
+        const isVert = rand() > 0.45;
+        const thickness = 5 + rand() * 8;
+        const pos = pad + rand() * inner;
+        if (isVert) {
+          ctx.fillRect(pos, pad, thickness, inner);
+        } else {
+          ctx.fillRect(pad, pos, inner, thickness);
+        }
+      }
+
+      // 3. Diagonal noise bars
+      const diagCount = parseInt(els.diag.value, 10);
+      for (let i = 0; i < diagCount; i++) {
+        const x1 = pad + rand() * inner;
+        const y1 = pad + rand() * inner;
+        const angle = (rand() - 0.5) * 0.45 + (rand() > 0.5 ? 0 : Math.PI / 2);
+        const len = 250 + rand() * 750;
+        const w = 6 + rand() * 14;
+        ctx.save();
+        ctx.translate(x1, y1);
+        ctx.rotate(angle);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(-len / 2, -w / 2, len, w);
+        ctx.restore();
+      }
+
+      // 4. Black rectangular blocks (placed mostly near grid intersections)
+      const blockCount = parseInt(els.block.value, 10);
+      for (let i = 0; i < blockCount; i++) {
+        const bw = 36 + rand() * 75;
+        const bh = 36 + rand() * 75;
+        const bx = pad + rand() * (inner - bw);
+        const by = pad + rand() * (inner - bh);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(bx, by, bw, bh);
+      }
+
+      ctx.restore();
+
+      // Outer border frame
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(pad, pad, inner, inner);
+
+      // Subtle directional hint triangle
+      if (els.hintArrow.checked) {
+        ctx.fillStyle = "#000000";
+        ctx.beginPath();
+        if (mode === "horizontal") {
+          // Small triangle on right edge pointing left
+          ctx.moveTo(W - pad + 18, H / 2 - 10);
+          ctx.lineTo(W - pad + 18, H / 2 + 10);
+          ctx.lineTo(W - pad + 6, H / 2);
+        } else {
+          // Small triangle at bottom edge pointing up
+          ctx.moveTo(W / 2 - 10, H - pad + 18);
+          ctx.lineTo(W / 2 + 10, H - pad + 18);
+          ctx.lineTo(W / 2, H - pad + 6);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      seed = savedSeed;
+    }
+
+    // Event bindings
+    [els.text, els.mode, els.layout, els.stretch, els.weight, els.spacing, els.grid, els.diag, els.block, els.hintArrow].forEach(el => {
+      el.addEventListener("input", render);
+      el.addEventListener("change", render);
+    });
+
+    els.rerollBtn.addEventListener("click", () => {
+      seed = Math.floor(Math.random() * 999999) + 1;
+      render();
+    });
+
+    els.simBtn.addEventListener("click", () => {
+      const mode = els.mode.value;
+      canvasWrap.classList.remove("sim-bottom", "sim-side");
+      if (mode === "crossed") {
+        simState = (simState + 1) % 3;
+        if (simState === 1) {
+          canvasWrap.classList.add("sim-bottom");
+          els.simBtn.textContent = "👀 模擬中：從下斜看（再點切換側看）";
+          els.simBtn.classList.add("active");
+        } else if (simState === 2) {
+          canvasWrap.classList.add("sim-side");
+          els.simBtn.textContent = "👀 模擬中：從側斜看（再點恢復正面）";
+          els.simBtn.classList.add("active");
+        } else {
+          els.simBtn.textContent = "👀 按此模擬「低角度斜看」驗收";
+          els.simBtn.classList.remove("active");
+        }
+      } else {
+        simState = simState === 0 ? 1 : 0;
+        if (simState === 1) {
+          canvasWrap.classList.add(mode === "horizontal" ? "sim-side" : "sim-bottom");
+          els.simBtn.textContent = "👀 模擬中：已壓縮（再點恢復正面）";
+          els.simBtn.classList.add("active");
+        } else {
+          els.simBtn.textContent = "👀 按此模擬「低角度斜看」驗收";
+          els.simBtn.classList.remove("active");
+        }
+      }
+    });
+
+    els.downloadBtn.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "anamorphic-puzzle.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>

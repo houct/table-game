@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <defs>
+    <linearGradient id="bgA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#070b12"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" rx="20" fill="url(#bgA)" stroke="#22d3ee" stroke-opacity="0.38" stroke-width="2"/>
+
+  <!-- 頂部標題 -->
+  <text x="22" y="34" fill="#22d3ee" font-family="monospace" font-size="11" font-weight="700" letter-spacing="1.2">GEO MANUAL // VELOCITY &amp; DEPTH</text>
+  <text x="22" y="64" fill="#f8fafc" font-family="system-ui, -apple-system, 'Noto Sans TC', sans-serif" font-size="21" font-weight="800">🪨 地質波速手冊</text>
+  <line x1="22" y1="80" x2="378" y2="80" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- 一、波速係數表 -->
+  <rect x="22" y="96" width="356" height="236" rx="14" fill="#0b1220" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="38" y="124" fill="#67e8f9" font-family="system-ui, sans-serif" font-size="15" font-weight="700">一、地質波速係數</text>
+  <rect x="218" y="106" width="144" height="26" rx="7" fill="#1e293b"/>
+  <text x="290" y="124" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="14" font-weight="800">R = k × Δt</text>
+
+  <!-- 直式三列 -->
+  <rect x="38" y="142" width="324" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2"/>
+  <text x="54" y="166" fill="#6ee7b7" font-family="monospace" font-size="17" font-weight="800">GEO-R</text>
+  <text x="54" y="185" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">堅硬岩盤區</text>
+  <text x="346" y="175" text-anchor="end" fill="#fcd34d" font-family="monospace" font-size="17" font-weight="800">k = 8.0 km/s</text>
+
+  <rect x="38" y="204" width="324" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2"/>
+  <text x="54" y="228" fill="#7dd3fc" font-family="monospace" font-size="17" font-weight="800">GEO-S</text>
+  <text x="54" y="247" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">丘陵沉積岩區</text>
+  <text x="346" y="237" text-anchor="end" fill="#fcd34d" font-family="monospace" font-size="17" font-weight="800">k = 6.0 km/s</text>
+
+  <rect x="38" y="266" width="324" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2"/>
+  <text x="54" y="290" fill="#fda4af" font-family="monospace" font-size="17" font-weight="800">GEO-A</text>
+  <text x="54" y="309" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13">鬆軟沖積平原</text>
+  <text x="346" y="299" text-anchor="end" fill="#fcd34d" font-family="monospace" font-size="17" font-weight="800">k = 5.0 km/s</text>
+
+  <!-- 二、震源深度投影修正 -->
+  <rect x="22" y="346" width="356" height="134" rx="14" fill="#0b1220" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="38" y="374" fill="#67e8f9" font-family="system-ui, sans-serif" font-size="15" font-weight="700">二、震源深度 (h) 投影修正</text>
+  <text x="38" y="400" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14">• k × Δt 算出斜邊「震源距 R」</text>
+  <text x="38" y="424" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="14">• 地圖畫圓須依深度 h 換算水平震央距：</text>
+
+  <!-- 精緻數學根號框 -->
+  <rect x="92" y="436" width="216" height="32" rx="8" fill="#164e63" stroke="#22d3ee" stroke-opacity="0.55"/>
+  <text x="128" y="458" fill="#ecfeff" font-family="monospace" font-size="17" font-weight="800">D =</text>
+  <!-- SVG 精繪根號與頂線 -->
+  <path d="M 166 452 L 171 452 L 176 461 L 184 441 L 266 441" fill="none" stroke="#67e8f9" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="225" y="459" text-anchor="middle" fill="#ecfeff" font-family="monospace" font-size="16" font-weight="800">R² − h²</text>
+</svg>

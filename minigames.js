@@ -695,6 +695,134 @@ function pickDifferent(arr, prevId) {
   return target[Math.floor(Math.random() * target.length)];
 }
 
+const SEISMIC_VARIANTS = [
+  {
+    id: 'eq1',
+    depth: 18,
+    epicenter: 'D5',
+    magnitude: '3.2',
+    stations: [
+      { id: '甲', r: 1, c: 3, geo: 'GEO-S', color: '#38bdf8', tp: 8.0, ts: 13.0, dt: 5.0, amp: 20 },
+      { id: '乙', r: 4, c: 0, geo: 'GEO-A', color: '#a855f7', tp: 10.0, ts: 16.0, dt: 6.0, amp: 100 },
+      { id: '丙', r: 4, c: 6, geo: 'GEO-R', color: '#f43f5e', tp: 12.0, ts: 15.75, dt: 3.75, amp: 10 },
+    ],
+  },
+  {
+    id: 'eq2',
+    depth: 18,
+    epicenter: 'F4',
+    magnitude: '4.2',
+    stations: [
+      { id: '甲', r: 3, c: 2, geo: 'GEO-S', color: '#38bdf8', tp: 9.0, ts: 14.0, dt: 5.0, amp: 200 },
+      { id: '乙', r: 0, c: 5, geo: 'GEO-A', color: '#a855f7', tp: 11.0, ts: 17.0, dt: 6.0, amp: 1000 },
+      { id: '丙', r: 6, c: 5, geo: 'GEO-R', color: '#f43f5e', tp: 10.5, ts: 14.25, dt: 3.75, amp: 100 },
+    ],
+  },
+  {
+    id: 'eq3',
+    depth: 12,
+    epicenter: 'E5',
+    magnitude: '2.9',
+    stations: [
+      { id: '甲', r: 2, c: 4, geo: 'GEO-A', color: '#38bdf8', tp: 8.0, ts: 12.0, dt: 4.0, amp: 100 },
+      { id: '乙', r: 4, c: 2, geo: 'GEO-R', color: '#a855f7', tp: 10.0, ts: 12.5, dt: 2.5, amp: 10 },
+      { id: '丙', r: 6, c: 4, geo: 'GEO-A', color: '#f43f5e', tp: 11.0, ts: 15.0, dt: 4.0, amp: 100 },
+    ],
+  },
+  {
+    id: 'eq4',
+    depth: 32,
+    epicenter: 'C4',
+    magnitude: '3.2',
+    stations: [
+      { id: '甲', r: 0, c: 2, geo: 'GEO-R', color: '#38bdf8', tp: 9.0, ts: 14.0, dt: 5.0, amp: 10 },
+      { id: '乙', r: 3, c: 5, geo: 'GEO-A', color: '#a855f7', tp: 10.0, ts: 18.0, dt: 8.0, amp: 100 },
+      { id: '丙', r: 6, c: 2, geo: 'GEO-R', color: '#f43f5e', tp: 11.5, ts: 16.5, dt: 5.0, amp: 10 },
+    ],
+  },
+  {
+    id: 'eq5',
+    depth: 30,
+    epicenter: 'D5',
+    magnitude: '2.9',
+    stations: [
+      { id: '甲', r: 2, c: 3, geo: 'GEO-A', color: '#38bdf8', tp: 9.0, ts: 15.8, dt: 6.8, amp: 100 },
+      { id: '乙', r: 0, c: 6, geo: 'GEO-A', color: '#a855f7', tp: 11.0, ts: 21.0, dt: 10.0, amp: 13 },
+      { id: '丙', r: 0, c: 0, geo: 'GEO-R', color: '#f43f5e', tp: 10.0, ts: 16.25, dt: 6.25, amp: 1.3 },
+    ],
+  },
+  {
+    id: 'eq6',
+    depth: 30,
+    epicenter: 'F5',
+    magnitude: '3.8',
+    stations: [
+      { id: '甲', r: 2, c: 5, geo: 'GEO-A', color: '#38bdf8', tp: 8.5, ts: 15.3, dt: 6.8, amp: 800 },
+      { id: '乙', r: 4, c: 7, geo: 'GEO-R', color: '#a855f7', tp: 10.0, ts: 14.25, dt: 4.25, amp: 80 },
+      { id: '丙', r: 1, c: 1, geo: 'GEO-R', color: '#f43f5e', tp: 12.0, ts: 18.25, dt: 6.25, amp: 10 },
+    ],
+  },
+];
+
+const SEISMIC_CLUES = [
+  {
+    text: '🪨【地質波速手冊】提供各測站波速係數 k 與震源深度投影公式，請點下方開啟圖卡協助換算！',
+    imageUrl: '/images/quake-manual-a.svg',
+  },
+  {
+    text: '📊【場址與規模手冊】提供場址振幅還原倍率與芮氏規模對照表，請點下方開啟圖卡協助查表！',
+    imageUrl: '/images/quake-manual-b.svg',
+  },
+];
+
+const MAGNET_FLOORS = [
+  {
+    id: '1F',
+    title: '1F・錨點二段跳',
+    maxPulses: 5,
+    startA: [0, 5],
+    startB: [1, 5],
+    goalA: [5, 0],
+    goalB: [3, 1],
+    chasms: [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [3, 2]],
+    walls: [[5, 2], [4, 0]],
+    redPlate: [3, 3],
+    redGate: [4, 2],
+    bluePlate: [3, 0],
+    blueGate: [5, 1],
+  },
+  {
+    id: '2F',
+    title: '2F・氣閘室',
+    maxPulses: 4,
+    startA: [5, 0],
+    startB: [3, 1],
+    goalA: [0, 5],
+    goalB: [0, 3],
+    chasms: [[1, 3], [3, 3]],
+    walls: [[2, 0], [2, 1], [2, 2], [2, 3], [0, 4], [4, 1], [4, 2]],
+    redPlate: [5, 2],
+    redGate: [2, 4],
+    bluePlate: [1, 4],
+    blueGate: [2, 5],
+  },
+  {
+    id: '3F',
+    title: '3F・終極核心',
+    maxPulses: 5,
+    startA: [0, 5],
+    startB: [0, 3],
+    goalA: [5, 0],
+    goalB: [5, 1],
+    chasms: [[3, 1], [3, 2], [3, 3], [3, 5], [4, 2], [2, 2], [5, 3], [5, 2], [1, 5]],
+    walls: [[5, 5], [1, 4], [2, 1]],
+    redPlate: [4, 0],
+    redGate: [3, 4],
+    bluePlate: [1, 3],
+    blueGate: [3, 0],
+  },
+];
+
 function createCoinRound(prevFake) {
   const coins = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const fakeCandidates = coins.filter((c) => c !== prevFake);
@@ -714,11 +842,11 @@ function createCoinRound(prevFake) {
 }
 
 function getDefaultWrongConfig(type) {
-  if (type === 'potion-bench' || type === 'monster-diner' || type === 'symbol-lock') {
+  if (type === 'potion-bench' || type === 'monster-diner' || type === 'symbol-lock' || type === 'seismic-locator') {
     return { wrongPolicy: 'retry-then-reroll', maxRetries: 1 };
   }
   if (type === 'blind-maze') {
-    return { wrongPolicy: 'reset-position', maxRetries: 0 };
+    return { wrongPolicy: 'retry-then-reroll', maxRetries: 2 };
   }
   return { wrongPolicy: 'immediate-reroll', maxRetries: 0 };
 }
@@ -739,6 +867,8 @@ function getMinigameVariantCount(type) {
   if (type === 'chemistry-lab') return CHEMISTRY_VARIANTS.length;
   if (type === 'bridge-path') return BRIDGE_VARIANTS.length;
   if (type === 'river-crossing') return RIVER_VARIANTS.length;
+  if (type === 'seismic-locator') return SEISMIC_VARIANTS.length;
+  if (type === 'magnet-twins') return MAGNET_FLOORS.length;
   if (type === 'hanoi-tower') return 2;
   return 1;
 }
@@ -772,6 +902,12 @@ function getMinigameAnswerSummary(st) {
   if (st.type === 'river-crossing') {
     const v = RIVER_VARIANTS.find((x) => x.id === st.variantId);
     return v ? `變體 ${v.id}｜領航：${v.nav.join('/')}｜同船禁：${v.boat.join('/')}` : '';
+  }
+  if (st.type === 'seismic-locator') {
+    return `變體 ${st.variantId}（h=${st.depth}km）｜震央：${st.epicenter}｜規模：ML ${st.magnitude}`;
+  }
+  if (st.type === 'magnet-twins') {
+    return `雙人磁極（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 樓）｜A(${st.posA.join(',')})・B(${st.posB.join(',')})`;
   }
   return '';
 }
@@ -1017,6 +1153,55 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'seismic-locator') {
+    const v = pickVariant(SEISMIC_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      depth: v.depth,
+      stations: v.stations.map((s) => ({ ...s })),
+      epicenter: v.epicenter,
+      magnitude: v.magnitude,
+      clues: SEISMIC_CLUES.map((c) => ({ ...c })),
+      wrongPolicy,
+      maxRetries,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'magnet-twins') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % MAGNET_FLOORS.length : 0;
+    const f = MAGNET_FLOORS[fIdx];
+    return {
+      type,
+      variantId: f.id,
+      floorIdx: fIdx,
+      totalFloors: MAGNET_FLOORS.length,
+      floorTitle: f.title,
+      posA: [...f.startA],
+      posB: [...f.startB],
+      startA: [...f.startA],
+      startB: [...f.startB],
+      goalA: [...f.goalA],
+      goalB: [...f.goalB],
+      chasms: f.chasms.map((p) => [...p]),
+      walls: f.walls.map((p) => [...p]),
+      redPlate: [...f.redPlate],
+      redGate: [...f.redGate],
+      bluePlate: [...f.bluePlate],
+      blueGate: [...f.blueGate],
+      polarityB: 'S',
+      pulsesLeft: f.maxPulses,
+      maxPulses: f.maxPulses,
+      clues: [],
+      wrongPolicy: 'reset-position',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
   return null;
 }
 
@@ -1151,6 +1336,40 @@ function getClientMinigameState(st) {
       ...common,
     };
   }
+  if (st.type === 'seismic-locator') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      depth: st.depth,
+      stations: st.stations,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'magnet-twins') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || MAGNET_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      posA: st.posA,
+      posB: st.posB,
+      goalA: st.goalA,
+      goalB: st.goalB,
+      chasms: st.chasms,
+      walls: st.walls,
+      redPlate: st.redPlate,
+      redGate: st.redGate,
+      bluePlate: st.bluePlate,
+      blueGate: st.blueGate,
+      polarityB: st.polarityB,
+      pulsesLeft: st.pulsesLeft,
+      maxPulses: st.maxPulses,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
   return null;
 }
 
@@ -1165,7 +1384,13 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (item.targetCode === targetCode && clueIdx < newClues.length) {
-        item.text = newClues[clueIdx];
+        const cl = newClues[clueIdx];
+        if (typeof cl === 'string') {
+          item.text = cl;
+        } else if (cl && typeof cl === 'object') {
+          item.text = cl.text || '';
+          if (cl.imageUrl) item.imageUrl = cl.imageUrl;
+        }
         clueIdx += 1;
         updatedCarriers.push(carrierCode);
       }
@@ -1312,13 +1537,30 @@ function handleMinigameAction(st, action, payload = {}) {
       const nextConsec = dir === (st.forbiddenDir || 'up') ? (st.consecutiveDir || 0) + 1 : 0;
       const isTrap = st.traps.some(([tx, ty]) => tx === x && ty === y);
       if (nextConsec > (st.maxConsecutiveDir || 1) || isTrap) {
-        st.pos = [...st.start];
-        st.hasKey = false;
-        st.consecutiveDir = 0;
-        st.visited = [`${st.start[0]},${st.start[1]}`];
+        if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+          st.retriesUsed = (st.retriesUsed || 0) + 1;
+          const livesLeft = (st.maxRetries || 0) + 1 - st.retriesUsed;
+          st.pos = [...st.start];
+          st.hasKey = false;
+          st.consecutiveDir = 0;
+          st.visited = [`${st.start[0]},${st.start[1]}`];
+          return {
+            hitTrap: true,
+            rerolled: false,
+            retriesLeft: (st.maxRetries || 0) - st.retriesUsed,
+            message:
+              livesLeft > 1
+                ? `💥 觸發暗室機關傳回起點！燭火剩 ${livesLeft} 盞，請向隊友確認路線。`
+                : '🕯️ 觸發暗室機關傳回起點！僅剩最後 1 盞燭火，再錯將換圖重抽！',
+          };
+        }
+        const nextState = createMinigameState('blind-maze', st);
         return {
+          solved: false,
           hitTrap: true,
-          message: '💥 觸發暗室機關，被傳回起點 (1,1)！請向隊友確認路線與移動禁忌。',
+          rerolled: true,
+          nextState,
+          message: '🕯️ 燭火全數熄滅，暗室機關重組！地圖已切換，請隊友確認更新後的路線與禁忌！',
         };
       }
 
@@ -1843,6 +2085,214 @@ function handleMinigameAction(st, action, payload = {}) {
         solved: false,
         message: nextSide === 'R' ? '⛵ 拉普拉斯已靠泊北岸！' : '⛵ 拉普拉斯已返回南岸！',
       };
+    }
+  }
+
+  if (st.type === 'seismic-locator' && action === 'submit') {
+    const epi = String(payload.epicenter || '').trim().toUpperCase();
+    const mag = String(payload.magnitude || '').trim();
+    if (!epi || !mag) return { error: '請先在地圖上點選震央位置，並選擇芮氏規模！' };
+
+    const okEpi = epi === st.epicenter;
+    const okMag = mag === st.magnitude;
+    if (okEpi && okMag) {
+      return {
+        solved: true,
+        message: `📡 速報核對正確！震央鎖定於 ${epi}，修正規模 ML ${mag}！`,
+      };
+    }
+
+    const issues = [];
+    if (!okEpi) issues.push('震央座標定位偏移（請核對地質波速與深度修正）');
+    if (!okMag) issues.push('芮氏規模誤差（請確認是否扣除場址放大倍率）');
+    const diag = issues.join('；');
+
+    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
+      st.retriesUsed = (st.retriesUsed || 0) + 1;
+      return {
+        solved: false,
+        rerolled: false,
+        wrongSubmit: true,
+        message: `⚠️ ${diag}！僅剩最後 1 次修正機會！`,
+      };
+    }
+
+    const nextState = createMinigameState('seismic-locator', st);
+    return {
+      solved: false,
+      rerolled: true,
+      wrongSubmit: true,
+      nextState,
+      message: '📡 警報額度耗盡，已重新測報地震波參數！請重新與隊友核對數據。',
+    };
+  }
+
+  if (st.type === 'magnet-twins') {
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const isRedOpen = (pA = st.posA) => samePos(pA, st.redPlate);
+    const isBlueOpen = (pB = st.posB) => samePos(pB, st.bluePlate);
+    const isRayBlocked = (p, pA = st.posA, pB = st.posB) => (
+      hasPos(st.walls, p)
+      || (samePos(p, st.redGate) && !isRedOpen(pA))
+      || (samePos(p, st.blueGate) && !isBlueOpen(pB))
+    );
+    const pinchLeaveMsg = (role) => {
+      if (role === 'A' && samePos(st.posA, st.redPlate) && samePos(st.posB, st.redGate)) {
+        return '⚠️ 負電拍拍還在紅門下，請等他通過再離開紅開關！';
+      }
+      if (role === 'B' && samePos(st.posB, st.bluePlate) && samePos(st.posA, st.blueGate)) {
+        return '⚠️ 正電拍拍還在藍門下，請等他通過再離開藍開關！';
+      }
+      return '';
+    };
+    const isSolidWalkable = (p, forRole, pA = st.posA, pB = st.posB) => {
+      const [x, y] = p;
+      if (x < 0 || x > 5 || y < 0 || y > 5) return false;
+      if (hasPos(st.walls, p) || hasPos(st.chasms, p)) return false;
+      if (samePos(p, st.redGate) && !isRedOpen(pA)) return false;
+      if (samePos(p, st.blueGate) && !isBlueOpen(pB)) return false;
+      if (forRole === 'A' && samePos(p, st.posB)) return false;
+      if (forRole === 'B' && samePos(p, st.posA)) return false;
+      return true;
+    };
+    const applyFloor = (fIdx) => {
+      const f = MAGNET_FLOORS[fIdx];
+      st.variantId = f.id;
+      st.floorIdx = fIdx;
+      st.floorTitle = f.title;
+      st.posA = [...f.startA];
+      st.posB = [...f.startB];
+      st.startA = [...f.startA];
+      st.startB = [...f.startB];
+      st.goalA = [...f.goalA];
+      st.goalB = [...f.goalB];
+      st.chasms = f.chasms.map((p) => [...p]);
+      st.walls = f.walls.map((p) => [...p]);
+      st.redPlate = [...f.redPlate];
+      st.redGate = [...f.redGate];
+      st.bluePlate = [...f.bluePlate];
+      st.blueGate = [...f.blueGate];
+      st.polarityB = 'S';
+      st.pulsesLeft = f.maxPulses;
+      st.maxPulses = f.maxPulses;
+    };
+    const checkSolved = () => {
+      if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
+        const curIdx = st.floorIdx || 0;
+        if (curIdx + 1 < MAGNET_FLOORS.length) {
+          applyFloor(curIdx + 1);
+          return {
+            solved: false,
+            floorCleared: true,
+            message: `✨ 突破 ${MAGNET_FLOORS[curIdx].id}！進入【${st.floorTitle}】！`,
+          };
+        }
+        return { solved: true, message: '🧲⚡ 三層磁力塔全數突破！正電拍拍與負電拍拍完美共鳴！' };
+      }
+      return null;
+    };
+
+    if (action === 'reset') {
+      applyFloor(st.floorIdx || 0);
+      return { solved: false, message: `🔄 已重置 ${st.floorTitle || '本樓'}！` };
+    }
+
+    if (action === 'togglePolarity') {
+      st.polarityB = st.polarityB === 'S' ? 'N' : 'S';
+      return {
+        solved: false,
+        message: st.polarityB === 'S' ? '🔵 極性切換：S 極（相吸）' : '🔴 極性切換：N 極（相斥）',
+      };
+    }
+
+    if (action === 'move') {
+      const role = payload.role === 'B' ? 'B' : 'A';
+      const cur = role === 'A' ? st.posA : st.posB;
+      let [nx, ny] = cur;
+      if (payload.dir === 'up') ny -= 1;
+      else if (payload.dir === 'down') ny += 1;
+      else if (payload.dir === 'left') nx -= 1;
+      else if (payload.dir === 'right') nx += 1;
+      else return { error: '無效移動方向' };
+
+      const pinchMsg = pinchLeaveMsg(role);
+      if (pinchMsg) return { hitTrap: false, message: pinchMsg };
+      if (!isSolidWalkable([nx, ny], role)) {
+        return { hitTrap: false, message: '🚧 前方為深淵、牆壁或未開啟的電磁門，無法移動！' };
+      }
+      if (role === 'A') st.posA = [nx, ny];
+      else st.posB = [nx, ny];
+      const won = checkSolved();
+      if (won) return won;
+      return { solved: false, message: `${role === 'A' ? '⚡ 正電拍拍' : '🔋 負電拍拍'} 移動至 (${nx + 1},${ny + 1})` };
+    }
+
+    if (action === 'pulse') {
+      if ((st.pulsesLeft ?? 1) <= 0) {
+        return { wrongSubmit: false, message: '⚠️ 本樓磁力脈衝已用盡，請按「↺ 重置」重新規劃路線！' };
+      }
+      const [ax, ay] = st.posA;
+      const [bx, by] = st.posB;
+      if (ax !== bx && ay !== by) {
+        return { wrongSubmit: false, message: '🧲 必須與隊友站在同一行或同一列才能發射磁力脈衝！' };
+      }
+      const dx = Math.sign(bx - ax);
+      const dy = Math.sign(by - ay);
+      const flyer = st.polarityB === 'S' ? 'A' : 'B';
+      const pinchMsg = pinchLeaveMsg(flyer);
+      if (pinchMsg) return { message: pinchMsg };
+      const effA = flyer === 'A' ? [-1, -1] : st.posA;
+      const effB = flyer === 'B' ? [-1, -1] : st.posB;
+
+      // 檢查兩人之間是否有實心牆或未開啟的電磁門（離地即斷電）
+      let cx = ax + dx;
+      let cy = ay + dy;
+      while (cx !== bx || cy !== by) {
+        if (isRayBlocked([cx, cy], effA, effB)) {
+          return { message: '🚧 中間有石牆或關閉的電磁門阻擋磁力線！' };
+        }
+        cx += dx;
+        cy += dy;
+      }
+
+      if (st.polarityB === 'S') {
+        // 異極相吸：A 飛越深淵吸到 B 身旁前一格
+        const land = [bx - dx, by - dy];
+        if (samePos(land, st.posA)) return { message: '🧲 已經緊鄰隊友身旁了！' };
+        if (!isSolidWalkable(land, 'A', effA, effB)) {
+          return { message: '🚧 隊友身旁沒有可降落的實心安全格！' };
+        }
+        st.posA = land;
+        st.pulsesLeft = Math.max(0, (st.pulsesLeft || 1) - 1);
+        const won = checkSolved();
+        if (won) return won;
+        return { solved: false, message: '🧲✨ 異極相吸！正電拍拍飛越深淵吸到隊友身旁！' };
+      } else {
+        // 同極相斥：將 B 往反方向推過深淵或推 1 格到第一個可站實心格
+        let tx = bx + dx;
+        let ty = by + dy;
+        let landed = null;
+        while (tx >= 0 && tx <= 5 && ty >= 0 && ty <= 5) {
+          if (isRayBlocked([tx, ty], effA, effB)) {
+            break;
+          }
+          if (!hasPos(st.chasms, [tx, ty])) {
+            landed = [tx, ty];
+            break;
+          }
+          tx += dx;
+          ty += dy;
+        }
+        if (!landed) {
+          return { message: '🚧 隊友後方沒有安全落點，無法彈射！' };
+        }
+        st.posB = landed;
+        st.pulsesLeft = Math.max(0, (st.pulsesLeft || 1) - 1);
+        const won = checkSolved();
+        if (won) return won;
+        return { solved: false, message: '🧲💥 同極相斥！負電拍拍被磁力推飛到對岸！' };
+      }
     }
   }
 

@@ -88,6 +88,7 @@ const el = {
   lobbyGmToolsBar: document.getElementById('lobby-gm-tools-bar'),
   lobbyGmPinPill: document.getElementById('lobby-gm-pin-pill'),
   btnLobbyOpenBoard: document.getElementById('btn-lobby-open-board'),
+  btnLobbyPopoutBoard: document.getElementById('btn-lobby-popout-board'),
   lobbyQrWrap: document.getElementById('lobby-qr-wrap'),
   lobbyQrImg: document.getElementById('lobby-qr-img'),
   lobbyPlayerCount: document.getElementById('lobby-player-count'),
@@ -133,6 +134,7 @@ const el = {
   gmConsoleSection: document.getElementById('gm-console-section'),
   gmConsolePinPill: document.getElementById('gm-console-pin-pill'),
   btnGmOpenBoard: document.getElementById('btn-gm-open-board'),
+  btnGmPopoutBoard: document.getElementById('btn-gm-popout-board'),
   gmBroadcastForm: document.getElementById('gm-broadcast-form'),
   inputGmBroadcast: document.getElementById('input-gm-broadcast'),
   gmPlayersHands: document.getElementById('gm-players-hands'),
@@ -553,6 +555,22 @@ function playFxSound(type) {
       filter.connect(nGain);
       nGain.connect(ctx.destination);
       noise.start(now);
+    } else if (type === 'mag-pull') {
+      // 異極相吸：由低到高平滑電磁咻聲
+      tone(220, 0, 0.18, 'sine', 0.14, 780);
+      tone(440, 0.06, 0.16, 'triangle', 0.08, 1040);
+    } else if (type === 'mag-push') {
+      // 同極相斥：清脆磁力彈射脈衝
+      tone(680, 0, 0.14, 'sawtooth', 0.09, 180);
+      tone(340, 0, 0.12, 'triangle', 0.14, 140);
+    } else if (type === 'gate-click') {
+      // 電磁門解鎖／極性切換清脆機械音
+      tone(740, 0, 0.05, 'square', 0.06, 980);
+    } else if (type === 'floor-up') {
+      // 登樓上行三音階
+      tone(523.25, 0, 0.11, 'triangle', 0.14);
+      tone(659.25, 0.09, 0.11, 'triangle', 0.14);
+      tone(783.99, 0.18, 0.22, 'sine', 0.16);
     } else if (type === 'pop') {
       // 輕點／退回音效
       tone(520, 0, 0.06, 'sine', 0.08, 360);
@@ -773,6 +791,24 @@ async function init() {
     }
   }
 
+  // 檢查網址是否帶有 ?board=XXXX（獨立大螢幕記分板視窗）
+  const urlBoard = params.get('board');
+  if (urlBoard) {
+    const targetRoomId = urlBoard.trim().toUpperCase();
+    const joinBoardAuto = () => {
+      socket.emit('board:join', { roomId: targetRoomId }, (res) => {
+        if (res && res.error) return showToast(res.error, 'error');
+        isBoardMode = true;
+        el.btnBoardBackGm.classList.add('hidden');
+        switchView('board');
+        showToast(`已連線至房間 ${res.roomId} 獨立記分板視窗！`, 'success');
+      });
+    };
+    if (socket.connected) joinBoardAuto();
+    else socket.once('connect', joinBoardAuto);
+    return;
+  }
+
   // 檢查同分頁上次的 session
   const session = loadSession();
   if (session && session.roomId && session.playerToken) {
@@ -827,7 +863,7 @@ function buildGmPreviewState(deck, onlyMissions) {
   const isBadge = deck.deckMode === 'badge';
   const filteredCards = (deck.cards || []).filter((c) => {
     if (!onlyMissions) return true;
-    return isBadge ? !!c.mission : true;
+    return isBadge ? !!c.mission : c.type !== 'clue-only';
   });
   // 預覽模式中，互動關卡牌組採逆向排序（最新關卡排在第一張方便測試）
   const rawCards = isBadge ? filteredCards : [...filteredCards].reverse();
@@ -870,16 +906,19 @@ function buildGmPreviewState(deck, onlyMissions) {
       };
     }
     const pickedRole = rolePool.length > 0 ? rolePool[idx % rolePool.length] : null;
+    const fixedRoleObj = c.fixedCharacter ? rolePool.find((r) => r.name === c.fixedCharacter) : null;
     return {
       code: c.code,
       isBadge: false,
       title: c.title || c.code,
-      character: pickedRole ? pickedRole.name : c.character || '',
-      trait: pickedRole ? pickedRole.trait || '' : c.trait || '',
+      character: c.fixedCharacter || (pickedRole ? pickedRole.name : c.character || ''),
+      trait: fixedRoleObj ? fixedRoleObj.trait || '' : pickedRole ? pickedRole.trait || '' : c.trait || '',
       type: c.type || 'text',
       verifyType: c.verifyType || 'text',
       minuteStep: c.minuteStep || 1,
       minigame: c.minigame || null,
+      linkedGroup: c.linkedGroup || null,
+      twinRole: c.twinRole || null,
       puzzle: c.puzzle,
       detailRule: c.detailRule || '',
       wrongPolicy: c.wrongPolicy || null,
@@ -944,12 +983,18 @@ async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, acti
   card.previewVariantCount = data.variantCount;
   card.previewAnswerSummary = data.answerSummary || '';
   if (Array.isArray(data.clues) && data.clues.length > 0) {
-    card.clues = data.clues.map((text, idx2) => ({
-      id: `pv_${card.code}_${data.variantIndex}_${idx2}`,
-      targetCode: card.code,
-      text,
-      delivered: false,
-    }));
+    card.requiredClueCount = data.clues.length;
+    card.clues = data.clues.map((rawClue, idx2) => {
+      const text = typeof rawClue === 'string' ? rawClue : (rawClue && rawClue.text) || '';
+      const imageUrl = rawClue && typeof rawClue === 'object' ? rawClue.imageUrl || null : null;
+      return {
+        id: `pv_${card.code}_${data.variantIndex}_${idx2}`,
+        targetCode: card.code,
+        text,
+        ...(imageUrl ? { imageUrl } : {}),
+        delivered: false,
+      };
+    });
   }
   updateGmPreviewVariantBtn(card);
   return data;
@@ -1153,8 +1198,19 @@ function enterBoardModeFromGM() {
   });
 }
 
+function openBoardPopoutWindow() {
+  if (!currentState || !currentState.roomId) return;
+  const url = `${window.location.origin}/gm?board=${encodeURIComponent(currentState.roomId)}`;
+  const win = window.open(url, `board_${currentState.roomId}`, 'width=1280,height=800');
+  if (!win) {
+    showToast('瀏覽器攔截了彈出視窗，請允許彈窗後再試一次！', 'error');
+  }
+}
+
 el.btnLobbyOpenBoard.addEventListener('click', enterBoardModeFromGM);
 el.btnGmOpenBoard.addEventListener('click', enterBoardModeFromGM);
+if (el.btnLobbyPopoutBoard) el.btnLobbyPopoutBoard.addEventListener('click', openBoardPopoutWindow);
+if (el.btnGmPopoutBoard) el.btnGmPopoutBoard.addEventListener('click', openBoardPopoutWindow);
 el.btnBoardBackGm.addEventListener('click', () => {
   isBoardMode = false;
   if (currentState) {
@@ -2884,8 +2940,52 @@ document.querySelectorAll('.mnav-btn').forEach((btn) => {
   btn.addEventListener('click', () => setMobileTab(btn.dataset.mobileTab));
 });
 
+let mgVictoryTimer = null;
+
+function clearMinigameVictoryOverlay() {
+  if (mgVictoryTimer) {
+    clearTimeout(mgVictoryTimer);
+    mgVictoryTimer = null;
+  }
+  const existing = el.puzzleMinigameSlot && el.puzzleMinigameSlot.querySelector('.mg-victory-overlay');
+  if (existing) existing.remove();
+}
+
+function scheduleMinigameVictoryOverlay(card, message) {
+  clearMinigameVictoryOverlay();
+  const targetCode = card && card.code;
+  mgVictoryTimer = setTimeout(() => {
+    mgVictoryTimer = null;
+    if (!targetCode || activePuzzleCode !== targetCode) return;
+    if (!el.modalPuzzle || el.modalPuzzle.classList.contains('hidden')) return;
+    const host = el.puzzleMinigameSlot.querySelector('.mg-apparatus') || el.puzzleMinigameSlot;
+    if (!host) return;
+    const ov = document.createElement('div');
+    ov.className = 'mg-victory-overlay';
+    ov.innerHTML = `
+      <div class="mg-victory-card" role="dialog" aria-label="任務達成">
+        <div class="mg-victory-ribbon">✦ 任務達成 ✦</div>
+        <h4 class="mg-victory-title">${escapeHtml(card.title || '機關破解')}</h4>
+        <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
+        <div class="mg-victory-actions">
+          <button type="button" class="btn btn-primary btn-sm mg-victory-back">✨ 返回手牌</button>
+          <button type="button" class="btn btn-ghost btn-sm mg-victory-stay">🔍 欣賞機關</button>
+        </div>
+      </div>
+    `;
+    ov.querySelector('.mg-victory-back').addEventListener('click', () => {
+      closePuzzleModal();
+    });
+    ov.querySelector('.mg-victory-stay').addEventListener('click', () => {
+      ov.remove();
+    });
+    host.appendChild(ov);
+  }, 800);
+}
+
 // 全螢幕解謎視窗事件
 function closePuzzleModal() {
+  clearMinigameVictoryOverlay();
   activePuzzleCode = null;
   el.modalPuzzle.classList.add('hidden');
   el.pmAnswerFeedback.classList.add('hidden');
@@ -3604,13 +3704,19 @@ function renderPuzzleModal(state) {
           showToast(res.error, 'error');
           return;
         }
+        const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, type: res.solved ? 'ok' : res.hitTrap ? 'err' : '' }
+          ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         if (res.solved) {
           card.solved = true;
           card.solvedBy = '預覽試玩';
           playFxSound('correct');
+          scheduleMinigameVictoryOverlay(card, res.message);
+        } else if (isErr) {
+          playFxSound('wrong');
+          triggerHaptic([80, 40, 80]);
+          triggerScreenFlash('wrong');
         }
         window.MinigameUI.renderIntoSlot(
           el.puzzleMinigameSlot,
@@ -3637,13 +3743,15 @@ function renderPuzzleModal(state) {
           triggerHaptic([40, 30, 80]);
           launchConfetti({ count: 75, waves: 1 });
           showToast(res.message || '🎉 破解成功！', 'success');
-        } else if (res.rerolled || res.hitTrap) {
+          scheduleMinigameVictoryOverlay(card, res.message);
+        } else if (res.rerolled || res.hitTrap || res.wrongSubmit) {
           playFxSound('wrong');
           triggerHaptic([80, 40, 80]);
           triggerScreenFlash('wrong');
         }
+        const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, type: res.solved ? 'ok' : res.rerolled || res.hitTrap ? 'err' : '' }
+          ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         window.MinigameUI.renderIntoSlot(
           el.puzzleMinigameSlot,
@@ -4316,7 +4424,14 @@ function renderMyCards(state, opts = {}) {
                     已用畢
                   </label>
                 </div>
-                <div class="clue-body-text">${escapeHtml(cl.text)}</div>
+                ${
+                  cl.imageUrl
+                    ? `<div class="clue-body-row">
+                        <div class="clue-body-text">${escapeHtml(cl.text)}</div>
+                        <button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openClueImage('${escapeHtml(cl.imageUrl)}', '${escapeHtml(cl.hideTarget ? '情報圖卡' : `給 ${targetDisp} 的圖卡`)}')">🖼️ 開啟圖卡</button>
+                      </div>`
+                    : `<div class="clue-body-text">${escapeHtml(cl.text)}</div>`
+                }
               </div>`;
           })
           .join('')
@@ -4369,11 +4484,17 @@ function renderMyCards(state, opts = {}) {
 
       <div class="dc-scroll-body">
         <div class="dc-puzzle-parchment ${isMinigameCard || (isPoke && card.propImages && card.propImages.length) ? 'dc-puzzle-has-action' : ''}">
-          ${isPoke ? `<div class="dc-section-head"><h4>🎯 任務${card.character && card.title && card.character !== card.title ? `：${escapeHtml(card.title)}` : ''}</h4></div>` : ''}
+          ${
+            isPoke
+              ? card.type === 'clue-only'
+                ? `<div class="dc-section-head"><h4>🤝 協力支援卡</h4></div>`
+                : `<div class="dc-section-head"><h4>🎯 任務${card.character && card.title && card.character !== card.title ? `：${escapeHtml(card.title)}` : ''}</h4></div>`
+              : ''
+          }
           <div class="dc-puzzle-row">
             <div class="dc-puzzle-col">
               ${!isPoke && card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
-              <div class="dc-puzzle-text">${escapeHtml(card.puzzle)}</div>
+              <div class="dc-puzzle-text">${escapeHtml(card.type === 'clue-only' ? (card.puzzle || '本卡無個人任務，請主動分享上方提示支援隊友！') : card.puzzle)}</div>
             </div>
             ${
               isMinigameCard
@@ -4388,7 +4509,7 @@ function renderMyCards(state, opts = {}) {
             }
           </div>
           ${
-            isPoke && !isMinigameCard && !card.solved
+            isPoke && !isMinigameCard && !card.solved && card.type !== 'clue-only'
               ? `<form class="dc-inline-answer" style="margin-top:8px;" onsubmit="submitInlineAnswer(event, '${escapeHtml(card.code)}')">
                   <input id="inline-ans-${escapeHtml(card.code)}" type="text" placeholder="輸入解讀出的文字..." autocomplete="off" required />
                   <button type="submit" class="btn btn-primary btn-sm">🔓 解鎖</button>
@@ -4399,9 +4520,13 @@ function renderMyCards(state, opts = {}) {
           ${card.hintRevealed ? `<div class="hint-box">💡 主持人提示：${escapeHtml(card.hint)}</div>` : ''}
         </div>
 
-        <div class="dc-clue-bar">
-          <div class="dc-clue-bar-left">${clueSummaryText}</div>
-        </div>
+        ${
+          card.type === 'clue-only'
+            ? ''
+            : `<div class="dc-clue-bar">
+                <div class="dc-clue-bar-left">${clueSummaryText}</div>
+              </div>`
+        }
 
         <div class="dc-section dc-others-clues-section">
           <div class="dc-section-head">
@@ -4675,7 +4800,8 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       const fb = res.message
         ? {
             text: res.message,
-            type: res.solved ? 'ok' : isErr ? 'err' : '',
+            type: res.solved || res.floorCleared ? 'ok' : isErr ? 'err' : '',
+            floorCleared: !!res.floorCleared,
             conflictIds: res.conflictIds || [],
             conflictSide: res.conflictSide || null,
           }
@@ -4683,11 +4809,15 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.solved) {
         card.solved = true;
         card.solvedBy = '預覽試玩';
-        pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
+        pendingLightboxCelebrate = null;
         const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
         setTimeout(() => {
           playFxSound('key');
+          triggerScreenFlash('unlock');
         }, delayMs);
+        showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
+      } else if (res.floorCleared) {
+        playFxSound('floor-up');
       } else if (isErr) {
         playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerScreenFlash('wrong');
@@ -4695,7 +4825,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
         }
       }
-      window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, !card.minigameState);
+      window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, true);
       return;
     }
 
@@ -4716,6 +4846,8 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         setTimeout(() => {
           playFxSound('key');
         }, delayMs);
+      } else if (res.floorCleared) {
+        playFxSound('floor-up');
       } else if (isErr) {
         playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerHaptic([80, 40, 80]);
@@ -4727,7 +4859,8 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       const fb = res.message
         ? {
             text: res.message,
-            type: res.solved ? 'ok' : isErr ? 'err' : '',
+            type: res.solved || res.floorCleared ? 'ok' : isErr ? 'err' : '',
+            floorCleared: !!res.floorCleared,
             conflictIds: res.conflictIds || [],
             conflictSide: res.conflictSide || null,
           }
@@ -4752,7 +4885,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
     !!card.solved,
     runAction,
     null,
-    !!currentState.isPreview && !card.minigameState
+    !!currentState.isPreview
   );
 }
 
@@ -4777,6 +4910,17 @@ window.openMinigameLightbox = (cardCode) => {
     title: `🕹️ ${titleName}`,
     items,
     activeIdx: 0,
+    hideTabs: true,
+  });
+};
+
+window.openClueImage = (imageUrl, title) => {
+  if (!imageUrl) return;
+  openPropViewer({
+    title: `🖼️ ${title || '情報圖卡'}`,
+    items: [{ imageUrl, label: title || '圖卡', hideToolbar: true }],
+    activeIdx: 0,
+    readOnly: true,
     hideTabs: true,
   });
 };

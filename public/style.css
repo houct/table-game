@@ -7240,6 +7240,858 @@ body {
   color: #fecaca;
 }
 
+.mg-life-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.mg-life-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.mg-life-dot.on {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.85);
+}
+
+.mg-life-dot.off {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.mg-led-pill.warn .mg-life-dot.on {
+  background: #f87171;
+  box-shadow: 0 0 7px rgba(248, 113, 113, 0.95);
+}
+
+.mg-victory-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10015;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border-radius: inherit;
+  background: rgba(2, 6, 23, 0.42);
+  backdrop-filter: blur(2px);
+  animation: mgVictoryFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mgVictoryFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mg-victory-card {
+  width: 100%;
+  max-width: 300px;
+  padding: 18px 18px 16px;
+  border-radius: 16px;
+  text-align: center;
+  background: rgba(255, 253, 247, 0.96);
+  border: 1.5px solid #d97706;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 24px rgba(251, 191, 36, 0.25);
+  color: #1e293b;
+}
+
+.mg-victory-ribbon {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(21, 128, 61, 0.14);
+  color: #15803d;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin-bottom: 8px;
+}
+
+.mg-victory-title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #4a2611;
+}
+
+.mg-victory-msg {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #475569;
+}
+
+.mg-victory-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.mg-victory-card .btn-ghost {
+  color: #5c3a18;
+  border-color: rgba(184, 126, 36, 0.4);
+  background: rgba(184, 126, 36, 0.08);
+}
+
+/* 統一機台答錯震動 ＋ 紅框閃光 ＋ 命條熄燈提示 */
+.mg-apparatus.mg-err-shake {
+  animation: mgApparatusErr 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes mgApparatusErr {
+  0% {
+    transform: translateX(0);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0), inset 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+  20% {
+    transform: translateX(-6px);
+    box-shadow: 0 0 22px rgba(239, 68, 68, 0.45), inset 0 0 26px rgba(239, 68, 68, 0.34);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.25), inset 0 0 16px rgba(239, 68, 68, 0.2);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+  100% {
+    transform: translateX(0);
+    box-shadow: none;
+  }
+}
+
+.mg-life-pill.mg-life-drop {
+  animation: mgLifeDrop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes mgLifeDrop {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(239, 68, 68, 0);
+  }
+  30% {
+    transform: scale(1.1);
+    box-shadow: 0 0 14px rgba(248, 113, 113, 0.72);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: none;
+  }
+}
+
+.mg-life-dot.off.just-lost {
+  animation: mgDotLost 0.58s ease-out both;
+}
+
+@keyframes mgDotLost {
+  0% {
+    transform: scale(1.35);
+    background: #ef4444;
+    border-color: #fecaca;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.95);
+  }
+  55% {
+    transform: scale(0.82);
+    background: rgba(239, 68, 68, 0.42);
+    border-color: rgba(248, 113, 113, 0.6);
+  }
+  100% {
+    transform: scale(1);
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: none;
+  }
+}
+
+.mg-led-pill.warn .mg-life-dot.on {
+  animation: mgLastLifePulse 1.35s ease-in-out infinite;
+}
+
+@keyframes mgLastLifePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.72;
+  }
+}
+
+.clue-body-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.clue-body-row .clue-body-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 11. 地震波震央與規模定位台 */
+.mg-seismic-lab,
+.pv-minigame-wrap .mg-apparatus.mg-seismic-lab {
+  background: radial-gradient(circle at 50% 10%, #111c33 0%, #09101f 62%, #050912 100%);
+  border-color: rgba(56, 189, 248, 0.34);
+  justify-content: flex-start;
+  min-height: auto;
+  gap: 7px;
+}
+
+.mg-seis-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mg-seis-col-side {
+  display: contents;
+}
+
+.mg-seis-badges {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.mg-seis-list {
+  order: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mg-seis-col-map {
+  order: 3;
+}
+
+.mg-seis-sliders {
+  order: 4;
+}
+
+.mg-seismic-lab .mg-msg-slot {
+  order: 5;
+}
+
+.mg-seis-submit-bar {
+  order: 6;
+}
+
+.mg-seis-row {
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  border-radius: 9px;
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mg-seis-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: #e2e8f0;
+  min-width: 0;
+}
+
+.mg-seis-head-l {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.mg-seis-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mg-seis-geo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #67e8f9;
+}
+
+.mg-seis-val {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.mg-seis-val em {
+  font-style: normal;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.mg-seis-wave {
+  width: 78px;
+  height: 22px;
+  flex-shrink: 0;
+  background: #040811;
+  border-radius: 5px;
+  border: 1px solid rgba(30, 41, 59, 0.9);
+}
+
+.mg-seis-map-wrap {
+  width: 100%;
+  max-width: 312px;
+  margin: 0 auto;
+  background: #040811;
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  border-radius: 12px;
+  padding: 5px 8px 6px 4px;
+}
+
+@media (min-width: 720px) {
+  .modal-content:has(.mg-seismic-lab),
+  .pv-minigame-wrap .mg-apparatus.mg-seismic-lab {
+    max-width: 790px;
+  }
+
+  .mg-seis-layout {
+    display: grid;
+    grid-template-columns: 336px 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .mg-seis-col-map {
+    order: 0;
+  }
+
+  .mg-seis-col-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mg-seis-map-wrap {
+    max-width: 336px;
+  }
+}
+
+.mg-seis-axis-x {
+  display: grid;
+  grid-template-columns: 16px repeat(8, 1fr);
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 2px;
+}
+
+.mg-seis-map-body {
+  display: flex;
+  align-items: stretch;
+}
+
+.mg-seis-axis-y {
+  width: 16px;
+  display: grid;
+  grid-template-rows: repeat(8, 1fr);
+  align-items: center;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.mg-seis-grid-box {
+  position: relative;
+  flex: 1;
+  aspect-ratio: 1 / 1;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b1322;
+}
+
+.mg-seis-grid {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+}
+
+.mg-seis-cell {
+  border: 1px solid rgba(30, 41, 59, 0.65);
+  background: transparent;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.mg-seis-cell:hover:not(:disabled) {
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.mg-seis-cell.selected {
+  background: rgba(251, 191, 36, 0.22);
+}
+
+.mg-seis-pin {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-seis-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mg-seis-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.mg-seis-slider-item {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(51, 65, 85, 0.7);
+  border-radius: 9px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mg-seis-sl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+
+.mg-seis-sl-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mg-seis-sl-head strong {
+  color: #67e8f9;
+  font-size: 10.5px;
+}
+
+.mg-seis-slider-item input[type="range"] {
+  width: 100%;
+  accent-color: #38bdf8;
+  margin: 0;
+}
+
+.mg-seis-submit-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.mg-seis-mag-select {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.mg-seis-submit-bar .mg-key-amber {
+  flex: 1;
+}
+
+/* 12. 雙人磁極雙子（同圖即時連動・空間連續 3 樓層） */
+.mg-magnet-lab,
+.pv-minigame-wrap .mg-apparatus.mg-magnet-lab {
+  background: radial-gradient(circle at 50% 10%, #1c1938 0%, #0f1225 60%, #070913 100%);
+  border-color: rgba(168, 85, 247, 0.36);
+  justify-content: flex-start;
+  min-height: auto;
+  max-width: 440px;
+  gap: 8px;
+}
+
+.mg-magnet-lab.floor-1,
+.pv-minigame-wrap .mg-apparatus.mg-magnet-lab.floor-1 {
+  background: radial-gradient(circle at 50% 10%, #0f2938 0%, #0b1926 60%, #060b12 100%);
+  border-color: rgba(34, 211, 238, 0.38);
+}
+
+.mg-magnet-lab.floor-2,
+.pv-minigame-wrap .mg-apparatus.mg-magnet-lab.floor-2 {
+  background: radial-gradient(circle at 50% 10%, #2d1436 0%, #190e26 60%, #090512 100%);
+  border-color: rgba(244, 114, 182, 0.4);
+}
+
+.mg-mt-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mg-mt-board {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #060913;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.mg-mt-board.floor-enter {
+  animation: mgFloorAscend 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mg-mt-board.solved {
+  border-color: rgba(250, 204, 21, 0.9);
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.45), inset 0 2px 14px rgba(250, 204, 21, 0.2);
+}
+
+.mg-mt-floor-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 22px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(250, 204, 21, 0.85);
+  color: #fef08a;
+  white-space: nowrap;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.72), 0 0 18px rgba(250, 204, 21, 0.25);
+  pointer-events: none;
+  animation: mgFloorBannerFade 1.45s ease forwards;
+}
+
+.mg-mt-floor-banner strong {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.mg-mt-floor-banner span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+@keyframes mgFloorBannerFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -42%) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%) scale(0.98);
+  }
+}
+
+@keyframes mgFloorAscend {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mg-mt-cell {
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.62) 0%, rgba(30, 41, 59, 0.78) 100%);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.mg-mt-cell:not(:disabled):hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.mg-mt-cell.chasm {
+  background: repeating-linear-gradient(45deg, #020308, #020308 4px, #0a0f1d 4px, #0a0f1d 8px);
+  border-color: rgba(139, 92, 246, 0.24);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.85);
+  cursor: default;
+}
+
+.mg-mt-cell.wall {
+  background: linear-gradient(180deg, #334155, #1e293b);
+  border-color: #64748b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  cursor: default;
+}
+
+.mg-mt-cell.gate-closed.red {
+  background: rgba(127, 29, 29, 0.42);
+  border-color: rgba(248, 113, 113, 0.72);
+}
+
+.mg-mt-cell.gate-closed.blue {
+  background: rgba(30, 58, 138, 0.42);
+  border-color: rgba(96, 165, 250, 0.72);
+}
+
+/* 開門後恢復明亮可走地板色，僅在角落保留極小框點 */
+.mg-mt-cell.gate-open {
+  background: linear-gradient(180deg, rgba(51, 65, 85, 0.62) 0%, rgba(30, 41, 59, 0.78) 100%);
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+}
+
+.mg-mt-cell.gate-open.red::after,
+.mg-mt-cell.gate-open.blue::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.mg-mt-cell.gate-open.red::after {
+  background: #f87171;
+}
+
+.mg-mt-cell.gate-open.blue::after {
+  background: #60a5fa;
+}
+
+.mg-mt-icon {
+  font-size: 20px;
+}
+
+.mg-mt-plate {
+  position: absolute;
+  inset: 14%;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.mg-mt-plate.red {
+  border: 2px solid rgba(248, 113, 113, 0.85);
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.35), transparent 70%);
+}
+
+.mg-mt-plate.blue {
+  border: 2px solid rgba(96, 165, 250, 0.85);
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.35), transparent 70%);
+}
+
+.mg-mt-wall-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.mg-mt-plate-svg {
+  position: absolute;
+  inset: 6%;
+  width: 88%;
+  height: 88%;
+  pointer-events: none;
+}
+
+.mg-mt-goal-svg,
+.mg-mt-gate-svg {
+  width: 78%;
+  height: 78%;
+  pointer-events: none;
+}
+
+.mg-mt-token {
+  position: absolute;
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.mg-mt-chibi {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mg-mt-token.role-a {
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.8));
+}
+
+.mg-mt-token.role-b.pol-pull {
+  filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.85));
+}
+
+.mg-mt-token.role-b.pol-push {
+  box-shadow: 0 0 0 2.5px rgba(249, 115, 22, 0.9), 0 0 12px rgba(239, 68, 68, 0.8);
+}
+
+.mg-mt-pol-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  color: #fff;
+  border: 1.5px solid #fff;
+}
+
+.mg-mt-pol-badge.plus {
+  background: #ef4444;
+}
+
+.mg-mt-pol-badge.minus {
+  background: #2563eb;
+}
+
+.mg-mt-token.mine {
+  animation: mgLastLifePulse 1.4s ease-in-out infinite;
+}
+
+.mg-mt-token.celebrate {
+  animation: mgMtCelebrate 0.9s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.95));
+}
+
+@keyframes mgMtCelebrate {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-4px) scale(1.08); }
+}
+
+.mg-mt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mg-mt-dpad {
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 4px;
+}
+
+.mg-mt-dpad .mg-dpad-key {
+  width: 46px;
+  height: 46px;
+  font-size: 18px;
+}
+
+.mg-mt-skill-btn {
+  flex: 1;
+  min-height: 58px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.mg-mt-skill-btn.is-pull {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  border-color: #60a5fa;
+  color: #eff6ff;
+}
+
+.mg-mt-skill-btn.is-push {
+  background: linear-gradient(135deg, #ea580c, #dc2626);
+  border-color: #fca5a5;
+  color: #fff7ed;
+}
+
 .mg-hanoi-stage {
   display: flex;
   flex-direction: column;
