@@ -98,11 +98,16 @@ const el = {
   lobbySelectedSummary: document.getElementById('lobby-selected-summary'),
   lobbyCardPicker: document.getElementById('lobby-card-picker'),
   lobbyCardGrid: document.getElementById('lobby-card-grid'),
+  btnPickByPlayers: document.getElementById('btn-pick-by-players'),
   btnPickAll: document.getElementById('btn-pick-all'),
   btnPickNone: document.getElementById('btn-pick-none'),
-  btnPickRand5: document.getElementById('btn-pick-rand-5'),
-  btnPickRand10: document.getElementById('btn-pick-rand-10'),
-  btnPickRand15: document.getElementById('btn-pick-rand-15'),
+  clueOnlyBar: document.getElementById('clue-only-control-bar'),
+  btnClueDec: document.getElementById('btn-clue-dec'),
+  btnClueInc: document.getElementById('btn-clue-inc'),
+  btnClueFillPlayers: document.getElementById('btn-clue-fill-players'),
+  clueOnlyCountVal: document.getElementById('clue-only-count-val'),
+  clueOnlyMaxVal: document.getElementById('clue-only-max-val'),
+  lobbyPickHealth: document.getElementById('lobby-pick-health'),
   dealModeBox: document.getElementById('deal-mode-box'),
   manualAssignPanel: document.getElementById('manual-assign-panel'),
   manualAssignStats: document.getElementById('manual-assign-stats'),
@@ -868,11 +873,16 @@ function buildGmPreviewState(deck, onlyMissions) {
   // 預覽模式中，互動關卡牌組採逆向排序（最新關卡排在第一張方便測試）
   const rawCards = isBadge ? filteredCards : [...filteredCards].reverse();
 
-  const rolePool = Array.isArray(deck.candidateRoles) ? [...deck.candidateRoles] : [];
+  const allRoles = Array.isArray(deck.candidateRoles) ? [...deck.candidateRoles] : [];
+  const reservedPreviewNames = new Set(
+    rawCards.map((c) => c.fixedRole || c.fixedCharacter).filter(Boolean)
+  );
+  const rolePool = allRoles.filter((r) => !reservedPreviewNames.has(r.name));
   for (let i = rolePool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [rolePool[i], rolePool[j]] = [rolePool[j], rolePool[i]];
   }
+  let roleIdx = 0;
 
   const myCards = rawCards.map((c, idx) => {
     if (isBadge) {
@@ -905,13 +915,14 @@ function buildGmPreviewState(deck, onlyMissions) {
           : null,
       };
     }
-    const pickedRole = rolePool.length > 0 ? rolePool[idx % rolePool.length] : null;
-    const fixedRoleObj = c.fixedCharacter ? rolePool.find((r) => r.name === c.fixedCharacter) : null;
+    const fixedName = c.fixedRole || c.fixedCharacter || '';
+    const fixedRoleObj = fixedName ? allRoles.find((r) => r.name === fixedName) : null;
+    const pickedRole = !fixedName && rolePool.length > 0 ? rolePool[roleIdx++ % rolePool.length] : null;
     return {
       code: c.code,
       isBadge: false,
       title: c.title || c.code,
-      character: c.fixedCharacter || (pickedRole ? pickedRole.name : c.character || ''),
+      character: fixedName || (pickedRole ? pickedRole.name : c.character || ''),
       trait: fixedRoleObj ? fixedRoleObj.trait || '' : pickedRole ? pickedRole.trait || '' : c.trait || '',
       type: c.type || 'text',
       verifyType: c.verifyType || 'text',
@@ -941,6 +952,24 @@ function buildGmPreviewState(deck, onlyMissions) {
       isShared: false,
     };
   });
+
+  if (!isBadge) {
+    const previewCardByCode = new Map(myCards.map((mc) => [mc.code, mc]));
+    rawCards.forEach((c) => {
+      if (!Array.isArray(c.fixedClues) || c.fixedClues.length === 0) return;
+      const ownCard = previewCardByCode.get(c.code);
+      if (!ownCard) return;
+      ownCard.clues = c.fixedClues
+        .filter((fc) => fc && fc.text)
+        .map((fc, idx2) => ({
+          id: `pv_${c.code}_fc_${idx2}`,
+          targetCode: c.code,
+          text: fc.text,
+          delivered: false,
+        }));
+      ownCard.requiredClueCount = ownCard.clues.length;
+    });
+  }
 
   return {
     isPreview: true,
@@ -1376,24 +1405,101 @@ function emitSelectCards(cardCodes) {
   });
 }
 
-function pickRandomCards(count) {
+function setClueOnlyCount(targetCount) {
   if (!currentState || !currentState.deckCards) return;
-  const codes = currentState.deckCards.map((c) => c.code);
-  for (let i = codes.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [codes[i], codes[j]] = [codes[j], codes[i]];
-  }
-  emitSelectCards(codes.slice(0, Math.min(count, codes.length)));
+  const missionsSelected = currentState.deckCards
+    .filter((c) => c.type !== 'clue-only' && c.selected)
+    .map((c) => c.code);
+  const clueOnlyCards = currentState.deckCards.filter((c) => c.type === 'clue-only');
+  const clamped = Math.max(0, Math.min(clueOnlyCards.length, targetCount));
+  const pickedClues = clueOnlyCards.slice(0, clamped).map((c) => c.code);
+  emitSelectCards([...missionsSelected, ...pickedClues]);
 }
 
+function autoPickByPlayerCount() {
+  if (!currentState || !currentState.deckCards) return;
+  const n = Math.max(1, (currentState.players || []).filter((p) => !p.isGM && p.online !== false).length);
+  const cards = currentState.deckCards;
+  const missions = cards.filter((c) => c.type !== 'clue-only');
+  const clueOnly = cards.filter((c) => c.type === 'clue-only');
+
+  if (clueOnly.length === 0) {
+    // 非 clue-only 劇本（如入門 20 題或識別證）：依人數至少取 N 張（小團至少 4 張）
+    const target = Math.min(cards.length, Math.max(n, Math.min(4, cards.length)));
+    emitSelectCards(cards.slice(0, target).map((c) => c.code));
+    showToast(`✨ 已依 ${n} 位玩家自動挑選 ${target} 張牌卡`, 'success');
+    return;
+  }
+
+  // 任務目標數：2 人給 4 張（2 人各 2 題），3~5 人給 N+1 張，6~M 人給 min(M, N) 張，大團全選任務並補 clue-only
+  const targetMissionCount =
+    n <= 2
+      ? Math.min(missions.length, 4)
+      : n <= 5
+        ? Math.min(missions.length, n + 1)
+        : Math.min(missions.length, n);
+
+  const chosen = [];
+  const chosenSet = new Set();
+  const groupMap = new Map();
+  missions.forEach((c) => {
+    if (c.linkedGroup) {
+      if (!groupMap.has(c.linkedGroup)) groupMap.set(c.linkedGroup, []);
+      groupMap.get(c.linkedGroup).push(c);
+    }
+  });
+
+  // 小團（<= 2 人）優先跳過需要 4 條線索的題目，讓兩人配對更平均
+  const orderedMissions =
+    n <= 2
+      ? [...missions.filter((c) => (c.clueCount || 0) <= 2), ...missions.filter((c) => (c.clueCount || 0) > 2)]
+      : missions;
+
+  for (const c of orderedMissions) {
+    if (chosen.length >= targetMissionCount) break;
+    if (chosenSet.has(c.code)) continue;
+    if (c.linkedGroup) {
+      const grp = groupMap.get(c.linkedGroup) || [c];
+      if (chosen.length + grp.length <= Math.max(targetMissionCount, n)) {
+        grp.forEach((g) => {
+          chosen.push(g.code);
+          chosenSet.add(g.code);
+        });
+      }
+    } else {
+      chosen.push(c.code);
+      chosenSet.add(c.code);
+    }
+  }
+
+  const needClueOnly = Math.max(0, n - chosen.length);
+  const pickedClues = clueOnly.slice(0, Math.min(clueOnly.length, needClueOnly)).map((c) => c.code);
+  emitSelectCards([...chosen, ...pickedClues]);
+  showToast(`✨ 已依 ${n} 位玩家配牌：${chosen.length} 張任務 ＋ ${pickedClues.length} 張情報卡`, 'success');
+}
+
+el.btnPickByPlayers?.addEventListener('click', autoPickByPlayerCount);
 el.btnPickAll.addEventListener('click', () => {
   if (!currentState || !currentState.deckCards) return;
   emitSelectCards(currentState.deckCards.map((c) => c.code));
 });
 el.btnPickNone.addEventListener('click', () => emitSelectCards([]));
-el.btnPickRand5.addEventListener('click', () => pickRandomCards(5));
-el.btnPickRand10.addEventListener('click', () => pickRandomCards(10));
-el.btnPickRand15.addEventListener('click', () => pickRandomCards(15));
+el.btnClueDec?.addEventListener('click', () => {
+  if (!currentState || !currentState.deckCards) return;
+  const cur = currentState.deckCards.filter((c) => c.type === 'clue-only' && c.selected).length;
+  setClueOnlyCount(cur - 1);
+});
+el.btnClueInc?.addEventListener('click', () => {
+  if (!currentState || !currentState.deckCards) return;
+  const cur = currentState.deckCards.filter((c) => c.type === 'clue-only' && c.selected).length;
+  setClueOnlyCount(cur + 1);
+});
+el.btnClueFillPlayers?.addEventListener('click', () => {
+  if (!currentState || !currentState.deckCards) return;
+  const n = Math.max(1, (currentState.players || []).filter((p) => !p.isGM && p.online !== false).length);
+  const mSel = currentState.deckCards.filter((c) => c.type !== 'clue-only' && c.selected).length;
+  setClueOnlyCount(Math.max(0, n - mSel));
+});
 
 // GM 中控台事件
 el.btnDismissBroadcast.addEventListener('click', () => {
@@ -3561,16 +3667,51 @@ function renderDealConfig(state) {
 
 function renderLobbyCardPicker(state) {
   const cards = state.deckCards || [];
-  el.lobbyCardGrid.innerHTML = cards
+  const clueOnlyCards = cards.filter((c) => c.type === 'clue-only');
+  const missionCards = clueOnlyCards.length > 0 ? cards.filter((c) => c.type !== 'clue-only') : cards;
+
+  el.lobbyCardGrid.innerHTML = missionCards
     .map(
       (c) => `
       <button type="button" class="picker-chip ${c.selected ? 'selected' : ''}" onclick="toggleLobbyCard('${escapeHtml(c.code)}')" title="${escapeHtml(c.puzzle || c.title)}">
         <span class="picker-check">${c.selected ? '☑' : '☐'}</span>
         <span class="picker-code">${escapeHtml(c.code)}</span>
         <span class="picker-title">${escapeHtml(c.title)}</span>
+        ${c.linkedGroup ? '<span class="picker-twin-tag">🧲雙子</span>' : ''}
       </button>`
     )
     .join('');
+
+  const selMissionCount = missionCards.filter((c) => c.selected).length;
+  const selClueCount = clueOnlyCards.filter((c) => c.selected).length;
+  const totalSelected = selMissionCount + selClueCount;
+  const playerCount = (state.players || []).filter((p) => !p.isGM && p.online !== false).length;
+
+  if (el.clueOnlyBar) {
+    el.clueOnlyBar.classList.toggle('hidden', clueOnlyCards.length === 0);
+    if (el.clueOnlyCountVal) el.clueOnlyCountVal.textContent = selClueCount;
+    if (el.clueOnlyMaxVal) el.clueOnlyMaxVal.textContent = clueOnlyCards.length;
+    if (el.btnClueDec) el.btnClueDec.disabled = selClueCount <= 0;
+    if (el.btnClueInc) el.btnClueInc.disabled = selClueCount >= clueOnlyCards.length;
+  }
+
+  if (el.lobbyPickHealth) {
+    const hasMg10 = missionCards.some((c) => c.selected && (c.clueCount || 0) >= 4);
+    let cls = 'lobby-pick-health';
+    let msg = `已選 ${selMissionCount} 張任務${clueOnlyCards.length > 0 ? ` ＋ ${selClueCount} 張情報` : ''} ＝ 共 ${totalSelected} 張（目前 ${playerCount} 位玩家）`;
+    if (hasMg10 && totalSelected < 5) {
+      cls += ' warn';
+      msg += ` ｜ ⚠️ 含 4 線索任務（如夢幻），總牌數建議至少 5 張！`;
+    } else if (playerCount > 0 && totalSelected < playerCount) {
+      cls += ' warn';
+      msg += ` ｜ ⚠️ 牌數少於人數，會有 ${playerCount - totalSelected} 人分不到牌！`;
+    } else if (totalSelected > 0) {
+      cls += ' ok';
+      msg += playerCount > 0 ? ` ｜ ✅ 每人至少 1 張牌` : '';
+    }
+    el.lobbyPickHealth.className = cls;
+    el.lobbyPickHealth.textContent = msg;
+  }
 }
 
 function renderGame(state) {
@@ -3621,6 +3762,15 @@ function renderGame(state) {
 
   if (activePuzzleCode) {
     renderPuzzleModal(state);
+  }
+
+  // 若玩家正開啟互動機關燈箱（如磁極雙子／光影鏡像），即時同步隊友操作後的最新狀態
+  if (el.modalPropViewer && !el.modalPropViewer.classList.contains('hidden')) {
+    const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
+    if (activePvItem && activePvItem.virtualTool === 'minigame' && activePvItem.cardCode) {
+      const virtualMgEl = document.getElementById('pv-virtual-minigame');
+      if (virtualMgEl) renderMinigameIntoContainer(virtualMgEl, activePvItem.cardCode);
+    }
   }
 
   if (!isEditingNotes && el.sharedNotesInput.value !== state.sharedNotes) {
@@ -5081,9 +5231,26 @@ window.reclaimOffline = (targetPlayerId, name) => {
 
 window.toggleLobbyCard = (code) => {
   if (!currentState || !currentState.deckCards) return;
-  const selected = currentState.deckCards.filter((c) => c.selected).map((c) => c.code);
-  const next = selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code];
-  emitSelectCards(next);
+  const target = currentState.deckCards.find((c) => c.code === code);
+  const groupCodes =
+    target && target.linkedGroup
+      ? currentState.deckCards.filter((c) => c.linkedGroup === target.linkedGroup).map((c) => c.code)
+      : [code];
+  const selected = new Set(currentState.deckCards.filter((c) => c.selected).map((c) => c.code));
+  const shouldRemove = selected.has(code);
+  groupCodes.forEach((gc) => {
+    if (shouldRemove) selected.delete(gc);
+    else selected.add(gc);
+  });
+  // 若選入 4 線索任務（如夢幻 MG10）且總牌數不足 5 張，自動從純情報卡補滿至 5 張
+  if (!shouldRemove && target && (target.clueCount || 0) >= 4 && selected.size < 5) {
+    const fillers = currentState.deckCards.filter((c) => c.type === 'clue-only' && !selected.has(c.code));
+    for (const f of fillers) {
+      if (selected.size >= 5) break;
+      selected.add(f.code);
+    }
+  }
+  emitSelectCards([...selected]);
 };
 
 window.onManualAssignChange = (cardCode, playerId) => {

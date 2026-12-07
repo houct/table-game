@@ -372,6 +372,44 @@ function getActiveMissions(room) {
     .sort((a, b) => a.missionCode.localeCompare(b.missionCode));
 }
 
+// 雙子／連動卡防同手發牌：確保同一 linkedGroup 的卡牌盡可能分給不同玩家，同時維持手牌數平均
+function dealCodesSeparatingLinked(room, codes, players) {
+  if (!Array.isArray(players) || players.length === 0) return;
+  const linkedByCode = new Map();
+  for (const c of room.deck?.cards || []) {
+    if (c.linkedGroup) linkedByCode.set(c.code, c.linkedGroup);
+  }
+  const hasGroupInHand = (player, grp) =>
+    grp ? player.hand.some((hc) => linkedByCode.get(hc) === grp) : false;
+
+  // 先發帶有 linkedGroup 的雙子／連動卡（先發成對的卡，避免後面手牌滿了才擠到同一人）
+  const linkedCodes = [];
+  const otherCodes = [];
+  for (const code of shuffle(codes)) {
+    if (linkedByCode.has(code)) linkedCodes.push(code);
+    else otherCodes.push(code);
+  }
+  // 依 linkedGroup 分組後隨機順序逐組發放
+  const byGroup = new Map();
+  for (const code of linkedCodes) {
+    const grp = linkedByCode.get(code);
+    if (!byGroup.has(grp)) byGroup.set(grp, []);
+    byGroup.get(grp).push(code);
+  }
+  for (const grpCodes of shuffle([...byGroup.values()])) {
+    for (const code of grpCodes) {
+      const grp = linkedByCode.get(code);
+      const sorted = shuffle(players).sort((a, b) => a.hand.length - b.hand.length);
+      const diff = sorted.find((p) => !hasGroupInHand(p, grp));
+      (diff || sorted[0]).hand.push(code);
+    }
+  }
+  for (const code of otherCodes) {
+    const sorted = shuffle(players).sort((a, b) => a.hand.length - b.hand.length);
+    sorted[0].hand.push(code);
+  }
+}
+
 // 防斷鏈核心：開局或重發時，將每張已選卡牌的 0~3 條 requiredClues 動態分散掛載到「其他玩家、不同牌卡」上
 function mountCluesForActiveCards(room) {
   const activeCards = getActiveCards(room);
@@ -387,8 +425,9 @@ function mountCluesForActiveCards(room) {
 
   for (const c of activeCards) {
     runtimeClues[c.code] = [];
-    if (c.fixedRole && roleByName.has(c.fixedRole)) {
-      const r = roleByName.get(c.fixedRole);
+    const fixedName = c.fixedRole || c.fixedCharacter;
+    if (fixedName) {
+      const r = roleByName.get(fixedName) || { name: fixedName, trait: '' };
       room.cardRoles[c.code] = { name: r.name, trait: r.trait || '' };
       reservedNames.add(r.name);
     }
@@ -473,8 +512,13 @@ function mountCluesForActiveCards(room) {
   for (const card of shuffledCards) {
     if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
       card.fixedClues.forEach((fc, idx) => {
-        const carrierEntry = Object.entries(room.cardRoles).find(([, r]) => r && r.name === fc.carrierRole);
-        const chosenCarrier = carrierEntry ? carrierEntry[0] : allCodes.find((code) => code !== card.code) || card.code;
+        let chosenCarrier = null;
+        if (fc.carrierCode && allCodes.includes(fc.carrierCode)) {
+          chosenCarrier = fc.carrierCode;
+        } else {
+          const carrierEntry = Object.entries(room.cardRoles).find(([, r]) => r && r.name === fc.carrierRole);
+          chosenCarrier = carrierEntry ? carrierEntry[0] : allCodes.find((code) => code !== card.code) || card.code;
+        }
         runtimeClues[chosenCarrier].push({
           id: `clue_${card.code}_${idx}`,
           targetCode: card.code,
@@ -528,9 +572,12 @@ function mountCluesForActiveCards(room) {
         candidates = [card.code];
       }
 
-      // 若為圖卡線索（或場上有純線索支援卡），優先分配給無自身任務的 clue-only 卡片
+      // 若場上有尚未拿到線索的純線索支援卡 (clue-only)，優先分配給它們（圖卡線索也優先給 clue-only）
       const clueOnlyCandidates = candidates.filter((code) => cardByCode.get(code)?.type === 'clue-only');
-      if (clueImageUrl && clueOnlyCandidates.length > 0) {
+      const emptyClueOnly = clueOnlyCandidates.filter((code) => runtimeClues[code].length === 0);
+      if (emptyClueOnly.length > 0) {
+        candidates = emptyClueOnly;
+      } else if (clueImageUrl && clueOnlyCandidates.length > 0) {
         candidates = clueOnlyCandidates;
       }
 
@@ -768,6 +815,8 @@ function buildClientState(room, playerToken) {
         code: c.code,
         title: isBadgeDeck ? `${c.character}${c.mission ? ` (${c.mission.code})` : ''}` : c.title || c.code,
         type: c.type || 'text',
+        linkedGroup: c.linkedGroup || null,
+        clueCount: Array.isArray(c.requiredClues) ? c.requiredClues.length : 0,
         selected: (room.selectedCardCodes || []).includes(c.code),
         ...(isGM ? { puzzle: isBadgeDeck ? (c.mission ? c.mission.puzzle : c.trait) : c.puzzle } : {}),
       }))
@@ -1432,18 +1481,11 @@ io.on('connection', (socket) => {
           unassigned.push(code);
         }
       }
-      // 未手動指定的牌卡，隨機平均補發給目前手牌較少的玩家
-      for (const code of shuffle(unassigned)) {
-        activePlayers.sort((a, b) => a.hand.length - b.hand.length);
-        activePlayers[0].hand.push(code);
-      }
+      // 未手動指定的牌卡，隨機平均補發給目前手牌較少的玩家（雙子卡避開同一人）
+      dealCodesSeparatingLinked(room, unassigned, activePlayers);
     } else {
-      // 隨機洗牌並平均發給每位在線一般玩家（GM 不拿牌）
-      const shuffledCodes = shuffle(selectedCodes);
-      shuffledCodes.forEach((code, idx) => {
-        const targetPlayer = activePlayers[idx % activePlayers.length];
-        targetPlayer.hand.push(code);
-      });
+      // 隨機洗牌並平均發給每位在線一般玩家（GM 不拿牌，雙子卡分給不同人）
+      dealCodesSeparatingLinked(room, selectedCodes, activePlayers);
     }
 
     for (const p of activePlayers) {
@@ -2358,10 +2400,7 @@ io.on('connection', (socket) => {
     const orphanCards = [...target.hand];
     room.players = room.players.filter((p) => p.id !== targetPlayerId);
 
-    orphanCards.forEach((code) => {
-      onlinePlayers.sort((a, b) => a.hand.length - b.hand.length);
-      onlinePlayers[0].hand.push(code);
-    });
+    dealCodesSeparatingLinked(room, orphanCards, onlinePlayers);
     onlinePlayers.forEach((p) => p.hand.sort());
 
     addSystemMessage(
@@ -2416,13 +2455,10 @@ io.on('connection', (socket) => {
     const onlinePlayers = room.players.filter((p) => p.online && p.role !== 'gm');
     if (onlinePlayers.length === 0) return callback?.({ error: '沒有在線的一般玩家' });
 
-    const allCodes = shuffle(room.selectedCardCodes);
     for (const p of room.players) {
       p.hand = [];
     }
-    allCodes.forEach((code, idx) => {
-      onlinePlayers[idx % onlinePlayers.length].hand.push(code);
-    });
+    dealCodesSeparatingLinked(room, room.selectedCardCodes, onlinePlayers);
     onlinePlayers.forEach((p) => p.hand.sort());
 
     // 重新掛載防斷鏈線索（僅 puzzle 模式）

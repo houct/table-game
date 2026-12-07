@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261206h" />
+  <link rel="stylesheet" href="/style.css?v=20261207m" />
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -173,17 +173,30 @@
         <div class="picker-inner">
           <div class="picker-header">
             <div>
-              <h3>🃏 挑選本局牌卡</h3>
+              <h3>🃏 挑選本局任務牌卡</h3>
             </div>
             <div class="picker-actions">
+              <button type="button" id="btn-pick-by-players" class="btn btn-amber btn-xs">✨ 依人數自動配牌</button>
               <button type="button" id="btn-pick-all" class="btn btn-secondary btn-xs">全選</button>
               <button type="button" id="btn-pick-none" class="btn btn-ghost btn-xs">全不選</button>
-              <button type="button" id="btn-pick-rand-5" class="btn btn-ghost btn-xs">🎲 隨機 5 張</button>
-              <button type="button" id="btn-pick-rand-10" class="btn btn-ghost btn-xs">🎲 隨機 10 張</button>
-              <button type="button" id="btn-pick-rand-15" class="btn btn-ghost btn-xs">🎲 隨機 15 張</button>
             </div>
           </div>
           <div id="lobby-card-grid" class="picker-grid"></div>
+
+          <div id="clue-only-control-bar" class="clue-only-bar hidden">
+            <div class="clue-only-info">
+              <strong>📢 協力情報卡（純報訊補位）</strong>
+              <span class="muted-text small">大團人數多於任務數時可加選，系統會優先分配線索給情報卡</span>
+            </div>
+            <div class="clue-only-stepper">
+              <button type="button" id="btn-clue-dec" class="btn btn-ghost btn-xs">－</button>
+              <span class="clue-only-count"><strong id="clue-only-count-val">0</strong> / <span id="clue-only-max-val">0</span> 張</span>
+              <button type="button" id="btn-clue-inc" class="btn btn-ghost btn-xs">＋</button>
+              <button type="button" id="btn-clue-fill-players" class="btn btn-secondary btn-xs">補齊至人數</button>
+            </div>
+          </div>
+
+          <div id="lobby-pick-health" class="lobby-pick-health"></div>
 
           <!-- 發牌方式設定（隨機平均 / 手動指定） -->
           <div id="deal-mode-box" class="deal-mode-box">
@@ -889,7 +902,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/minigames-ui.js?v=20261206h"></script>
-  <script src="/app.js?v=20261206h"></script>
+  <script src="/minigames-ui.js?v=20261207m"></script>
+  <script src="/app.js?v=20261207m"></script>
 </body>
 </html>

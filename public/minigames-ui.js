@@ -2115,12 +2115,34 @@
     'magnet-twins': [
       {
         selector: '.mg-mt-board',
-        text: '兩人同在這張 6×6 磁力室！紅隊(⚡)踩 🔴 開紅門、藍隊(🔋)踩 🔵 開藍門，各自抵達終點 🚩A 與 🚩B。',
+        text: '兩人同在這張 6×6 磁力室！正電(⚡)踩 🔴 開紅門、負電(🔋)踩 🔵 開藍門，最終各自抵達 🚩A 與 🚩B。',
       },
       {
         selector: '.mg-mt-actions',
         tap: true,
-        text: '站在同一行／列時，紅隊可發射「🧲 磁力脈衝」：藍隊切「S 異極」把紅隊吸過深淵；切「N 同極」把藍隊推飛過深淵！',
+        text: '站在同行或同列時，正電可發射「🧲 磁力脈衝」、負電可切換「S 異極／N 同極」；先問隊友極性效果，再發射脈衝渡越深淵！',
+      },
+    ],
+    'shadow-maze': [
+      {
+        selector: '.mg-sm-board-wrap',
+        text: '兩人共用 6×6 迷宮！☀️ 太陽看得到石牆與深淵，🌙 月亮看得到幽靈與暗影浮橋；互報座標引導彼此前進！',
+      },
+      {
+        selector: '.mg-stone-dpad button',
+        tap: true,
+        text: '點十字鍵或相鄰格移動！撞石牆不扣血，但踩中幽靈或掉進深淵會扣 💖 元氣並彈回（歸零重置該層）。',
+      },
+    ],
+    'gravity-astrolabe': [
+      {
+        selector: '.mg-ga-board-wrap',
+        text: '兩顆核心球會同時朝同方向滑到底，直到撞牆、石柱或另一顆球才停下！善用彼此「卡位煞車」停在空曠星洞！',
+      },
+      {
+        selector: '.mg-ga-controls',
+        tap: true,
+        text: '你只看得到自己顏色的星洞與對應撥桿：代歐奇希斯控 ⬆️⬇️ 南北、巨金怪控 ⬅️➡️ 東西，語音互報座標協力歸位！',
       },
     ],
   };
@@ -3754,6 +3776,58 @@
     }
   }
 
+  // ===== 雙卡協力階段慶祝與擊掌開門共用工具 =====
+  function playStageClearSfx() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!gaAudioCtx) gaAudioCtx = new AC();
+      if (gaAudioCtx.state === 'suspended') gaAudioCtx.resume();
+      const ctx = gaAudioCtx;
+      const t0 = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = idx === 3 ? 'triangle' : 'sine';
+        const ts = t0 + idx * 0.085;
+        osc.frequency.setValueAtTime(freq, ts);
+        g.gain.setValueAtTime(0.001, ts);
+        g.gain.linearRampToValueAtTime(idx === 3 ? 0.14 : 0.1, ts + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, ts + (idx === 3 ? 0.48 : 0.28));
+        osc.connect(g).connect(ctx.destination);
+        osc.start(ts);
+        osc.stop(ts + 0.5);
+      });
+    } catch (_) {}
+  }
+
+  function renderCoopStageBanner(floorTitle, praise) {
+    return `<div class="mg-coop-clear-banner">
+      <strong>🎉 ${esc(floorTitle || '本層')} 突破成功！</strong>
+      <span>${esc(praise || '✨ 絕佳雙人默契！')}</span>
+    </div>`;
+  }
+
+  function renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, btnId) {
+    const readyA = !!sc.readyA;
+    const readyB = !!sc.readyB;
+    const readyCount = (readyA ? 1 : 0) + (readyB ? 1 : 0);
+    const myReady = activeRole === 'A' ? readyA : readyB;
+    const nextTitle = sc.nextFloorTitle || '下一層';
+    const label = isGmPreview
+      ? `✋ 模擬雙人擊掌 → 前往 ${esc(nextTitle)}`
+      : myReady
+      ? `✅ 已擊掌！等待隊友開門 (${readyCount}/2)`
+      : `✋ 擊掌準備進入「${esc(nextTitle)}」(${readyCount}/2)`;
+    return `<div class="mg-coop-ready-bar">
+      <div class="mg-coop-ready-dots" aria-hidden="true">
+        <span class="mg-coop-rchip ${readyA ? 'on' : ''}">A ${readyA ? '✓' : '…'}</span>
+        <span class="mg-coop-rchip ${readyB ? 'on' : ''}">B ${readyB ? '✓' : '…'}</span>
+      </div>
+      <button type="button" class="mg-coop-highfive-btn ${myReady && !isGmPreview ? 'ready' : ''}" id="${btnId}" ${disabled || (myReady && !isGmPreview) ? 'disabled' : ''}>${label}</button>
+    </div>`;
+  }
+
   // ===== 12. 雙人磁極雙子（同圖即時連動） =====
   function renderPlusleSvg() {
     return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
@@ -3802,8 +3876,13 @@
   }
 
   function renderMtPlateSvg(color, active) {
-    const main = color === 'red' ? '#ef4444' : '#3b82f6';
-    const glow = color === 'red' ? '#fca5a5' : '#93c5fd';
+    const palette = {
+      red: ['#ef4444', '#fca5a5'],
+      blue: ['#3b82f6', '#93c5fd'],
+      gold: ['#f59e0b', '#fde68a'],
+      purple: ['#8b5cf6', '#c4b5fd'],
+    };
+    const [main, glow] = palette[color] || palette.blue;
     return `<svg viewBox="0 0 36 36" class="mg-mt-plate-svg">
       <rect x="4" y="4" width="28" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
       <circle cx="18" cy="18" r="10.5" fill="#0f172a" stroke="${main}" stroke-width="1.5" opacity="0.9"/>
@@ -3813,18 +3892,35 @@
   }
 
   function renderMtStairsSvg(role) {
-    const col = role === 'A' ? '#f87171' : '#60a5fa';
-    const hi = role === 'A' ? '#fca5a5' : '#bfdbfe';
-    return `<svg viewBox="0 0 36 36" class="mg-mt-goal-svg">
-      <path d="M6 29 H13 V23 H20 V17 H27 V29 Z" fill="${col}" opacity="0.9"/>
-      <path d="M6 23 H13 M13 17 H20 M20 11 H27" stroke="${hi}" stroke-width="1.4" opacity="0.7"/>
-      <path d="M21 7 H29 V15 M29 7 L19 17" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    const palette = {
+      A: { top: '#fca5a5', front: '#ef4444', side: '#b91c1c', edge: '#7f1d1d', arr: '#ef4444', arrHi: '#fecaca' },
+      B: { top: '#93c5fd', front: '#3b82f6', side: '#1d4ed8', edge: '#1e3a8a', arr: '#3b82f6', arrHi: '#bfdbfe' },
+      gold: { top: '#fde68a', front: '#f59e0b', side: '#b45309', edge: '#78350f', arr: '#fbbf24', arrHi: '#fef3c7' },
+      purple: { top: '#c4b5fd', front: '#8b5cf6', side: '#5b21b6', edge: '#4c1d95', arr: '#a78bfa', arrHi: '#ede9fe' },
+    };
+    const p = palette[role] || palette.gold;
+    const step = (x, y) => {
+      const x1 = x + 4.2, y1 = y - 2.3;
+      const x2 = x + 15.2, y2 = y + 2.4;
+      const x3 = x + 11.0, y3 = y + 4.7;
+      const h = 2.6;
+      return `
+        <polygon points="${x},${y} ${x3},${y3} ${x3},${y3 + h} ${x},${y + h}" fill="${p.front}" stroke="${p.edge}" stroke-width="0.9" stroke-linejoin="round"/>
+        <polygon points="${x3},${y3} ${x2},${y2} ${x2},${y2 + h} ${x3},${y3 + h}" fill="${p.side}" stroke="${p.edge}" stroke-width="0.9" stroke-linejoin="round"/>
+        <polygon points="${x},${y} ${x1},${y1} ${x2},${y2} ${x3},${y3}" fill="${p.top}" stroke="${p.edge}" stroke-width="0.9" stroke-linejoin="round"/>`;
+    };
+    return `<svg viewBox="0 0 36 36" class="mg-mt-goal-svg" style="width:90%;height:90%;">
+      <polygon points="24.5,2.7 29.2,8.1 26.6,8.1 26.6,13.1 22.4,13.1 22.4,8.1 19.8,8.1" fill="${p.side}" stroke="${p.edge}" stroke-width="0.85" stroke-linejoin="round"/>
+      <polygon points="23.5,2.2 28.2,7.6 25.6,7.6 25.6,12.6 21.4,12.6 21.4,7.6 18.8,7.6" fill="${p.arr}" stroke="${p.arrHi}" stroke-width="0.85" stroke-linejoin="round"/>
+      ${step(13.5, 12.5)}
+      ${step(9.0, 18.0)}
+      ${step(4.5, 23.5)}
     </svg>`;
   }
 
   function renderMtPortalSvg(role) {
-    const col = role === 'A' ? '#ef4444' : '#3b82f6';
-    const light = role === 'A' ? '#fca5a5' : '#93c5fd';
+    const col = role === 'A' ? '#ef4444' : role === 'gold' ? '#f59e0b' : role === 'purple' ? '#8b5cf6' : '#3b82f6';
+    const light = role === 'A' ? '#fca5a5' : role === 'gold' ? '#fde68a' : role === 'purple' ? '#c4b5fd' : '#93c5fd';
     return `<svg viewBox="0 0 36 36" class="mg-mt-goal-svg">
       <ellipse cx="18" cy="28" rx="11" ry="4" fill="${col}" fill-opacity="0.32" stroke="${light}" stroke-width="1.4"/>
       <line x1="14" y1="27" x2="14" y2="7" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/>
@@ -3834,7 +3930,7 @@
   }
 
   function renderMtLaserGateSvg(color) {
-    const c = color === 'red' ? '#f87171' : '#60a5fa';
+    const c = color === 'red' ? '#f87171' : color === 'gold' ? '#fbbf24' : color === 'purple' ? '#a78bfa' : '#60a5fa';
     return `<svg viewBox="0 0 36 36" class="mg-mt-gate-svg">
       <rect x="2" y="10" width="4" height="16" rx="1.5" fill="#475569"/>
       <rect x="30" y="10" width="4" height="16" rx="1.5" fill="#475569"/>
@@ -3893,11 +3989,11 @@
         if (isGoalA) inner += isFinalFloor ? renderMtPortalSvg('A') : renderMtStairsSvg('A');
         if (isGoalB) inner += isFinalFloor ? renderMtPortalSvg('B') : renderMtStairsSvg('B');
         if (hasA) {
-          inner += `<span class="mg-mt-token role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}">${renderPlusleSvg()}<em class="mg-mt-pol-badge plus">N</em></span>`;
+          inner += `<span class="mg-mt-token role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved || st.stageClear ? 'celebrate' : ''}">${renderPlusleSvg()}<em class="mg-mt-pol-badge plus">N</em></span>`;
         }
         if (hasB) {
           const isPull = st.polarityB === 'S';
-          inner += `<span class="mg-mt-token role-b ${isPull ? 'pol-pull' : 'pol-push'} ${activeRole === 'B' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}">${renderMinunSvg()}<em class="mg-mt-pol-badge ${isPull ? 'minus' : 'plus'}">${isPull ? 'S' : 'N'}</em></span>`;
+          inner += `<span class="mg-mt-token role-b ${isPull ? 'pol-pull' : 'pol-push'} ${activeRole === 'B' ? 'mine' : ''} ${isSolved || st.stageClear ? 'celebrate' : ''}">${renderMinunSvg()}<em class="mg-mt-pol-badge ${isPull ? 'minus' : 'plus'}">${isPull ? 'S' : 'N'}</em></span>`;
         }
 
         boardHtml += `<button type="button" class="${cls}" ${adjDir && !disabled ? `data-mt-dir="${adjDir}"` : 'disabled'}>${inner}</button>`;
@@ -3915,6 +4011,11 @@
             st.polarityB === 'S' ? '🔵 目前：S 極' : '🔴 目前：N 極'
           }</button>`;
 
+    const sc = !isSolved ? st.stageClear : null;
+    if (sc && sc.at && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
     const floorIdx = st.floorIdx || 0;
     if (ui.lastFloorIdx === undefined) {
       ui.lastFloorIdx = floorIdx;
@@ -3926,7 +4027,7 @@
       ui.lastFloorIdx = floorIdx;
       ui.bannerUntil = 0;
     }
-    const showFloorBanner = !isSolved && ui.bannerUntil && Date.now() < ui.bannerUntil;
+    const showFloorBanner = !isSolved && !sc && ui.bannerUntil && Date.now() < ui.bannerUntil;
     const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
     const [bMain, bSub] = rawTitle.includes('・') ? rawTitle.split('・') : [rawTitle, '雙子磁力挑戰'];
     container.innerHTML = `
@@ -3945,8 +4046,10 @@
           <span class="mg-led-pill ${(st.pulsesLeft ?? 5) <= 1 ? 'warn' : ''}">🧲 脈衝 ${st.pulsesLeft ?? 5}/${st.maxPulses ?? 5}</span>
         </div>
 
-        <div class="mg-mt-board ${showFloorBanner ? 'floor-enter' : ''} ${isSolved ? 'solved' : ''}">${boardHtml}${
-          showFloorBanner
+        <div class="mg-mt-board ${showFloorBanner ? 'floor-enter' : ''} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}">${boardHtml}${
+          sc
+            ? renderCoopStageBanner(st.floorTitle, sc.praise)
+            : showFloorBanner
             ? `<div class="mg-mt-floor-banner"><strong>⬆️ 登上 ${esc(bMain)}</strong><span>${esc(bSub)}</span></div>`
             : ''
         }</div>
@@ -3954,20 +4057,39 @@
         ${
           feedback
             ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-            : `<div class="mg-msg-slot whisper"><span>${isFinalFloor ? '同時抵達終點旗幟即可通關！' : '兩人一起踏上階梯前往下一層！'}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${
+                sc
+                  ? '🎉 本層已突破！跟隊友歡呼後點擊下方「✋ 擊掌準備」一起登樓！'
+                  : isFinalFloor
+                  ? '同時抵達終點旗幟即可通關！'
+                  : '兩人一起踏上階梯前往下一層！'
+              }</span></div>`
         }
 
         <div class="mg-mt-actions">
-          <div class="mg-stone-dpad mg-mt-dpad">
-            <button type="button" class="mg-dpad-key up" data-mt-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
-            <button type="button" class="mg-dpad-key left" data-mt-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
-            <span class="mg-dpad-core"></span>
-            <button type="button" class="mg-dpad-key right" data-mt-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
-            <button type="button" class="mg-dpad-key down" data-mt-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
-          </div>
-          ${skillBtn}
+          ${
+            sc
+              ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-mt-highfive')
+              : `<div class="mg-stone-dpad mg-mt-dpad">
+                  <button type="button" class="mg-dpad-key up" data-mt-dir="up" ${disabled || sc ? 'disabled' : ''}>▲</button>
+                  <button type="button" class="mg-dpad-key left" data-mt-dir="left" ${disabled || sc ? 'disabled' : ''}>◀</button>
+                  <span class="mg-dpad-core"></span>
+                  <button type="button" class="mg-dpad-key right" data-mt-dir="right" ${disabled || sc ? 'disabled' : ''}>▶</button>
+                  <button type="button" class="mg-dpad-key down" data-mt-dir="down" ${disabled || sc ? 'disabled' : ''}>▼</button>
+                </div>
+                ${skillBtn}`
+          }
         </div>
       </div>`;
+
+    const mtHfBtn = container.querySelector('#mg-mt-highfive');
+    if (mtHfBtn) {
+      mtHfBtn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx('gate-click');
+        onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+      });
+    }
 
     container.querySelectorAll('[data-mt-dir]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4018,6 +4140,837 @@
     }
   }
 
+  // ===== 14. 光影鏡像迷宮 (shadow-maze) =====
+  function renderEspeonSvg() {
+    return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <polygon points="8,19 5,4 16,13" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="32,19 35,4 24,13" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="9,16 8,8 14,13" fill="#312e81"/>
+      <polygon points="31,16 32,8 26,13" fill="#312e81"/>
+      <circle cx="20" cy="23" r="12" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6"/>
+      <circle cx="20" cy="17.5" r="2.4" fill="#ef4444" stroke="#fca5a5" stroke-width="0.9"/>
+      <circle cx="15" cy="23.5" r="2.1" fill="#312e81"/><circle cx="25" cy="23.5" r="2.1" fill="#312e81"/>
+      <circle cx="15.6" cy="22.8" r="0.7" fill="#fff"/><circle cx="25.6" cy="22.8" r="0.7" fill="#fff"/>
+      <path d="M18 28 Q20 30 22 28" fill="none" stroke="#6b21a8" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderUmbreonSvg() {
+    return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <polygon points="9,18 6,3 17,13" fill="#1e293b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="31,18 34,3 23,13" fill="#1e293b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M9 11 L13 13" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+      <path d="M31 11 L27 13" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="20" cy="23" r="12" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+      <circle cx="20" cy="17.5" r="3" fill="none" stroke="#facc15" stroke-width="2"/>
+      <circle cx="15" cy="23.5" r="2.2" fill="#ef4444"/><circle cx="25" cy="23.5" r="2.2" fill="#ef4444"/>
+      <circle cx="15.6" cy="22.8" r="0.7" fill="#fff"/><circle cx="25.6" cy="22.8" r="0.7" fill="#fff"/>
+      <path d="M18 28 Q20 29.8 22 28" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderSmGhostSvg() {
+    return `<svg viewBox="0 0 36 36" class="mg-sm-icon-svg">
+      <path d="M18 6 C11 6 8 11 8 17 V28 L12 25 L15 28 L18 25 L21 28 L24 25 L28 28 V17 C28 11 25 6 18 6 Z" fill="#a78bfa" fill-opacity="0.88" stroke="#ede9fe" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="14.5" cy="16" r="2" fill="#1e1b4b"/><circle cx="21.5" cy="16" r="2" fill="#1e1b4b"/>
+      <ellipse cx="18" cy="21" rx="2.5" ry="1.8" fill="#1e1b4b"/>
+    </svg>`;
+  }
+
+  function renderSmBridgeSvg() {
+    return `<svg viewBox="0 0 36 36" class="mg-sm-bridge-svg">
+      <line x1="0" y1="8" x2="36" y2="8" stroke="#c4b5fd" stroke-width="2.4"/>
+      <line x1="0" y1="28" x2="36" y2="28" stroke="#c4b5fd" stroke-width="2.4"/>
+      <rect x="2" y="9" width="5" height="18" rx="1" fill="#a78bfa" stroke="#2e1065" stroke-width="0.8"/>
+      <rect x="9" y="9" width="5" height="18" rx="1" fill="#8b5cf6" stroke="#2e1065" stroke-width="0.8"/>
+      <rect x="15.5" y="9" width="5" height="18" rx="1" fill="#a78bfa" stroke="#2e1065" stroke-width="0.8"/>
+      <rect x="22" y="9" width="5" height="18" rx="1" fill="#8b5cf6" stroke="#2e1065" stroke-width="0.8"/>
+      <rect x="29" y="9" width="5" height="18" rx="1" fill="#a78bfa" stroke="#2e1065" stroke-width="0.8"/>
+    </svg>`;
+  }
+
+  function renderSmEclipseSvg(flipped) {
+    return `<svg viewBox="0 0 36 36" class="mg-sm-icon-svg">
+      <circle cx="18" cy="18" r="11" fill="${flipped ? '#312e81' : '#78350f'}" stroke="#fbbf24" stroke-width="1.6"/>
+      <path d="M18 7 A11 11 0 0 1 18 29 Z" fill="${flipped ? '#fbbf24' : '#a78bfa'}" opacity="0.85"/>
+    </svg>`;
+  }
+
+  function renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const disabled = !isOwner || isSolved;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const isSunOpen = hasPos(st.sunPlates, st.posA);
+    const isMoonOpen = hasPos(st.moonPlates, st.posB);
+    const isFinalFloor = (st.floorIdx || 0) >= (st.totalFloors || 3) - 1;
+    const safetyLeft = st.safetyLeft ?? 3;
+    const maxSafety = st.maxSafety || 3;
+    const haz = st.lastHazard;
+    const isFreshHazard = !!(haz && haz.at && Date.now() - haz.at < 2600 && ui.lastHazardAt !== haz.at);
+    if (isFreshHazard) {
+      ui.lastHazardAt = haz.at;
+      ui.activeHazard = haz;
+      ui.hazardUntil = Date.now() + 1150;
+    }
+    const showHazard = !!(ui.activeHazard && ui.hazardUntil && Date.now() < ui.hazardUntil);
+    const hazInfo = showHazard ? ui.activeHazard : null;
+    const isFreshEclipse = !!(st.eclipseAt && Date.now() - st.eclipseAt < 2600 && ui.lastEclipseAt !== st.eclipseAt);
+    if (isFreshEclipse) {
+      ui.lastEclipseAt = st.eclipseAt;
+      ui.eclipseUntil = Date.now() + 850;
+    }
+    const isEclipsing = !!(ui.eclipseUntil && Date.now() < ui.eclipseUntil);
+
+    const myPos = activeRole === 'A' ? st.posA : st.posB;
+    let boardHtml = '';
+    for (let y = 0; y < 6; y++) {
+      for (let x = 0; x < 6; x++) {
+        const p = [x, y];
+        const isWall = activeRole === 'A' && hasPos(st.walls, p);
+        const isGhost = activeRole === 'B' && hasPos(st.ghosts, p);
+        const isBridge = activeRole === 'B' && hasPos(st.bridges, p);
+        const isAbyss = activeRole === 'A' && hasPos(st.abyss, p);
+        const isGhostPeek = !!(hazInfo && hazInfo.type === 'ghost' && samePos(p, hazInfo.pos));
+        const isAbyssPeek = !!(hazInfo && hazInfo.type === 'abyss' && samePos(p, hazInfo.pos));
+        const isSunP = activeRole === 'A' && hasPos(st.sunPlates, p);
+        const isMoonP = activeRole === 'B' && hasPos(st.moonPlates, p);
+        const isSunG = activeRole === 'A' && hasPos(st.sunGates, p);
+        const isGhostG = activeRole === 'B' && hasPos(st.ghostGates, p);
+        const isEclipse = hasPos(st.eclipsePlates, p);
+        const isGoalA = activeRole === 'A' && samePos(p, st.goalA);
+        const isGoalB = activeRole === 'B' && samePos(p, st.goalB);
+        const hasA = samePos(p, st.posA);
+        const hasB = samePos(p, st.posB);
+
+        const dist = Math.abs(x - myPos[0]) + Math.abs(y - myPos[1]);
+        const adjDir = dist === 1 ? (y < myPos[1] ? 'up' : y > myPos[1] ? 'down' : x < myPos[0] ? 'left' : 'right') : '';
+        const cls = [
+          'mg-mt-cell',
+          'mg-sm-cell',
+          isWall ? 'wall' : '',
+          isAbyss || isAbyssPeek ? 'chasm' : '',
+          isBridge ? 'sm-bridge' : '',
+          isGhost ? 'sm-ghost' : '',
+          isSunG ? (isMoonOpen ? 'gate-open' : 'gate-closed') : '',
+          isGhostG ? (isSunOpen ? 'gate-open' : 'gate-closed') : '',
+          isEclipse ? 'sm-eclipse' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        let inner = '';
+        if (isWall) inner += `<span class="mg-sm-obj ${isEclipsing ? 'sm-appear' : ''}">${renderMtWallSvg()}</span>`;
+        else if (isGhost) inner += `<span class="mg-sm-obj ${isEclipsing ? 'sm-appear' : ''}">${renderSmGhostSvg()}</span>`;
+        else if (isBridge) inner += renderSmBridgeSvg();
+        else if (isAbyss || isAbyssPeek) inner += '<span class="mg-mt-chasm-mark"></span>';
+        if (isGhostPeek && !isGhost) inner += `<span class="mg-sm-ghost-peek ${hazInfo?.fromEclipse ? 'delayed' : ''}">${renderSmGhostSvg()}</span>`;
+        if (isSunP) inner += `${renderMtPlateSvg('purple', isSunOpen)}<em class="mg-sm-mini-tag">🔓</em>`;
+        if (isMoonP) inner += `${renderMtPlateSvg('gold', isMoonOpen)}<em class="mg-sm-mini-tag">🔓</em>`;
+        if (isSunG && !isMoonOpen) inner += renderMtLaserGateSvg('gold');
+        if (isGhostG && !isSunOpen) inner += renderMtLaserGateSvg('purple');
+        if (isEclipse) inner += renderSmEclipseSvg(st.eclipseFlipped);
+        if (isGoalA) inner += `${isFinalFloor ? renderMtPortalSvg('gold') : renderMtStairsSvg('gold')}<em class="mg-sm-mini-tag goal">☀️</em>`;
+        if (isGoalB) inner += `${isFinalFloor ? renderMtPortalSvg('purple') : renderMtStairsSvg('purple')}<em class="mg-sm-mini-tag goal">🌙</em>`;
+        if (hasA) {
+          const hitA = hazInfo && hazInfo.role === 'A' ? (hazInfo.type === 'ghost' ? 'sm-scared' : 'sm-fell') : '';
+          const emoteA = hazInfo && hazInfo.role === 'A' ? `<em class="mg-sm-emote">${hazInfo.type === 'ghost' ? '😱' : '🌀'}</em>` : '';
+          inner += `<span class="mg-mt-token role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved || st.stageClear ? 'celebrate' : ''} ${hitA}">${renderEspeonSvg()}<em class="mg-mt-pol-badge sun">☀️</em>${emoteA}</span>`;
+        }
+        if (hasB) {
+          const hitB = hazInfo && hazInfo.role === 'B' ? (hazInfo.type === 'ghost' ? 'sm-scared' : 'sm-fell') : '';
+          const emoteB = hazInfo && hazInfo.role === 'B' ? `<em class="mg-sm-emote">${hazInfo.type === 'ghost' ? '😱' : '🌀'}</em>` : '';
+          inner += `<span class="mg-mt-token role-b ${activeRole === 'B' ? 'mine' : ''} ${isSolved || st.stageClear ? 'celebrate' : ''} ${hitB}">${renderUmbreonSvg()}<em class="mg-mt-pol-badge moon">🌙</em>${emoteB}</span>`;
+        }
+
+        boardHtml += `<button type="button" class="${cls}" ${adjDir && !disabled ? `data-sm-dir="${adjDir}"` : 'disabled'}>${inner}</button>`;
+      }
+    }
+
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-sm-switch">⇄ ${activeRole === 'A' ? '☀️ 太陽' : '🌙 月亮'}</button>`
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '☀️ 太陽' : '🌙 月亮'}</span>`;
+
+    const lifeDots = Array.from({ length: maxSafety })
+      .map((_, i) => `<span class="mg-life-dot ${i < safetyLeft ? 'on' : 'off'}"></span>`)
+      .join('');
+
+    const sc = !isSolved ? st.stageClear : null;
+    if (sc && sc.at && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
+    const floorIdx = st.floorIdx || 0;
+    if (ui.lastFloorIdx === undefined) {
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx > ui.lastFloorIdx || feedback?.floorCleared) {
+      ui.bannerUntil = Date.now() + 1450;
+      ui.bannerTitle = st.floorTitle || `${floorIdx + 1}F`;
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx < ui.lastFloorIdx) {
+      ui.lastFloorIdx = floorIdx;
+      ui.bannerUntil = 0;
+    }
+    const showFloorBanner = !isSolved && !sc && ui.bannerUntil && Date.now() < ui.bannerUntil;
+    const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
+    const [bMain, bSub] = rawTitle.includes(' ') ? [rawTitle.split(' ')[0], rawTitle.split(' ').slice(1).join(' ')] : [rawTitle, '光影鏡像挑戰'];
+
+    const defaultWhisper = sc
+      ? '🎉 本層已突破！跟隊友歡呼後點擊下方「✋ 擊掌準備」一起登樓！'
+      : activeRole === 'A'
+      ? '白晝視角：你看得到石牆與深淵，請向月亮伊布確認幽靈與暗影浮橋！'
+      : '黑夜視角：你看得到幽靈與暗影浮橋，請向太陽伊布確認石牆位置！';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-shadow-lab ${activeRole === 'A' ? 'view-day' : 'view-night'}">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🌗 光影鏡像迷宮</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-sm-reset" ${disabled ? 'disabled' : ''}>↺ 重置</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">🏢 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          <span class="mg-led-pill mg-life-pill ${safetyLeft <= 1 ? 'warn' : ''}">元氣 ${safetyLeft}/${maxSafety} <span class="mg-life-dots">${lifeDots}</span></span>
+          ${st.eclipseFlipped ? '<span class="mg-led-pill warn">🌗 日蝕翻轉</span>' : ''}
+        </div>
+
+        <div class="mg-sm-board-wrap">
+          <div class="mg-opt-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="mg-mt-board ${showFloorBanner ? 'floor-enter' : ''} ${isEclipsing ? 'sm-eclipsing' : ''} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}">${boardHtml}${
+              sc
+                ? renderCoopStageBanner(st.floorTitle, sc.praise)
+                : showFloorBanner
+                ? `<div class="mg-mt-floor-banner"><strong>⬆️ 登上 ${esc(bMain)}</strong><span>${esc(bSub)}</span></div>`
+                : ''
+            }</div>
+          </div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        <div class="mg-mt-actions">
+          ${
+            sc
+              ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-sm-highfive')
+              : `<div class="mg-stone-dpad mg-mt-dpad">
+                  <button type="button" class="mg-dpad-key up" data-sm-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
+                  <button type="button" class="mg-dpad-key left" data-sm-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
+                  <span class="mg-dpad-core"></span>
+                  <button type="button" class="mg-dpad-key right" data-sm-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
+                  <button type="button" class="mg-dpad-key down" data-sm-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
+                </div>
+                <span class="mg-sm-pos-hint">${isFinalFloor ? '各自抵達 🚩 終點通關' : '各自踏上 🪜 階梯登樓'}</span>`
+          }
+        </div>
+      </div>`;
+
+    const smHfBtn = container.querySelector('#mg-sm-highfive');
+    if (smHfBtn) {
+      smHfBtn.addEventListener('click', () => {
+        if (disabled) return;
+        playSfx('gate-click');
+        onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+      });
+    }
+
+    const doMove = (dir) => {
+      if (disabled) return;
+      playSfx('step');
+      onAction('move', { role: activeRole, dir });
+    };
+
+    container.querySelectorAll('[data-sm-dir]').forEach((btn) => {
+      btn.addEventListener('click', () => doMove(btn.dataset.smDir));
+    });
+
+    const swBtn = container.querySelector('#mg-sm-switch');
+    if (swBtn) {
+      swBtn.addEventListener('click', () => {
+        ui.previewRole = activeRole === 'A' ? 'B' : 'A';
+        playSfx('gate-click');
+        renderShadowMaze(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+      });
+    }
+
+    const smResetBtn = container.querySelector('#mg-sm-reset');
+    if (smResetBtn) {
+      smResetBtn.addEventListener('click', () => {
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+
+    if (!disabled) {
+      activeMazeKeyHandler = (e) => {
+        if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        if (map[e.key]) {
+          e.preventDefault();
+          doMove(map[e.key]);
+        }
+      };
+      window.addEventListener('keydown', activeMazeKeyHandler);
+    }
+  }
+
+  let gaAudioCtx = null;
+  function playGaRollSfx(dist, hitBall, docked) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!gaAudioCtx) gaAudioCtx = new AC();
+      if (gaAudioCtx.state === 'suspended') gaAudioCtx.resume();
+      const ctx = gaAudioCtx;
+      const t0 = ctx.currentTime;
+      const rollSec = Math.min(0.42, 0.14 + Math.max(1, dist) * 0.068);
+
+      // 1. 機台微傾撥桿機械聲
+      const pivOsc = ctx.createOscillator();
+      const pivGain = ctx.createGain();
+      pivOsc.type = 'triangle';
+      pivOsc.frequency.setValueAtTime(300, t0);
+      pivOsc.frequency.exponentialRampToValueAtTime(140, t0 + 0.055);
+      pivGain.gain.setValueAtTime(0.08, t0);
+      pivGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
+      pivOsc.connect(pivGain).connect(ctx.destination);
+      pivOsc.start(t0);
+      pivOsc.stop(t0 + 0.065);
+
+      // 2. 球體在青銅軌道滾動的濾波摩擦聲 + 低頻共鳴
+      const bufLen = Math.floor(ctx.sampleRate * (rollSec + 0.04));
+      const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * 0.65;
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 3.2;
+      bp.frequency.setValueAtTime(220, t0);
+      bp.frequency.linearRampToValueAtTime(460, t0 + rollSec * 0.65);
+      bp.frequency.linearRampToValueAtTime(240, t0 + rollSec);
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, t0);
+      nGain.gain.linearRampToValueAtTime(0.16, t0 + 0.04);
+      nGain.gain.setValueAtTime(0.14, t0 + rollSec * 0.8);
+      nGain.gain.exponentialRampToValueAtTime(0.001, t0 + rollSec + 0.02);
+      noiseSrc.connect(bp).connect(nGain).connect(ctx.destination);
+      noiseSrc.start(t0);
+      noiseSrc.stop(t0 + rollSec + 0.03);
+
+      const rumOsc = ctx.createOscillator();
+      const rumGain = ctx.createGain();
+      rumOsc.type = 'sine';
+      rumOsc.frequency.setValueAtTime(92, t0);
+      rumOsc.frequency.linearRampToValueAtTime(132, t0 + rollSec * 0.6);
+      rumOsc.frequency.linearRampToValueAtTime(78, t0 + rollSec);
+      rumGain.gain.setValueAtTime(0.001, t0);
+      rumGain.gain.linearRampToValueAtTime(0.075, t0 + 0.05);
+      rumGain.gain.exponentialRampToValueAtTime(0.001, t0 + rollSec);
+      rumOsc.connect(rumGain).connect(ctx.destination);
+      rumOsc.start(t0);
+      rumOsc.stop(t0 + rollSec + 0.01);
+
+      // 3. 撞擊邊界／石柱沉穩止停聲
+      const tHit = t0 + rollSec;
+      const thud = ctx.createOscillator();
+      const thudGain = ctx.createGain();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(165, tHit);
+      thud.frequency.exponentialRampToValueAtTime(46, tHit + 0.085);
+      thudGain.gain.setValueAtTime(0.24, tHit);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, tHit + 0.095);
+      thud.connect(thudGain).connect(ctx.destination);
+      thud.start(tHit);
+      thud.stop(tHit + 0.1);
+
+      // 4. 雙球互相卡位煞車清脆彈珠撞擊聲
+      if (hitBall) {
+        [1460, 2340].forEach((freq, idx) => {
+          const clack = ctx.createOscillator();
+          const cGain = ctx.createGain();
+          clack.type = 'sine';
+          clack.frequency.setValueAtTime(freq, tHit);
+          clack.frequency.exponentialRampToValueAtTime(freq * 0.72, tHit + 0.065);
+          cGain.gain.setValueAtTime(idx === 0 ? 0.16 : 0.09, tHit);
+          cGain.gain.exponentialRampToValueAtTime(0.001, tHit + 0.075);
+          clack.connect(cGain).connect(ctx.destination);
+          clack.start(tHit);
+          clack.stop(tHit + 0.08);
+        });
+      }
+
+      // 5. 停入星洞共振和弦
+      if (docked) {
+        const tDock = tHit + 0.03;
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+          const ch = ctx.createOscillator();
+          const g = ctx.createGain();
+          ch.type = 'sine';
+          ch.frequency.setValueAtTime(f, tDock + idx * 0.025);
+          g.gain.setValueAtTime(0.06, tDock + idx * 0.025);
+          g.gain.exponentialRampToValueAtTime(0.001, tDock + idx * 0.025 + 0.28);
+          ch.connect(g).connect(ctx.destination);
+          ch.start(tDock + idx * 0.025);
+          ch.stop(tDock + idx * 0.025 + 0.3);
+        });
+      }
+    } catch (_) {}
+  }
+
+  function renderGaRockSvg() {
+    return `<svg viewBox="0 0 36 36" class="mg-mt-wall-svg">
+      <polygon points="5,11 18,4 31,11 31,26 18,32 5,26" fill="#1e293b" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
+      <polygon points="6,11 18,5 30,11 18,17.5" fill="#64748b" stroke="#cbd5e1" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="6,11 18,17.5 18,30.5 6,25" fill="#475569" stroke="#1e293b" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="30,11 18,17.5 18,30.5 30,25" fill="#334155" stroke="#1e293b" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M12 10 L18 7 L24 10" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-linecap="round" opacity="0.7"/>
+    </svg>`;
+  }
+
+  function renderGaGoalSvg(role, docked) {
+    const c = role === 'A' ? '#ef4444' : '#3b82f6';
+    const hi = role === 'A' ? '#fca5a5' : '#93c5fd';
+    return `<svg viewBox="0 0 36 36" class="mg-ga-goal-svg ${docked ? 'docked' : ''}">
+      <circle cx="18" cy="18" r="13" fill="${c}" fill-opacity="${docked ? '0.38' : '0.18'}" stroke="${hi}" stroke-width="${docked ? '2' : '1.4'}" stroke-dasharray="3.5 2.4"/>
+      <circle cx="18" cy="18" r="8.2" fill="#090f1d" stroke="${c}" stroke-width="1.5"/>
+      <polygon points="18,11.5 20.2,15.8 24.5,18 20.2,20.2 18,24.5 15.8,20.2 11.5,18 15.8,15.8" fill="${hi}" opacity="${docked ? '1' : '0.88'}"/>
+    </svg>`;
+  }
+
+  function renderGaOrbSvg(role) {
+    const isA = role === 'A';
+    const gid = isA ? 'gaOrbA' : 'gaOrbB';
+    const hi = isA ? '#fecaca' : '#bfdbfe';
+    const main = isA ? '#ef4444' : '#3b82f6';
+    const dark = isA ? '#7f1d1d' : '#1e3a8a';
+    const mark = isA
+      ? '<circle cx="18" cy="18" r="4.8" fill="none" stroke="#fff" stroke-width="1.6" opacity="0.92"/><circle cx="18" cy="18" r="1.7" fill="#fff"/>'
+      : '<path d="M12.2 14.5 L18 21.5 L23.8 14.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>';
+    return `<svg viewBox="0 0 36 36" class="mg-ga-orb-svg">
+      <defs>
+        <radialGradient id="${gid}" cx="34%" cy="28%" r="70%">
+          <stop offset="0%" stop-color="${hi}"/>
+          <stop offset="48%" stop-color="${main}"/>
+          <stop offset="100%" stop-color="${dark}"/>
+        </radialGradient>
+      </defs>
+      <circle cx="18" cy="18" r="13.2" fill="url(#${gid})" stroke="${hi}" stroke-width="1" stroke-opacity="0.65"/>
+      <ellipse cx="13.5" cy="12" rx="4.4" ry="2.2" fill="#ffffff" opacity="0.58" transform="rotate(-24 13.5 12)"/>
+      ${mark}
+    </svg>`;
+  }
+
+  function renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const disabled = !isOwner || isSolved;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const floorIdx = st.floorIdx || 0;
+    const cols = 'ABCDE';
+    const defaultWhisper =
+      activeRole === 'A'
+        ? `南北重力：你的 🔴 紅星洞在 ${cols[st.goalA[0]]}${st.goalA[1] + 1}，請向巨金怪確認藍洞並協力卡位！`
+        : `東西重力：你的 🔵 藍星洞在 ${cols[st.goalB[0]]}${st.goalB[1] + 1}，請向代歐奇希斯確認紅洞並協力卡位！`;
+
+    const sc = !isSolved ? st.stageClear : null;
+    const mountKey = `${card.code}|${floorIdx}|${activeRole}`;
+    const existingBoard = container.querySelector('#mg-ga-board');
+    const isSameMount = !!(existingBoard && ui.mountKey === mountKey);
+
+    const buildControlsHtml = () => {
+      if (sc) {
+        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-ga-highfive');
+      }
+      return activeRole === 'A'
+        ? `
+          <div class="mg-ga-rocker axis-v role-a" id="mg-ga-rocker">
+            <button type="button" class="mg-ga-paddle top" data-ga-dir="up" ${disabled ? 'disabled' : ''}>
+              <span class="mg-ga-chevron">▲</span>
+              <span class="mg-ga-lbl">北傾</span>
+            </button>
+            <div class="mg-ga-fulcrum">
+              <span class="mg-ga-axis-dot"></span>
+              <span class="mg-ga-axis-name">南北軸</span>
+            </div>
+            <button type="button" class="mg-ga-paddle bot" data-ga-dir="down" ${disabled ? 'disabled' : ''}>
+              <span class="mg-ga-lbl">南傾</span>
+              <span class="mg-ga-chevron">▼</span>
+            </button>
+          </div>`
+        : `
+          <div class="mg-ga-rocker axis-h role-b" id="mg-ga-rocker">
+            <button type="button" class="mg-ga-paddle left" data-ga-dir="left" ${disabled ? 'disabled' : ''}>
+              <span class="mg-ga-chevron">◀</span>
+              <span class="mg-ga-lbl">西傾</span>
+            </button>
+            <div class="mg-ga-fulcrum">
+              <span class="mg-ga-axis-dot"></span>
+              <span class="mg-ga-axis-name">東西軸</span>
+            </div>
+            <button type="button" class="mg-ga-paddle right" data-ga-dir="right" ${disabled ? 'disabled' : ''}>
+              <span class="mg-ga-lbl">東傾</span>
+              <span class="mg-ga-chevron">▶</span>
+            </button>
+          </div>`;
+    };
+
+    const bindInteractions = () => {
+      const doTilt = (dir) => {
+        if (disabled) return;
+        onAction('tilt', { role: activeRole, dir });
+      };
+
+      container.querySelectorAll('[data-ga-dir]').forEach((btn) => {
+        btn.onclick = () => doTilt(btn.dataset.gaDir);
+      });
+
+      const rockerEl = container.querySelector('#mg-ga-rocker');
+      if (rockerEl && !disabled) {
+        rockerEl.onpointerdown = (e) => {
+          ui.dragStartPt = { x: e.clientX, y: e.clientY };
+        };
+        rockerEl.onpointerup = (e) => {
+          if (!ui.dragStartPt) return;
+          const dx = e.clientX - ui.dragStartPt.x;
+          const dy = e.clientY - ui.dragStartPt.y;
+          ui.dragStartPt = null;
+          if (activeRole === 'A' && Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx)) {
+            doTilt(dy < 0 ? 'up' : 'down');
+          } else if (activeRole === 'B' && Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
+            doTilt(dx < 0 ? 'left' : 'right');
+          }
+        };
+      }
+
+      const swBtn = container.querySelector('#mg-ga-switch');
+      if (swBtn) {
+        swBtn.onclick = () => {
+          ui.previewRole = activeRole === 'A' ? 'B' : 'A';
+          playSfx('gate-click');
+          renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+        };
+      }
+
+      const gaResetBtn = container.querySelector('#mg-ga-reset');
+      if (gaResetBtn) {
+        gaResetBtn.onclick = () => {
+          playSfx('pop');
+          onAction('reset', {});
+        };
+      }
+
+      const hfBtn = container.querySelector('#mg-ga-highfive');
+      if (hfBtn) {
+        hfBtn.onclick = () => {
+          if (disabled) return;
+          playSfx('gate-click');
+          onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+        };
+      }
+
+      if (!disabled && !sc) {
+        activeMazeKeyHandler = (e) => {
+          if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+          const map = activeRole === 'A' ? { ArrowUp: 'up', ArrowDown: 'down' } : { ArrowLeft: 'left', ArrowRight: 'right' };
+          if (map[e.key]) {
+            e.preventDefault();
+            doTilt(map[e.key]);
+          }
+        };
+        window.addEventListener('keydown', activeMazeKeyHandler);
+      }
+    };
+
+    if (isSameMount) {
+      // 原地更新訊息槽與步數，避免連續廣播＋回呼重建 DOM 吃掉盤面微傾與滾動動畫
+      const msgEl = container.querySelector('.mg-msg-slot');
+      if (msgEl) {
+        msgEl.className = `mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}`;
+        const span = msgEl.querySelector('span');
+        if (span) span.textContent = feedback ? feedback.text : defaultWhisper;
+      }
+      const stepEl = container.querySelector('#mg-ga-steps-pill');
+      if (stepEl) stepEl.textContent = `傾倒 ${st.steps || 0} 步`;
+
+      const prevA = ui.prevPosA || st.posA;
+      const prevB = ui.prevPosB || st.posB;
+      const posChanged = !samePos(prevA, st.posA) || !samePos(prevB, st.posB);
+      const isNewStep = (st.steps || 0) > (ui.prevSteps || 0);
+      const isReset = (st.steps || 0) === 0 && (ui.prevSteps || 0) > 0;
+
+      if (isNewStep || isReset || posChanged) {
+        const distA = Math.abs(st.posA[0] - prevA[0]) + Math.abs(st.posA[1] - prevA[1]);
+        const distB = Math.abs(st.posB[0] - prevB[0]) + Math.abs(st.posB[1] - prevB[1]);
+        const maxDist = Math.max(distA, distB, 1);
+        const rollMs = isReset ? 180 : Math.min(400, 140 + maxDist * 65);
+
+        const rotDelta = (dir, dist) => {
+          if (!dist || !dir) return 0;
+          const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+          return sign * dist * 115;
+        };
+        const nextRotA = isReset ? 0 : (ui.rotA || 0) + rotDelta(st.lastDir, distA);
+        const nextRotB = isReset ? 0 : (ui.rotB || 0) + rotDelta(st.lastDir, distB);
+
+        const orbAEl = container.querySelector('#mg-ga-orb-a');
+        const orbBEl = container.querySelector('#mg-ga-orb-b');
+        const rockerEl = container.querySelector('#mg-ga-rocker');
+        const sparkEl = container.querySelector('#mg-ga-clack-spark');
+
+        if (orbAEl) {
+          orbAEl.classList.remove('no-anim');
+          orbAEl.style.setProperty('--ga-dur', `${rollMs}ms`);
+          orbAEl.style.setProperty('--gx', st.posA[0]);
+          orbAEl.style.setProperty('--gy', st.posA[1]);
+          const spinA = orbAEl.querySelector('.mg-ga-orb-spin');
+          if (spinA) spinA.style.setProperty('--grot', `${nextRotA}deg`);
+        }
+        if (orbBEl) {
+          orbBEl.classList.remove('no-anim');
+          orbBEl.style.setProperty('--ga-dur', `${rollMs}ms`);
+          orbBEl.style.setProperty('--gx', st.posB[0]);
+          orbBEl.style.setProperty('--gy', st.posB[1]);
+          const spinB = orbBEl.querySelector('.mg-ga-orb-spin');
+          if (spinB) spinB.style.setProperty('--grot', `${nextRotB}deg`);
+        }
+
+        // 更新終點星洞停駐發光狀態
+        const cells = existingBoard.querySelectorAll('.mg-ga-cell');
+        const goalIdx = activeRole === 'A' ? st.goalA[1] * 5 + st.goalA[0] : st.goalB[1] * 5 + st.goalB[0];
+        const isDockedNow = activeRole === 'A' ? samePos(st.posA, st.goalA) : samePos(st.posB, st.goalB);
+        cells.forEach((c, idx) => {
+          if (idx === goalIdx) {
+            c.classList.toggle('docked', isDockedNow);
+            const gSvg = c.querySelector('.mg-ga-goal-svg');
+            if (gSvg) gSvg.classList.toggle('docked', isDockedNow);
+          }
+        });
+
+        if (isNewStep && st.lastDir) {
+          const tiltCls = `tilt-${st.lastDir}`;
+          const rockCls = `rock-${st.lastDir}`;
+          const isAdj =
+            (st.lastDir === 'left' || st.lastDir === 'right')
+              ? st.posA[1] === st.posB[1] && Math.abs(st.posA[0] - st.posB[0]) === 1
+              : st.posA[0] === st.posB[0] && Math.abs(st.posA[1] - st.posB[1]) === 1;
+          const hitBall = !!(feedback?.hitBall || isAdj);
+
+          existingBoard.classList.remove('tilt-up', 'tilt-down', 'tilt-left', 'tilt-right');
+          void existingBoard.offsetWidth;
+          existingBoard.classList.add(tiltCls);
+          if (rockerEl) {
+            rockerEl.classList.remove('rock-up', 'rock-down', 'rock-left', 'rock-right');
+            void rockerEl.offsetWidth;
+            rockerEl.classList.add(rockCls);
+          }
+
+          playGaRollSfx(maxDist, hitBall, isDockedNow);
+
+          if (hitBall && sparkEl) {
+            setTimeout(() => {
+              const mx = (st.posA[0] + st.posB[0]) / 2;
+              const my = (st.posA[1] + st.posB[1]) / 2;
+              sparkEl.classList.remove('burst');
+              void sparkEl.offsetWidth;
+              sparkEl.style.setProperty('--gx', mx);
+              sparkEl.style.setProperty('--gy', my);
+              sparkEl.classList.add('burst');
+            }, Math.max(80, rollMs - 25));
+          }
+
+          clearTimeout(ui.tiltTimer);
+          ui.tiltTimer = setTimeout(() => {
+            existingBoard.classList.remove(tiltCls);
+            if (rockerEl) rockerEl.classList.remove(rockCls);
+          }, rollMs + 140);
+        }
+
+        ui.prevPosA = [...st.posA];
+        ui.prevPosB = [...st.posB];
+        ui.prevSteps = st.steps || 0;
+        ui.rotA = nextRotA;
+        ui.rotB = nextRotB;
+      }
+
+      container.querySelectorAll('.mg-ga-paddle, #mg-ga-reset').forEach((btn) => {
+        btn.disabled = disabled;
+      });
+
+      const controlsEl = container.querySelector('.mg-ga-controls');
+      if (sc) {
+        const justEnteredClear = ui.lastStageAt !== sc.at;
+        ui.lastStageAt = sc.at;
+        const applyClearVisual = () => {
+          existingBoard.classList.add('stage-clear');
+          const orbAEl = container.querySelector('#mg-ga-orb-a');
+          const orbBEl = container.querySelector('#mg-ga-orb-b');
+          if (orbAEl) orbAEl.classList.add('celebrate');
+          if (orbBEl) orbBEl.classList.add('celebrate');
+          if (!existingBoard.querySelector('.mg-coop-clear-banner')) {
+            existingBoard.insertAdjacentHTML('beforeend', renderCoopStageBanner(st.floorTitle, sc.praise));
+          }
+          if (controlsEl) controlsEl.innerHTML = buildControlsHtml();
+          bindInteractions();
+        };
+        if (justEnteredClear) {
+          setTimeout(() => {
+            playStageClearSfx();
+            applyClearVisual();
+          }, 340);
+        } else {
+          applyClearVisual();
+        }
+        return;
+      }
+
+      if (isSolved) {
+        const orbAEl = container.querySelector('#mg-ga-orb-a');
+        const orbBEl = container.querySelector('#mg-ga-orb-b');
+        setTimeout(() => {
+          existingBoard.classList.add('solved');
+          if (orbAEl) orbAEl.classList.add('celebrate');
+          if (orbBEl) orbBEl.classList.add('celebrate');
+        }, 320);
+      }
+
+      bindInteractions();
+      return;
+    }
+
+    let boardHtml = '';
+    for (let y = 0; y < 5; y++) {
+      for (let x = 0; x < 5; x++) {
+        const p = [x, y];
+        const isRock = hasPos(st.rocks, p);
+        const showGoalA = activeRole === 'A' && samePos(p, st.goalA);
+        const showGoalB = activeRole === 'B' && samePos(p, st.goalB);
+        const isDockedA = showGoalA && samePos(st.posA, st.goalA);
+        const isDockedB = showGoalB && samePos(st.posB, st.goalB);
+        const cls = ['mg-ga-cell', isRock ? 'rock' : '', isDockedA || isDockedB ? 'docked' : ''].filter(Boolean).join(' ');
+
+        let inner = '';
+        if (isRock) inner += renderGaRockSvg();
+        if (showGoalA) inner += renderGaGoalSvg('A', isDockedA);
+        if (showGoalB) inner += renderGaGoalSvg('B', isDockedB);
+
+        boardHtml += `<div class="${cls}">${inner}</div>`;
+      }
+    }
+
+    const orbLayerHtml = `
+      <div class="mg-ga-orb-layer" aria-hidden="true">
+        <div class="mg-ga-orb role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}" id="mg-ga-orb-a" style="--gx:${st.posA[0]};--gy:${st.posA[1]};--ga-dur:240ms;">
+          <span class="mg-ga-orb-shadow"></span>
+          <span class="mg-ga-orb-spin" style="--grot:${ui.rotA || 0}deg;">${renderGaOrbSvg('A')}</span>
+        </div>
+        <div class="mg-ga-orb role-b ${activeRole === 'B' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}" id="mg-ga-orb-b" style="--gx:${st.posB[0]};--gy:${st.posB[1]};--ga-dur:240ms;">
+          <span class="mg-ga-orb-shadow"></span>
+          <span class="mg-ga-orb-spin" style="--grot:${ui.rotB || 0}deg;">${renderGaOrbSvg('B')}</span>
+        </div>
+        <span class="mg-ga-clack-spark" id="mg-ga-clack-spark"></span>
+      </div>`;
+
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-ga-switch">⇄ ${activeRole === 'A' ? '🔴 南北重力' : '🔵 東西重力'}</button>`
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '🔴 南北重力' : '🔵 東西重力'}</span>`;
+
+    if (ui.lastFloorIdx === undefined) {
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx > ui.lastFloorIdx || feedback?.floorCleared) {
+      ui.bannerUntil = Date.now() + 1450;
+      ui.bannerTitle = st.floorTitle || `${floorIdx + 1}F`;
+      ui.lastFloorIdx = floorIdx;
+    } else if (floorIdx < ui.lastFloorIdx) {
+      ui.lastFloorIdx = floorIdx;
+      ui.bannerUntil = 0;
+    }
+    const showFloorBanner = !isSolved && ui.bannerUntil && Date.now() < ui.bannerUntil;
+    const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
+    const [bMain, bSub] = rawTitle.includes(' ') ? [rawTitle.split(' ')[0], rawTitle.split(' ').slice(1).join(' ')] : [rawTitle, '重力共鳴'];
+
+    const controlsHtml = buildControlsHtml();
+    if (sc && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-ga-lab">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🧭 雙向重力星盤</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-ga-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">🌌 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          <span class="mg-led-pill" id="mg-ga-steps-pill">傾倒 ${st.steps || 0} 步</span>
+        </div>
+
+        <div class="mg-ga-board-wrap">
+          <div class="mg-opt-col-axis mg-ga-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis mg-ga-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            <div class="mg-ga-stage">
+              <div class="mg-ga-board ${showFloorBanner ? 'floor-enter' : ''} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" id="mg-ga-board">
+                <span class="mg-ga-rivet tl"></span><span class="mg-ga-rivet tr"></span>
+                <span class="mg-ga-rivet bl"></span><span class="mg-ga-rivet br"></span>
+                <span class="mg-ga-sheen"></span>
+                ${boardHtml}
+                ${orbLayerHtml}
+                ${
+                  sc
+                    ? renderCoopStageBanner(st.floorTitle, sc.praise)
+                    : showFloorBanner
+                    ? `<div class="mg-mt-floor-banner"><strong>✨ 星盤共振</strong><span>${esc(bMain)}・${esc(bSub)}</span></div>`
+                    : ''
+                }
+              </div>
+            </div>
+          </div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        <div class="mg-ga-controls">
+          ${controlsHtml}
+        </div>
+      </div>`;
+
+    ui.mountKey = mountKey;
+    ui.prevPosA = [...st.posA];
+    ui.prevPosB = [...st.posB];
+    ui.prevSteps = st.steps || 0;
+    ui.prevFloorIdx = floorIdx;
+    bindInteractions();
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     if (!st) {
@@ -4039,6 +4992,8 @@
     else if (st.type === 'river-crossing') renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'gravity-astrolabe') renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
 
     if (feedback && feedback.type === 'err') {
       const appEl = container.querySelector('.mg-apparatus');

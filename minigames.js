@@ -869,6 +869,8 @@ function getMinigameVariantCount(type) {
   if (type === 'river-crossing') return RIVER_VARIANTS.length;
   if (type === 'seismic-locator') return SEISMIC_VARIANTS.length;
   if (type === 'magnet-twins') return MAGNET_FLOORS.length;
+  if (type === 'shadow-maze') return SHADOW_MAZE_FLOORS.length;
+  if (type === 'gravity-astrolabe') return ASTROLABE_FLOORS.length;
   if (type === 'hanoi-tower') return 2;
   return 1;
 }
@@ -909,7 +911,158 @@ function getMinigameAnswerSummary(st) {
   if (st.type === 'magnet-twins') {
     return `雙人磁極（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 樓）｜A(${st.posA.join(',')})・B(${st.posB.join(',')})`;
   }
+  if (st.type === 'shadow-maze') {
+    return `光影迷宮（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 樓）｜太陽(${st.posA.join(',')})・月亮(${st.posB.join(',')})`;
+  }
+  if (st.type === 'gravity-astrolabe') {
+    const f = ASTROLABE_FLOORS[st.floorIdx || 0];
+    const dirMap = { up: '↑', down: '↓', left: '←', right: '→' };
+    const seq = f?.solution ? f.solution.map((d) => dirMap[d] || d).join(' ') : '';
+    return `重力星盤（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜最短解序：${seq}`;
+  }
   return '';
+}
+
+const ASTROLABE_FLOORS = [
+  {
+    id: 'ga1',
+    title: '1F 初試引力',
+    startA: [2, 3],
+    startB: [3, 2],
+    goalA: [3, 1],
+    goalB: [0, 4],
+    rocks: [[0, 3], [4, 2], [2, 1]],
+    solution: ['left', 'up', 'right', 'down', 'left'],
+  },
+  {
+    id: 'ga2',
+    title: '2F 互借星軌',
+    startA: [1, 4],
+    startB: [4, 3],
+    goalA: [1, 0],
+    goalB: [0, 1],
+    rocks: [[3, 2], [0, 2], [0, 0], [2, 2]],
+    solution: ['up', 'right', 'down', 'right', 'up', 'left'],
+  },
+  {
+    id: 'ga3',
+    title: '3F 無垠天秤',
+    startA: [4, 1],
+    startB: [1, 0],
+    goalA: [1, 4],
+    goalB: [4, 2],
+    rocks: [[4, 3], [1, 1], [2, 4], [2, 2], [1, 3]],
+    solution: ['up', 'right', 'down', 'left', 'up', 'left', 'down', 'right', 'down'],
+  },
+];
+
+function buildAstrolabeFloorState(fIdx, prev) {
+  const f = ASTROLABE_FLOORS[fIdx];
+  return {
+    type: 'gravity-astrolabe',
+    variantId: f.id,
+    floorIdx: fIdx,
+    totalFloors: ASTROLABE_FLOORS.length,
+    floorTitle: f.title,
+    posA: [...f.startA],
+    posB: [...f.startB],
+    startA: [...f.startA],
+    startB: [...f.startB],
+    goalA: [...f.goalA],
+    goalB: [...f.goalB],
+    rocks: f.rocks.map((p) => [...p]),
+    steps: 0,
+    lastDir: '',
+    stageClear: null,
+    clues: [],
+    wrongPolicy: 'reset-position',
+    maxRetries: 0,
+    retriesUsed: 0,
+    attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
+  };
+}
+
+const SHADOW_MAZE_FLOORS = [
+  {
+    id: 'sm1',
+    title: '1F 晨昏初遇',
+    startA: [0, 5], startB: [0, 0],
+    goalA: [5, 5], goalB: [5, 0],
+    walls: [[1, 5], [1, 4], [3, 5]],
+    abyss: [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [4, 0], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [1, 0], [3, 0]],
+    bridges: [[2, 1], [4, 2], [2, 3], [4, 4]],
+    ghosts: [[0, 2], [1, 2], [5, 3]],
+    sunPlates: [], moonPlates: [], sunGates: [], ghostGates: [], eclipsePlates: [],
+  },
+  {
+    id: 'sm2',
+    title: '2F 光影交錯門',
+    startA: [5, 5], startB: [5, 0],
+    goalA: [0, 5], goalB: [0, 0],
+    walls: [[4, 5], [4, 4], [2, 5], [2, 3], [0, 2]],
+    abyss: [[3, 0], [3, 4], [3, 5], [1, 0], [1, 1], [1, 2], [1, 4], [1, 5], [0, 1], [2, 1]],
+    bridges: [[3, 0], [1, 0], [3, 4], [1, 4]],
+    ghosts: [[4, 2], [1, 3], [3, 2], [2, 2]],
+    sunPlates: [[0, 4]], ghostGates: [[2, 0]],
+    moonPlates: [[4, 1]], sunGates: [[2, 4]],
+    eclipsePlates: [],
+  },
+  {
+    id: 'sm3',
+    title: '3F 極晝與永夜',
+    startA: [0, 5], startB: [0, 0],
+    goalA: [5, 5], goalB: [5, 0],
+    walls: [[1, 5], [2, 4], [3, 5], [4, 4], [5, 4]],
+    wallsAlt: [[1, 4], [2, 5], [3, 2], [4, 3]],
+    abyss: [[2, 0], [2, 3], [4, 0], [4, 1], [4, 2], [4, 5], [1, 0], [3, 0], [1, 4]],
+    bridges: [[2, 0], [2, 3], [4, 1]],
+    ghosts: [[1, 2], [3, 2], [4, 3], [0, 2], [5, 3]],
+    ghostsAlt: [[1, 1], [5, 2], [0, 1], [4, 3], [1, 3]],
+    sunPlates: [[5, 4]], ghostGates: [[5, 1]],
+    moonPlates: [[3, 1]], sunGates: [[3, 4]],
+    eclipsePlates: [[2, 2]],
+  },
+];
+
+function buildShadowFloorState(fIdx, prev) {
+  const f = SHADOW_MAZE_FLOORS[fIdx];
+  return {
+    type: 'shadow-maze',
+    variantId: f.id,
+    floorIdx: fIdx,
+    totalFloors: SHADOW_MAZE_FLOORS.length,
+    floorTitle: f.title,
+    posA: [...f.startA],
+    posB: [...f.startB],
+    prevA: [...f.startA],
+    prevB: [...f.startB],
+    startA: [...f.startA],
+    startB: [...f.startB],
+    goalA: [...f.goalA],
+    goalB: [...f.goalB],
+    walls: f.walls.map((p) => [...p]),
+    wallsAlt: f.wallsAlt ? f.wallsAlt.map((p) => [...p]) : null,
+    abyss: f.abyss.map((p) => [...p]),
+    bridges: f.bridges.map((p) => [...p]),
+    ghosts: f.ghosts.map((p) => [...p]),
+    ghostsAlt: f.ghostsAlt ? f.ghostsAlt.map((p) => [...p]) : null,
+    sunPlates: f.sunPlates.map((p) => [...p]),
+    moonPlates: f.moonPlates.map((p) => [...p]),
+    sunGates: f.sunGates.map((p) => [...p]),
+    ghostGates: f.ghostGates.map((p) => [...p]),
+    eclipsePlates: f.eclipsePlates.map((p) => [...p]),
+    eclipseFlipped: false,
+    eclipseAt: 0,
+    lastHazard: null,
+    safetyLeft: 3,
+    maxSafety: 3,
+    stageClear: null,
+    clues: [],
+    wrongPolicy: 'reset-position',
+    maxRetries: 0,
+    retriesUsed: 0,
+    attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
+  };
 }
 
 function createMinigameState(type, prevState = null, options = {}) {
@@ -1202,6 +1355,16 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'shadow-maze') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % SHADOW_MAZE_FLOORS.length : 0;
+    return buildShadowFloorState(fIdx, prevState);
+  }
+
+  if (type === 'gravity-astrolabe') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % ASTROLABE_FLOORS.length : 0;
+    return buildAstrolabeFloorState(fIdx, prevState);
+  }
+
   return null;
 }
 
@@ -1366,6 +1529,58 @@ function getClientMinigameState(st) {
       polarityB: st.polarityB,
       pulsesLeft: st.pulsesLeft,
       maxPulses: st.maxPulses,
+      stageClear: st.stageClear || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'shadow-maze') {
+    const activeWalls = st.eclipseFlipped && st.wallsAlt ? st.wallsAlt : st.walls;
+    const activeGhosts = st.eclipseFlipped && st.ghostsAlt ? st.ghostsAlt : st.ghosts;
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || SHADOW_MAZE_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      posA: st.posA,
+      posB: st.posB,
+      goalA: st.goalA,
+      goalB: st.goalB,
+      walls: activeWalls,
+      abyss: st.abyss,
+      bridges: st.bridges,
+      ghosts: activeGhosts,
+      sunPlates: st.sunPlates,
+      moonPlates: st.moonPlates,
+      sunGates: st.sunGates,
+      ghostGates: st.ghostGates,
+      eclipsePlates: st.eclipsePlates,
+      eclipseFlipped: !!st.eclipseFlipped,
+      eclipseAt: st.eclipseAt || 0,
+      lastHazard: st.lastHazard || null,
+      safetyLeft: st.safetyLeft ?? 3,
+      maxSafety: st.maxSafety || 3,
+      stageClear: st.stageClear || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'gravity-astrolabe') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || ASTROLABE_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      posA: st.posA,
+      posB: st.posB,
+      goalA: st.goalA,
+      goalB: st.goalB,
+      rocks: st.rocks,
+      steps: st.steps || 0,
+      lastDir: st.lastDir || '',
+      stageClear: st.stageClear || null,
       attempts: st.attempts || 0,
       ...common,
     };
@@ -2176,16 +2391,24 @@ function handleMinigameAction(st, action, payload = {}) {
       st.polarityB = 'S';
       st.pulsesLeft = f.maxPulses;
       st.maxPulses = f.maxPulses;
+      st.stageClear = null;
     };
     const checkSolved = () => {
       if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
         const curIdx = st.floorIdx || 0;
         if (curIdx + 1 < MAGNET_FLOORS.length) {
-          applyFloor(curIdx + 1);
+          st.stageClear = {
+            nextFloorIdx: curIdx + 1,
+            nextFloorTitle: MAGNET_FLOORS[curIdx + 1].title,
+            readyA: false,
+            readyB: false,
+            praise: (st.pulsesLeft ?? 0) >= 2 ? '⚡ 磁力神同步！' : '🧲 完美協力登樓！',
+            at: Date.now(),
+          };
           return {
             solved: false,
-            floorCleared: true,
-            message: `✨ 突破 ${MAGNET_FLOORS[curIdx].id}！進入【${st.floorTitle}】！`,
+            stageCleared: true,
+            message: `🎉 突破「${st.floorTitle}」！跟隊友歡呼後點擊「✋ 擊掌準備」一起登樓！`,
           };
         }
         return { solved: true, message: '🧲⚡ 三層磁力塔全數突破！正電拍拍與負電拍拍完美共鳴！' };
@@ -2196,6 +2419,36 @@ function handleMinigameAction(st, action, payload = {}) {
     if (action === 'reset') {
       applyFloor(st.floorIdx || 0);
       return { solved: false, message: `🔄 已重置 ${st.floorTitle || '本樓'}！` };
+    }
+
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        applyFloor(st.stageClear.nextFloorIdx);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起登上「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '負電拍拍' : '正電拍拍';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
     }
 
     if (action === 'togglePolarity') {
@@ -2293,6 +2546,348 @@ function handleMinigameAction(st, action, payload = {}) {
         if (won) return won;
         return { solved: false, message: '🧲💥 同極相斥！負電拍拍被磁力推飛到對岸！' };
       }
+    }
+  }
+
+  if (st.type === 'shadow-maze') {
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const activeWalls = () => (st.eclipseFlipped && st.wallsAlt ? st.wallsAlt : st.walls);
+    const activeGhosts = () => (st.eclipseFlipped && st.ghostsAlt ? st.ghostsAlt : st.ghosts);
+
+    const resetCurrentFloor = () => {
+      st.posA = [...st.startA];
+      st.posB = [...st.startB];
+      st.prevA = [...st.startA];
+      st.prevB = [...st.startB];
+      st.eclipseFlipped = false;
+      st.eclipseAt = 0;
+      st.lastHazard = null;
+      st.safetyLeft = st.maxSafety || 3;
+      st.stageClear = null;
+      st.attempts = (st.attempts || 0) + 1;
+    };
+
+    if (action === 'reset') {
+      resetCurrentFloor();
+      return { solved: false, message: `↺ 已重置 ${st.floorTitle}！` };
+    }
+
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        const nextState = buildShadowFloorState(st.stageClear.nextFloorIdx, st);
+        Object.assign(st, nextState);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起登上「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '月亮伊布' : '太陽伊布';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
+    }
+
+    if (action === 'move') {
+      const role = payload?.role === 'B' ? 'B' : 'A';
+      const cur = role === 'A' ? st.posA : st.posB;
+      let [nx, ny] = cur;
+      if (payload?.dir === 'up') ny -= 1;
+      else if (payload?.dir === 'down') ny += 1;
+      else if (payload?.dir === 'left') nx -= 1;
+      else if (payload?.dir === 'right') nx += 1;
+      else return { error: '無效移動方向' };
+
+      if (nx < 0 || nx >= 6 || ny < 0 || ny >= 6) {
+        return { message: '🚧 已達邊界，無法繼續移動！' };
+      }
+      const next = [nx, ny];
+
+      // 1. 實體石牆（撞牆不扣血，只擋住）
+      if (hasPos(activeWalls(), next)) {
+        return {
+          message:
+            role === 'B'
+              ? '🧱 撞到看不見的白晝石牆！請向太陽伊布確認安全通路！'
+              : '🧱 前方有白晝石牆阻擋！',
+        };
+      }
+
+      // 2. 電磁／光影門（未開啟不扣血，只擋住）
+      const sunOpen = hasPos(st.sunPlates, st.posA);
+      const moonOpen = hasPos(st.moonPlates, st.posB);
+      if (!moonOpen && hasPos(st.sunGates, next)) {
+        return { message: '🪨 前方石閘門緊閉（需月亮伊布踩住 🌙 月牙板）！' };
+      }
+      if (!sunOpen && hasPos(st.ghostGates, next)) {
+        return { message: '👻 前方幽靈門封鎖（需太陽伊布踩住 ☀️ 日輪板）！' };
+      }
+
+      // 3. 幽靈陷阱 或 真深淵（沒有暗影浮橋）→ 扣 1 格元氣並彈回上一格，歸零重置該層
+      const hitGhost = hasPos(activeGhosts(), next);
+      const hitAbyss = hasPos(st.abyss, next) && !hasPos(st.bridges, next);
+      if (hitGhost || hitAbyss) {
+        st.safetyLeft = Math.max(0, (st.safetyLeft ?? 3) - 1);
+        st.lastHazard = { type: hitGhost ? 'ghost' : 'abyss', role, pos: next, at: Date.now() };
+        const actor = role === 'A' ? '太陽伊布' : '月亮伊布';
+        const ghostLines = [
+          `👻 哇啊！${actor}被幽靈從背後「BOO!」嚇到炸毛彈回！`,
+          `👻 幽靈對著${actor}吐舌頭做鬼臉，嚇得倒退一步！`,
+          `👻 陰風陣陣！${actor}撞進幽靈懷裡，尖叫著彈回原地！`,
+        ];
+        const abyssLines = [
+          `🕳️ 噗通！${actor}踏空滑進深淵，慘叫著爬回上一格！`,
+          `🕳️ 這裡沒有橋啦！${actor}差點掉去地下室，趕緊抓回地面！`,
+          `🕳️ 哎呀踩空了！${actor}在空中亂揮一通後摔回上一格！`,
+        ];
+        const pool = hitGhost ? ghostLines : abyssLines;
+        const gag = pool[Math.floor(Math.random() * pool.length)];
+        if (st.safetyLeft <= 0) {
+          resetCurrentFloor();
+          return {
+            solved: false,
+            hitTrap: true,
+            message: `${gag} 💫 元氣歸零，${st.floorTitle} 已送回起點重新出發！`,
+          };
+        }
+        return {
+          solved: false,
+          hitTrap: true,
+          message: `${gag}（💖 元氣 ${st.safetyLeft}/${st.maxSafety || 3}）`,
+        };
+      }
+
+      // 4. 安全移動
+      if (role === 'A') {
+        st.prevA = [...st.posA];
+        st.posA = next;
+      } else {
+        st.prevB = [...st.posB];
+        st.posB = next;
+      }
+
+      let flipNote = '';
+      let mateScared = false;
+      if (hasPos(st.eclipsePlates, next)) {
+        st.eclipseFlipped = !st.eclipseFlipped;
+        st.eclipseAt = Date.now();
+        flipNote = st.eclipseFlipped ? ' 🌗 日蝕降臨！光影正在重組…' : ' 🌗 日蝕解除！光影恢復原狀…';
+
+        // 若翻轉後新長出的鬼或牆剛好壓在隊友腳下，扣 1 點元氣並將隊友彈回其上一格安全位置 (prev)
+        const otherRole = role === 'A' ? 'B' : 'A';
+        const otherPos = otherRole === 'A' ? st.posA : st.posB;
+        const otherPrev = otherRole === 'A' ? (st.prevA || st.startA) : (st.prevB || st.startB);
+        const otherStart = otherRole === 'A' ? st.startA : st.startB;
+        const mateHitGhost = hasPos(activeGhosts(), otherPos);
+        const mateHitWall = hasPos(activeWalls(), otherPos);
+        if (mateHitGhost || mateHitWall) {
+          mateScared = true;
+          st.safetyLeft = Math.max(0, (st.safetyLeft ?? 3) - 1);
+          st.lastHazard = { type: 'ghost', role: otherRole, pos: [...otherPos], at: Date.now(), fromEclipse: true };
+          const safeBack = !hasPos(activeGhosts(), otherPrev) && !hasPos(activeWalls(), otherPrev) ? otherPrev : otherStart;
+          if (otherRole === 'A') st.posA = [...safeBack];
+          else st.posB = [...safeBack];
+          const otherName = otherRole === 'A' ? '太陽伊布' : '月亮伊布';
+          if (st.safetyLeft <= 0) {
+            resetCurrentFloor();
+            return {
+              solved: false,
+              hitTrap: true,
+              message: `🌗 翻轉瞬間👻突襲${otherName}！💫 元氣歸零，${st.floorTitle} 已重置！`,
+            };
+          }
+          flipNote = ` 🌗 光影重組時把${otherName}嚇飛退回上一格！（💖 元氣 ${st.safetyLeft}/${st.maxSafety || 3}）`;
+        }
+      }
+
+      // 5. 檢查是否雙雙抵達終點
+      if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
+        const curIdx = st.floorIdx || 0;
+        if (curIdx + 1 < SHADOW_MAZE_FLOORS.length) {
+          st.stageClear = {
+            nextFloorIdx: curIdx + 1,
+            nextFloorTitle: SHADOW_MAZE_FLOORS[curIdx + 1].title,
+            readyA: false,
+            readyB: false,
+            praise: (st.safetyLeft ?? 3) >= (st.maxSafety || 3) ? '💖 無傷完美突破！' : '🌗 光影神默契！',
+            at: Date.now(),
+          };
+          return {
+            solved: false,
+            stageCleared: true,
+            message: `🎉 雙人匯合突破「${st.floorTitle}」！跟隊友歡呼後點擊「✋ 擊掌準備」一起登樓！`,
+          };
+        }
+        return {
+          solved: true,
+          message: '🌗 光影匯合！太陽伊布與月亮伊布聯手突破全部 3 層鏡像迷宮！',
+        };
+      }
+
+      return {
+        solved: false,
+        hitTrap: mateScared,
+        message: `${role === 'A' ? '☀️ 太陽伊布' : '🌙 月亮伊布'} 移動至 ${'ABCDEF'[nx]}${ny + 1}${flipNote}`,
+      };
+    }
+  }
+
+  if (st.type === 'gravity-astrolabe') {
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    if (action === 'reset') {
+      const fIdx = st.floorIdx || 0;
+      const fresh = buildAstrolabeFloorState(fIdx, st);
+      Object.assign(st, fresh);
+      return { solved: false, message: `↺ 已重置 ${st.floorTitle}！` };
+    }
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        const nextState = buildAstrolabeFloorState(st.stageClear.nextFloorIdx, st);
+        Object.assign(st, nextState);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起開啟「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '巨金怪' : '代歐奇希斯';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
+    }
+    if (action === 'tilt') {
+      const role = payload?.role === 'B' ? 'B' : 'A';
+      const dir = payload?.dir;
+      const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      if (!dirs[dir]) return { error: '無效傾倒方向' };
+      if (role === 'A' && dir !== 'up' && dir !== 'down') {
+        return { error: '代歐奇希斯只能控制南北（上／下）重力！' };
+      }
+      if (role === 'B' && dir !== 'left' && dir !== 'right') {
+        return { error: '巨金怪只能控制東西（左／右）重力！' };
+      }
+
+      const [dx, dy] = dirs[dir];
+      const rockSet = new Set((st.rocks || []).map((r) => `${r[0]},${r[1]}`));
+      const [ax, ay] = st.posA;
+      const [bx, by] = st.posB;
+      const aFirst =
+        (dx < 0 && ax < bx) ||
+        (dx > 0 && ax > bx) ||
+        (dy < 0 && ay < by) ||
+        (dy > 0 && ay > by);
+
+      const moveOne = (x, y, ox, oy) => {
+        let cx = x;
+        let cy = y;
+        let hitBall = false;
+        while (true) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || nx >= 5 || ny < 0 || ny >= 5) break;
+          if (rockSet.has(`${nx},${ny}`)) break;
+          if (nx === ox && ny === oy) {
+            hitBall = true;
+            break;
+          }
+          cx = nx;
+          cy = ny;
+        }
+        return [cx, cy, hitBall];
+      };
+
+      let nax = ax;
+      let nay = ay;
+      let nbx = bx;
+      let nby = by;
+      let blocked = false;
+      if (aFirst) {
+        let hb;
+        [nax, nay, hb] = moveOne(ax, ay, bx, by);
+        blocked = blocked || hb;
+        [nbx, nby, hb] = moveOne(bx, by, nax, nay);
+        blocked = blocked || hb;
+      } else {
+        let hb;
+        [nbx, nby, hb] = moveOne(bx, by, ax, ay);
+        blocked = blocked || hb;
+        [nax, nay, hb] = moveOne(ax, ay, nbx, nby);
+        blocked = blocked || hb;
+      }
+
+      const moved = nax !== ax || nay !== ay || nbx !== bx || nby !== by;
+      if (!moved) {
+        return { solved: false, message: '🧱 兩顆核心球已被石柱或邊界頂住，沒有移動！' };
+      }
+
+      st.posA = [nax, nay];
+      st.posB = [nbx, nby];
+      st.steps = (st.steps || 0) + 1;
+      st.lastDir = dir;
+
+      const labelMap = { up: '⬆️ 北傾', down: '⬇️ 南傾', left: '⬅️ 西傾', right: '➡️ 東傾' };
+      const cols = 'ABCDE';
+      const posTxt = `紅球 ${cols[nax]}${nay + 1}・藍球 ${cols[nbx]}${nby + 1}`;
+
+      if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
+        const curIdx = st.floorIdx || 0;
+        if (curIdx + 1 < ASTROLABE_FLOORS.length) {
+          const optLen = ASTROLABE_FLOORS[curIdx]?.solution?.length || 99;
+          st.stageClear = {
+            nextFloorIdx: curIdx + 1,
+            nextFloorTitle: ASTROLABE_FLOORS[curIdx + 1].title,
+            readyA: false,
+            readyB: false,
+            praise: (st.steps || 0) <= optLen ? '🌟 最短步數神卡位！' : '🧭 完美重力共振！',
+            at: Date.now(),
+          };
+          return {
+            solved: false,
+            stageCleared: true,
+            message: `🎉 雙核同時歸位！跟隊友歡呼後點擊「✋ 擊掌準備」開啟下一層！`,
+          };
+        }
+        return {
+          solved: true,
+          message: '🌌 重力共鳴完成！代歐奇希斯與巨金怪聯手破解全部 3 層星盤！',
+        };
+      }
+
+      return {
+        solved: false,
+        hitBall: blocked,
+        message: `${labelMap[dir]}：${posTxt}${blocked ? '（💥 互相卡位煞車！）' : ''}`,
+      };
     }
   }
 
