@@ -306,15 +306,16 @@ const el = {
 };
 
 // ===== 工具函式 =====
-function showToast(msg, type = 'info') {
+function showToast(msg, type = 'info', durationMs = 3200) {
   const div = document.createElement('div');
   div.className = `toast ${type}`;
   div.textContent = msg;
+  div.addEventListener('click', () => div.remove());
   el.toastContainer.appendChild(div);
   setTimeout(() => {
     div.style.opacity = '0';
     setTimeout(() => div.remove(), 220);
-  }, 3200);
+  }, durationMs);
 }
 
 function switchView(name) {
@@ -1544,14 +1545,15 @@ socket.on('room:clueUpdated', (info) => {
 socket.on('room:gmAlert', (alert) => {
   if (!alert) return;
   const msg = alert.title ? `${alert.title}：${alert.text}` : alert.text;
-  showToast(msg, alert.kind === 'broadcast' ? 'info' : 'success');
+  if (alert.kind === 'broadcast') {
+    showToast(`📢 ${msg}`, 'broadcast', 5500);
+  } else {
+    showToast(msg, 'success');
+  }
   if (!isBoardMode) {
     if (alert.kind === 'broadcast') {
       triggerHaptic([60, 40, 60]);
       triggerScreenFlash('broadcast');
-      if (el.gmBroadcastBanner) {
-        triggerAnim(el.gmBroadcastBanner, 'anim-broadcast-pulse');
-      }
     } else if (alert.kind === 'forceSolve') {
       triggerHaptic([40, 50, 80]);
       triggerScreenFlash('success');
@@ -1565,29 +1567,42 @@ el.btnLeaveLobby.addEventListener('click', () => {
 });
 
 // ===== 事件綁定：遊戲互動（一頁一張手牌翻頁與觸控滑動） =====
-el.inputFilterCode.addEventListener('input', () => {
-  if (!currentState) return;
-  const kw = el.inputFilterCode.value.trim().toUpperCase();
-  if (kw && currentState.myCards) {
-    const matchIdx = currentState.myCards.findIndex((c) => {
-      if (c.isBadge) {
+if (el.inputFilterCode) {
+  el.inputFilterCode.addEventListener('input', () => {
+    if (!currentState) return;
+    const kw = el.inputFilterCode.value.trim().toUpperCase();
+    if (kw && currentState.myCards) {
+      const matchIdx = currentState.myCards.findIndex((c) => {
+        if (c.isBadge) {
+          return (
+            (c.character || '').toUpperCase().includes(kw) ||
+            (c.trait || '').toUpperCase().includes(kw) ||
+            (c.mission && (c.mission.code.toUpperCase().includes(kw) || c.mission.puzzle.toUpperCase().includes(kw))) ||
+            (c.props || []).some((pr) => pr.toUpperCase().includes(kw)) ||
+            (c.notes || []).some((n) => n.toUpperCase().includes(kw))
+          );
+        }
         return (
+          c.code.toUpperCase().includes(kw) ||
           (c.character || '').toUpperCase().includes(kw) ||
-          (c.trait || '').toUpperCase().includes(kw) ||
-          (c.mission && (c.mission.code.toUpperCase().includes(kw) || c.mission.puzzle.toUpperCase().includes(kw))) ||
-          (c.props || []).some((pr) => pr.toUpperCase().includes(kw)) ||
-          (c.notes || []).some((n) => n.toUpperCase().includes(kw))
+          (c.title || '').toUpperCase().includes(kw)
         );
-      }
-      return (
-        c.code.toUpperCase().includes(kw) ||
-        c.title.toUpperCase().includes(kw) ||
-        c.clues.some((cl) => cl.targetCode.toUpperCase().includes(kw) || cl.text.toUpperCase().includes(kw))
-      );
-    });
-    if (matchIdx !== -1) selectedHandIndex = matchIdx;
+      });
+      if (matchIdx >= 0) selectedHandIndex = matchIdx;
+    }
+    renderMyCards(currentState);
+  });
+}
+
+document.getElementById('btn-gm-preview-search')?.addEventListener('click', () => {
+  if (!el.inputFilterCode) return;
+  const hidden = el.inputFilterCode.classList.toggle('hidden');
+  if (!hidden) {
+    el.inputFilterCode.focus();
+  } else if (el.inputFilterCode.value) {
+    el.inputFilterCode.value = '';
+    if (currentState) renderMyCards(currentState);
   }
-  renderMyCards(currentState);
 });
 
 function performCardSwipe(dir) {
@@ -1620,8 +1635,8 @@ function performCardSwipe(dir) {
   }
 }
 
-el.btnPrevCard.addEventListener('click', () => performCardSwipe('prev'));
-el.btnNextCard.addEventListener('click', () => performCardSwipe('next'));
+if (el.btnPrevCard) el.btnPrevCard.addEventListener('click', () => performCardSwipe('prev'));
+if (el.btnNextCard) el.btnNextCard.addEventListener('click', () => performCardSwipe('next'));
 
 // 手機 1:1 跟手雙卡擠壓輪播翻牌（避開時間滾輪與輸入框）
 let touchStartX = 0;
@@ -2977,33 +2992,36 @@ window.submitTimeWheelAnswer = (cardCode) => {
   });
 };
 
-el.answerForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const cardCode = el.selectAnswerCode.value;
-  const answer = el.inputAnswer.value.trim();
-  if (!cardCode || !answer) return;
+if (el.answerForm) {
+  el.answerForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const cardCode = el.selectAnswerCode ? el.selectAnswerCode.value : '';
+    const answer = el.inputAnswer ? el.inputAnswer.value.trim() : '';
+    if (!cardCode || !answer) return;
 
-  socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
-    if (res.error) {
-      showAnswerFeedback(res.error, 'error');
-      triggerAnim(el.inputAnswer, 'anim-shake');
-      triggerPlayerWrongFx(res.error);
-      return;
-    }
-    if (res.correct) {
-      showAnswerFeedback(`🎉 太棒了！${cardCode} 解題成功！`, 'success');
-      triggerAnim(el.answerBox, 'anim-unlock');
-      triggerPlayerSolveFx(cardCode);
-      el.inputAnswer.value = '';
-    } else {
-      showAnswerFeedback(res.message || '答案不正確，請再試試！', 'error');
-      triggerAnim(el.inputAnswer, 'anim-shake');
-      triggerPlayerWrongFx(res.message || '答案不正確，請再試試！');
-    }
+    socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
+      if (res.error) {
+        showAnswerFeedback(res.error, 'error');
+        triggerAnim(el.inputAnswer, 'anim-shake');
+        triggerPlayerWrongFx(res.error);
+        return;
+      }
+      if (res.correct) {
+        showAnswerFeedback(`🎉 太棒了！${cardCode} 解題成功！`, 'success');
+        triggerAnim(el.answerBox, 'anim-unlock');
+        triggerPlayerSolveFx(cardCode);
+        if (el.inputAnswer) el.inputAnswer.value = '';
+      } else {
+        showAnswerFeedback(res.message || '答案不正確，請再試試！', 'error');
+        triggerAnim(el.inputAnswer, 'anim-shake');
+        triggerPlayerWrongFx(res.message || '答案不正確，請再試試！');
+      }
+    });
   });
-});
+}
 
 function showAnswerFeedback(text, type) {
+  if (!el.answerFeedback) return;
   el.answerFeedback.textContent = text;
   el.answerFeedback.className = `answer-feedback ${type}`;
   el.answerFeedback.classList.remove('hidden');
@@ -3022,13 +3040,13 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 // 手機直式底部導覽列切換
 function setMobileTab(tab) {
   activeMobileTab = tab;
-  views.game.dataset.mobileTab = tab;
+  if (views.game) views.game.dataset.mobileTab = tab;
   document.querySelectorAll('.mnav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mobileTab === tab);
   });
 
   if (tab === 'overview') {
-    activateSideTab('overview');
+    if (typeof window.openOverviewModal === 'function') window.openOverviewModal();
   } else if (tab === 'interact') {
     const activeSide = document.querySelector('.tab-btn.active')?.dataset.tab;
     if (!activeSide || activeSide === 'overview') {
@@ -3037,10 +3055,39 @@ function setMobileTab(tab) {
     if (currentState) {
       lastSeenChatCount = (currentState.chat || []).length;
     }
-    el.mnavDotChat.classList.add('hidden');
+    if (el.mnavDotChat) el.mnavDotChat.classList.add('hidden');
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+
+let lastSeenFeedCount = null;
+
+window.openOverviewModal = () => {
+  const modal = document.getElementById('modal-overview');
+  if (modal) modal.classList.remove('hidden');
+  if (currentState) {
+    lastSeenFeedCount = (currentState.chat || []).filter((m) => m.type === 'system' || m.type === 'gm').length;
+  }
+  document.getElementById('top-overview-dot')?.classList.add('hidden');
+};
+
+window.closeOverviewModal = () => {
+  const modal = document.getElementById('modal-overview');
+  if (modal) modal.classList.add('hidden');
+};
+
+document.getElementById('btn-open-overview')?.addEventListener('click', () => window.openOverviewModal());
+document.getElementById('btn-close-overview')?.addEventListener('click', () => window.closeOverviewModal());
+document.querySelector('#modal-overview .modal-backdrop')?.addEventListener('click', () => window.closeOverviewModal());
+
+document.querySelectorAll('.ov-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.ovTab;
+    document.querySelectorAll('.ov-tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('ov-pane-grid')?.classList.toggle('hidden', tab !== 'grid');
+    document.getElementById('ov-pane-feed')?.classList.toggle('hidden', tab !== 'feed');
+  });
+});
 
 document.querySelectorAll('.mnav-btn').forEach((btn) => {
   btn.addEventListener('click', () => setMobileTab(btn.dataset.mobileTab));
@@ -3149,37 +3196,42 @@ function triggerAnim(node, className) {
 }
 
 // 聊天室送出
-el.chatForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const text = el.inputChat.value.trim();
-  if (!text) return;
-  socket.emit('chat:send', { text });
-  el.inputChat.value = '';
-});
+if (el.chatForm) {
+  el.chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = el.inputChat ? el.inputChat.value.trim() : '';
+    if (!text) return;
+    socket.emit('chat:send', { text });
+    if (el.inputChat) el.inputChat.value = '';
+  });
+}
 
 // 共享筆記同步
-el.sharedNotesInput.addEventListener('focus', () => {
-  isEditingNotes = true;
-});
-el.sharedNotesInput.addEventListener('blur', () => {
-  isEditingNotes = false;
-});
-el.sharedNotesInput.addEventListener('input', () => {
-  el.notesSyncStatus.textContent = '同步中...';
-  clearTimeout(notesDebounce);
-  notesDebounce = setTimeout(() => {
-    socket.emit('notes:update', { content: el.sharedNotesInput.value });
-    el.notesSyncStatus.textContent = '已同步';
-  }, 300);
-});
+if (el.sharedNotesInput) {
+  el.sharedNotesInput.addEventListener('focus', () => {
+    isEditingNotes = true;
+  });
+  el.sharedNotesInput.addEventListener('blur', () => {
+    isEditingNotes = false;
+  });
+  el.sharedNotesInput.addEventListener('input', () => {
+    if (el.notesSyncStatus) el.notesSyncStatus.textContent = '同步中...';
+    clearTimeout(notesDebounce);
+    notesDebounce = setTimeout(() => {
+      socket.emit('notes:update', { content: el.sharedNotesInput.value });
+      if (el.notesSyncStatus) el.notesSyncStatus.textContent = '已同步';
+    }, 300);
+  });
+}
 
 socket.on('notes:synced', ({ content, updatedBy }) => {
+  if (!el.sharedNotesInput) return;
   if (!isEditingNotes) {
     el.sharedNotesInput.value = content;
   } else if (el.sharedNotesInput.value !== content) {
     el.sharedNotesInput.value = content;
   }
-  el.notesSyncStatus.textContent = `由 ${updatedBy} 更新`;
+  if (el.notesSyncStatus) el.notesSyncStatus.textContent = `由 ${updatedBy} 更新`;
 });
 
 // 玩家管理彈窗
@@ -3297,6 +3349,105 @@ socket.on('gm:inksUpdated', ({ inks }) => {
   }
 });
 
+let lastBoardState = null;
+let boardSpectateCode = null;
+let boardSpectateRoleOverride = null;
+
+window.openBoardSpectate = (code) => {
+  boardSpectateCode = code;
+  boardSpectateRoleOverride = null;
+  renderBoardSpectate();
+};
+
+window.closeBoardSpectate = () => {
+  boardSpectateCode = null;
+  boardSpectateRoleOverride = null;
+  const modal = document.getElementById('board-spectate-modal');
+  if (modal) modal.classList.add('hidden');
+};
+
+function renderBoardSpectate() {
+  const modal = document.getElementById('board-spectate-modal');
+  if (!modal || !boardSpectateCode || !lastBoardState || !Array.isArray(lastBoardState.overview)) return;
+  const item = lastBoardState.overview.find((o) => o.code === boardSpectateCode);
+  if (!item) return closeBoardSpectate();
+
+  modal.classList.remove('hidden');
+  const codeEl = document.getElementById('bs-code');
+  const titleEl = document.getElementById('bs-title');
+  const statusEl = document.getElementById('bs-status');
+  const ownerEl = document.getElementById('bs-owner');
+  const roleBtn = document.getElementById('bs-role-toggle');
+  const stageEl = document.getElementById('bs-stage');
+
+  if (codeEl) codeEl.textContent = item.character || item.code;
+  if (titleEl) titleEl.textContent = item.title || item.code;
+  if (statusEl) statusEl.textContent = item.solved ? '✅ 已破案' : item.mgFloor ? `🏢 ${item.mgFloor}` : '📺 實況觀戰';
+  if (ownerEl) ownerEl.textContent = item.solved ? `破案玩家：${item.solvedBy || '--'}` : `目前持牌人：${item.ownerName || '--'}`;
+
+  if (roleBtn) {
+    if (item.minigame === 'shadow-maze') {
+      const curRole = boardSpectateRoleOverride || item.shadowRole || 'sun';
+      roleBtn.classList.remove('hidden');
+      roleBtn.textContent = curRole === 'sun' ? '☀️ 太陽視角（點切換）' : '🌙 月亮視角（點切換）';
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'sun' ? 'moon' : 'sun';
+        renderBoardSpectate();
+      };
+    } else if (item.minigame === 'magnet-twins') {
+      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
+      roleBtn.classList.remove('hidden');
+      roleBtn.textContent = curRole === 'A' ? '⚡ 正電視角（點切換）' : '🔋 負電視角（點切換）';
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
+        renderBoardSpectate();
+      };
+    } else if (item.minigame === 'gravity-astrolabe') {
+      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
+      roleBtn.classList.remove('hidden');
+      roleBtn.textContent = curRole === 'A' ? '🔴 代歐視角（點切換）' : '🔵 巨金視角（點切換）';
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
+        renderBoardSpectate();
+      };
+    } else if (item.minigame === 'portal-box') {
+      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
+      roleBtn.classList.remove('hidden');
+      roleBtn.textContent = curRole === 'A' ? '🔵 凱西密室（點切換）' : '🟠 超夢密室（點切換）';
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
+        renderBoardSpectate();
+      };
+    } else {
+      roleBtn.classList.add('hidden');
+    }
+  }
+
+  if (!stageEl) return;
+  if (item.type === 'minigame' && item.minigameState && window.MinigameUI) {
+    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box'].includes(item.minigame);
+    const fakeCard = {
+      code: item.cardCode || item.code,
+      title: item.title,
+      type: 'minigame',
+      minigame: item.minigame,
+      twinRole: isTwinRoleGame ? (boardSpectateRoleOverride || item.twinRole || 'A') : item.twinRole,
+      shadowRole: item.minigame === 'shadow-maze' ? (boardSpectateRoleOverride || item.shadowRole || 'sun') : item.shadowRole,
+      minigameState: item.minigameState,
+    };
+    window.MinigameUI.renderIntoSlot(stageEl, fakeCard, false, !!item.solved, () => {}, null, false);
+  } else {
+    const imgsHtml = (item.propImages || [])
+      .map((src) => `<img src="${escapeHtml(src)}" alt="道具圖卡" style="max-width:100%; max-height:46vh; border-radius:10px; border:1px solid rgba(148,163,184,0.3);" />`)
+      .join('');
+    stageEl.innerHTML = `
+      ${item.desc ? `<div class="bs-desc-box">${escapeHtml(item.desc)}</div>` : ''}
+      ${imgsHtml}
+    `;
+  }
+}
+
+// 案件進度牆（原為大螢幕事件註解前）
 // 大螢幕記分板事件
 socket.on('board:state', (bState) => {
   boardState = bState;
@@ -3365,6 +3516,7 @@ socket.on('board:broadcast', ({ text, time }) => {
 });
 
 function renderBoard(bState) {
+  lastBoardState = bState;
   el.boardRoomId.textContent = bState.roomId;
   el.boardDeckTitle.textContent = bState.deckTitle || '偵探案件進度看板';
   el.boardProgressText.textContent = `${bState.solvedCount} / ${bState.totalCount}`;
@@ -3455,16 +3607,25 @@ function renderBoard(bState) {
   el.boardCaseGrid.innerHTML = bState.overview
     .map(
       (o) => `
-      <div class="board-case-tile ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}">
+      <div class="board-case-tile ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" onclick="openBoardSpectate('${escapeHtml(o.code)}')" title="點擊開啟實況觀戰">
         <div class="bct-top">
-          <span class="bct-code">${escapeHtml(o.code)}</span>
-          <span class="bct-icon">${o.solved ? '✅' : o.isShared ? '🖥️' : '🔒'}</span>
+          <span class="bct-code">${escapeHtml(o.character || o.code)}</span>
+          ${
+            o.solved
+              ? '<span class="bct-solved-badge">✦ 已破案</span>'
+              : `<span class="bct-icon">${o.isShared ? '🖥️' : '🔒'}</span>`
+          }
         </div>
         <div class="bct-title">${escapeHtml(o.title)}</div>
         <div class="bct-owner">${o.solved ? `破案：${escapeHtml(o.solvedBy || '')}` : `持牌：${escapeHtml(o.ownerName)}`}</div>
+        ${o.mgFloor && !o.solved ? `<div class="bct-floor-tag">🏢 ${escapeHtml(o.mgFloor)}</div>` : ''}
       </div>`
     )
     .join('');
+
+  if (boardSpectateCode) {
+    renderBoardSpectate();
+  }
 
   // MVP 排行榜
   el.boardLeaderboard.innerHTML = bState.leaderboard.length
@@ -3724,27 +3885,29 @@ function renderGame(state) {
     el.gmConsolePinPill.textContent = `🔑 雙機同步碼：${state.gmPin}`;
   }
   el.gameDeckTitle.textContent = state.deckTitle;
-  el.progressLabel.textContent = `${state.solvedCount} / ${state.totalCount}`;
+  if (el.progressLabel) el.progressLabel.textContent = `${state.solvedCount} / ${state.totalCount}`;
   const pct = state.totalCount > 0 ? Math.round((state.solvedCount / state.totalCount) * 100) : 0;
-  el.progressFill.style.width = `${pct}%`;
+  if (el.progressFill) el.progressFill.style.width = `${pct}%`;
+  const topOvBadge = document.getElementById('top-overview-badge');
+  if (topOvBadge) topOvBadge.textContent = `${state.solvedCount}/${state.totalCount}`;
+  const modalOvCount = document.getElementById('modal-overview-count');
+  if (modalOvCount) modalOvCount.textContent = `${state.solvedCount}/${state.totalCount}`;
+  if (el.handPageIndicator) el.handPageIndicator.classList.toggle('hidden', isGM && !state.isPreview);
 
   el.statWrong.textContent = state.wrongAttempts;
   el.statHints.textContent = state.hintsUsed;
   el.gamePlayerCount.textContent = state.players.filter((p) => p.online && !p.isGM).length;
 
   // 主持人廣播橫幅
-  if (state.latestBroadcast && state.latestBroadcast.id !== dismissedBroadcastId) {
-    el.gmBroadcastText.textContent = state.latestBroadcast.text;
-    el.gmBroadcastTime.textContent = `(${state.latestBroadcast.time})`;
-    el.gmBroadcastBanner.classList.remove('hidden');
-  } else {
+  // 主持人廣播改採浮動膠囊通知（不佔用頂欄下方橫幅高度）
+  if (el.gmBroadcastBanner) {
     el.gmBroadcastBanner.classList.add('hidden');
   }
 
   // GM vs 一般玩家畫面切換
   el.gmConsoleSection.classList.toggle('hidden', !isGM);
   el.handSection.classList.toggle('hidden', isGM);
-  el.answerBox.classList.toggle('hidden', isGM);
+  if (el.answerBox) el.answerBox.classList.toggle('hidden', true);
 
   renderSharedCards(state);
   if (isGM) {
@@ -3773,34 +3936,38 @@ function renderGame(state) {
     }
   }
 
-  if (!isEditingNotes && el.sharedNotesInput.value !== state.sharedNotes) {
+  if (!isEditingNotes && el.sharedNotesInput && el.sharedNotesInput.value !== state.sharedNotes) {
     el.sharedNotesInput.value = state.sharedNotes || '';
   }
 }
 
 function updateMobileNavBadges(state) {
   const isGM = !!(state.me && state.me.isGM);
-  el.mnavHandIcon.textContent = isGM ? '🎙️' : '🃏';
-  el.mnavHandLabel.textContent = isGM ? '控場' : '手牌';
+  if (el.mnavHandIcon) el.mnavHandIcon.textContent = isGM ? '🎙️' : '🃏';
+  if (el.mnavHandLabel) el.mnavHandLabel.textContent = isGM ? '控場' : '手牌';
 
   const unsolvedHand = isGM
     ? state.totalCount - state.solvedCount
     : (state.myCards || []).filter((c) => !c.solved).length;
-  el.mnavBadgeHand.textContent = String(unsolvedHand);
-  el.mnavBadgeHand.classList.toggle('hidden', unsolvedHand <= 0);
+  if (el.mnavBadgeHand) {
+    el.mnavBadgeHand.textContent = String(unsolvedHand);
+    el.mnavBadgeHand.classList.toggle('hidden', unsolvedHand <= 0);
+  }
 
   const sharedLen = (state.sharedCards || []).length;
-  el.mnavBadgeTable.textContent = String(sharedLen);
-  el.mnavBadgeTable.classList.toggle('hidden', sharedLen <= 0);
+  if (el.mnavBadgeTable) {
+    el.mnavBadgeTable.textContent = String(sharedLen);
+    el.mnavBadgeTable.classList.toggle('hidden', sharedLen <= 0);
+  }
 
-  el.mnavBadgeOverview.textContent = `${state.solvedCount}/${state.totalCount}`;
+  if (el.mnavBadgeOverview) el.mnavBadgeOverview.textContent = `${state.solvedCount}/${state.totalCount}`;
 
   const chatLen = (state.chat || []).length;
   if (activeMobileTab === 'interact') {
     lastSeenChatCount = chatLen;
-    el.mnavDotChat.classList.add('hidden');
+    if (el.mnavDotChat) el.mnavDotChat.classList.add('hidden');
   } else if (chatLen > lastSeenChatCount) {
-    el.mnavDotChat.classList.remove('hidden');
+    if (el.mnavDotChat) el.mnavDotChat.classList.remove('hidden');
   }
 }
 
@@ -4173,6 +4340,7 @@ window.promptGmTransferCard = (cardCode, currentOwnerName) => {
 };
 
 function renderSharedCards(state) {
+  if (!el.sharedCardsContainer) return;
   el.sharedCountBadge.textContent = `${state.sharedCards.length} / ${state.maxSharedSlots}`;
   if (state.sharedCards.length === 0) {
     el.sharedCardsContainer.innerHTML = `<div class="empty-slot">目前桌面上沒有共享的卡牌（可從自己手牌點「📤 放到桌面」讓大家一起看）</div>`;
@@ -4304,13 +4472,15 @@ function renderMyCards(state, opts = {}) {
   const cards = getVisibleHandCards(state);
 
   if (!skipChrome) {
-    el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
+    if (el.myCardsCount) {
+      el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
+    }
 
     if (cards.length === 0) {
-      el.handCardPills.innerHTML = '';
-      el.handPageIndicator.textContent = '0/0';
-      el.btnPrevCard.disabled = true;
-      el.btnNextCard.disabled = true;
+      if (el.handCardPills) el.handCardPills.innerHTML = '';
+      if (el.handPageIndicator) el.handPageIndicator.textContent = '0/0';
+      if (el.btnPrevCard) el.btnPrevCard.disabled = true;
+      if (el.btnNextCard) el.btnNextCard.disabled = true;
       targetEl.innerHTML = `<div class="empty-slot">${totalMy > 0 ? '目前手牌中沒有帶任務的角色' : '目前無手牌'}</div>`;
       return;
     }
@@ -4326,7 +4496,7 @@ function renderMyCards(state, opts = {}) {
   }
 
   const activeIdx = typeof opts.overrideIndex === 'number' ? opts.overrideIndex : selectedHandIndex;
-  const keyword = el.inputFilterCode.value.trim().toUpperCase();
+  const keyword = el.inputFilterCode ? el.inputFilterCode.value.trim().toUpperCase() : '';
   const usedClues = getUsedClues(state.roomId);
 
   if (!skipChrome) {
@@ -4348,21 +4518,22 @@ function renderMyCards(state, opts = {}) {
                   getCardDisplayName(state, cl.targetCode).toUpperCase().includes(keyword) ||
                   cl.text.toUpperCase().includes(keyword)
               ));
+        const isMissionCard = c.isBadge ? !!c.mission : c.type !== 'clue-only';
         const label = c.isBadge
           ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
           : isPokemonDeck(state)
-            ? `${c.solved ? '✅' : ''}${escapeHtml(c.character || c.title)}`
-            : `${c.solved ? '✅' : ''}${escapeHtml(c.code)}`;
+            ? `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.character || c.title)}`
+            : `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.code)}`;
         return `
-          <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
+          <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : isMissionCard ? 'is-mission' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
             ${label}
           </button>`;
       })
       .join('');
 
-    el.handPageIndicator.textContent = `${selectedHandIndex + 1}/${cards.length}`;
-    el.btnPrevCard.disabled = cards.length <= 1;
-    el.btnNextCard.disabled = cards.length <= 1;
+    if (el.handPageIndicator) el.handPageIndicator.textContent = `${selectedHandIndex + 1}/${cards.length}`;
+    if (el.btnPrevCard) el.btnPrevCard.disabled = cards.length <= 1;
+    if (el.btnNextCard) el.btnNextCard.disabled = cards.length <= 1;
   }
 
   const card = cards[activeIdx];
@@ -4461,16 +4632,13 @@ function renderMyCards(state, opts = {}) {
               <span class="dc-wax-seal">${escapeHtml(m ? m.code : '✦')}</span>
               <div class="fc-id-text">
                 <h3 class="dc-title">${escapeHtml(card.character)}</h3>
-                ${card.trait ? `<div class="fc-trait-sub">特色：${escapeHtml(card.trait)}</div>` : ''}
+                ${card.trait ? `<div class="fc-trait-sub">${escapeHtml(card.trait)}</div>` : ''}
               </div>
             </div>
             <div class="dc-mini-tools">
               <button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
               <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
                 ✏️${personalNote.trim() ? '●' : ''}
-              </button>
-              <button type="button" class="btn ${card.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(card.code)}')" title="${card.isShared ? '收回桌面' : '放到桌面'}">
-                ${card.isShared ? '📥' : '📤'}
               </button>
             </div>
           </div>
@@ -4600,7 +4768,7 @@ function renderMyCards(state, opts = {}) {
             ${isPoke ? `<span class="dc-pokeball-seal">◓</span>` : `<span class="dc-wax-seal">${escapeHtml(card.code)}</span>`}
             <div class="fc-id-text">
               <h3 class="dc-title">${escapeHtml(card.character || card.title)}</h3>
-              ${card.trait ? `<div class="fc-trait-sub">特色：${escapeHtml(card.trait)}</div>` : ''}
+              ${card.trait ? `<div class="fc-trait-sub">${escapeHtml(card.trait)}</div>` : ''}
             </div>
           </div>
           <div class="dc-mini-tools">
@@ -4608,13 +4776,10 @@ function renderMyCards(state, opts = {}) {
               isPoke
                 ? ''
                 : `<button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
-                   <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
-                     ✏️${personalNote.trim() ? '●' : ''}
-                   </button>`
+                    <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
+                      ✏️${personalNote.trim() ? '●' : ''}
+                    </button>`
             }
-            <button type="button" class="btn ${card.isShared ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleShareCard('${escapeHtml(card.code)}')" title="${card.isShared ? '收回桌面' : '放到桌面'}">
-              ${card.isShared ? '📥' : '📤'}
-            </button>
           </div>
         </div>
         ${
@@ -4695,6 +4860,7 @@ function renderMyCards(state, opts = {}) {
 }
 
 function renderAnswerSelector(state) {
+  if (!el.selectAnswerCode) return;
   const prev = el.selectAnswerCode.value;
   const myId = state.me ? state.me.id : null;
   const myUnsolved = state.overview.filter((o) => !o.solved && o.ownerId === myId && o.verifyType !== 'gm-approve');
@@ -4723,9 +4889,35 @@ function renderOverview(state) {
       </div>`
     )
     .join('');
+
+  const allEvents = (state.chat || []).filter((m) => m.type === 'system' || m.type === 'gm');
+  const modalOpen = !document.getElementById('modal-overview')?.classList.contains('hidden');
+  if (lastSeenFeedCount === null || modalOpen) {
+    lastSeenFeedCount = allEvents.length;
+    document.getElementById('top-overview-dot')?.classList.add('hidden');
+  } else if (allEvents.length > lastSeenFeedCount) {
+    document.getElementById('top-overview-dot')?.classList.remove('hidden');
+  }
+
+  const feedEl = document.getElementById('overview-feed');
+  if (feedEl) {
+    const events = allEvents.slice(-100).reverse();
+    feedEl.innerHTML = events.length
+      ? events
+          .map(
+            (m) => `
+          <div class="ov-feed-item ${m.type === 'gm' ? 'is-gm' : ''}">
+            <span class="ov-feed-text">${m.type === 'gm' ? `📢 ${escapeHtml(m.sender)}：` : ''}${escapeHtml(m.text)}</span>
+            <span class="ov-feed-time">${escapeHtml(m.time || '')}</span>
+          </div>`
+          )
+          .join('')
+      : '<div class="empty-slot">尚無全隊解題動態</div>';
+  }
 }
 
 function renderChat(state) {
+  if (!el.chatMessages) return;
   const shouldScroll =
     el.chatMessages.scrollTop + el.chatMessages.clientHeight >= el.chatMessages.scrollHeight - 40;
 
@@ -4831,10 +5023,12 @@ function stopTimer() {
 
 // ===== 掛載給 HTML onclick 呼叫的動作 =====
 window.quickFillAnswer = (code) => {
-  if ([...el.selectAnswerCode.options].some((opt) => opt.value === code)) {
+  if (el.selectAnswerCode && [...el.selectAnswerCode.options].some((opt) => opt.value === code)) {
     el.selectAnswerCode.value = code;
-    el.inputAnswer.focus();
-    el.inputAnswer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el.inputAnswer) {
+      el.inputAnswer.focus();
+      el.inputAnswer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 };
 
@@ -5199,17 +5393,20 @@ window.selectOverviewCard = (code) => {
   if (!item) return;
 
   const isGM = !!(currentState.me && currentState.me.isGM);
-  const isOwner = !!(currentState.me && item.ownerId === currentState.me.id);
-  if (!item.solved && isOwner) {
-    window.quickFillAnswer(code);
-  }
+  const isPoke = isPokemonDeck(currentState);
+  const displayName = isPoke ? (item.character || item.title || item.code) : `${item.code} · ${item.title}`;
+  const statusBadges = [];
+  if (item.mgFloor) statusBadges.push(`<span class="ov-stat-pill">🏢 ${escapeHtml(item.mgFloor)}</span>`);
+  else if (item.type === 'minigame' && !item.solved) statusBadges.push(`<span class="ov-stat-pill">🎮 互動機關進行中</span>`);
+  if (item.isShared) statusBadges.push(`<span class="ov-stat-pill">🖥️ 已共享至桌面</span>`);
 
   el.overviewDetail.classList.remove('hidden');
   el.overviewDetail.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-      <strong>${escapeHtml(item.code)} · ${escapeHtml(item.title)}</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
+      <strong>${escapeHtml(displayName)}</strong>
       <span class="muted-text small">${item.solved ? `✅ 由 ${escapeHtml(item.solvedBy || '')} 解開` : `持牌人：${escapeHtml(item.ownerName)}`}</span>
     </div>
+    ${statusBadges.length ? `<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">${statusBadges.join('')}</div>` : ''}
     <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;">
       ${
         isGM && !item.hintRevealed && !item.solved

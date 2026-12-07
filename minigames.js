@@ -871,6 +871,7 @@ function getMinigameVariantCount(type) {
   if (type === 'magnet-twins') return MAGNET_FLOORS.length;
   if (type === 'shadow-maze') return SHADOW_MAZE_FLOORS.length;
   if (type === 'gravity-astrolabe') return ASTROLABE_FLOORS.length;
+  if (type === 'portal-box') return PORTAL_BOX_FLOORS.length;
   if (type === 'hanoi-tower') return 2;
   return 1;
 }
@@ -919,6 +920,10 @@ function getMinigameAnswerSummary(st) {
     const dirMap = { up: '↑', down: '↓', left: '←', right: '→' };
     const seq = f?.solution ? f.solution.map((d) => dirMap[d] || d).join(' ') : '';
     return `重力星盤（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜最短解序：${seq}`;
+  }
+  if (st.type === 'portal-box') {
+    const f = PORTAL_BOX_FLOORS[st.floorIdx || 0];
+    return `雙向傳送箱庭（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜${f?.answerTip || ''}`;
   }
   return '';
 }
@@ -980,6 +985,100 @@ function buildAstrolabeFloorState(fIdx, prev) {
     retriesUsed: 0,
     attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
   };
+}
+
+const PORTAL_BOX_DIRS = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
+const PORTAL_BOX_DIR_LIST = ['up', 'right', 'down', 'left'];
+const PORTAL_BOX_FLOORS = [
+  {
+    id: 'pb1',
+    title: '1F 初試傳送',
+    startA: [0, 2], portalA: [4, 2], initDirA: 'left',
+    wallsA: [[2, 0], [2, 1], [2, 3], [2, 4]],
+    gatesA: [], switchesA: [], chargersA: [], goalsA: [],
+    startB: [3, 4], portalB: [1, 2], initDirB: 'left',
+    wallsB: [[0, 2], [1, 1], [3, 0], [3, 1], [3, 3], [3, 4]],
+    gatesB: [], switchesB: [], chargersB: [], goalsB: [[4, 2]],
+    boxes: [{ id: 1, room: 'A', x: 1, y: 2, charged: false }],
+    needCharge: false,
+    answerTip: '超夢將橘門轉向右 → 凱西將方塊推進藍門 → 超夢接住推到 E3 核心槽。',
+  },
+  {
+    id: 'pb2',
+    title: '2F 跨室解鎖',
+    startA: [1, 3], portalA: [4, 3], initDirA: 'left',
+    wallsA: [[0, 2], [2, 2], [3, 2], [4, 2]],
+    gatesA: [[1, 2]], switchesA: [], chargersA: [], goalsA: [[3, 4]],
+    startB: [3, 3], portalB: [0, 2], initDirB: 'up',
+    wallsB: [[0, 1], [3, 0], [3, 4]],
+    gatesB: [], switchesB: [[2, 1]], chargersB: [], goalsB: [[4, 2]],
+    boxes: [
+      { id: 1, room: 'A', x: 2, y: 3, charged: false },
+      { id: 2, room: 'A', x: 2, y: 1, charged: false },
+    ],
+    needCharge: false,
+    answerTip: '凱西先送下方方塊給超夢 → 超夢壓住 C2 紅壓板開雷射門 → 凱西救出上方方塊推至 D5 → 超夢將方塊推至 E3。',
+  },
+  {
+    id: 'pb3',
+    title: '3F 超能回流',
+    startA: [1, 2], portalA: [4, 2], initDirA: 'up',
+    wallsA: [[0, 0], [2, 0], [3, 3], [3, 4]],
+    gatesA: [], switchesA: [], chargersA: [[2, 2]], goalsA: [[1, 4]],
+    startB: [4, 2], portalB: [0, 2], initDirB: 'up',
+    wallsB: [[0, 1], [2, 0], [3, 4]],
+    gatesB: [], switchesB: [], chargersB: [], goalsB: [[4, 1]],
+    boxes: [
+      { id: 1, room: 'B', x: 2, y: 2, charged: false },
+      { id: 2, room: 'B', x: 2, y: 3, charged: false },
+    ],
+    needCharge: true,
+    answerTip: '凱西藍門朝左、超夢橘門朝右 → 超夢先傳 1 號方塊給凱西過 C3 充能墊再寄回壓 E2 → 再傳 2 號方塊給凱西充能壓 B5。',
+  },
+];
+
+function buildPortalBoxFloorState(fIdx, prev) {
+  const f = PORTAL_BOX_FLOORS[fIdx];
+  return {
+    type: 'portal-box',
+    variantId: f.id,
+    floorIdx: fIdx,
+    totalFloors: PORTAL_BOX_FLOORS.length,
+    floorTitle: f.title,
+    posA: [...f.startA],
+    posB: [...f.startB],
+    portalA: [...f.portalA],
+    portalB: [...f.portalB],
+    dirA: f.initDirA,
+    dirB: f.initDirB,
+    wallsA: f.wallsA.map((p) => [...p]),
+    wallsB: f.wallsB.map((p) => [...p]),
+    gatesA: f.gatesA.map((p) => [...p]),
+    gatesB: f.gatesB.map((p) => [...p]),
+    switchesA: f.switchesA.map((p) => [...p]),
+    switchesB: f.switchesB.map((p) => [...p]),
+    chargersA: f.chargersA.map((p) => [...p]),
+    chargersB: f.chargersB.map((p) => [...p]),
+    goalsA: f.goalsA.map((p) => [...p]),
+    goalsB: f.goalsB.map((p) => [...p]),
+    boxes: f.boxes.map((b) => ({ ...b })),
+    needCharge: !!f.needCharge,
+    steps: 0,
+    lastTeleport: null,
+    stageClear: null,
+    clues: [],
+    wrongPolicy: 'reset-position',
+    maxRetries: 0,
+    retriesUsed: 0,
+    attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
+  };
+}
+
+function isPortalBoxGateOpen(st, room) {
+  const swList = room === 'A' ? (st.switchesB || []) : (st.switchesA || []);
+  if (!swList.length) return true;
+  const swRoom = room === 'A' ? 'B' : 'A';
+  return swList.every(([sx, sy]) => (st.boxes || []).some((b) => b.room === swRoom && b.x === sx && b.y === sy));
 }
 
 const SHADOW_MAZE_FLOORS = [
@@ -1365,6 +1464,11 @@ function createMinigameState(type, prevState = null, options = {}) {
     return buildAstrolabeFloorState(fIdx, prevState);
   }
 
+  if (type === 'portal-box') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % PORTAL_BOX_FLOORS.length : 0;
+    return buildPortalBoxFloorState(fIdx, prevState);
+  }
+
   return null;
 }
 
@@ -1580,6 +1684,40 @@ function getClientMinigameState(st) {
       rocks: st.rocks,
       steps: st.steps || 0,
       lastDir: st.lastDir || '',
+      stageClear: st.stageClear || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'portal-box') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || PORTAL_BOX_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      posA: st.posA,
+      posB: st.posB,
+      portalA: st.portalA,
+      portalB: st.portalB,
+      dirA: st.dirA,
+      dirB: st.dirB,
+      wallsA: st.wallsA || [],
+      wallsB: st.wallsB || [],
+      gatesA: st.gatesA || [],
+      gatesB: st.gatesB || [],
+      switchesA: st.switchesA || [],
+      switchesB: st.switchesB || [],
+      chargersA: st.chargersA || [],
+      chargersB: st.chargersB || [],
+      goalsA: st.goalsA || [],
+      goalsB: st.goalsB || [],
+      boxes: st.boxes || [],
+      needCharge: !!st.needCharge,
+      gateAOpen: isPortalBoxGateOpen(st, 'A'),
+      gateBOpen: isPortalBoxGateOpen(st, 'B'),
+      steps: st.steps || 0,
+      lastTeleport: st.lastTeleport || null,
       stageClear: st.stageClear || null,
       attempts: st.attempts || 0,
       ...common,
@@ -2887,6 +3025,193 @@ function handleMinigameAction(st, action, payload = {}) {
         solved: false,
         hitBall: blocked,
         message: `${labelMap[dir]}：${posTxt}${blocked ? '（💥 互相卡位煞車！）' : ''}`,
+      };
+    }
+  }
+
+  if (st.type === 'portal-box') {
+    const dirNames = { up: '⬆️ 朝上', right: '➡️ 朝右', down: '⬇️ 朝下', left: '⬅️ 朝左' };
+    const cols = 'ABCDE';
+    if (action === 'reset') {
+      const fIdx = st.floorIdx || 0;
+      const fresh = buildPortalBoxFloorState(fIdx, st);
+      Object.assign(st, fresh);
+      return { solved: false, message: `↺ 已重置 ${st.floorTitle}！` };
+    }
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        const nextState = buildPortalBoxFloorState(st.stageClear.nextFloorIdx, st);
+        Object.assign(st, nextState);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起開啟「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '超夢' : '凱西';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
+    }
+    if (action === 'rotate') {
+      const role = payload?.role === 'B' ? 'B' : 'A';
+      if (role === 'A') {
+        st.dirA = PORTAL_BOX_DIR_LIST[(PORTAL_BOX_DIR_LIST.indexOf(st.dirA) + 1) % 4];
+        st.steps = (st.steps || 0) + 1;
+        return { solved: false, message: `🔵 凱西轉動藍傳送門 → 出口改為 ${dirNames[st.dirA]}` };
+      }
+      st.dirB = PORTAL_BOX_DIR_LIST[(PORTAL_BOX_DIR_LIST.indexOf(st.dirB) + 1) % 4];
+      st.steps = (st.steps || 0) + 1;
+      return { solved: false, message: `🟠 超夢轉動橘傳送門 → 出口改為 ${dirNames[st.dirB]}` };
+    }
+    if (action === 'move') {
+      const role = payload?.role === 'B' ? 'B' : 'A';
+      const dir = payload?.dir;
+      if (!PORTAL_BOX_DIRS[dir]) return { error: '無效移動方向' };
+      const [dx, dy] = PORTAL_BOX_DIRS[dir];
+      const [px, py] = role === 'A' ? st.posA : st.posB;
+      const nx = px + dx;
+      const ny = py + dy;
+
+      const isBlocked = (room, x, y) => {
+        if (x < 0 || x >= 5 || y < 0 || y >= 5) return true;
+        const walls = room === 'A' ? st.wallsA : st.wallsB;
+        if ((walls || []).some((p) => p[0] === x && p[1] === y)) return true;
+        const gates = room === 'A' ? st.gatesA : st.gatesB;
+        if ((gates || []).some((p) => p[0] === x && p[1] === y) && !isPortalBoxGateOpen(st, room)) return true;
+        return false;
+      };
+
+      if (isBlocked(role, nx, ny)) {
+        return { solved: false, message: '🧱 前方被石牆或雷射柵欄擋住了！' };
+      }
+
+      const bi = (st.boxes || []).findIndex((b) => b.room === role && b.x === nx && b.y === ny);
+      let teleported = false;
+      let justCharged = false;
+      const prevGateA = isPortalBoxGateOpen(st, 'A');
+      const prevGateB = isPortalBoxGateOpen(st, 'B');
+
+      if (bi >= 0) {
+        const bx = nx + dx;
+        const by = ny + dy;
+        const myPortal = role === 'A' ? st.portalA : st.portalB;
+        const otherPortal = role === 'A' ? st.portalB : st.portalA;
+        const otherDir = role === 'A' ? st.dirB : st.dirA;
+        const otherRoom = role === 'A' ? 'B' : 'A';
+        const otherPlayer = role === 'A' ? st.posB : st.posA;
+
+        if (bx === myPortal[0] && by === myPortal[1]) {
+          const [odx, ody] = PORTAL_BOX_DIRS[otherDir];
+          const tx = otherPortal[0] + odx;
+          const ty = otherPortal[1] + ody;
+          if (isBlocked(otherRoom, tx, ty)) {
+            return { solved: false, message: `⚠️ 隊友的${otherRoom === 'B' ? '🟠 橘門' : '🔵 藍門'}出口（${dirNames[otherDir]}）對著牆壁！請隊友先旋轉傳送門！` };
+          }
+          if (tx === otherPlayer[0] && ty === otherPlayer[1]) {
+            return { solved: false, message: `⚠️ ${otherRoom === 'B' ? '超夢' : '凱西'}正站在傳送門出口格，請隊友先讓開一步！` };
+          }
+          if ((st.boxes || []).some((b) => b.room === otherRoom && b.x === tx && b.y === ty)) {
+            return { solved: false, message: '⚠️ 隊友傳送門出口格已有方塊擋住，請先推開！' };
+          }
+          st.boxes[bi].room = otherRoom;
+          st.boxes[bi].x = tx;
+          st.boxes[bi].y = ty;
+          teleported = true;
+          st.lastTeleport = { fromRoom: role, toRoom: otherRoom, boxId: st.boxes[bi].id, tx, ty, at: Date.now() };
+          const chList = otherRoom === 'A' ? st.chargersA : st.chargersB;
+          if ((chList || []).some((p) => p[0] === tx && p[1] === ty) && !st.boxes[bi].charged) {
+            st.boxes[bi].charged = true;
+            justCharged = true;
+          }
+        } else {
+          if (isBlocked(role, bx, by)) {
+            return { solved: false, message: '🧱 方塊前方已被石牆或柵欄頂住！' };
+          }
+          if ((st.boxes || []).some((b) => b.room === role && b.x === bx && b.y === by)) {
+            return { solved: false, message: '📦 無法一次推動兩個方塊！' };
+          }
+          st.boxes[bi].x = bx;
+          st.boxes[bi].y = by;
+          const chList = role === 'A' ? st.chargersA : st.chargersB;
+          if ((chList || []).some((p) => p[0] === bx && p[1] === by) && !st.boxes[bi].charged) {
+            st.boxes[bi].charged = true;
+            justCharged = true;
+          }
+        }
+      }
+
+      if (role === 'A') st.posA = [nx, ny];
+      else st.posB = [nx, ny];
+      st.steps = (st.steps || 0) + 1;
+
+      const curGateA = isPortalBoxGateOpen(st, 'A');
+      const curGateB = isPortalBoxGateOpen(st, 'B');
+      const gateMsg =
+        (!prevGateA && curGateA) || (!prevGateB && curGateB)
+          ? ' 🔓 跨室雷射柵欄已解除！'
+          : (prevGateA && !curGateA) || (prevGateB && !curGateB)
+            ? ' 🔒 跨室雷射柵欄重新啟動！'
+            : '';
+
+      const okA = (st.goalsA || []).every(([gx, gy]) =>
+        (st.boxes || []).some((b) => b.room === 'A' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))
+      );
+      const okB = (st.goalsB || []).every(([gx, gy]) =>
+        (st.boxes || []).some((b) => b.room === 'B' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))
+      );
+
+      if (okA && okB) {
+        const curIdx = st.floorIdx || 0;
+        if (curIdx + 1 < PORTAL_BOX_FLOORS.length) {
+          st.stageClear = {
+            nextFloorIdx: curIdx + 1,
+            nextFloorTitle: PORTAL_BOX_FLOORS[curIdx + 1].title,
+            readyA: false,
+            readyB: false,
+            praise: '🌀 跨時空完美投遞！',
+            at: Date.now(),
+          };
+          return {
+            solved: false,
+            stageCleared: true,
+            teleported,
+            message: '🎉 全部核心槽同時就位！跟隊友擊掌後點擊「✋ 擊掌準備」開啟下一層！',
+          };
+        }
+        return {
+          solved: true,
+          teleported,
+          message: '🌀 超能傳送共鳴完成！凱西與超夢聯手破解全部 3 層雙向傳送箱庭！',
+        };
+      }
+
+      if (teleported) {
+        const destName = role === 'A' ? '超夢的橘門' : '凱西的藍門';
+        const box = st.boxes[bi];
+        return {
+          solved: false,
+          teleported: true,
+          message: `🌀 咻！方塊跨室傳送至${destName}出口 ${cols[box.x]}${box.y + 1}！${justCharged ? '⚡ 已超能充能！' : ''}${gateMsg}`,
+        };
+      }
+      return {
+        solved: false,
+        message: `${role === 'A' ? '🔮 凱西' : '🧬 超夢'} 移動至 ${cols[nx]}${ny + 1}${justCharged ? '（⚡ 方塊完成超能充能！）' : ''}${gateMsg}`,
       };
     }
   }

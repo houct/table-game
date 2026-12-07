@@ -1897,254 +1897,361 @@
     }
   }
 
-  // ===== triratio 同款：SVG 羽化聚光燈 ＋ Touch Puck 首次操作示範 =====
-  const TUTORIAL_STEPS = {
-    'potion-bench': [
-      {
-        selector: '.mg-shelf-bottle',
-        targetSelector: '.mg-cauldron-zone',
-        drag: true,
-        text: '先問隊友「瓶型與顏色順序規則」，再將魔藥拖曳或輕點倒入大釜。',
-      },
-      {
-        selector: '.mg-runes-row',
-        text: '倒錯順序時，輕點大釜下方對應的符文圓槽就能單獨退回該瓶。',
-      },
-      {
-        selector: '#mg-potion-submit',
-        tap: true,
-        text: '倒滿 5 瓶後按下煉製！第 1 次失誤可修正，第 2 次仍錯將洗牌重抽。',
-      },
-    ],
-    'balance-scale': [
-      {
-        selector: '.mg-velvet-coin',
-        targetSelector: '[data-drop="left"]',
-        drag: true,
-        text: '將金幣拖入「左盤」或「右盤」（輕點亦可自動補盤），先向隊友確認假幣比較輕還是重！',
-      },
-      {
-        selector: '#mg-scale-weigh',
-        tap: true,
-        text: '9 枚金幣限秤 2 次！建議第 1 次放 3 vs 3，觀察傾斜後再秤第 2 次鎖定假幣。',
-      },
-      {
-        selector: '.mg-velvet-coin',
-        targetSelector: '[data-drop="suspect"]',
-        drag: true,
-        text: '鎖定唯一假幣後，將該枚金幣拖入「假幣鑑定槽」並按下指認！',
-      },
-    ],
-    'blind-maze': [
-      {
-        selector: '.mg-stone-board',
-        text: '你在黑暗起點 (1,1)，看不見陷阱與鑰匙！每走一步前先問隊友哪裡安全。',
-      },
-      {
-        selector: '.mg-stone-dpad button',
-        tap: true,
-        text: '點擊下方十字鈕（或在棋盤滑動／輕點相鄰亮格）即可移動！',
-      },
-      {
-        selector: '.mg-maze-status-strip',
-        text: '必須先踩到隊友告知的「鑰匙格」，右上角出口大門才會打開。',
-      },
-    ],
-    'monster-diner': [
-      {
-        selector: '.mg-tavern-char',
-        targetSelector: '.mg-ceramic-plate',
-        drag: true,
-        text: '向隊友形容怪獸的「體型、顏色、眼睛、翅膀、帽子」，依序拖入或輕點 3 隻上盤。',
-      },
-      {
-        selector: '.mg-tavern-counter-wrap',
-        text: '點錯菜色時，輕點吧台陶瓷盤上的怪獸即可單獨退點。',
-      },
-      {
-        selector: '#mg-monster-submit',
-        tap: true,
-        text: '選滿 3 道後按「出餐」！第 1 次失誤可修正，第 2 次仍錯將換新菜單。',
-      },
-    ],
-    'hanoi-tower': [
-      {
-        selector: '.mg-hanoi-stage',
-        text: '先向隊友確認「目標柱」是左、中還是右柱，目標是以最少 31 步移過去！',
-      },
-      {
-        selector: '.mg-hanoi-ring.is-top',
-        targetSelector: '.mg-hanoi-peg:not(.src-active)',
-        drag: true,
-        text: '可拖曳頂端圓環到其他柱子，或輕點柱子高高提起環再點目標柱放下（放回原柱不計步！）。',
-      },
-      {
-        selector: '.mg-top-right',
-        text: '大環不能壓在小環上；若不小心超過 31 步，隨時可點右上角「↺ 重置」重來。',
-      },
-    ],
-    'symbol-lock': [
-      {
-        selector: '.mg-lock-plaque',
-        text: '面板上只有一條算式，先向兩位隊友分別問出「第二條算式」與「數論限制條件」！',
-      },
-      {
-        selector: '.mg-lock-vp',
-        swipeY: true,
-        text: '上下甩動（或滑輪、輕點上下緣）撥動 ▲、●、■ 三個物理轉輪設定密碼！',
-      },
-      {
-        selector: '#mg-lock-submit',
-        tap: true,
-        text: '設定完成後按下解鎖！第 1 次失誤可修正，第 2 次仍錯將換新算式並更新提示。',
-      },
-    ],
-    'laser-array': [
-      {
-        selector: '.mg-opt-board-wrap',
-        text: '光束從發射器射出，目標是同時點亮兩顆寶石！先問隊友哪裡有隱藏黑牆、分光稜鏡與寶石需求色。',
-      },
-      {
-        selector: '.mg-opt-cell.mirror',
-        tap: true,
-        demoSvg: `<svg viewBox="0 0 180 68" class="mg-demo-reflect-svg">
-          <rect x="4" y="4" width="172" height="60" rx="10" fill="#0b1120" stroke="#334155"/>
-          <circle cx="24" cy="34" r="9" fill="#22c55e" opacity="0.9"/>
-          <text x="24" y="38" text-anchor="middle" font-size="11" fill="#fff" font-weight="bold">→</text>
-          <line x1="34" y1="34" x2="88" y2="34" stroke="#4ade80" stroke-width="4" stroke-linecap="round" class="mg-demo-b1"/>
-          <line x1="76" y1="22" x2="100" y2="46" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/>
-          <line x1="88" y1="34" x2="88" y2="54" stroke="#4ade80" stroke-width="4" stroke-linecap="round" class="mg-demo-b2"/>
-          <text x="142" y="31" text-anchor="middle" font-size="11" fill="#fde68a" font-weight="bold">點擊鏡座</text>
-          <text x="142" y="47" text-anchor="middle" font-size="11" fill="#94a3b8">○ → ╲ → ╱</text>
-        </svg>`,
-        text: '點擊鏡座可切換反射角度（╲ 或 ╱）讓光線轉 90°；寶石也可輕點標記目標色！',
-      },
-      {
-        selector: '.mg-opt-cell.empty',
-        tap: true,
-        demoSvg: `<svg viewBox="0 0 300 104" class="mg-demo-trio-svg">
-          <rect x="2" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
-          <text x="48" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">⬛ 黑牆</text>
-          <line x1="14" y1="52" x2="50" y2="52" stroke="#f87171" stroke-width="3.6" stroke-linecap="round" class="mg-demo-b1"/>
-          <rect x="50" y="34" width="18" height="36" rx="3" fill="#1e293b" stroke="#64748b" stroke-width="1.6"/>
-          <text x="48" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">撞牆消散</text>
-
-          <rect x="104" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
-          <text x="150" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">濾光片</text>
-          <line x1="114" y1="43" x2="178" y2="43" stroke="#ef4444" stroke-width="3.4" stroke-linecap="round" class="mg-demo-b1"/>
-          <polygon points="175,39 185,43 175,47" fill="#ef4444" class="mg-demo-b2"/>
-          <line x1="114" y1="61" x2="147" y2="61" stroke="#4ade80" stroke-width="3.4" stroke-linecap="round" class="mg-demo-b1"/>
-          <rect x="147" y="33" width="6" height="38" rx="3" fill="#ef4444" fill-opacity="0.55" stroke="#ef4444" stroke-width="1.6"/>
-          <text x="150" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">僅同色穿透</text>
-
-          <rect x="206" y="2" width="92" height="100" rx="10" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
-          <text x="252" y="20" text-anchor="middle" font-size="11.5" fill="#fde68a" font-weight="bold">╲ 分光</text>
-          <line x1="248" y1="29" x2="248" y2="52" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b1"/>
-          <line x1="248" y1="52" x2="248" y2="71" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b2"/>
-          <polygon points="244,68 248,76 252,68" fill="#bae6fd" class="mg-demo-b2"/>
-          <line x1="248" y1="52" x2="274" y2="52" stroke="#bae6fd" stroke-width="3.2" stroke-linecap="round" class="mg-demo-b2"/>
-          <polygon points="271,48 280,52 271,56" fill="#bae6fd" class="mg-demo-b2"/>
-          <line x1="234" y1="38" x2="262" y2="66" stroke="#38bdf8" stroke-width="3.6" stroke-dasharray="4.5 3" stroke-linecap="round"/>
-          <text x="252" y="91" text-anchor="middle" font-size="10" fill="#cbd5e1">直穿＋轉90°</text>
-        </svg>`,
-        text: '點擊空白格可循環標記：⬛ 黑牆 → 濾光片（可選紅/綠/藍）→ ╲ / ╱ 分光稜鏡，幫隊友對位備忘！',
-      },
-      {
-        selector: '#mg-laser-fire',
-        tap: true,
-        text: '擺好鏡面後按下試射！每局只有 3 次能量，耗盡會換新圖重抽。',
-      },
-    ],
-    'chemistry-lab': [
-      {
-        selector: '.mg-chem-reagent',
-        targetSelector: '[data-chem-vessel="beakerA"]',
-        drag: true,
-        text: '拖曳或輕點下方試劑，可倒入上方的燒杯或反應瓶；點容器右上角「倒掉」可隨時清空。',
-      },
-      {
-        selector: '[data-chem-vessel="beakerA"]',
-        targetSelector: '[data-chem-vessel="finalFlask"]',
-        drag: true,
-        text: '已盛裝液體的燒杯可拖向「★ 最終反應瓶」混合，也可拖到「pH 試紙」檢驗。',
-      },
-    ],
-    'dial-lock': [
-      {
-        selector: '.mg-dial-row',
-        tap: true,
-        text: '點擊每組滾輪上方的 ▲ 或 ▼ 按鈕，依序撥出正確的數字密碼，再點下方解鎖！',
-      },
-    ],
-    'bridge-path': [
-      {
-        selector: '.mg-bp-tray',
-        targetSelector: '.mg-bp-cell.pier',
-        drag: true,
-        text: '可先將下方的木橋拼圖拖進 ①、② 號神祕橋墩作標記（也可輕點拼圖再點橋墩）。',
-      },
-      {
-        selector: '.mg-bp-grid',
-        drag: true,
-        text: '按住「入口」一路滑過（或點擊相鄰格）連遍所有河道抵達「出口」，往回滑可退步！',
-      },
-    ],
-    'river-crossing': [
-      {
-        selector: '.mg-rc-spirit',
-        targetSelector: '.mg-rc-boat',
-        drag: true,
-        text: '拖曳或輕點岸邊的精靈讓牠登船（最多 2 隻），再點擊「⛵ 開船渡河」前往對岸！',
-      },
-    ],
-    'seismic-locator': [
-      {
-        selector: '.mg-seis-list',
-        text: '唸出三站的「地質代號、Δt、最大振幅」與上方「震源深度 h」，請持有手冊的隊友換算水平震央距！',
-      },
-      {
-        selector: '.mg-seis-sliders',
-        text: '拖動三站圓規滑桿畫出半徑，找出三圓交會點並點擊地圖標記震央！',
-      },
-      {
-        selector: '.mg-seis-submit-bar',
-        tap: true,
-        text: '向隊友確認場址修正後的「芮氏規模 (ML)」，選好後按下「🚨 發布速報」！',
-      },
-    ],
-    'magnet-twins': [
-      {
-        selector: '.mg-mt-board',
-        text: '兩人同在這張 6×6 磁力室！正電(⚡)踩 🔴 開紅門、負電(🔋)踩 🔵 開藍門，最終各自抵達 🚩A 與 🚩B。',
-      },
-      {
-        selector: '.mg-mt-actions',
-        tap: true,
-        text: '站在同行或同列時，正電可發射「🧲 磁力脈衝」、負電可切換「S 異極／N 同極」；先問隊友極性效果，再發射脈衝渡越深淵！',
-      },
-    ],
-    'shadow-maze': [
-      {
-        selector: '.mg-sm-board-wrap',
-        text: '兩人共用 6×6 迷宮！☀️ 太陽看得到石牆與深淵，🌙 月亮看得到幽靈與暗影浮橋；互報座標引導彼此前進！',
-      },
-      {
-        selector: '.mg-stone-dpad button',
-        tap: true,
-        text: '點十字鍵或相鄰格移動！撞石牆不扣血，但踩中幽靈或掉進深淵會扣 💖 元氣並彈回（歸零重置該層）。',
-      },
-    ],
-    'gravity-astrolabe': [
-      {
-        selector: '.mg-ga-board-wrap',
-        text: '兩顆核心球會同時朝同方向滑到底，直到撞牆、石柱或另一顆球才停下！善用彼此「卡位煞車」停在空曠星洞！',
-      },
-      {
-        selector: '.mg-ga-controls',
-        tap: true,
-        text: '你只看得到自己顏色的星洞與對應撥桿：代歐奇希斯控 ⬆️⬇️ 南北、巨金怪控 ⬅️➡️ 東西，語音互報座標協力歸位！',
-      },
-    ],
+  // ===== 統一分頁任務圖卡解說引擎（取代舊聚光燈，小朋友也一看就懂、絕不劇透線索） =====
+  const GUIDE_CARDS = {
+    'potion-bench': {
+      title: '🧪 魔藥調配台',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🧪',
+          heading: '依正確順序倒入 5 瓶魔藥',
+          points: [
+            '把下方 5 瓶魔藥拖曳或點選放進大釜槽位。',
+            '放錯想調整，點槽位內藥水即可退回，或按「🧹 倒空」。',
+            '5 瓶都排好後，按下底部「✨ 開始煉製」驗證。',
+          ],
+          clueTip: '💡 正確的魔藥順序藏在隊友手上的線索裡，先問隊友再倒！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '💨',
+          heading: '答錯次數有限',
+          points: [
+            '有 1 次修正機會；若再次失敗，配方會重新洗牌！',
+            '洗牌後隊友的線索會同步更新，記得再確認一次。',
+          ],
+        },
+      ],
+    },
+    'balance-scale': {
+      title: '⚖️ 天平秤重找假幣',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '⚖️',
+          heading: '找出 9 枚金幣中唯一的假幣',
+          points: [
+            '把金幣拖曳或點選放上左右秤盤，按下「⚖️ 開始秤重」。',
+            '確定哪一枚是假幣後，將它放入底部「🔍 假幣鑑定槽」。',
+            '按下「🔓 指認假幣」送出答案。',
+          ],
+          clueTip: '💡 假幣「比較輕」還是「比較重」寫在隊友線索裡，一定要先問！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '🪙',
+          heading: '最多只能秤 2 次',
+          points: [
+            '其餘 8 枚真幣重量完全相同，只有 1 枚假幣重量不同。',
+            '善用「分成三堆」的思路，2 次就能鎖定唯一假幣！',
+          ],
+        },
+      ],
+    },
+    'blind-maze': {
+      title: '🗺️ 暗室盲走迷宮',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🔑',
+          heading: '先拿鑰匙，再走到終點 (5,5)',
+          points: [
+            '點擊方向鍵或相鄰格子，在 5×5 迷宮中移動。',
+            '必須先走到鑰匙格拿到鑰匙，再到右下角終點才算過關。',
+          ],
+          clueTip: '💡 隱藏陷阱位置與走法禁忌都在隊友手上，走一步先問一步！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '🚧',
+          heading: '踩中陷阱會傳回起點',
+          points: [
+            '迷宮裡有看不見的陷阱與移動限制。',
+            '不小心踩中陷阱或違規，會立刻退回 (1,1) 重新出發。',
+          ],
+        },
+      ],
+    },
+    'monster-diner': {
+      title: '🍽️ 怪獸點餐機',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '👾',
+          heading: '依序點選 3 隻正確的怪獸',
+          points: [
+            '仔細觀察每隻怪獸的外觀特徵（體型、眼睛、翅膀、帽子）。',
+            '依正確順序將 3 隻怪獸放上餐盤，按下確認送餐。',
+          ],
+          clueTip: '💡 哪 3 隻怪獸、以及上菜順序都在隊友線索裡，先核對清楚！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '🔄',
+          heading: '點錯會重新洗牌菜單',
+          points: [
+            '怪獸的外觀與特徵必須完全符合隊友的線索描述。',
+            '若送餐失敗超過修正次數，菜單會重抽並更新隊友線索。',
+          ],
+        },
+      ],
+    },
+    'hanoi-tower': {
+      title: '🗼 五環河內塔',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🗼',
+          heading: '將 5 個圓環移到目標柱',
+          points: [
+            '每次只能移動柱子最上面的 1 個圓環。',
+            '拖曳圓環（或依序點擊來源柱與目標柱）即可搬移。',
+          ],
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '📏',
+          heading: '大環絕對不能壓在小環上',
+          points: [
+            '任何時候，較大的圓環都不可放到較小的圓環上方。',
+            '需要在規定步數內完成，卡住可隨時按「↺ 重置」。',
+          ],
+        },
+      ],
+    },
+    'symbol-lock': {
+      title: '🔣 幾何密碼鎖',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🔐',
+          heading: '推算 ▲ ● ■ 解開三位數密碼',
+          points: [
+            '撥動 3 個數字轉輪，輸入 ▲、●、■ 分別對應的數字。',
+            '對齊完成後按下「🔓 解鎖」驗證。',
+          ],
+          clueTip: '💡 三個圖形之間的算式線索在隊友手上，收集齊全再一起推算！',
+        },
+      ],
+    },
+    'laser-array': {
+      title: '🔦 盲眼雷射光學陣',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '💎',
+          heading: '把正確色光引導到兩顆寶石',
+          points: [
+            '點擊場上的鏡面即可旋轉反射角度，調整雷射光路徑。',
+            '讓發射出的光線同時命中兩顆寶石即可通關。',
+          ],
+          clueTip: '💡 隱藏障礙位置與指定寶石顏色在隊友線索裡，先問隊友再調鏡面！',
+        },
+      ],
+    },
+    'chemistry-lab': {
+      title: '🧪 盲測溶液調配室',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '⚗️',
+          heading: '用燒杯預混調色，再匯入反應瓶',
+          points: [
+            '將下方試劑拖曳或點選倒入「預混燒杯 A / B」調出中間色。',
+            '調好後把燒杯倒入中央「最終反應瓶」完成目標溶液。',
+            '倒錯可點燒杯旁的「倒掉」清空重來。',
+          ],
+          clueTip: '💡 目標顏色、試劑順序與絕對禁止混在一起的禁忌，都在隊友線索裡！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '💥',
+          heading: '避開禁忌與干擾試劑',
+          points: [
+            '5 瓶試劑中有 1 瓶是干擾劑，請靠線索辨別。',
+            '觸犯禁忌會引發爆鳴扣分，務必先確認規則再倒液。',
+          ],
+        },
+      ],
+    },
+    'dial-lock': {
+      title: '🧬 基因守護箴言',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🔢',
+          heading: '撥動 4 位數轉輪解鎖',
+          points: [
+            '點選上下箭頭撥動 4 個轉輪，排好正確的 4 位數字。',
+            '確認無誤後按下「🔓 解鎖」送出。',
+          ],
+          clueTip: '💡 四個位置的秘密藏在隊友手上的詩句線索裡，把四句湊齊就能破譯！',
+        },
+      ],
+    },
+    'bridge-path': {
+      title: '🌉 豆子埔溪渡橋記',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🌉',
+          heading: '一筆畫走遍所有河道至終點',
+          points: [
+            '從起點開始，拖曳或點擊相鄰河道格，一路連到終點。',
+            '必須經過每一格空白河道，且不能重複走同一格。',
+            '連完所有河道後按下確認送出。',
+          ],
+          clueTip: '💡 河道中兩座神祕橋梁的「通行方向」藏在隊友線索裡，記得先問！',
+        },
+      ],
+    },
+    'river-crossing': {
+      title: '🚤 拉普拉斯盲測渡河',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🚤',
+          heading: '7 趟內把 4 隻寶可夢全載到北岸',
+          points: [
+            '點選岸邊的寶可夢登船（或點船上讓牠下船），按下「啟航」。',
+            '拉普拉斯每次最多只能載 2 隻寶可夢過河。',
+          ],
+          clueTip: '💡 哪一隻會開船（領航員）、哪兩隻沒人看管會打架，都在隊友線索裡！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '💥',
+          heading: '不能留會打架的組合獨處',
+          points: [
+            '只要領航員不在同一岸，相剋的寶可夢就會打起來扣安全額度！',
+            '超過 7 趟或安全額度歸零會重新洗牌規則。',
+          ],
+        },
+      ],
+    },
+    'seismic-locator': {
+      title: '📡 地震波定位台',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '📡',
+          heading: '定位震央並發布正確規模速報',
+          points: [
+            '讀取畫面上各測站的波達時間與最大振幅資訊。',
+            '在地圖上點選正確震央位置，並選擇對應地震規模後送出。',
+          ],
+          clueTip: '💡 波速換算與規模對照手冊在隊友手上，記得兩人對照計算！',
+        },
+      ],
+    },
+    'magnet-twins': {
+      title: '🧲 磁極雙子',
+      pages: [
+        {
+          badge: '🎯 任務目標',
+          icon: '🚩',
+          heading: '兩人合作突破 3 層磁力塔',
+          points: [
+            '每層都要讓正電拍拍（紅）與負電拍拍（藍）同時站上各自階梯／終點旗。',
+            '用方向鍵（或點相鄰格）在平地移動，深淵與石牆不能直接走。',
+          ],
+        },
+        {
+          badge: '⚠️ 已知機關規則',
+          icon: '🚪',
+          heading: '紅藍專屬開關與防夾規則',
+          points: [
+            '紅開關限正電踩開紅門；藍開關限負電踩開藍門。',
+            '隊友還站在門格下時，開關上的人不能離開（需等他完全通過）。',
+            '兩人站在同一行或同一列、且中間沒牆或關著的門，才能發射磁力！',
+          ],
+        },
+        {
+          badge: '🤝 雙人分工',
+          icon: '🧲',
+          heading: '正電發射磁力・負電切換 N / S 極',
+          points: [
+            '正電拍拍負責按「🧲 發射磁力」，負電拍拍負責切換 N／S 極性。',
+            '飛離踏板的瞬間開關會斷電，無法靠自己踩開的門自己飛過去。',
+          ],
+          clueTip: '💡 N 極與 S 極各自會把誰推飛或吸過來？兩張卡各有一半線索，先互問！',
+        },
+      ],
+    },
+    'shadow-maze': {
+      title: '🌗 光影鏡像迷宮',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🌗',
+          heading: '互報視野，合力走完 3 層迷宮',
+          points: [
+            '太陽伊布與月亮伊布共用 6×6 迷宮，兩人同時踏上各自終點即登樓。',
+            '使用方向鍵或點擊相鄰格移動，先問隊友路況再踏出下一步！',
+          ],
+          clueTip: '💡 兩人看到的障礙完全不同！動身前一定要大聲互相報位！',
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '🛡️',
+          heading: '撞牆不扣血，踩陷阱會扣盾彈回',
+          points: [
+            '撞到「你看不見的石牆」只會停住不扣血，可當成探路提示。',
+            '踩到幽靈陷阱或無橋深淵會扣 1 點元氣（💖 3/3）並彈回上一格。',
+            '元氣歸零只會重置目前這一層，放心大膽合作嘗試！',
+          ],
+        },
+      ],
+    },
+    'gravity-astrolabe': {
+      title: '🌌 重力星盤',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '🌌',
+          heading: '傾斜星盤，讓紅藍雙球同時進洞',
+          points: [
+            '每次傾斜星盤，紅球與藍球會同時朝同方向一路滑到底！',
+            '球直到撞到邊牆、石柱或「另一顆球」才會停下來。',
+            '當紅球停在紅星洞、藍球停在藍星洞，立即過關登樓（共 3 層）。',
+          ],
+        },
+        {
+          badge: '🤝 雙人分控與視野',
+          icon: '🧭',
+          heading: '上下左右分開控，各自看各自星洞',
+          points: [
+            '一人只能控制「上／下」傾斜，另一人只能控制「左／右」傾斜。',
+            '雙方各自只看得到自己顏色的星洞，要先報出星洞座標！',
+            '巧用其中一顆球先停在路中間當「擋板」，就能幫隊友精準煞車！',
+          ],
+        },
+      ],
+    },
+    'portal-box': {
+      title: '🌀 傳送門推箱',
+      pages: [
+        {
+          badge: '🎯 任務目標與玩法',
+          icon: '📦',
+          heading: '協力把能量箱推到指定目標格',
+          points: [
+            '用方向鍵移動角色，推動箱子前進並善用成對傳送門。',
+            '所有箱子都停在目標點上即可過關。',
+          ],
+        },
+        {
+          badge: '⚠️ 已知規則',
+          icon: '🌀',
+          heading: '箱子只能推、不能拉',
+          points: [
+            '小心別把箱子推入死角！若卡死可隨時按「↺ 重置」重試。',
+            '箱子與角色皆可穿過開啟的傳送門，記得先規劃好先後順序。',
+          ],
+        },
+      ],
+    },
   };
 
   function closeTutorial() {
@@ -2155,9 +2262,9 @@
   }
 
   function startTutorial(container, type, force = false) {
-    const steps = TUTORIAL_STEPS[type];
-    if (!steps || steps.length === 0) return;
-    const storageKey = `mg_tut_v2_${type}`;
+    const guide = GUIDE_CARDS[type];
+    if (!guide || !guide.pages || guide.pages.length === 0) return;
+    const storageKey = `mg_guide_v3_${type}`;
     if (!force) {
       try {
         if (localStorage.getItem(storageKey) === '1') return;
@@ -2165,14 +2272,15 @@
     }
 
     closeTutorial();
-    const host = container.closest('.pv-modal-content') || document.body;
+    const host = container.closest('.pv-modal-content') || container.closest('.modal-content') || document.body;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
 
     const overlay = document.createElement('div');
-    overlay.className = 'mg-coach-overlay';
+    overlay.className = 'mg-guide-overlay';
     host.appendChild(overlay);
 
-    let stepIdx = 0;
+    let pageIdx = 0;
+    const total = guide.pages.length;
 
     const markSeen = () => {
       try {
@@ -2180,133 +2288,124 @@
       } catch {}
     };
 
-    const renderStep = () => {
+    const finish = () => {
+      markSeen();
+      closeTutorial();
+    };
+
+    const renderPage = () => {
       if (!document.body.contains(container) || container.classList.contains('hidden')) {
         closeTutorial();
         return;
       }
-      const step = steps[stepIdx];
-      const hostRect = host.getBoundingClientRect();
-      const rootW = Math.max(1, hostRect.width);
-      const rootH = Math.max(1, hostRect.height);
-
-      const getBox = (sel) => {
-        const el = sel ? container.querySelector(sel) : null;
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return {
-          left: r.left - hostRect.left - 6,
-          top: r.top - hostRect.top - 6,
-          width: r.width + 12,
-          height: r.height + 12,
-          cx: r.left - hostRect.left + r.width / 2,
-          cy: r.top - hostRect.top + r.height / 2,
-        };
-      };
-
-      const pBox = getBox(step.selector);
-      const sBox = step.targetSelector ? getBox(step.targetSelector) : null;
-      const boxes = [pBox, sBox].filter(Boolean);
-
-      const holesSvg = boxes
-        .map(
-          (b) =>
-            `<rect x="${b.left}" y="${b.top}" width="${b.width}" height="${b.height}" rx="16" fill="black" filter="url(#mgCoachFeather)"/>`
-        )
-        .join('');
-
-      const rimGlowSvg = boxes
-        .map(
-          (b) =>
-            `<rect x="${b.left + 1}" y="${b.top + 1}" width="${Math.max(4, b.width - 2)}" height="${Math.max(4, b.height - 2)}" rx="15" fill="rgba(255, 250, 224, 0.10)" stroke="rgba(253, 224, 71, 0.28)" stroke-width="7"/>
-             <rect x="${b.left + 2}" y="${b.top + 2}" width="${Math.max(4, b.width - 4)}" height="${Math.max(4, b.height - 4)}" rx="14" fill="none" stroke="rgba(253, 224, 71, 0.92)" stroke-width="2.2"/>`
-        )
-        .join('');
-
-      const dragLineSvg =
-        step.drag && pBox && sBox
-          ? `<line x1="${pBox.cx}" y1="${pBox.cy}" x2="${sBox.cx}" y2="${sBox.cy}" stroke="rgba(253, 224, 71, 0.88)" stroke-width="2.5" stroke-dasharray="6 5" stroke-linecap="round"/>`
+      const p = guide.pages[pageIdx];
+      const isFirst = pageIdx === 0;
+      const isLast = pageIdx === total - 1;
+      const dotsHtml =
+        total > 1
+          ? `<div class="mg-guide-dots">${guide.pages
+              .map((_, i) => `<button type="button" class="mg-guide-dot ${i === pageIdx ? 'active' : ''}" data-gpage="${i}" aria-label="第 ${i + 1} 頁"></button>`)
+              .join('')}</div>`
           : '';
 
-      const puckHtml =
-        step.drag && pBox && sBox
-          ? `<div class="mg-touch-puck" style="--sx:${pBox.cx}px;--sy:${pBox.cy}px;--ex:${sBox.cx}px;--ey:${sBox.cy}px;"></div>`
-          : step.swipeY && pBox
-            ? `<div class="mg-touch-puck swipe-y" style="--sx:${pBox.cx}px;--sy:${pBox.cy + 18}px;--ex:${pBox.cx}px;--ey:${pBox.cy - 22}px;"></div>`
-            : step.tap && pBox
-              ? `<div class="mg-touch-puck tap" style="left:${pBox.cx}px;top:${pBox.cy}px;"></div>`
-              : '';
-
-      const zoneTop = boxes.length ? Math.min(...boxes.map((b) => b.top)) : rootH * 0.3;
-      const zoneBottom = boxes.length ? Math.max(...boxes.map((b) => b.top + b.height)) : rootH * 0.5;
-      const spaceAbove = zoneTop - 12;
-      const spaceBelow = rootH - zoneBottom - 12;
-      const placeAbove = spaceAbove >= spaceBelow;
-      const bubbleTop = placeAbove
-        ? Math.max(12, zoneTop - 130)
-        : Math.min(rootH - 134, zoneBottom + 14);
-
       overlay.innerHTML = `
-        <svg class="mg-coach-svg" viewBox="0 0 ${rootW} ${rootH}" preserveAspectRatio="none">
-          <defs>
-            <filter id="mgCoachFeather" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="4" />
-            </filter>
-            <mask id="mgCoachMask">
-              <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="white"/>
-              ${holesSvg}
-            </mask>
-          </defs>
-          <rect x="0" y="0" width="${rootW}" height="${rootH}" fill="rgba(2, 6, 23, 0.58)" mask="url(#mgCoachMask)"/>
-          ${rimGlowSvg}
-          ${dragLineSvg}
-        </svg>
-        ${puckHtml}
-        <div class="mg-coach-bubble" style="top:${bubbleTop}px;">
-          <div class="mg-coach-meta">
-            <span>引導 ${stepIdx + 1}/${steps.length}</span>
-            <button type="button" class="mg-coach-skip">跳過</button>
+        <div class="mg-guide-card" role="dialog" aria-label="${esc(guide.title)} 關卡說明">
+          <div class="mg-guide-head">
+            <span class="mg-guide-title">${esc(guide.title)}</span>
+            <button type="button" class="mg-guide-close" aria-label="略過說明">✕</button>
           </div>
-          <p class="mg-coach-text">${esc(step.text)}</p>
-          ${step.demoSvg ? `<div class="mg-coach-demo">${step.demoSvg}</div>` : ''}
-          <div class="mg-coach-foot">輕點畫面繼續 ▸</div>
+          <div class="mg-guide-body">
+            <div class="mg-guide-badge">${esc(p.badge)}${total > 1 ? ` · ${pageIdx + 1}/${total}` : ''}</div>
+            <div class="mg-guide-icon">${p.icon || '📖'}</div>
+            <h4 class="mg-guide-heading">${esc(p.heading)}</h4>
+            <ul class="mg-guide-points">
+              ${(p.points || []).map((line) => `<li>${esc(line)}</li>`).join('')}
+            </ul>
+            ${p.clueTip ? `<div class="mg-guide-clue-tip">${esc(p.clueTip)}</div>` : ''}
+          </div>
+          ${dotsHtml}
+          <div class="mg-guide-foot">
+            ${
+              total > 1
+                ? `<button type="button" class="mg-guide-btn ghost" data-gnav="prev" ${isFirst ? 'disabled' : ''}>◀ 上一頁</button>`
+                : '<span></span>'
+            }
+            <button type="button" class="mg-guide-btn primary" data-gnav="next">
+              ${isLast ? '🚀 開始挑戰！' : '下一頁 ▶'}
+            </button>
+          </div>
         </div>`;
 
-      const bubbleEl = overlay.querySelector('.mg-coach-bubble');
-      if (bubbleEl) {
-        const bh = bubbleEl.offsetHeight || 110;
-        const targetTop = placeAbove ? zoneTop - bh - 14 : zoneBottom + 14;
-        const maxTop = Math.max(12, rootH - bh - 12);
-        const clampedTop = Math.max(12, Math.min(maxTop, targetTop));
-        bubbleEl.style.top = `${clampedTop}px`;
-      }
-
-      overlay.querySelector('.mg-coach-skip').addEventListener('click', (e) => {
+      overlay.querySelector('.mg-guide-close')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        markSeen();
-        closeTutorial();
+        playSfx('pop');
+        finish();
+      });
+      overlay.querySelectorAll('[data-gpage]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          playSfx('pop');
+          pageIdx = Number(btn.dataset.gpage) || 0;
+          renderPage();
+        });
+      });
+      overlay.querySelector('[data-gnav="prev"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pageIdx > 0) {
+          playSfx('pop');
+          pageIdx -= 1;
+          renderPage();
+        }
+      });
+      overlay.querySelector('[data-gnav="next"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playSfx('pop');
+        if (pageIdx < total - 1) {
+          pageIdx += 1;
+          renderPage();
+        } else {
+          finish();
+        }
       });
     };
 
-    overlay.addEventListener('click', () => {
-      playSfx('pop');
-      if (stepIdx < steps.length - 1) {
-        stepIdx += 1;
-        renderStep();
-      } else {
-        markSeen();
-        closeTutorial();
+    // 支援左右滑動翻頁
+    let swipeStartX = 0;
+    const onTouchStart = (e) => {
+      if (e.touches && e.touches.length === 1) swipeStartX = e.touches[0].clientX;
+    };
+    const onTouchEnd = (e) => {
+      if (!swipeStartX || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - swipeStartX;
+      swipeStartX = 0;
+      if (Math.abs(dx) < 42) return;
+      if (dx < 0 && pageIdx < total - 1) {
+        playSfx('pop');
+        pageIdx += 1;
+        renderPage();
+      } else if (dx > 0 && pageIdx > 0) {
+        playSfx('pop');
+        pageIdx -= 1;
+        renderPage();
+      }
+    };
+    overlay.addEventListener('touchstart', onTouchStart, { passive: true });
+    overlay.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        playSfx('pop');
+        finish();
       }
     });
 
-    const onResize = () => renderStep();
-    window.addEventListener('resize', onResize);
     activeTutCleanup = () => {
-      window.removeEventListener('resize', onResize);
+      overlay.removeEventListener('touchstart', onTouchStart);
+      overlay.removeEventListener('touchend', onTouchEnd);
       if (overlay.parentElement) overlay.parentElement.removeChild(overlay);
     };
 
-    requestAnimationFrame(renderStep);
+    renderPage();
   }
 
   // ===== 預覽模式本地模擬器 =====
@@ -4971,6 +5070,303 @@
     bindInteractions();
   }
 
+  function renderPortalBox(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const isA = activeRole === 'A';
+    const disabled = !isOwner || isSolved;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
+    const floorIdx = st.floorIdx || 0;
+    const sc = !isSolved ? st.stageClear : null;
+    const cols = 'ABCDE';
+
+    const myPos = isA ? st.posA : st.posB;
+    const myPortal = isA ? st.portalA : st.portalB;
+    const myDir = isA ? st.dirA : st.dirB;
+    const otherDir = isA ? st.dirB : st.dirA;
+    const myWalls = isA ? (st.wallsA || []) : (st.wallsB || []);
+    const myGates = isA ? (st.gatesA || []) : (st.gatesB || []);
+    const myGateOpen = isA ? !!st.gateAOpen : !!st.gateBOpen;
+    const mySwitches = isA ? (st.switchesA || []) : (st.switchesB || []);
+    const myChargers = isA ? (st.chargersA || []) : (st.chargersB || []);
+    const myGoals = isA ? (st.goalsA || []) : (st.goalsB || []);
+    const myBoxes = (st.boxes || []).filter((b) => b.room === activeRole);
+    const otherBoxes = (st.boxes || []).filter((b) => b.room !== activeRole);
+
+    const dirArrow = { up: '⬆️', right: '➡️', down: '⬇️', left: '⬅️' };
+    const dirDeg = { up: 0, right: 90, down: 180, left: 270 };
+    const dirVec = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
+    const [odx, ody] = dirVec[myDir] || [0, -1];
+    const exitCell = [myPortal[0] + odx, myPortal[1] + ody];
+
+    const defaultWhisper = isA
+      ? `凱西藍室：把方塊推進 🔵 藍門，會從超夢橘門（${dirArrow[otherDir]}）噴出！`
+      : `超夢橘室：旋轉 🟠 橘門（現朝 ${dirArrow[myDir]}）承接凱西傳來的方塊！`;
+
+    // 播放跨室傳送音效（避免重複）
+    const tpAt = st.lastTeleport?.at || 0;
+    const isFreshTp = tpAt > 0 && tpAt !== ui.lastTpAt;
+    if (isFreshTp) {
+      ui.lastTpAt = tpAt;
+      playSfx('chime');
+    }
+
+    const portalSvg = (color, deg) => {
+      const c1 = color === 'blue' ? '#38bdf8' : '#fb923c';
+      const c2 = color === 'blue' ? '#0284c7' : '#ea580c';
+      const glow = color === 'blue' ? 'rgba(56,189,248,0.65)' : 'rgba(251,146,60,0.65)';
+      return `<svg class="mg-pb-portal-svg" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="pb-g-${color}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fff" stop-opacity="0.95"/>
+            <stop offset="45%" stop-color="${c1}" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="${c2}" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="26" fill="url(#pb-g-${color})"/>
+        <circle class="mg-pb-portal-ring" cx="32" cy="32" r="22" fill="none" stroke="${c1}" stroke-width="3.5" stroke-dasharray="10 6"/>
+        <circle cx="32" cy="32" r="14" fill="none" stroke="#fff" stroke-width="1.8" opacity="0.7"/>
+        <g transform="rotate(${deg} 32 32)" style="filter:drop-shadow(0 0 4px ${glow})">
+          <polygon points="32,4 42,18 36,18 36,28 28,28 28,18 22,18" fill="#fff" stroke="${c2}" stroke-width="1.6"/>
+        </g>
+      </svg>`;
+    };
+
+    const boxSvg = (charged, boxId) => {
+      const top = charged ? '#fde047' : '#93c5fd';
+      const face = charged ? '#f59e0b' : '#3b82f6';
+      const side = charged ? '#b45309' : '#1d4ed8';
+      const core = charged ? '#fffbeb' : '#e0f2fe';
+      return `<svg class="mg-pb-box-svg ${charged ? 'charged' : ''}" viewBox="0 0 56 56" aria-hidden="true">
+        <rect x="7" y="7" width="42" height="42" rx="9" fill="${side}" stroke="${top}" stroke-width="2.5"/>
+        <rect x="11" y="10" width="34" height="33" rx="6" fill="${face}"/>
+        <rect x="16" y="15" width="24" height="23" rx="4" fill="${core}" opacity="0.92"/>
+        ${
+          charged
+            ? '<path d="M30 16 L22 28 H28 L25 38 L35 25 H29 Z" fill="#d97706"/>'
+            : `<text x="28" y="32" text-anchor="middle" font-size="14" font-weight="900" fill="#1e3a8a">${boxId}</text>`
+        }
+      </svg>`;
+    };
+
+    const playerSvg = (roleA) => {
+      const bg1 = roleA ? '#fef08a' : '#e9d5ff';
+      const bg2 = roleA ? '#eab308' : '#9333ea';
+      const stroke = roleA ? '#fef9c3' : '#f3e8ff';
+      const label = roleA ? '凱西' : '超夢';
+      const icon = roleA ? '🔮' : '🧬';
+      return `<svg class="mg-pb-player-svg" viewBox="0 0 56 56" aria-hidden="true">
+        <defs>
+          <radialGradient id="pb-p-${roleA ? 'a' : 'b'}" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="100%" stop-color="${bg2}"/>
+          </radialGradient>
+        </defs>
+        <circle cx="28" cy="28" r="22" fill="url(#pb-p-${roleA ? 'a' : 'b'})" stroke="${stroke}" stroke-width="2.6"/>
+        <text x="28" y="25" text-anchor="middle" font-size="15">${icon}</text>
+        <text x="28" y="40" text-anchor="middle" font-size="10.5" font-weight="900" fill="${roleA ? '#422006' : '#fff'}">${label}</text>
+      </svg>`;
+    };
+
+    let boardHtml = '';
+    for (let y = 0; y < 5; y++) {
+      for (let x = 0; x < 5; x++) {
+        const pt = [x, y];
+        const isWall = hasPos(myWalls, pt);
+        const isGate = hasPos(myGates, pt);
+        const isSwitch = hasPos(mySwitches, pt);
+        const isCharger = hasPos(myChargers, pt);
+        const isGoal = hasPos(myGoals, pt);
+        const isPortal = samePos(myPortal, pt);
+        const isExitPreview = samePos(exitCell, pt) && !isWall && !(isGate && !myGateOpen);
+        const boxHere = myBoxes.find((b) => b.x === x && b.y === y);
+        const isPlayerHere = samePos(myPos, pt);
+        const isAdj = !disabled && !sc && Math.abs(myPos[0] - x) + Math.abs(myPos[1] - y) === 1 && !isWall && !(isGate && !myGateOpen);
+        const switchPressed = isSwitch && !!boxHere;
+        const goalSatisfied = isGoal && !!boxHere && (!st.needCharge || boxHere.charged);
+        const justArrived = isFreshTp && st.lastTeleport?.toRoom === activeRole && st.lastTeleport.tx === x && st.lastTeleport.ty === y;
+
+        let cellCls = 'mg-pb-cell';
+        if (isWall) cellCls += ' wall';
+        if (isGate) cellCls += myGateOpen ? ' gate-open' : ' gate-closed';
+        if (isSwitch) cellCls += switchPressed ? ' switch-on' : ' switch-off';
+        if (isCharger) cellCls += ' charger';
+        if (isGoal) cellCls += goalSatisfied ? ' goal-ok' : ' goal';
+        if (isExitPreview) cellCls += isA ? ' exit-blue' : ' exit-orange';
+        if (isAdj) cellCls += ' adj';
+
+        let inner = `<span class="mg-pb-coord">${cols[x]}${y + 1}</span>`;
+        if (isWall) {
+          inner += `<div class="mg-pb-wall-block"></div>`;
+        } else {
+          if (isGate) {
+            inner += myGateOpen
+              ? `<span class="mg-pb-floor-tag open">🔓 通行</span>`
+              : `<div class="mg-pb-laser-bars"><span></span><span></span><span></span></div>`;
+          }
+          if (isSwitch) {
+            inner += `<div class="mg-pb-switch-pad ${switchPressed ? 'on' : ''}"><span>紅壓板</span></div>`;
+          }
+          if (isCharger) {
+            inner += `<div class="mg-pb-charger-pad"><span>⚡充能</span></div>`;
+          }
+          if (isGoal) {
+            inner += `<div class="mg-pb-goal-slot ${goalSatisfied ? 'ok' : ''}"><span>${st.needCharge ? '⚡核心' : '🎯核心'}</span></div>`;
+          }
+          if (isPortal) {
+            inner += portalSvg(isA ? 'blue' : 'orange', dirDeg[myDir] || 0);
+          }
+          if (boxHere) {
+            inner += `<div class="mg-pb-box-wrap ${justArrived ? 'tp-pop' : ''}">${boxSvg(boxHere.charged, boxHere.id)}</div>`;
+          }
+          if (isPlayerHere) {
+            inner += `<div class="mg-pb-player-wrap">${playerSvg(isA)}</div>`;
+          }
+        }
+
+        const dirAttr = isAdj
+          ? (x > myPos[0] ? 'right' : x < myPos[0] ? 'left' : y > myPos[1] ? 'down' : 'up')
+          : '';
+        boardHtml += `<div class="${cellCls}" ${dirAttr ? `data-pb-step="${dirAttr}"` : ''}>${inner}</div>`;
+      }
+    }
+
+    const totalGoals = (st.goalsA || []).length + (st.goalsB || []).length;
+    const filledGoals =
+      (st.goalsA || []).filter(([gx, gy]) => (st.boxes || []).some((b) => b.room === 'A' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))).length +
+      (st.goalsB || []).filter(([gx, gy]) => (st.boxes || []).some((b) => b.room === 'B' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))).length;
+
+    const showFloorBanner = !isSolved && !sc && ui.prevFloorIdx !== undefined && ui.prevFloorIdx !== floorIdx;
+    const controlsHtml = sc
+      ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-pb-highfive')
+      : `
+        <div class="mg-pb-ctrl-row">
+          <div class="mg-pb-dpad">
+            <button type="button" class="mg-pb-dir up" data-pb-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
+            <button type="button" class="mg-pb-dir left" data-pb-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
+            <span class="mg-pb-dpad-mid">移動</span>
+            <button type="button" class="mg-pb-dir right" data-pb-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
+            <button type="button" class="mg-pb-dir down" data-pb-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
+          </div>
+          <button type="button" class="mg-pb-rot-btn ${isA ? 'blue' : 'orange'}" id="mg-pb-rotate" ${disabled ? 'disabled' : ''}>
+            <span class="mg-pb-rot-icon">↻</span>
+            <span class="mg-pb-rot-lbl">旋轉${isA ? '藍門' : '橘門'}</span>
+            <span class="mg-pb-rot-dir">出口 ${dirArrow[myDir]}</span>
+          </button>
+        </div>`;
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-pb-stage ${isA ? 'role-a' : 'role-b'}">
+        <div class="mg-stage-top">
+          <div class="mg-stage-badges">
+            <span class="mg-pill accent">🏢 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+            <span class="mg-pill ${isA ? 'blue' : 'orange'}">${isA ? '🔵 凱西藍室' : '🟠 超夢橘室'}</span>
+            <span class="mg-pill">🎯 核心 ${filledGoals}/${totalGoals}</span>
+            <span class="mg-pill">📦 本室 ${myBoxes.length}・對室 ${otherBoxes.length}</span>
+          </div>
+          <div class="mg-stage-tools">
+            ${
+              isGmPreview
+                ? `<button type="button" class="mg-tool-btn" id="mg-pb-switch">🔄 切${isA ? '超夢橘室' : '凱西藍室'}</button>`
+                : ''
+            }
+            <button type="button" class="mg-tool-btn" id="mg-pb-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
+            <button type="button" class="mg-tool-btn" data-mg-tut="portal-box">❓ 教學</button>
+          </div>
+        </div>
+
+        <div class="mg-pb-board-wrap">
+          <div class="mg-pb-board ${isSolved ? 'solved' : ''}">
+            ${boardHtml}
+            ${
+              sc
+                ? renderCoopStageBanner(st.floorTitle, sc.praise)
+                : showFloorBanner
+                ? `<div class="mg-mt-floor-banner"><strong>🌀 時空同步</strong><span>進入 ${esc(st.floorTitle)}</span></div>`
+                : ''
+            }
+          </div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        <div class="mg-pb-controls">
+          ${controlsHtml}
+        </div>
+      </div>`;
+
+    const doMove = (dir) => {
+      if (disabled || sc) return;
+      playSfx('step');
+      onAction('move', { role: activeRole, dir });
+    };
+
+    container.querySelectorAll('[data-pb-dir], [data-pb-step]').forEach((el) => {
+      el.onclick = () => doMove(el.dataset.pbDir || el.dataset.pbStep);
+    });
+
+    const rotBtn = container.querySelector('#mg-pb-rotate');
+    if (rotBtn) {
+      rotBtn.onclick = () => {
+        if (disabled || sc) return;
+        playSfx('gate-click');
+        onAction('rotate', { role: activeRole });
+      };
+    }
+
+    const resetBtn = container.querySelector('#mg-pb-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        playSfx('pop');
+        onAction('reset', {});
+      };
+    }
+
+    const swBtn = container.querySelector('#mg-pb-switch');
+    if (swBtn) {
+      swBtn.onclick = () => {
+        ui.previewRole = isA ? 'B' : 'A';
+        playSfx('gate-click');
+        renderPortalBox(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+      };
+    }
+
+    const hfBtn = container.querySelector('#mg-pb-highfive');
+    if (hfBtn) {
+      hfBtn.onclick = () => {
+        if (disabled) return;
+        playSfx('gate-click');
+        onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+      };
+    }
+
+    if (!disabled && !sc) {
+      activeMazeKeyHandler = (e) => {
+        if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        if (map[e.key]) {
+          e.preventDefault();
+          doMove(map[e.key]);
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          playSfx('gate-click');
+          onAction('rotate', { role: activeRole });
+        }
+      };
+      window.addEventListener('keydown', activeMazeKeyHandler);
+    }
+
+    ui.prevFloorIdx = floorIdx;
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     if (!st) {
@@ -4994,6 +5390,7 @@
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'gravity-astrolabe') renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'portal-box') renderPortalBox(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
 
     if (feedback && feedback.type === 'err') {
       const appEl = container.querySelector('.mg-apparatus');
@@ -5019,7 +5416,7 @@
         startTutorial(container, st.type, true);
       });
     }
-    if (!isSolved && !feedback) {
+    if (isOwner && !isSolved && !feedback) {
       startTutorial(container, st.type, false);
     }
   }

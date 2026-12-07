@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261207m" />
+  <link rel="stylesheet" href="/style.css?v=20261208b" />
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -232,33 +232,32 @@
 
   <!-- 畫面三：遊戲主畫面 -->
   <section id="view-game" class="view" data-mobile-tab="hand">
-    <!-- 頂部進度列（手機極簡精省高度） -->
+    <!-- 頂部進度列（三欄對稱極簡膠囊：左 房號＋🎯總覽 ｜ 中 卡牌頁數置中 ｜ 右 計時＋👥人數） -->
     <header class="top-bar">
       <div class="top-left">
-        <span class="room-pill"><strong id="game-room-id">----</strong></span>
+        <button type="button" id="btn-open-qr-game" class="top-pill room-pill-btn" title="點擊顯示加入房間 QR Code">
+          <strong id="game-room-id">----</strong>
+          <span>📱</span>
+        </button>
+        <button type="button" id="btn-open-overview" class="top-pill top-overview-btn" title="全隊任務總覽">
+          <span>🎯</span>
+          <strong id="top-overview-badge">0/0</strong>
+          <span id="top-overview-dot" class="top-ov-dot hidden" aria-hidden="true"></span>
+        </button>
         <span id="gm-mode-badge" class="gm-pill hidden">🎙️ GM</span>
         <span id="game-deck-title" class="deck-pill"></span>
-        <button id="btn-open-qr-game" class="btn btn-ghost btn-xs" title="顯示加入房間 QR Code">📱 QR</button>
         <button id="btn-copy-invite-game" class="btn btn-ghost btn-xs hide-mobile" title="複製邀請文案">📋 邀請</button>
       </div>
 
       <div class="top-center">
-        <div class="progress-wrap">
-          <div class="progress-text">
-            <span>進度</span>
-            <strong id="progress-label">0 / 20</strong>
-          </div>
-          <div class="progress-bar">
-            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
-          </div>
-        </div>
+        <span id="hand-page-indicator" class="top-pill hand-page-indicator">0/0</span>
       </div>
 
       <div class="top-right">
-        <div class="stat-chip" title="已經過時間">⏱️ <span id="stat-timer">00:00</span></div>
-        <div class="stat-chip hide-mobile" title="全隊答錯次數">❌ <span id="stat-wrong">0</span></div>
-        <div class="stat-chip hide-mobile" title="已開啟提示數">💡 <span id="stat-hints">0</span></div>
-        <button id="btn-open-players" class="btn btn-secondary btn-xs">👥 <span id="game-player-count">0</span></button>
+        <div class="top-pill stat-chip stat-timer-chip" title="已經過時間">⏱️ <span id="stat-timer">00:00</span></div>
+        <div class="top-pill stat-chip hide-mobile" title="全隊答錯次數">❌ <span id="stat-wrong">0</span></div>
+        <div class="top-pill stat-chip hide-mobile" title="已開啟提示數">💡 <span id="stat-hints">0</span></div>
+        <button id="btn-open-players" class="top-pill top-players-btn">👥 <span id="game-player-count">0</span></button>
       </div>
     </header>
 
@@ -350,30 +349,15 @@
           </div>
         </section>
 
-        <!-- 桌面共享槽 -->
-        <section id="shared-section" class="card-section shared-section">
-          <div class="section-header">
-            <h3>🖥️ 桌面共享 <span class="badge" id="shared-count-badge">0 / 3</span></h3>
-          </div>
-          <div id="shared-cards-container" class="cards-grid shared-grid">
-            <div class="empty-slot">桌面目前無共享卡牌</div>
-          </div>
-        </section>
-
         <!-- 我的手牌（一般玩家可見：一頁一張緊湊實體桌遊牌卡） -->
         <section id="hand-section" class="card-section hand-section">
           <div class="hand-compact-bar">
-            <div class="hand-title-row">
-              <h3>🃏 手牌 <span class="badge" id="my-cards-count">0</span></h3>
-              <div class="hand-nav-arrows">
-                <button type="button" id="btn-prev-card" class="btn btn-secondary btn-xs" aria-label="上一張">◀</button>
-                <span id="hand-page-indicator" class="hand-page-indicator">0/0</span>
-                <button type="button" id="btn-next-card" class="btn btn-secondary btn-xs" aria-label="下一張">▶</button>
-              </div>
-              <input id="input-filter-code" type="text" class="filter-input filter-input-mini" placeholder="🔍 找題號..." autocomplete="off" />
+            <!-- 單排對稱索引列：左右切換鈕 ＋ 橫向手牌膠囊 -->
+            <div class="hand-single-row">
+              <button type="button" id="btn-prev-card" class="btn btn-secondary btn-xs hand-arrow-btn" aria-label="上一張">◀</button>
+              <div id="hand-card-pills" class="hand-card-pills"></div>
+              <button type="button" id="btn-next-card" class="btn btn-secondary btn-xs hand-arrow-btn" aria-label="下一張">▶</button>
             </div>
-            <!-- 水平手牌膠囊切換列 -->
-            <div id="hand-card-pills" class="hand-card-pills"></div>
             <!-- GM 免開房預覽模式專屬列 -->
             <div id="gm-preview-bar" class="debug-hand-bar hidden">
               <span class="tag tag-host">👀 GM 預覽</span>
@@ -381,6 +365,8 @@
                 <input id="gm-preview-only-missions" type="checkbox" />
                 <span>只看任務</span>
               </label>
+              <button type="button" id="btn-gm-preview-search" class="btn btn-secondary btn-xs gm-pv-search-btn" title="搜尋題號或名稱" aria-label="搜尋">🔍</button>
+              <input id="input-filter-code" type="text" class="filter-input filter-input-mini hidden" placeholder="搜題號／名稱..." autocomplete="off" />
               <button type="button" id="btn-gm-preview-reset" class="btn btn-ghost btn-xs">↺ 重置本卡</button>
               <button type="button" id="btn-gm-preview-variant" class="btn btn-secondary btn-xs">🔀 換題庫</button>
               <button type="button" id="btn-gm-preview-answer" class="btn btn-secondary btn-xs">🔑 看答案</button>
@@ -392,80 +378,7 @@
           <div id="my-cards-container" class="single-card-stage"></div>
         </section>
       </div>
-
-      <!-- 右側輔助區：作答、總覽盤、聊天室、共享筆記 -->
-      <aside class="side-column">
-        <!-- 快速作答卡片（一般玩家可見） -->
-        <section id="answer-box" class="side-box answer-box">
-          <h3>🔐 提交謎題答案</h3>
-          <form id="answer-form" class="answer-form">
-            <div class="answer-row">
-              <select id="select-answer-code" required></select>
-              <input id="input-answer" type="text" placeholder="輸入答案..." autocomplete="off" required />
-            </div>
-            <button type="submit" class="btn btn-primary btn-full">送出驗證</button>
-          </form>
-          <div id="answer-feedback" class="answer-feedback hidden"></div>
-        </section>
-
-        <!-- 分頁切換：總覽 / 聊天 / 筆記 -->
-        <section class="side-box tabs-box">
-          <div class="tabs-header">
-            <button class="tab-btn active" data-tab="overview">🗺️ 題目總覽</button>
-            <button class="tab-btn" data-tab="chat">💬 聊天室</button>
-            <button class="tab-btn" data-tab="notes">📝 共享筆記</button>
-          </div>
-
-          <!-- 分頁 1：進度盤 -->
-          <div id="tab-overview" class="tab-pane active">
-            <div id="overview-grid" class="overview-grid"></div>
-            <div id="overview-detail" class="overview-detail hidden"></div>
-          </div>
-
-          <!-- 分頁 2：即時聊天室 -->
-          <div id="tab-chat" class="tab-pane">
-            <div id="chat-messages" class="chat-messages"></div>
-            <form id="chat-form" class="chat-form">
-              <input id="input-chat" type="text" maxlength="300" placeholder="輸入訊息或分享線索..." autocomplete="off" />
-              <button type="submit" class="btn btn-secondary btn-sm">傳送</button>
-            </form>
-          </div>
-
-          <!-- 分頁 3：全隊共享筆記本 -->
-          <div id="tab-notes" class="tab-pane">
-            <div class="notes-header">
-              <span class="muted-text small">所有玩家即時同步編輯</span>
-              <span id="notes-sync-status" class="muted-text small">已同步</span>
-            </div>
-            <textarea id="shared-notes-input" class="notes-textarea" placeholder="把大家推導出來的中間結果、密碼規則寫在這裡..."></textarea>
-          </div>
-        </section>
-      </aside>
     </main>
-
-    <!-- 手機直式底部導覽列（< 960px 顯示） -->
-    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="遊戲功能導覽">
-      <button type="button" class="mnav-btn active" data-mobile-tab="hand">
-        <span class="mnav-icon" id="mnav-hand-icon">🃏</span>
-        <span class="mnav-label" id="mnav-hand-label">手牌</span>
-        <span class="mnav-badge hidden" id="mnav-badge-hand">0</span>
-      </button>
-      <button type="button" class="mnav-btn" data-mobile-tab="table">
-        <span class="mnav-icon">🖥️</span>
-        <span class="mnav-label">桌面</span>
-        <span class="mnav-badge hidden" id="mnav-badge-table">0</span>
-      </button>
-      <button type="button" class="mnav-btn" data-mobile-tab="overview">
-        <span class="mnav-icon">🗺️</span>
-        <span class="mnav-label">總覽</span>
-        <span class="mnav-badge" id="mnav-badge-overview">0/0</span>
-      </button>
-      <button type="button" class="mnav-btn" data-mobile-tab="interact">
-        <span class="mnav-icon">💬</span>
-        <span class="mnav-label">互動</span>
-        <span class="mnav-dot hidden" id="mnav-dot-chat"></span>
-      </button>
-    </nav>
   </section>
 
   <!-- 畫面四：電視／投影機大螢幕記分板視圖（整合於 /gm，唯讀安全絕不外洩答案） -->
@@ -587,6 +500,27 @@
         </section>
       </div>
     </main>
+
+    <!-- 大螢幕即時實況觀戰浮層（GM 點按個別任務開啟，唯讀同步、絕不外洩正解） -->
+    <div id="board-spectate-modal" class="bs-modal-backdrop hidden" onclick="if (event.target === this) closeBoardSpectate()">
+      <div class="bs-modal-card" role="dialog" aria-label="任務實況觀戰">
+        <div class="bs-modal-head">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="bd-code-badge" id="bs-code">--</span>
+              <strong id="bs-title" style="font-size:18px; color:#f8fafc;">任務實況</strong>
+              <span id="bs-status" class="ov-stat-pill">進行中</span>
+            </div>
+            <div id="bs-owner" class="muted-text small" style="margin-top:4px;">持牌人：--</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" id="bs-role-toggle" class="btn btn-secondary btn-xs hidden"></button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeBoardSpectate()">✕ 關閉</button>
+          </div>
+        </div>
+        <div id="bs-stage" class="bs-stage"></div>
+      </div>
+    </div>
 
     <!-- 破案全螢幕慶祝彈層 -->
     <div id="board-celebrate-overlay" class="board-celebrate-overlay hidden">
@@ -821,6 +755,28 @@
     </div>
   </div>
 
+  <!-- 彈窗：全隊任務總覽（由頂欄 🎯 鈕開啟，含任務進度與全隊戰報） -->
+  <div id="modal-overview" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content modal-sm">
+      <div class="modal-header">
+        <h3>🎯 全隊任務總覽 <span class="badge" id="modal-overview-count">0/0</span></h3>
+        <button id="btn-close-overview" class="btn btn-ghost btn-sm" aria-label="關閉">✕</button>
+      </div>
+      <div class="ov-tabs" role="tablist">
+        <button type="button" class="ov-tab-btn active" data-ov-tab="grid">🎯 任務進度</button>
+        <button type="button" class="ov-tab-btn" data-ov-tab="feed">📜 全隊戰報</button>
+      </div>
+      <div id="ov-pane-grid">
+        <div id="overview-grid" class="overview-grid"></div>
+        <div id="overview-detail" class="overview-detail hidden"></div>
+      </div>
+      <div id="ov-pane-feed" class="hidden">
+        <div id="overview-feed" class="ov-feed-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 彈窗：玩家管理（斷線重連保護 / 收回離線手牌） -->
   <div id="modal-players" class="modal hidden">
     <div class="modal-backdrop"></div>
@@ -902,7 +858,7 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/minigames-ui.js?v=20261207m"></script>
-  <script src="/app.js?v=20261207m"></script>
+  <script src="/minigames-ui.js?v=20261208b"></script>
+  <script src="/app.js?v=20261208b"></script>
 </body>
 </html>

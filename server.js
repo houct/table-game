@@ -787,6 +787,10 @@ function buildClientState(room, playerToken) {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
     const progress = room.cardProgress[m.missionCode] || {};
     const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
+    const rawMg = room.minigameStates && room.minigameStates[m.cardCode];
+    const mgFloor = rawMg && rawMg.totalFloors
+      ? `${rawMg.floorTitle || `${(rawMg.floorIdx || 0) + 1}F`} (${(rawMg.floorIdx || 0) + 1}/${rawMg.totalFloors})`
+      : null;
     return {
       code: m.missionCode,
       cardCode: m.cardCode,
@@ -801,6 +805,7 @@ function buildClientState(room, playerToken) {
       solvedBy: progress.solvedBy || null,
       forceSolved: !!progress.forceSolved,
       isShared: room.sharedSlots.includes(m.cardCode),
+      mgFloor,
       hintRevealed: !!progress.hintRevealed,
       hint: progress.hintRevealed ? getEffectiveHint(m.hint, progress) : null,
     };
@@ -1013,9 +1018,24 @@ function buildBoardState(room) {
   const overview = activeMissions.map((m) => {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
     const progress = room.cardProgress[m.missionCode] || {};
+    const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
+    const rawMg = room.minigameStates && room.minigameStates[m.cardCode];
+    const mgFloor = rawMg && rawMg.totalFloors
+      ? `${rawMg.floorTitle || `${(rawMg.floorIdx || 0) + 1}F`} (${(rawMg.floorIdx || 0) + 1}/${rawMg.totalFloors})`
+      : null;
     return {
       code: m.missionCode,
+      cardCode: m.cardCode,
       title: m.title,
+      character: assignedRole ? assignedRole.name : m.character || '',
+      type: m.type || 'text',
+      minigame: m.minigame || null,
+      twinRole: m.twinRole || null,
+      shadowRole: m.shadowRole || null,
+      desc: m.desc || '',
+      propImages: Array.isArray(m.propImages) ? m.propImages : [],
+      minigameState: rawMg ? getClientMinigameState(rawMg) : null,
+      mgFloor,
       ownerName: owner ? owner.name : '未分配',
       solved: !!progress.solved,
       solvedBy: progress.solvedBy || null,
