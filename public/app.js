@@ -703,7 +703,12 @@ function triggerPlayerSolveFx(cardCode) {
   triggerHaptic([40, 50, 95]);
   triggerScreenFlash('success');
   launchConfetti({ count: 65, waves: 1 });
-  showFxStamp({ icon: '🔓', title: '破解成功！', sub: cardCode ? `任務 ${cardCode} 已解鎖` : '' });
+  let subLabel = cardCode ? `任務 ${cardCode} 已解鎖` : '';
+  if (cardCode && currentState && isPokemonDeck(currentState)) {
+    const disp = typeof getCardDisplayName === 'function' ? getCardDisplayName(currentState, cardCode) : '';
+    subLabel = disp ? `${disp} 任務已達成！` : '任務已達成！';
+  }
+  showFxStamp({ icon: '🔓', title: '破解成功！', sub: subLabel });
 }
 
 function triggerPlayerWrongFx(msg) {
@@ -2387,7 +2392,14 @@ el.btnPvToggleInk.addEventListener('click', () => {
 
 let pendingLightboxCelebrate = null;
 
+function clearSolvedMinigameDecorations() {
+  if (!el.modalPropViewer) return;
+  el.modalPropViewer.querySelectorAll('.mg-solved-memorial-bar, .mg-solved-exit-bar').forEach((n) => n.remove());
+}
+
 function closePropViewer() {
+  clearMinigameVictoryOverlay();
+  clearSolvedMinigameDecorations();
   if (el.modalPropViewer) el.modalPropViewer.classList.add('hidden');
   if (pendingLightboxCelebrate) {
     const celeb = pendingLightboxCelebrate;
@@ -2395,7 +2407,10 @@ function closePropViewer() {
     if (currentState) renderMyCards(currentState);
     playFxSound('correct');
     triggerHaptic([40, 30, 80]);
+    triggerScreenFlash('success');
     launchConfetti({ count: 75, waves: 1 });
+    const activeCardEl = el.myCardsContainer && el.myCardsContainer.querySelector('.fairytale-card, .detective-card');
+    if (activeCardEl) triggerAnim(activeCardEl, 'anim-unlock');
     showToast(celeb.message || '🎉 任務達成！', 'success');
   }
 }
@@ -3155,14 +3170,67 @@ document.querySelectorAll('.mnav-btn').forEach((btn) => {
 });
 
 let mgVictoryTimer = null;
+let pvVictoryTimer = null;
 
 function clearMinigameVictoryOverlay() {
   if (mgVictoryTimer) {
     clearTimeout(mgVictoryTimer);
     mgVictoryTimer = null;
   }
+  if (pvVictoryTimer) {
+    clearTimeout(pvVictoryTimer);
+    pvVictoryTimer = null;
+  }
   const existing = el.puzzleMinigameSlot && el.puzzleMinigameSlot.querySelector('.mg-victory-overlay');
   if (existing) existing.remove();
+  const pvExisting = el.modalPropViewer && el.modalPropViewer.querySelector('.mg-victory-overlay');
+  if (pvExisting) pvExisting.remove();
+}
+
+function showMinigameVictoryOverlay(card, message, delayMsOverride) {
+  if (pvVictoryTimer) {
+    clearTimeout(pvVictoryTimer);
+    pvVictoryTimer = null;
+  }
+  const prevOv = el.modalPropViewer && el.modalPropViewer.querySelector('.mg-victory-overlay');
+  if (prevOv) prevOv.remove();
+  const targetCode = card && card.code;
+  const delayMs =
+    typeof delayMsOverride === 'number'
+      ? delayMsOverride
+      : card && card.minigame === 'river-crossing'
+        ? 1200
+        : 950;
+  pvVictoryTimer = setTimeout(() => {
+    pvVictoryTimer = null;
+    if (!targetCode || !el.modalPropViewer || el.modalPropViewer.classList.contains('hidden')) return;
+    const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
+    if (!activePvItem || activePvItem.virtualTool !== 'minigame' || activePvItem.cardCode !== targetCode) return;
+    const host = el.modalPropViewer.querySelector('.pv-modal-content') || el.modalPropViewer;
+    if (!host) return;
+    const ov = document.createElement('div');
+    ov.className = 'mg-victory-overlay mg-victory-overlay-pv';
+    ov.innerHTML = `
+      <div class="mg-victory-card" role="dialog" aria-label="任務達成">
+        <div class="mg-victory-ribbon">✦ 任務達成 ✦</div>
+        <h4 class="mg-victory-title">${escapeHtml(card.title || '機關破解')}</h4>
+        <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
+        <div class="mg-victory-actions">
+          <button type="button" class="btn btn-primary btn-sm mg-victory-back">✨ 返回手牌</button>
+          <button type="button" class="btn btn-ghost btn-sm mg-victory-stay">🔍 欣賞機關</button>
+        </div>
+      </div>
+    `;
+    ov.querySelector('.mg-victory-back').addEventListener('click', () => {
+      closePropViewer();
+    });
+    ov.querySelector('.mg-victory-stay').addEventListener('click', () => {
+      ov.remove();
+      const virtualMgEl = document.getElementById('pv-virtual-minigame');
+      if (virtualMgEl) decorateSolvedMinigameContainer(virtualMgEl, card, !!(currentState && currentState.isPreview));
+    });
+    host.appendChild(ov);
+  }, delayMs);
 }
 
 function scheduleMinigameVictoryOverlay(card, message) {
@@ -3192,6 +3260,8 @@ function scheduleMinigameVictoryOverlay(card, message) {
     });
     ov.querySelector('.mg-victory-stay').addEventListener('click', () => {
       ov.remove();
+      const virtualMgEl = document.getElementById('pv-virtual-minigame');
+      if (virtualMgEl) decorateSolvedMinigameContainer(virtualMgEl, card, !!(currentState && currentState.isPreview));
     });
     host.appendChild(ov);
   }, 800);
@@ -3530,17 +3600,32 @@ let lastSelfSolvedAt = 0;
 socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, isVictory }) => {
   const codes = Array.isArray(cardCodes) && cardCodes.length ? cardCodes : [cardCode];
   if (!isBoardMode) {
-    // 雙卡協力隊友端同步彩帶慶祝（若剛才不是自己本地 callback 觸發）
-    const holdsAny = !!(currentState && Array.isArray(currentState.myHand) && currentState.myHand.some((c) => codes.includes(c.code)));
+    // 雙卡協力隊友端同步慶祝與統一退出浮層（若剛才不是自己本地 callback 觸發）
+    const handList = (currentState && (currentState.myCards || currentState.myHand)) || [];
+    const holdsAny = Array.isArray(handList) && handList.some((c) => codes.includes(c.code));
     if (holdsAny && Date.now() - lastSelfSolvedAt > 1500) {
-      playFxSound('correct');
-      triggerHaptic([40, 30, 80]);
-      launchConfetti({ count: 75, waves: 1 });
       const msg = `🎉 與 ${solverName || '隊友'} 協力破解「${title || cardCode}」！`;
-      showToast(msg, 'success');
-      if (activePuzzleCode && codes.includes(activePuzzleCode) && typeof scheduleMinigameVictoryOverlay === 'function') {
-        const myCard = currentState.myHand.find((c) => c.code === activePuzzleCode);
-        if (myCard) scheduleMinigameVictoryOverlay(myCard, msg);
+      const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
+      const inMatchingLightbox =
+        el.modalPropViewer &&
+        !el.modalPropViewer.classList.contains('hidden') &&
+        activePvItem &&
+        activePvItem.virtualTool === 'minigame' &&
+        codes.includes(activePvItem.cardCode);
+      if (inMatchingLightbox) {
+        const myCard = handList.find((c) => c.code === activePvItem.cardCode);
+        pendingLightboxCelebrate = { cardCode: activePvItem.cardCode, message: msg };
+        playFxSound('key');
+        if (myCard) showMinigameVictoryOverlay(myCard, msg);
+      } else {
+        playFxSound('correct');
+        triggerHaptic([40, 30, 80]);
+        launchConfetti({ count: 75, waves: 1 });
+        showToast(msg, 'success');
+        if (activePuzzleCode && codes.includes(activePuzzleCode) && typeof scheduleMinigameVictoryOverlay === 'function') {
+          const myCard = handList.find((c) => c.code === activePuzzleCode);
+          if (myCard) scheduleMinigameVictoryOverlay(myCard, msg);
+        }
       }
     }
     return;
@@ -4916,7 +5001,7 @@ function renderMyCards(state, opts = {}) {
             ${
               isMinigameCard
                 ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
-                    ${card.solved ? '📜 查看任務' : '🕹️ 挑戰任務'}
+                    ${card.solved ? '🏆 查看成果' : '🕹️ 挑戰任務'}
                   </button>`
                 : isPoke && card.propImages && card.propImages.length
                   ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">
@@ -5228,6 +5313,32 @@ function buildTextCardSvgUrl(card) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+function decorateSolvedMinigameContainer(containerEl, card, isPreview) {
+  if (!containerEl || !card || !card.solved) return;
+  const host = (el.modalPropViewer && el.modalPropViewer.querySelector('.pv-modal-content')) || containerEl;
+  if (!host) return;
+  clearSolvedMinigameDecorations();
+
+  const bar = document.createElement('div');
+  bar.className = 'mg-solved-memorial-bar';
+  const subText = isPreview
+    ? '預覽模式：可按上方「↺ 重置本卡」重試'
+    : '已解鎖！可返回查看手牌或支援隊友';
+  bar.innerHTML = `
+    <span class="mg-solved-memorial-head">🏆 任務已達成（唯讀檢視）</span>
+    <span class="mg-solved-memorial-sub">${subText}</span>
+  `;
+  host.appendChild(bar);
+
+  const exitBar = document.createElement('div');
+  exitBar.className = 'mg-solved-exit-bar';
+  exitBar.innerHTML = `<button type="button" class="btn btn-primary btn-sm mg-solved-exit-btn">← 返回手牌</button>`;
+  exitBar.querySelector('.mg-solved-exit-btn').addEventListener('click', () => {
+    closePropViewer();
+  });
+  host.appendChild(exitBar);
+}
+
 function renderMinigameIntoContainer(containerEl, cardCode) {
   if (!containerEl || !currentState || !window.MinigameUI) return;
   const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
@@ -5255,13 +5366,12 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.solved) {
         card.solved = true;
         card.solvedBy = '預覽試玩';
-        pendingLightboxCelebrate = null;
+        pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
         const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
         setTimeout(() => {
           playFxSound('key');
           triggerScreenFlash('unlock');
         }, delayMs);
-        showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
       } else if (res.floorCleared) {
         playFxSound('floor-up');
       } else if (res.rerolled) {
@@ -5282,6 +5392,11 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         }
       }
       window.MinigameUI.renderIntoSlot(containerEl, card, canOperate, !!card.solved, runAction, fb, true);
+      if (res.solved) {
+        showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
+      } else if (card.solved) {
+        decorateSolvedMinigameContainer(containerEl, card, true);
+      }
       return;
     }
 
@@ -5296,11 +5411,13 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.clientState) card.minigameState = res.clientState;
       const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
       if (res.solved) {
+        lastSelfSolvedAt = Date.now();
         card.solved = true;
         pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
         const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
         setTimeout(() => {
           playFxSound('key');
+          triggerScreenFlash('unlock');
         }, delayMs);
       } else if (res.floorCleared) {
         playFxSound('floor-up');
@@ -5340,7 +5457,12 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         fb,
         false
       );
-      if (!res.solved) renderMyCards(currentState);
+      if (res.solved) {
+        showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
+      } else {
+        if (card.solved) decorateSolvedMinigameContainer(containerEl, card, false);
+        renderMyCards(currentState);
+      }
     });
   };
 
@@ -5353,6 +5475,9 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
     null,
     !!currentState.isPreview
   );
+  if (card.solved) {
+    decorateSolvedMinigameContainer(containerEl, card, !!currentState.isPreview);
+  }
 }
 
 window.openMinigameLightbox = (cardCode) => {

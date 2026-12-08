@@ -589,9 +589,31 @@
   // ===== 3. 古老石磚暗室迷宮（純淨棋盤＋質感十字鈕＋兼容滑動與點按） =====
   function renderBlindMaze(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ lastTrapAt: 0, lastKeyAt: 0, trapLockUntil: 0 }));
     const [px, py] = st.pos || [1, 1];
     const [ex, ey] = st.exit || [5, 5];
     const visited = new Set(st.visited || ['1,1']);
+
+    const trapEv = st.lastTrapEvent || null;
+    const isFreshTrap = !!(trapEv && trapEv.at && trapEv.at !== ui.lastTrapAt && Date.now() - trapEv.at < 2500);
+    if (isFreshTrap) {
+      ui.lastTrapAt = trapEv.at;
+      ui.trapLockUntil = Date.now() + 1050;
+      playSfx('error');
+    }
+    const isFreshKey = !!(st.lastKeyAt && st.lastKeyAt !== ui.lastKeyAt && Date.now() - st.lastKeyAt < 2500);
+    if (isFreshKey) {
+      ui.lastKeyAt = st.lastKeyAt;
+      playSfx('chime');
+    }
+
+    const trapPos = isFreshTrap && Array.isArray(trapEv.pos) ? trapEv.pos : null;
+    const spikeSvg = `<svg class="mg-maze-spike-svg" viewBox="0 0 48 48" aria-hidden="true">
+      <ellipse cx="24" cy="39" rx="18" ry="5" fill="rgba(239,68,68,0.45)"/>
+      <polygon points="10,38 16,13 22,38" fill="#e2e8f0" stroke="#991b1b" stroke-width="1.6"/>
+      <polygon points="19,38 24,8 29,38" fill="#ffffff" stroke="#b91c1c" stroke-width="1.8"/>
+      <polygon points="26,38 32,14 38,38" fill="#cbd5e1" stroke="#991b1b" stroke-width="1.6"/>
+    </svg>`;
 
     let rowsHtml = '';
     for (let y = 5; y >= 1; y--) {
@@ -601,22 +623,24 @@
         const isExit = x === ex && y === ey;
         const isStart = x === 1 && y === 1;
         const isVisited = visited.has(`${x},${y}`);
+        const isTrapCell = !!(trapPos && trapPos[0] === x && trapPos[1] === y);
         const dist = Math.abs(x - px) + Math.abs(y - py);
         const isAdj = dist === 1;
         const adjDir = isAdj ? (y > py ? 'up' : y < py ? 'down' : x > px ? 'right' : 'left') : '';
 
-        const fogClass = isHere ? 'lit-here' : isAdj ? 'lit-near' : isVisited || isExit ? 'lit-dim' : 'in-fog';
+        const fogClass = isTrapCell ? 'trap-burst' : isHere ? 'lit-here' : isAdj ? 'lit-near' : isVisited || isExit ? 'lit-dim' : 'in-fog';
         let content = '';
-        if (isHere) content = '🕯️';
+        if (isTrapCell) content = trapEv.kind === 'curse' ? '<span class="mg-maze-curse-burst">🌀</span>' : spikeSvg;
+        else if (isHere) content = isFreshKey ? '<span class="mg-maze-key-burst">🗝️</span>' : '🕯️';
         else if (isExit) content = st.hasKey ? '🚪' : '🔒';
         else if (isStart) content = '🚩';
-        else if (isVisited) content = '·';
+        else if (isVisited) content = '<span class="mg-maze-ember"></span>';
 
         const tag = isAdj && isOwner && !isSolved ? 'button' : 'div';
         const attrs =
           tag === 'button' ? `type="button" data-step-dir="${adjDir}"` : '';
 
-        rowsHtml += `<${tag} class="mg-stone-cell ${fogClass} ${isHere ? 'here' : ''} ${isExit ? (st.hasKey ? 'exit unlocked' : 'exit') : ''} ${isAdj ? 'steppable' : ''}" ${attrs}>
+        rowsHtml += `<${tag} class="mg-stone-cell ${fogClass} ${isHere ? 'here' : ''} ${isHere && isFreshKey ? 'key-got' : ''} ${isExit ? (st.hasKey ? 'exit unlocked' : 'exit') : ''} ${isAdj ? 'steppable' : ''}" ${attrs}>
           <span class="mg-stone-icon">${content}</span>
         </${tag}>`;
       }
@@ -639,7 +663,7 @@
           ${retryDotsHtml(st)}
         </div>
 
-        <div class="mg-stone-board ${feedback?.type === 'err' ? 'shake' : ''}" id="mg-swipe-board">
+        <div class="mg-stone-board ${isFreshTrap ? 'trap-flash shake' : feedback?.type === 'err' ? 'shake' : ''}" id="mg-swipe-board">
           ${rowsHtml}
           <div class="mg-maze-axis-x"><span></span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
         </div>
@@ -657,8 +681,23 @@
         </div>
       </div>`;
 
+    if (isFreshTrap) {
+      setTimeout(() => {
+        const trapCell = container.querySelector('.mg-stone-cell.trap-burst');
+        if (trapCell) {
+          trapCell.classList.remove('trap-burst');
+          trapCell.classList.add('in-fog');
+          const ic = trapCell.querySelector('.mg-stone-icon');
+          if (ic) ic.innerHTML = '';
+        }
+        const b = container.querySelector('#mg-swipe-board');
+        if (b) b.classList.remove('trap-flash');
+      }, 1050);
+    }
+
     const doMove = (dir) => {
       if (!isOwner || isSolved) return;
+      if (Date.now() < (ui.trapLockUntil || 0)) return;
       playSfx('step');
       onAction('move', { dir });
     };
@@ -1390,8 +1429,9 @@
           const col = (LASER_COLORS[seg.color] || LASER_COLORS.RED).hex;
           const delay = isStale ? 0 : (seg.step || 0) * 95;
           return `
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="13" stroke-linecap="round" opacity="0.5" class="${beamCls}" style="animation-delay:${delay}ms;"/>
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" class="${beamCls}" style="animation-delay:${delay}ms;"/>`;
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="14" stroke-linecap="round" opacity="0.48" class="${beamCls}" style="animation-delay:${delay}ms;"/>
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" class="${beamCls}" style="animation-delay:${delay}ms;"/>
+            ${!isStale ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="6.5" stroke-linecap="round" class="mg-beam-flow" style="animation-delay:${delay}ms;"/>` : ''}`;
         })
         .join('');
     }
@@ -1402,7 +1442,15 @@
           const cy = sp.r * 100 + 50;
           const col = (LASER_COLORS[sp.color] || LASER_COLORS.RED).hex;
           const delay = isStale ? 0 : ((sp.step || 0) + 1) * 95;
-          return `<circle cx="${cx}" cy="${cy}" r="20" fill="${col}" stroke="#ffffff" stroke-width="3" class="${sparkCls}" style="animation-delay:${delay}ms;"/>`;
+          const rays = [0, 45, 90, 135, 180, 225, 270, 315]
+            .map((a) => {
+              const rad = (a * Math.PI) / 180;
+              return `<line x1="${cx + Math.cos(rad) * 14}" y1="${cy + Math.sin(rad) * 14}" x2="${cx + Math.cos(rad) * 34}" y2="${cy + Math.sin(rad) * 34}" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
+            })
+            .join('');
+          return `
+            <circle cx="${cx}" cy="${cy}" r="28" fill="none" stroke="#c084fc" stroke-width="3.5" class="${isStale ? 'mg-spark-stale' : 'mg-spark-ring'}" style="animation-delay:${delay}ms;"/>
+            <g class="${sparkCls}" style="animation-delay:${delay}ms;">${rays}<circle cx="${cx}" cy="${cy}" r="16" fill="${col}" stroke="#ffffff" stroke-width="3"/></g>`;
         })
         .join('');
     }
@@ -1450,7 +1498,7 @@
           <div class="mg-opt-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
           <div class="mg-opt-body">
             <div class="mg-opt-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-            <div class="mg-opt-grid-box">
+            <div class="mg-opt-grid-box ${trace?.matched || isSolved ? 'solved-glow' : ''}">
               <div class="mg-opt-grid">${gridHtml}</div>
               <svg viewBox="0 0 600 600" class="mg-opt-svg ${isStale ? 'stale' : ''}">${svgContent}</svg>
             </div>
@@ -1798,7 +1846,17 @@
       const vId = el.dataset.chemVessel;
       const vItems = (vessels[vId] && vessels[vId].items) || [];
       const handleTap = () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         if (ui.selected && ui.selected.type === 'reagent') {
           const rId = ui.selected.id;
           ui.selected = null;
@@ -1860,7 +1918,17 @@
     container.querySelectorAll('[data-chem-clear]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         ui.selected = null;
         ui.fx = { vesselId: btn.dataset.chemClear, type: 'empty', ts: Date.now() };
         playSfx('chem-empty');
@@ -1872,7 +1940,17 @@
     const phBtn = container.querySelector('#mg-chem-ph');
     if (phBtn) {
       phBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         if (ui.selected && ui.selected.type === 'vessel') {
           const fromId = ui.selected.id;
           ui.selected = null;
@@ -2132,6 +2210,26 @@
           items: [
             '排好 15 塊彩磚後，拖曳或點擊盤外的「第 16 片封印磚」嵌入空位即可驗證通關。',
             '可隨時按「↺ 重新嘗試」還原初盤，或按底部「🔀 更換一組彩磚」洗牌換題。',
+          ],
+        },
+      ],
+    },
+    'dorm-assign': {
+      icon: '🏠',
+      title: '寶可夢宿舍分配表',
+      subtitle: '依照隊友線索，將 8 隻寶可夢正確安排進雙層木屋的 8 間宿舍',
+      sections: [
+        {
+          label: '入住操作',
+          items: [
+            '直接拖曳下方寶可夢放入房間，或先輕點寶可夢再點目標房間即可入住；兩間已入住房間可互相拖曳或點擊對調。',
+            '想移回候宿區，可將房內寶可夢拖出木屋外，或連點該房兩下。',
+          ],
+        },
+        {
+          label: '點名與重抽',
+          items: [
+            '8 間宿舍全數住滿後，點擊底部「🛎️ 敲門點名驗證」；共 2 次點名機會，用盡將重抽新名單並更新隊友線索。',
           ],
         },
       ],
@@ -2695,6 +2793,15 @@
         inserted: false,
         moves: 0,
       };
+    } else if (card.minigame === 'dorm-assign') {
+      init = {
+        type: 'dorm-assign',
+        variantId: 'dm1',
+        rooms: [null, null, null, null, null, null, null, null],
+        maxRetries: 2,
+        retriesUsed: 0,
+        attempts: 0,
+      };
     } else if (card.minigame === 'seismic-locator') {
       init = {
         type: 'seismic-locator',
@@ -3132,6 +3239,32 @@
         return { solved: false, wrongSubmit: true, message: '❌（預覽）尚未在指定量杯量出目標水量，請再核對隊友線索！' };
       }
     }
+    if (st.type === 'dorm-assign') {
+      if (!Array.isArray(st.rooms) || st.rooms.length !== 8) st.rooms = [null, null, null, null, null, null, null, null];
+      if (action === 'place') {
+        const pokeId = String(payload?.pokeId || '');
+        const roomIdx = Number(payload?.roomIdx);
+        const prevIdx = st.rooms.indexOf(pokeId);
+        const occ = st.rooms[roomIdx];
+        if (prevIdx >= 0) st.rooms[prevIdx] = occ || null;
+        st.rooms[roomIdx] = pokeId;
+        return { solved: false };
+      }
+      if (action === 'remove') {
+        st.rooms[Number(payload?.roomIdx)] = null;
+        return { solved: false };
+      }
+      if (action === 'clear') {
+        st.rooms = [null, null, null, null, null, null, null, null];
+        return { solved: false, message: '↺（預覽試玩）已清空所有宿舍房間！' };
+      }
+      if (action === 'submit') {
+        const sol = ['pika', 'eeve', 'jigg', 'char', 'bulb', 'snor', 'psyd', 'squi'];
+        const ok = sol.every((id, i) => st.rooms[i] === id);
+        if (ok) return { solved: true, message: '🏠（預覽試玩）點名完成！8 隻寶可夢全數正確入住！' };
+        return { solved: false, wrongSubmit: true, message: '🚪（預覽試玩）敲門後屋內傳來抗議聲，有人住錯房間了！' };
+      }
+    }
     if (st.type === 'rune-fifteen') {
       const findEmpty = () => {
         for (let r = 0; r < 4; r++) {
@@ -3443,7 +3576,7 @@
                   <div class="mg-rc-boat-deck-ns">${isSolved ? '<span class="mg-rc-boat-hint">✨ 全員平安上岸！</span>' : boatHtml}</div>
                 </div>
               </div>
-              ${isSolved ? '' : `<button type="button" class="mg-rc-sail-pill" id="mg-rc-sail" ${disabled || !(st.boat && st.boat.length) ? 'disabled' : ''}>${sailBtnLabel}</button>`}
+              <button type="button" class="mg-rc-sail-pill" id="mg-rc-sail" ${isSolved || disabled || !(st.boat && st.boat.length) ? 'disabled' : ''} ${isSolved ? 'style="visibility:hidden;"' : ''}>${sailBtnLabel}</button>
             </div>
             ${isSolved ? `<div class="mg-rc-victory-banner">🎉 全員平安渡河成功！</div>` : ''}
 
@@ -3705,7 +3838,17 @@
         disabled: disabled,
         dropSelector: canDragThis ? `[data-wj-jug]:not([data-wj-jug="${idx}"])` : '__none__',
         onTap: () => {
-          if (disabled) return;
+          if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
           ui.confirmRerollUntil = 0;
           if (ui.selectedJug === null) {
             if (amounts[idx] <= 0) {
@@ -3791,15 +3934,19 @@
 
   function renderRuneSymbolSvg(sym) {
     if (sym === 'bolt') {
-      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M21 3L8 20h9l-2 13 13-17h-9l2-13z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+      // ⚡電：銳利鋸齒閃電
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M22.5 2.5L7.5 19.5h8.8L13.5 33.5l15-17.5h-8.8L22.5 2.5z" fill="#ffffff" stroke="rgba(15,23,42,0.72)" stroke-width="1.9" stroke-linejoin="round"/></svg>`;
     }
     if (sym === 'flame') {
-      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18.5 3.5c2 5.2-2.2 8.2-1.2 12.2 1.8-1.4 3.5-3.8 3.7-6.4 4.2 3.2 7 7.8 7 12.7 0 5.8-4.5 10.5-10 10.5S8 27.8 8 22c0-5.4 3.8-9.7 6.5-13.2 1.4-1.8 2.8-3.4 4-5.3z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.5" stroke-linejoin="round"/><path d="M18 19.5c2.2 2 3.5 4.2 3.5 6.4a3.5 3.5 0 0 1-7 0c0-2.2 1.3-4.4 3.5-6.4z" fill="rgba(251,191,36,0.65)"/></svg>`;
+      // 🔥火：寬底三叉烈焰（與波浪輪廓完全分離）
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18 3.2c1.8 4.4.8 7.5 2.6 9.8 1.5-1.9 2.4-4.2 2.4-6.4 4.8 3.2 7.8 8.3 7.8 14 0 6.5-5.3 11.8-12.8 11.8S5.2 27.1 5.2 20.6c0-4.9 2.4-9.2 6.2-12.1-.1 2.4.7 4.4 2.1 5.8-.5-4.3 1.4-8.1 4.5-11.1z" fill="#ffffff" stroke="rgba(15,23,42,0.72)" stroke-width="1.8" stroke-linejoin="round"/><path d="M18 19c2.5 2 4 4.4 4 6.8a4 4 0 0 1-8 0c0-2.4 1.5-4.8 4-6.8z" fill="rgba(249,115,22,0.75)"/></svg>`;
     }
     if (sym === 'drop') {
-      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18 4.5C18 4.5 8.5 15.2 8.5 22a9.5 9.5 0 0 0 19 0C27.5 15.2 18 4.5 18 4.5z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 22.5a4.5 4.5 0 0 0 4 4.5" fill="none" stroke="rgba(14,165,233,0.55)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+      // 🌊水：三道橫向平行波浪
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 11.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="rgba(15,23,42,0.68)" stroke-width="5.6"/><path d="M4.5 19.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="rgba(15,23,42,0.68)" stroke-width="5.6"/><path d="M4.5 27.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="rgba(15,23,42,0.68)" stroke-width="5.6"/><path d="M4.5 11.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="#ffffff" stroke-width="3.2"/><path d="M4.5 19.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="#ffffff" stroke-width="3.2"/><path d="M4.5 27.5c2.8-3.4 5.8-3.4 8.6 0s5.8 3.4 8.6 0 5.8-3.4 9.8 0" stroke="#ffffff" stroke-width="3.2"/></g></svg>`;
     }
-    return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M29.5 6.5C18.5 6.5 9.5 12.5 8 24.5c-.3 2.4 1.6 4.2 4 4 12-1.5 17.5-10.5 17.5-22z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 27.5C14 22 20 16.5 26 11.5" fill="none" stroke="rgba(16,185,129,0.6)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    // 🍀草：四葉幸運草＋小草莖
+    return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18 18c0-3.8-4.8-12.5 0-12.5s0 8.7 0 12.5zm0 0c3.8 0 12.5-4.8 12.5 0s-8.7 0-12.5 0zm0 0c0 3.8 4.8 12.5 0 12.5s0-8.7 0-12.5zm0 0c-3.8 0-12.5 4.8-12.5 0s8.7 0 12.5 0z" fill="none"/><path d="M18 17.5c-1.8-4.5-6-6.2-8.2-4-2.2 2.2-.5 6.4 4 8.2-4.5 1.8-6.2 6-4 8.2 2.2 2.2 6.4.5 8.2-4 1.8 4.5 6 6.2 8.2 4 2.2-2.2.5-6.4-4-8.2 4.5-1.8 6.2-6 4-8.2-2.2-2.2-6.4-.5-8.2 4z" transform="translate(0,-1.2)" fill="#ffffff" stroke="rgba(15,23,42,0.72)" stroke-width="1.8" stroke-linejoin="round"/><path d="M18 22.5c0 4.2 1.2 7.5 3.6 10" fill="none" stroke="rgba(15,23,42,0.72)" stroke-width="3.8" stroke-linecap="round"/><path d="M18 22.5c0 4.2 1.2 7.5 3.6 10" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="18.3" r="2.2" fill="rgba(16,185,129,0.75)"/></svg>`;
   }
 
   function renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback) {
@@ -4088,6 +4235,395 @@
     }
   }
 
+  // ===== 🏠 寶可夢宿舍分配表（dorm-assign：2×4 八房） =====
+  const DORM_ROOMS_META = [
+    { idx: 0, floor: '2F', num: '201', name: '陽台', icon: '🌤️', theme: 'balcony' },
+    { idx: 1, floor: '2F', num: '202', name: '書房', icon: '📚', theme: 'study' },
+    { idx: 2, floor: '2F', num: '203', name: '畫室', icon: '🎨', theme: 'studio' },
+    { idx: 3, floor: '2F', num: '204', name: '觀星', icon: '🌙', theme: 'star' },
+    { idx: 4, floor: '1F', num: '101', name: '暖爐', icon: '🔥', theme: 'hearth' },
+    { idx: 5, floor: '1F', num: '102', name: '廚房', icon: '🍳', theme: 'kitchen' },
+    { idx: 6, floor: '1F', num: '103', name: '大廳', icon: '🛋️', theme: 'lounge' },
+    { idx: 7, floor: '1F', num: '104', name: '魚缸', icon: '🐠', theme: 'tank' },
+  ];
+
+  const DORM_POKES_META = [
+    { id: 'pika', name: '皮卡丘', bg: '#fef08a', ring: '#eab308' },
+    { id: 'char', name: '小火龍', bg: '#fed7aa', ring: '#ea580c' },
+    { id: 'squi', name: '傑尼龜', bg: '#bae6fd', ring: '#0284c7' },
+    { id: 'bulb', name: '妙蛙種子', bg: '#bbf7d0', ring: '#16a34a' },
+    { id: 'eeve', name: '伊布', bg: '#fde68a', ring: '#b45309' },
+    { id: 'jigg', name: '胖丁', bg: '#fbcfe8', ring: '#db2777' },
+    { id: 'psyd', name: '可達鴨', bg: '#fef9c3', ring: '#ca8a04' },
+    { id: 'snor', name: '卡比獸', bg: '#cbd5e1', ring: '#0f766e' },
+  ];
+
+  function renderDormPokeSvg(pokeId) {
+    if (pokeId === 'pika') {
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M10 18 L6 4 L19 13 Z" fill="#facc15" stroke="#451a03" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M6 4 L12.5 8.5 L8.3 12.2 Z" fill="#1e293b"/>
+        <path d="M38 18 L42 4 L29 13 Z" fill="#facc15" stroke="#451a03" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M42 4 L35.5 8.5 L39.7 12.2 Z" fill="#1e293b"/>
+        <circle cx="24" cy="27" r="14.5" fill="#fde047" stroke="#451a03" stroke-width="2"/>
+        <circle cx="18.5" cy="25" r="2.5" fill="#1e293b"/><circle cx="17.8" cy="24.2" r="0.9" fill="#fff"/>
+        <circle cx="29.5" cy="25" r="2.5" fill="#1e293b"/><circle cx="28.8" cy="24.2" r="0.9" fill="#fff"/>
+        <circle cx="14" cy="30" r="3.2" fill="#ef4444" opacity="0.88"/>
+        <circle cx="34" cy="30" r="3.2" fill="#ef4444" opacity="0.88"/>
+        <path d="M21 30 Q24 33 27 30" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (pokeId === 'char') {
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M36 16 c3-4 6-3 5 1 c3-1 4 3 1 5 c-2 1-4 0-5-2z" fill="#f97316" stroke="#7c2d12" stroke-width="1.5"/>
+        <circle cx="23" cy="26" r="14.5" fill="#fb923c" stroke="#7c2d12" stroke-width="2"/>
+        <ellipse cx="23" cy="35" rx="9" ry="5" fill="#fef08a"/>
+        <circle cx="17.5" cy="24" r="2.6" fill="#0f172a"/><circle cx="16.8" cy="23.2" r="0.9" fill="#fff"/>
+        <circle cx="28.5" cy="24" r="2.6" fill="#0f172a"/><circle cx="27.8" cy="23.2" r="0.9" fill="#fff"/>
+        <path d="M19 30 Q23 33.5 27 30" fill="none" stroke="#7c2d12" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (pokeId === 'squi') {
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <circle cx="24" cy="26" r="15" fill="#38bdf8" stroke="#0c4a6e" stroke-width="2"/>
+        <ellipse cx="24" cy="36" rx="9.5" ry="4.5" fill="#fef3c7"/>
+        <circle cx="18.2" cy="24" r="2.6" fill="#0f172a"/><circle cx="17.5" cy="23.2" r="0.9" fill="#fff"/>
+        <circle cx="29.8" cy="24" r="2.6" fill="#0f172a"/><circle cx="29.1" cy="23.2" r="0.9" fill="#fff"/>
+        <path d="M18.5 29.5 Q24 34 29.5 29.5" fill="none" stroke="#0c4a6e" stroke-width="1.9" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (pokeId === 'bulb') {
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M14 16 C14 7 24 4 24 4 C24 4 34 7 34 16 Z" fill="#16a34a" stroke="#14532d" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M24 5 L21 15 M24 5 L27 15" stroke="#86efac" stroke-width="1.5"/>
+        <rect x="9.5" y="15" width="29" height="24" rx="12" fill="#4ade80" stroke="#14532d" stroke-width="2"/>
+        <circle cx="17.5" cy="26" r="2.6" fill="#991b1b"/><circle cx="16.8" cy="25.2" r="0.9" fill="#fff"/>
+        <circle cx="30.5" cy="26" r="2.6" fill="#991b1b"/><circle cx="29.8" cy="25.2" r="0.9" fill="#fff"/>
+        <path d="M19 32 Q24 35.5 29 32" fill="none" stroke="#14532d" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (pokeId === 'eeve') {
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M15 19 L7 4 L21 14 Z" fill="#b45309" stroke="#451a03" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M14 16 L10 8 L18 14 Z" fill="#78350f"/>
+        <path d="M33 19 L41 4 L27 14 Z" fill="#b45309" stroke="#451a03" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M34 16 L38 8 L30 14 Z" fill="#78350f"/>
+        <ellipse cx="24" cy="38" rx="13" ry="6.5" fill="#fef3c7" stroke="#92400e" stroke-width="1.6"/>
+        <circle cx="24" cy="25.5" r="13" fill="#d97706" stroke="#451a03" stroke-width="2"/>
+        <circle cx="18.8" cy="24.5" r="2.5" fill="#1e293b"/><circle cx="18.1" cy="23.7" r="0.9" fill="#fff"/>
+        <circle cx="29.2" cy="24.5" r="2.5" fill="#1e293b"/><circle cx="28.5" cy="23.7" r="0.9" fill="#fff"/>
+        <path d="M21 29.5 Q24 32 27 29.5" fill="none" stroke="#451a03" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`;
+    }
+    if (pokeId === 'psyd') {
+      // 可達鴨：鵝黃圓頭＋頭頂三根呆毛＋招牌呆萌白眼＋扁寬鴨嘴
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M22 10 L19 3 M24 10 L24 2 M26 10 L29 4" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="24" cy="25" r="14.5" fill="#facc15" stroke="#713f12" stroke-width="2"/>
+        <circle cx="17.8" cy="21.5" r="3.8" fill="#fff" stroke="#713f12" stroke-width="1.4"/>
+        <circle cx="17.8" cy="21.5" r="1.2" fill="#0f172a"/>
+        <circle cx="30.2" cy="21.5" r="3.8" fill="#fff" stroke="#713f12" stroke-width="1.4"/>
+        <circle cx="30.2" cy="21.5" r="1.2" fill="#0f172a"/>
+        <ellipse cx="24" cy="31.5" rx="9.5" ry="5.2" fill="#fef3c7" stroke="#92400e" stroke-width="1.8"/>
+        <circle cx="21" cy="29.8" r="0.9" fill="#713f12"/>
+        <circle cx="27" cy="29.8" r="0.9" fill="#713f12"/>
+      </svg>`;
+    }
+    if (pokeId === 'snor') {
+      // 卡比獸：深青藍大圓頭＋尖耳＋奶油臉罩＋招牌瞇瞇眼＋小虎牙
+      return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+        <path d="M10 18 L9 6 L20 12 Z" fill="#0f766e" stroke="#134e4a" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M38 18 L39 6 L28 12 Z" fill="#0f766e" stroke="#134e4a" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="24" cy="26.5" r="15.5" fill="#115e59" stroke="#0f172a" stroke-width="2"/>
+        <path d="M12 24 C12 18 17 16 24 20 C31 16 36 18 36 24 C36 33 31 39 24 39 C17 39 12 33 12 24 Z" fill="#fef3c7" stroke="#134e4a" stroke-width="1.4"/>
+        <path d="M15.5 25.5 Q18.5 24 21 25.5" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M27 25.5 Q29.5 24 32.5 25.5" fill="none" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/>
+        <path d="M19 32 Q24 34.5 29 32" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M20.5 32.5 L21.8 30 L23 32.8 M25 32.8 L26.2 30 L27.5 32.5" fill="#fff" stroke="#0f172a" stroke-width="1"/>
+      </svg>`;
+    }
+    // jigg 胖丁
+    return `<svg viewBox="0 0 48 48" class="mg-dm-poke-svg" aria-hidden="true">
+      <path d="M11 18 L9 6 L19 13 Z" fill="#f9a8d4" stroke="#831843" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M37 18 L39 6 L29 13 Z" fill="#f9a8d4" stroke="#831843" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="24" cy="26.5" r="15" fill="#fbcfe8" stroke="#831843" stroke-width="2"/>
+      <path d="M22 12 C27 11 29 16 25 18 C22 19 21 16 23 15" fill="#f9a8d4" stroke="#831843" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="17.5" cy="26" r="4" fill="#fff" stroke="#831843" stroke-width="1.4"/>
+      <circle cx="17.5" cy="26" r="2.4" fill="#0d9488"/><circle cx="16.7" cy="25" r="0.9" fill="#fff"/>
+      <circle cx="30.5" cy="26" r="4" fill="#fff" stroke="#831843" stroke-width="1.4"/>
+      <circle cx="30.5" cy="26" r="2.4" fill="#0d9488"/><circle cx="29.7" cy="25" r="0.9" fill="#fff"/>
+      <path d="M21.5 32.5 Q24 34.8 26.5 32.5" fill="none" stroke="#831843" stroke-width="1.7" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderDormAssign(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const rooms = Array.isArray(st.rooms) && st.rooms.length === 8 ? st.rooms : [null, null, null, null, null, null, null, null];
+    const placedCount = rooms.filter(Boolean).length;
+    const disabled = !isOwner || isSolved;
+    const maxR = typeof st.maxRetries === 'number' ? st.maxRetries : 2;
+    const retriesLeft = Math.max(0, maxR - (st.retriesUsed || 0));
+
+    const ui = getUiState(card.code, () => ({
+      selectedPoke: null,
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+      ui.selectedPoke = null;
+    }
+
+    const lifeDotsHtml = Array.from({ length: maxR }, (_, i) => {
+      const alive = i < retriesLeft;
+      return `<span class="mg-life-dot ${alive ? 'on' : 'off'}"></span>`;
+    }).join('');
+
+    const buildRoomHtml = (rMeta) => {
+      const occupantId = rooms[rMeta.idx];
+      const occMeta = occupantId ? DORM_POKES_META.find((p) => p.id === occupantId) : null;
+      const isSelected = occupantId && ui.selectedPoke === occupantId;
+      return `
+        <div class="mg-dm-room theme-${rMeta.theme} ${occMeta ? 'occupied' : 'empty'} ${isSelected ? 'selected' : ''} ${isSolved ? 'celebrate' : ''}" data-dm-room="${rMeta.idx}">
+          <div class="mg-dm-room-plate">
+            <span class="mg-dm-room-icon">${rMeta.icon}</span>
+            <span class="mg-dm-room-name">${rMeta.name}</span>
+          </div>
+          <div class="mg-dm-room-body">
+            ${
+              occMeta
+                ? `<div class="mg-dm-occupant" data-dm-poke="${occMeta.id}" data-dm-from-room="${rMeta.idx}" style="--dm-bg:${occMeta.bg};--dm-ring:${occMeta.ring};">
+                    ${renderDormPokeSvg(occMeta.id)}
+                    <span class="mg-dm-poke-label">${occMeta.name}</span>
+                  </div>`
+                : `<span class="mg-dm-empty-hint">${rMeta.num}</span>`
+            }
+          </div>
+        </div>
+      `;
+    };
+
+    const trayHtml = DORM_POKES_META.map((p) => {
+      const placedRoom = rooms.indexOf(p.id);
+      const isPlaced = placedRoom >= 0;
+      const isSelected = ui.selectedPoke === p.id;
+      return `
+        <div class="mg-dm-tray-slot ${isPlaced ? 'is-placed' : ''} ${isSelected ? 'selected' : ''}" data-dm-tray="${p.id}">
+          <div class="mg-dm-token" data-dm-poke="${p.id}" data-dm-from-room="-1" style="--dm-bg:${p.bg};--dm-ring:${p.ring};">
+            ${renderDormPokeSvg(p.id)}
+            <span class="mg-dm-poke-label">${p.name}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const defaultWhisper = isSolved
+      ? '🏠 點名成功！8 隻寶可夢都住進最滿意的房間了！'
+      : ui.selectedPoke
+        ? `已選中「${DORM_POKES_META.find((p) => p.id === ui.selectedPoke)?.name || ''}」，請點選目標房間入住（再點原房可移回）`
+        : '拖曳或輕點下方寶可夢安排進房間，排滿 8 間後點擊底部敲門點名';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-dm-lodge">
+        <div class="mg-dm-hud">
+          <span class="mg-dm-tag">🏠 入住 <strong>${placedCount}/8</strong></span>
+          <span class="mg-life-pill">🚪 點名機會 ${retriesLeft}/${maxR} ${lifeDotsHtml}</span>
+          ${tutBtnHtml()}
+        </div>
+
+        <div class="mg-dm-house ${isSolved ? 'solved' : ''} ${feedback?.type === 'err' ? 'knock-shake' : ''}">
+          <div class="mg-dm-roof">
+            <span class="mg-dm-roof-title">🏡 精靈雙層宿舍（2×4）</span>
+            <button type="button" class="mg-inline-clear-btn mg-dm-clear-btn" id="mg-dm-clear" ${disabled || placedCount === 0 ? 'disabled' : ''}>↺ 清空房間</button>
+          </div>
+          <div class="mg-dm-floor-row">
+            <div class="mg-dm-floor-badge">2F</div>
+            <div class="mg-dm-floor-grid">
+              ${DORM_ROOMS_META.slice(0, 4).map(buildRoomHtml).join('')}
+            </div>
+          </div>
+          <div class="mg-dm-floor-row">
+            <div class="mg-dm-floor-badge">1F</div>
+            <div class="mg-dm-floor-grid">
+              ${DORM_ROOMS_META.slice(4, 8).map(buildRoomHtml).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="mg-dm-tray-wrap">
+          <div class="mg-dm-tray-title">🛋️ 候宿大廳（拖曳或輕點入住）</div>
+          <div class="mg-dm-tray-grid">${trayHtml}</div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        ${
+          !isSolved
+            ? `<div class="mg-dm-foot">
+                <button type="button" class="mg-key-amber mg-dm-submit-btn" id="mg-dm-submit" ${disabled || placedCount < 8 ? 'disabled' : ''}>🛎️ 敲門點名驗證</button>
+              </div>`
+            : ''
+        }
+      </div>`;
+
+    if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
+
+    const getRoomAtPoint = (x, y) => {
+      const els = document.elementsFromPoint(x, y);
+      for (const el of els) {
+        const roomEl = el.closest && el.closest('[data-dm-room]');
+        if (roomEl && container.contains(roomEl)) return roomEl;
+      }
+      return null;
+    };
+
+    const clearHover = () => {
+      container.querySelectorAll('.mg-dm-room.drop-hover').forEach((el) => el.classList.remove('drop-hover'));
+    };
+
+    // 真拖放 + 輕點雙軌（支援候宿區與已入住房間）
+    container.querySelectorAll('[data-dm-poke]').forEach((tokEl) => {
+      const pokeId = tokEl.dataset.dmPoke;
+      const fromRoom = Number(tokEl.dataset.dmFromRoom);
+      if (fromRoom === -1 && rooms.includes(pokeId)) return;
+
+      tokEl.addEventListener('pointerdown', (e) => {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const isTouch = e.pointerType === 'touch';
+        let dragging = false;
+        let ghost = null;
+        let activeRoomEl = null;
+
+        const moveHandler = (ev) => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (!dragging && Math.hypot(dx, dy) >= 8) {
+            dragging = true;
+            const meta = DORM_POKES_META.find((p) => p.id === pokeId);
+            ghost = document.createElement('div');
+            ghost.className = 'mg-dm-drag-ghost';
+            ghost.style.setProperty('--dm-bg', meta?.bg || '#fff');
+            ghost.style.setProperty('--dm-ring', meta?.ring || '#d97706');
+            ghost.innerHTML = `${renderDormPokeSvg(pokeId)}<span>${meta?.name || ''}</span>`;
+            document.body.appendChild(ghost);
+            tokEl.classList.add('is-dragging');
+          }
+          if (dragging && ghost) {
+            const offsetY = isTouch ? -44 : -10;
+            ghost.style.left = `${ev.clientX}px`;
+            ghost.style.top = `${ev.clientY + offsetY}px`;
+            clearHover();
+            activeRoomEl = getRoomAtPoint(ev.clientX, ev.clientY + (isTouch ? -24 : 0));
+            if (activeRoomEl) activeRoomEl.classList.add('drop-hover');
+          }
+        };
+
+        const upHandler = (ev) => {
+          window.removeEventListener('pointermove', moveHandler);
+          window.removeEventListener('pointerup', upHandler);
+          window.removeEventListener('pointercancel', upHandler);
+          clearHover();
+          tokEl.classList.remove('is-dragging');
+          if (ghost) ghost.remove();
+
+          if (dragging) {
+            const dropRoomEl = getRoomAtPoint(ev.clientX, ev.clientY + (isTouch ? -24 : 0));
+            if (dropRoomEl) {
+              const targetIdx = Number(dropRoomEl.dataset.dmRoom);
+              if (targetIdx !== fromRoom) {
+                ui.selectedPoke = null;
+                playSfx('pop');
+                onAction('place', { pokeId, roomIdx: targetIdx });
+              }
+            } else if (fromRoom >= 0) {
+              // 拖到房間外 → 退回候宿區
+              ui.selectedPoke = null;
+              playSfx('pop');
+              onAction('remove', { roomIdx: fromRoom });
+            }
+            return;
+          }
+
+          // 輕點雙軌（移動 < 8px）
+          if (ui.selectedPoke === pokeId) {
+            ui.selectedPoke = null;
+            if (fromRoom >= 0) {
+              playSfx('pop');
+              onAction('remove', { roomIdx: fromRoom });
+            } else {
+              renderDormAssign(container, card, st, isOwner, isSolved, onAction, null);
+            }
+            return;
+          }
+          if (ui.selectedPoke && fromRoom >= 0) {
+            const movingPoke = ui.selectedPoke;
+            ui.selectedPoke = null;
+            playSfx('pop');
+            onAction('place', { pokeId: movingPoke, roomIdx: fromRoom });
+            return;
+          }
+          ui.selectedPoke = pokeId;
+          playSfx('pop');
+          renderDormAssign(container, card, st, isOwner, isSolved, onAction, null);
+        };
+
+        window.addEventListener('pointermove', moveHandler);
+        window.addEventListener('pointerup', upHandler);
+        window.addEventListener('pointercancel', upHandler);
+      });
+    });
+
+    // 點擊空房間放入已選中的寶可夢
+    container.querySelectorAll('[data-dm-room]').forEach((roomEl) => {
+      roomEl.addEventListener('click', (e) => {
+        if (e.target.closest('[data-dm-poke]')) return;
+        const targetIdx = Number(roomEl.dataset.dmRoom);
+        if (ui.selectedPoke) {
+          const movingPoke = ui.selectedPoke;
+          ui.selectedPoke = null;
+          playSfx('pop');
+          onAction('place', { pokeId: movingPoke, roomIdx: targetIdx });
+        }
+      });
+    });
+
+    const clearBtn = container.querySelector('#mg-dm-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        ui.selectedPoke = null;
+        playSfx('pop');
+        onAction('clear', {});
+      });
+    }
+
+    const submitBtn = container.querySelector('#mg-dm-submit');
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        ui.selectedPoke = null;
+        playSfx('pop');
+        onAction('submit', {});
+      });
+    }
+  }
+
   const BRIDGE_TYPES = ['EW', 'NS', 'EN', 'NW', 'ES', 'SW'];
 
   function renderBridgeTypeSvg(bType, sizeClass = '') {
@@ -4179,10 +4715,21 @@
 
     // SVG 路徑連線（座標為 0..600，每格中心 50 + idx*100）
     const pts = ui.path.map(([r, c]) => `${c * 100 + 50},${r * 100 + 50}`).join(' ');
+    const pathD = ui.path
+      .map(([r, c], i) => `${i === 0 ? 'M' : 'L'}${c * 100 + 50},${r * 100 + 50}`)
+      .join(' ');
     const pathSvg =
       ui.path.length > 1
         ? `<svg class="mg-bp-line-svg" viewBox="0 0 600 600" preserveAspectRatio="none">
              <polyline points="${pts}" fill="none" stroke="${isSolved ? '#34d399' : '#fde047'}" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+             ${
+               isSolved
+                 ? `<path d="${pathD}" fill="none" stroke="#fef9c3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="mg-bp-win-glow"/>
+                    <circle r="18" fill="#fef08a" stroke="#10b981" stroke-width="5">
+                      <animateMotion dur="1.05s" repeatCount="1" fill="freeze" path="${pathD}"/>
+                    </circle>`
+                 : ''
+             }
            </svg>`
         : '';
 
@@ -4212,7 +4759,7 @@
             <span class="mg-bp-count">已連河道 ${ui.path.length} / ${totalFree} 格</span>
             <button type="button" class="mg-inline-clear-btn" id="mg-bp-clear" ${disabled || ui.path.length <= 1 ? 'disabled' : ''}>🧹 清空路線</button>
           </div>
-          <div class="mg-bp-board-box">
+          <div class="mg-bp-board-box mg-bp-water-flow">
             <div class="mg-bp-grid" id="mg-bp-grid">${cellsHtml}${pathSvg}</div>
           </div>
         </div>
@@ -4390,8 +4937,22 @@
       .map((line) => `<p>${esc(line)}</p>`)
       .join('');
 
+    const eeveeGems = [
+      { label: '伊布', color: '#d97706' },
+      { label: '太陽', color: '#e11d48' },
+      { label: '月亮', color: '#eab308' },
+      { label: '仙子', color: '#ec4899' },
+    ];
+    const gemsHtml = eeveeGems
+      .slice(0, digitsCount)
+      .map(
+        (g, idx) =>
+          `<span class="mg-dial-gem ${ui.vals[idx] > 0 || isSolved ? 'lit' : ''}" style="--gc:${g.color};" title="${g.label}"><i></i>${g.label}</span>`
+      )
+      .join('');
+
     container.innerHTML = `
-      <div class="mg-apparatus mg-dial-app">
+      <div class="mg-apparatus mg-dial-app mg-dial-brass">
         <div class="mg-top-bar">
           <span class="mg-app-title">🔐 ${esc(card.title || '基因密碼鎖')}</span>
           <div class="mg-top-right">
@@ -4401,14 +4962,17 @@
 
         <div class="mg-dial-story">${storyHtml}</div>
 
-        <div class="mg-dial-housing ${feedback?.type === 'err' ? 'shake' : ''} ${isSolved ? 'solved' : ''}">
+        <div class="mg-dial-housing mg-dial-brass-box ${feedback?.type === 'err' ? 'shake err-flash' : ''} ${isSolved ? 'solved' : ''}">
+          <span class="mg-dial-rivet tl"></span><span class="mg-dial-rivet tr"></span>
+          <span class="mg-dial-rivet bl"></span><span class="mg-dial-rivet br"></span>
           <div class="mg-dial-row">${dialsHtml}</div>
+          <div class="mg-dial-gems">${gemsHtml}</div>
         </div>
 
         ${
           feedback
             ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-            : `<div class="mg-msg-slot whisper"><span>撥動轉輪對準密碼後，點擊下方解鎖</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>上下滑動黃銅轉輪或按 ▲▼ 對準密碼後解鎖</span></div>`
         }
 
         <div class="mg-bottom-bar">
@@ -4418,15 +4982,48 @@
 
     container.querySelectorAll('.mg-dial-col').forEach((col) => {
       const idx = Number(col.dataset.dialIdx);
-      col.querySelectorAll('.mg-dial-step').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (disabled) return;
-          const dir = Number(btn.dataset.dialDir);
-          ui.vals[idx] = (ui.vals[idx] + dir + 10) % 10;
-          playSfx('step');
-          renderDialLock(container, card, st, isOwner, isSolved, onAction, null);
-        });
+      const stepDial = (dir) => {
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
       });
+    }
+
+    if (disabled) return;
+        ui.vals[idx] = (ui.vals[idx] + dir + 10) % 10;
+        playSfx('gate-click');
+        renderDialLock(container, card, st, isOwner, isSolved, onAction, null);
+      };
+      col.querySelectorAll('.mg-dial-step').forEach((btn) => {
+        btn.addEventListener('click', () => stepDial(Number(btn.dataset.dialDir)));
+      });
+      const drum = col.querySelector('.mg-dial-drum');
+      if (drum && !disabled) {
+        let startY = null;
+        drum.addEventListener('pointerdown', (e) => {
+          startY = e.clientY;
+          drum.setPointerCapture?.(e.pointerId);
+        });
+        drum.addEventListener('pointermove', (e) => {
+          if (startY === null) return;
+          const dy = e.clientY - startY;
+          if (Math.abs(dy) >= 20) {
+            startY = e.clientY;
+            stepDial(dy < 0 ? 1 : -1);
+          }
+        });
+        const endDrag = () => { startY = null; };
+        drum.addEventListener('pointerup', endDrag);
+        drum.addEventListener('pointercancel', endDrag);
+        drum.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          stepDial(e.deltaY > 0 ? 1 : -1);
+        }, { passive: false });
+      }
     });
 
     const submitBtn = container.querySelector('#mg-dial-submit');
@@ -4567,7 +5164,7 @@
               <span class="mg-led-pill warn">震源深度 h = ${st.depth} km</span>
             </div>
 
-            <div class="mg-seis-list">${seisHtml}</div>
+            <div class="mg-seis-list ${feedback?.type === 'err' ? 'quake-alarm' : ''}">${seisHtml}</div>
 
             <div class="mg-seis-sliders">${slidersHtml}</div>
 
@@ -4591,7 +5188,17 @@
 
     container.querySelectorAll('[data-seis-cell]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         ui.epi = btn.dataset.seisCell;
         playSfx('step');
         container.querySelectorAll('.mg-seis-cell').forEach((el) => el.classList.toggle('selected', el === btn));
@@ -4941,7 +5548,17 @@
     const mtHfBtn = container.querySelector('#mg-mt-highfive');
     if (mtHfBtn) {
       mtHfBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('gate-click');
         onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
       });
@@ -4949,7 +5566,17 @@
 
     container.querySelectorAll('[data-mt-dir]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('step');
         onAction('move', { role: activeRole, dir: btn.dataset.mtDir });
       });
@@ -4958,7 +5585,17 @@
     const pulseBtn = container.querySelector('#mg-mt-pulse');
     if (pulseBtn) {
       pulseBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx(st.polarityB === 'S' ? 'mag-pull' : 'mag-push');
         onAction('pulse', { role: 'A' });
       });
@@ -4967,7 +5604,17 @@
     const polBtn = container.querySelector('#mg-mt-polarity');
     if (polBtn) {
       polBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('gate-click');
         onAction('togglePolarity', { role: 'B' });
       });
@@ -4976,7 +5623,17 @@
     const resetBtn = container.querySelector('#mg-mt-reset');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('pop');
         onAction('reset', {});
       });
@@ -4993,6 +5650,29 @@
         };
         renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, nextFb, isPreview);
       });
+    }
+
+    clearMazeKeyboard();
+    if (!disabled && !sc) {
+      activeMazeKeyHandler = (e) => {
+        if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        if (map[e.key]) {
+          e.preventDefault();
+          playSfx('step');
+          onAction('move', { role: activeRole, dir: map[e.key] });
+        } else if (e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          if (activeRole === 'A') {
+            playSfx(st.polarityB === 'S' ? 'mag-pull' : 'mag-push');
+            onAction('pulse', { role: 'A' });
+          } else {
+            playSfx('gate-click');
+            onAction('togglePolarity', { role: 'B' });
+          }
+        }
+      };
+      window.addEventListener('keydown', activeMazeKeyHandler);
     }
   }
 
@@ -5237,14 +5917,34 @@
     const smHfBtn = container.querySelector('#mg-sm-highfive');
     if (smHfBtn) {
       smHfBtn.addEventListener('click', () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('gate-click');
         onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
       });
     }
 
     const doMove = (dir) => {
-      if (disabled) return;
+      if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
       playSfx('step');
       onAction('move', { role: activeRole, dir });
     };
@@ -5491,7 +6191,17 @@
 
     const bindInteractions = () => {
       const doTilt = (dir) => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         onAction('tilt', { role: activeRole, dir });
       };
 
@@ -5537,7 +6247,17 @@
       const hfBtn = container.querySelector('#mg-ga-highfive');
       if (hfBtn) {
         hfBtn.onclick = () => {
-          if (disabled) return;
+          if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
           playSfx('gate-click');
           onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
         };
@@ -6137,7 +6857,17 @@
     const hfBtn = container.querySelector('#mg-pb-highfive');
     if (hfBtn) {
       hfBtn.onclick = () => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         playSfx('gate-click');
         onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
       };
@@ -6422,7 +7152,17 @@
 
     const bindInteractions = () => {
       const doMove = (dir) => {
-        if (disabled) return;
+        if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
         const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
         const [dx, dy] = dirs[dir] || [0, 0];
         const myPos = activeRole === 'A' ? st.posA : st.posB;
@@ -6496,7 +7236,17 @@
       const hfBtn = container.querySelector('#mg-phb-highfive');
       if (hfBtn) {
         hfBtn.onclick = () => {
-          if (disabled) return;
+          if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
           playSfx('gate-click');
           onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
         };
@@ -6816,7 +7566,17 @@
       const hfBtn = container.querySelector('#mg-gv-highfive');
       if (hfBtn) {
         hfBtn.onclick = () => {
-          if (disabled) return;
+          if (feedback?.type === 'err') {
+      const roomEls = container.querySelectorAll('.mg-dm-room');
+      roomEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.add('rollcall-err');
+          setTimeout(() => el.classList.remove('rollcall-err'), 520);
+        }, idx * 75);
+      });
+    }
+
+    if (disabled) return;
           playSfx('gate-click');
           onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
         };
@@ -7008,6 +7768,7 @@
     else if (st.type === 'river-crossing') renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'water-jugs') renderWaterJugs(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'rune-fifteen') renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'dorm-assign') renderDormAssign(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);

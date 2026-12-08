@@ -68,8 +68,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'up',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (2,2)、(3,4)、(4,3)、(1,3) 是地刺陷阱；且「不能連續往上走 2 步」。',
-      '必須先踩到座標 (4,2) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(2,2)、(3,4)、(4,3)、(1,3)；禁連上 2 步。',
+      '須先踩 (4,2) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
   {
@@ -81,8 +81,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'up',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (3,2)、(3,4)、(4,3)、(1,3) 是地刺陷阱；且「不能連續往上走 2 步」。',
-      '必須先踩到座標 (2,4) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(3,2)、(3,4)、(4,3)、(1,3)；禁連上 2 步。',
+      '須先踩 (2,4) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
   {
@@ -94,8 +94,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'up',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (2,3)、(3,2)、(4,4)、(2,5) 是地刺陷阱；且「不能連續往上走 2 步」。',
-      '必須先踩到座標 (5,2) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(2,3)、(3,2)、(4,4)、(2,5)；禁連上 2 步。',
+      '須先踩 (5,2) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
   {
@@ -107,8 +107,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'right',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (2,2)、(4,3)、(3,5)、(3,1) 是地刺陷阱；且「不能連續往右走 2 步」。',
-      '必須先踩到座標 (2,4) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(2,2)、(4,3)、(3,5)、(3,1)；禁連右 2 步。',
+      '須先踩 (2,4) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
   {
@@ -120,8 +120,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'right',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (2,3)、(3,1)、(4,4)、(2,5) 是地刺陷阱；且「不能連續往右走 2 步」。',
-      '必須先踩到座標 (4,3) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(2,3)、(3,1)、(4,4)、(2,5)；禁連右 2 步。',
+      '須先踩 (4,3) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
   {
@@ -133,8 +133,8 @@ const MAZE_VARIANTS = [
     forbiddenDir: 'right',
     maxConsecutiveDir: 1,
     clues: [
-      '座標 (3,2)、(2,4)、(4,3)、(5,4) 是地刺陷阱；且「不能連續往右走 2 步」。',
-      '必須先踩到座標 (3,5) 的「鑰匙格」，右上角 (5,5) 的大門才會打開！',
+      '地刺：(3,2)、(2,4)、(4,3)、(5,4)；禁連右 2 步。',
+      '須先踩 (3,5) 取鑰匙，(5,5) 大門才會開！',
     ],
   },
 ];
@@ -254,8 +254,8 @@ const OPTICAL_VARIANTS = [
     filters: [],
     splitters: [{ r: 3, c: 1, type: 1 }],
     clues: [
-      'F5 與 D3 為吸光黑牆（撞上即消散）；B6 寶石需純紅光。',
-      'B4 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E4 寶石需黃光（紅＋綠）。',
+      'F5 與 D3 為吸光黑牆；B6 寶石需純紅光。',
+      'B4 為 ╲ 分光稜鏡（半透半折）；E4 寶石需黃光（紅＋綠）。',
     ],
   },
   {
@@ -276,8 +276,8 @@ const OPTICAL_VARIANTS = [
     filters: [],
     splitters: [{ r: 1, c: 2, type: 1 }],
     clues: [
-      'E3 與 A5 為吸光黑牆（撞上即消散）；F2 寶石需純紅光。',
-      'C2 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E5 寶石需洋紅（紅＋藍）。',
+      'E3 與 A5 為吸光黑牆；F2 寶石需純紅光。',
+      'C2 為 ╲ 分光稜鏡（半透半折）；E5 寶石需洋紅（紅＋藍）。',
     ],
   },
   // 3-4：黑牆 ＋ 單色濾光片
@@ -298,8 +298,8 @@ const OPTICAL_VARIANTS = [
     filters: [{ r: 3, c: 3, allowColor: 'RED' }],
     splitters: [],
     clues: [
-      'C2、E2、A4、D5 為吸光黑牆（撞上即消散）；E4 寶石需洋紅（紅＋藍）。',
-      'D4 為「紅光濾光片」（僅允許紅光穿透，其餘色光阻擋）。',
+      'C2、E2、A4、D5 為吸光黑牆；E4 寶石需洋紅（紅＋藍）。',
+      'D4 為紅光濾光片（僅過紅光）。',
     ],
   },
   {
@@ -319,8 +319,8 @@ const OPTICAL_VARIANTS = [
     filters: [{ r: 3, c: 3, allowColor: 'GREEN' }],
     splitters: [],
     clues: [
-      'C1、E3、B5 為吸光黑牆（撞上即消散）；E4 寶石需黃光（紅＋綠）。',
-      'D4 為「綠光濾光片」（僅允許綠光穿透，其餘色光阻擋）。',
+      'C1、E3、B5 為吸光黑牆；E4 寶石需黃光（紅＋綠）。',
+      'D4 為綠光濾光片（僅過綠光）。',
     ],
   },
   // 5-6：黑牆 ＋ 濾光片 ＋ 分光稜鏡（三者共存）
@@ -342,8 +342,8 @@ const OPTICAL_VARIANTS = [
     filters: [{ r: 3, c: 3, allowColor: 'RED' }],
     splitters: [{ r: 3, c: 1, type: 1 }],
     clues: [
-      'F5 與 D3 為吸光黑牆（撞上即消散）；B6 寶石需純紅光；D4 為「紅光濾光片」（僅允許紅光穿透）。',
-      'B4 為「╲ 分光稜鏡」（一半直穿、一半依 ╲ 反射 90°）；E4 寶石需黃光（紅＋綠）。',
+      'F5 與 D3 為吸光黑牆；B6 寶石需純紅光；D4 為紅光濾光片（僅過紅光）。',
+      'B4 為 ╲ 分光稜鏡（半透半折）；E4 寶石需黃光（紅＋綠）。',
     ],
   },
   {
@@ -364,8 +364,8 @@ const OPTICAL_VARIANTS = [
     filters: [{ r: 3, c: 2, allowColor: 'BLUE' }],
     splitters: [{ r: 3, c: 4, type: 2 }],
     clues: [
-      'B5 與 D1 為吸光黑牆（撞上即消散）；E6 寶石需純藍光；C4 為「藍光濾光片」（僅允許藍光穿透）。',
-      'E4 為「╱ 分光稜鏡」（一半直穿、一半依 ╱ 反射 90°）；B4 寶石需洋紅（紅＋藍）。',
+      'B5 與 D1 為吸光黑牆；E6 寶石需純藍光；C4 為藍光濾光片（僅過藍光）。',
+      'E4 為 ╱ 分光稜鏡（半透半折）；B4 寶石需洋紅（紅＋藍）。',
     ],
   },
 ];
@@ -392,8 +392,8 @@ const CHEMISTRY_VARIANTS = [
     pair2: { ids: ['C', 'D'], state: 'BLUE', label: '深藍色溶液', ph: 'BASE' },
     finalOrder: 'ACID_FIRST',
     clues: [
-      '目標「澄清翠綠色」需「亮黃＋深藍」兩杯合流；其中【微溫】不可先倒空杯。',
-      '兩個偶數編號純液不可直接同杯；最終合流必須「先酸後鹼」（請用 pH 試紙測酸鹼）。',
+      '「澄清翠綠色」需 亮黃＋深藍 合流；微溫液不可先倒空杯。',
+      '偶數編號純液禁同杯；最終合流須先酸後鹼（測 pH）。',
     ],
   },
   {
@@ -417,7 +417,7 @@ const CHEMISTRY_VARIANTS = [
     finalOrder: 'ACID_FIRST',
     clues: [
       '目標「琥珀金黃液」需「猩紅＋青藍」兩杯合流；其中編號最小的試劑不可先倒空杯。',
-      '兩個奇數編號純液不可直接同杯；最終合流必須「先酸後鹼」（請用 pH 試紙測酸鹼）。',
+      '奇數編號純液禁同杯；最終合流須先酸後鹼（測 pH）。',
     ],
   },
   {
@@ -440,8 +440,8 @@ const CHEMISTRY_VARIANTS = [
     pair2: { ids: ['C', 'D'], state: 'BLUE', label: '靛藍穩定液', ph: 'ACID' },
     finalOrder: 'BASE_FIRST',
     clues: [
-      '目標「澄澈紫羅蘭」需「緋紅＋靛藍」兩杯合流；其中【微溫】不可先倒空杯。',
-      '兩個偶數編號純液不可直接同杯；本批最終合流必須「先鹼後酸」（請測 pH 試紙）。',
+      '「澄澈紫羅蘭」需 緋紅＋靛藍 合流；微溫液不可先倒空杯。',
+      '偶數編號純液禁同杯；最終合流須先鹼後酸（測 pH）。',
     ],
   },
   {
@@ -464,8 +464,8 @@ const CHEMISTRY_VARIANTS = [
     pair2: { ids: ['C', 'D'], state: 'CYAN', label: '冰藍穩定液', ph: 'ACID' },
     finalOrder: 'BASE_FIRST',
     clues: [
-      '目標「霓虹青碧液」需「檸檬黃＋冰藍」兩杯合流；其中【微溫】不可先倒空杯。',
-      '兩個奇數編號純液不可直接同杯；最終合流必須「先鹼後酸」（請測 pH 試紙）。',
+      '「霓虹青碧液」需 檸檬黃＋冰藍 合流；微溫液不可先倒空杯。',
+      '奇數編號純液禁同杯；最終合流須先鹼後酸（測 pH）。',
     ],
   },
 ];
@@ -544,8 +544,8 @@ const RIVER_VARIANTS = [
     bank: ['EF', 'FG'],
     boat: [],
     clues: [
-      '只有「水系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
-      '無領航員在岸邊看管時，「電系與火系」不可同岸，「火系與草系」也不可同岸。',
+      '僅「水系」可開拉普拉斯渡輪，最多 7 趟。',
+      '無人看管時，電系與火系、火系與草系不可同岸。',
     ],
   },
   {
@@ -554,8 +554,8 @@ const RIVER_VARIANTS = [
     bank: ['FG', 'GW'],
     boat: [],
     clues: [
-      '只有「電系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
-      '無領航員在岸邊看管時，「火系與草系」不可同岸，「草系與水系」也不可同岸。',
+      '僅「電系」可開拉普拉斯渡輪，最多 7 趟。',
+      '無人看管時，火系與草系、草系與水系不可同岸。',
     ],
   },
   {
@@ -564,8 +564,8 @@ const RIVER_VARIANTS = [
     bank: ['EW', 'WG'],
     boat: [],
     clues: [
-      '只有「火系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
-      '無領航員在岸邊看管時，「電系與水系」不可同岸，「水系與草系」也不可同岸。',
+      '僅「火系」可開拉普拉斯渡輪，最多 7 趟。',
+      '無人看管時，電系與水系、水系與草系不可同岸。',
     ],
   },
   {
@@ -574,8 +574,8 @@ const RIVER_VARIANTS = [
     bank: ['EF', 'EW'],
     boat: [],
     clues: [
-      '只有「草系」能操控拉普拉斯渡輪，且最多只能航行 7 趟。',
-      '無領航員在岸邊看管時，「電系與火系」不可同岸，「電系與水系」也不可同岸。',
+      '僅「草系」可開拉普拉斯渡輪，最多 7 趟。',
+      '無人看管時，電系與火系、電系與水系不可同岸。',
     ],
   },
 ];
@@ -659,7 +659,7 @@ const WATER_JUG_VARIANTS = [
 ];
 
 const RUNE_COLOR_LABELS = { R: '紅', B: '藍', G: '綠', Y: '黃' };
-const RUNE_SYMBOL_LABELS = { bolt: '⚡', flame: '🔥', drop: '💧', leaf: '🌿' };
+const RUNE_SYMBOL_LABELS = { bolt: '⚡電', flame: '🔥火', drop: '🌊水', leaf: '🍀草' };
 
 // 6 組一致偏難之雙屬性 15-puzzle（4 色 × 4 圖案，四角落隨機缺第 16 片，反向合法打亂保證 100% 可解）
 const RUNE_FIFTEEN_VARIANTS = [
@@ -667,20 +667,20 @@ const RUNE_FIFTEEN_VARIANTS = [
     id: 'rf1',
     rowColors: ['R', 'B', 'G', 'Y'],
     colSymbols: ['bolt', 'flame', 'drop', 'leaf'],
-    missingCorner: [0, 3], // 右上：紅🌿
+    missingCorner: [0, 3], // 右上：紅🍀
     clues: [
       '四橫列由上到下須為「紅、藍、綠、黃」同色列！',
-      '四直行由左到右須為「⚡、🔥、💧、🌿」同圖案行！',
+      '四直行左至右須為「⚡電、🔥火、🌊水、🍀草」同圖案。',
     ],
   },
   {
     id: 'rf2',
     rowColors: ['B', 'Y', 'R', 'G'],
     colSymbols: ['drop', 'bolt', 'leaf', 'flame'],
-    missingCorner: [3, 0], // 左下：綠💧
+    missingCorner: [3, 0], // 左下：綠🌊
     clues: [
       '四橫列由上到下須為「藍、黃、紅、綠」同色列！',
-      '四直行由左到右須為「💧、⚡、🌿、🔥」同圖案行！',
+      '四直行左至右須為「🌊水、⚡電、🍀草、🔥火」同圖案。',
     ],
   },
   {
@@ -690,7 +690,7 @@ const RUNE_FIFTEEN_VARIANTS = [
     missingCorner: [0, 0], // 左上：綠🔥
     clues: [
       '四橫列由上到下須為「綠、紅、黃、藍」同色列！',
-      '四直行由左到右須為「🔥、🌿、⚡、💧」同圖案行！',
+      '四直行左至右須為「🔥火、🍀草、⚡電、🌊水」同圖案。',
     ],
   },
   {
@@ -700,7 +700,7 @@ const RUNE_FIFTEEN_VARIANTS = [
     missingCorner: [3, 3], // 右下：紅⚡
     clues: [
       '四橫列由上到下須為「黃、綠、藍、紅」同色列！',
-      '四直行由左到右須為「🌿、💧、🔥、⚡」同圖案行！',
+      '四直行左至右須為「🍀草、🌊水、🔥火、⚡電」同圖案。',
     ],
   },
   {
@@ -710,17 +710,93 @@ const RUNE_FIFTEEN_VARIANTS = [
     missingCorner: [3, 0], // 左下：藍⚡
     clues: [
       '四橫列由上到下須為「紅、綠、黃、藍」同色列！',
-      '四直行由左到右須為「⚡、💧、🌿、🔥」同圖案行！',
+      '四直行左至右須為「⚡電、🌊水、🍀草、🔥火」同圖案。',
     ],
   },
   {
     id: 'rf6',
     rowColors: ['B', 'R', 'G', 'Y'],
     colSymbols: ['flame', 'bolt', 'drop', 'leaf'],
-    missingCorner: [0, 3], // 右上：藍🌿
+    missingCorner: [0, 3], // 右上：藍🍀
     clues: [
       '四橫列由上到下須為「藍、紅、綠、黃」同色列！',
-      '四直行由左到右須為「🔥、⚡、💧、🌿」同圖案行！',
+      '四直行左至右須為「🔥火、⚡電、🌊水、🍀草」同圖案。',
+    ],
+  },
+];
+
+// ===== 寶可夢宿舍分配表（dorm-assign）：6 組 8 房 (2×4) 嚴格唯一解且 4 線索全必備之燒腦邏輯謎題 =====
+// 房間索引：0:201陽台 1:202書房 2:203畫室 3:204觀星 | 4:101暖爐 5:102廚房 6:103大廳 7:104魚缸
+const DORM_POKE_LABELS = {
+  pika: '皮卡丘',
+  char: '小火龍',
+  squi: '傑尼龜',
+  bulb: '妙蛙種子',
+  eeve: '伊布',
+  jigg: '胖丁',
+  psyd: '可達鴨',
+  snor: '卡比獸',
+};
+
+const DORM_ASSIGN_VARIANTS = [
+  {
+    id: 'dm1',
+    solution: ['pika', 'eeve', 'jigg', 'char', 'bulb', 'snor', 'psyd', 'squi'],
+    clues: [
+      '卡比獸嘴饞住廚房或大廳，且好朋友伊布住在牠正上方。',
+      '水火冤家小火龍與傑尼龜是上下樓鄰居，傑尼龜住暖爐或魚缸。',
+      '皮卡丘住陽台或觀星，與妙蛙種子是上下樓鄰居，且與伊布是左右好朋友。',
+      '胖丁怕吵與皮卡丘同層但不相鄰，可達鴨緊鄰卡比獸右側。',
+    ],
+  },
+  {
+    id: 'dm2',
+    solution: ['jigg', 'bulb', 'pika', 'eeve', 'char', 'squi', 'snor', 'psyd'],
+    clues: [
+      '小火龍怕冷住 1F 靠邊間，正上方住著愛唱歌的胖丁。',
+      '卡比獸懶得爬樓梯住廚房或大廳，皮卡丘是牠上下樓鄰居且不與胖丁相鄰。',
+      '妙蛙種子與傑尼龜是上下樓鄰居，且妙蛙種子緊鄰胖丁右側。',
+      '伊布與可達鴨住不同樓層，伊布住陽台或觀星，可達鴨與小火龍同層。',
+    ],
+  },
+  {
+    id: 'dm3',
+    solution: ['eeve', 'pika', 'char', 'bulb', 'snor', 'psyd', 'jigg', 'squi'],
+    clues: [
+      '卡比獸不想爬樓梯住暖爐或魚缸，且好朋友伊布住在牠正上方。',
+      '傑尼龜與妙蛙種子是上下樓鄰居，且妙蛙種子住陽台或觀星。',
+      '可達鴨住廚房或大廳，正上方住著皮卡丘，且皮卡丘緊鄰伊布右側。',
+      '小火龍與胖丁是上下樓鄰居，小火龍與伊布同層但不相鄰。',
+    ],
+  },
+  {
+    id: 'dm4',
+    solution: ['squi', 'jigg', 'eeve', 'pika', 'psyd', 'char', 'bulb', 'snor'],
+    clues: [
+      '小火龍住廚房或大廳，正上方住著愛唱歌的胖丁。',
+      '傑尼龜與可達鴨是上下樓鄰居，且傑尼龜緊鄰胖丁左側。',
+      '皮卡丘住陽台或觀星，卡比獸住 1F 且與小火龍同層但不相鄰。',
+      '伊布與妙蛙種子是上下樓鄰居，伊布住書房或畫室，且與卡比獸不同直行。',
+    ],
+  },
+  {
+    id: 'dm5',
+    solution: ['bulb', 'char', 'psyd', 'jigg', 'eeve', 'snor', 'squi', 'pika'],
+    clues: [
+      '妙蛙種子愛曬太陽住陽台或觀星，伊布是牠的上下樓鄰居。',
+      '小火龍與卡比獸是上下樓鄰居，卡比獸住廚房或大廳且緊鄰伊布右側。',
+      '水火冤家小火龍與傑尼龜住不同樓層，傑尼龜與伊布同層但不相鄰。',
+      '胖丁住陽台或觀星，皮卡丘是牠上下樓鄰居，可達鴨怕潮濕不住魚缸。',
+    ],
+  },
+  {
+    id: 'dm6',
+    solution: ['char', 'eeve', 'squi', 'psyd', 'pika', 'jigg', 'snor', 'bulb'],
+    clues: [
+      '皮卡丘與小火龍是上下樓鄰居，且小火龍住陽台或觀星。',
+      '伊布與胖丁是上下樓鄰居，且胖丁緊鄰皮卡丘右側。',
+      '卡比獸懶得爬樓梯住廚房或大廳，傑尼龜住牠正上方且不與小火龍相鄰。',
+      '妙蛙種子與可達鴨住不同樓層，妙蛙種子住暖爐或魚缸且與卡比獸同層相鄰。',
     ],
   },
 ];
@@ -1047,7 +1123,7 @@ function createCoinRound(prevFake) {
     maxWeighs: 2,
     history: [],
     clues: [
-      '這 9 枚金幣裡只有 1 枚假幣，其餘 8 枚重量完全相同，最多只能秤 2 次。',
+      '9 枚金幣僅 1 枚假幣，其餘等重，限秤 2 次。',
       `本局的假幣重量「${fakeDir === 'lighter' ? '比真幣輕' : '比真幣重'}」！`,
     ],
   };
@@ -1081,6 +1157,7 @@ function getMinigameVariantCount(type) {
   if (type === 'river-crossing') return RIVER_VARIANTS.length;
   if (type === 'water-jugs') return WATER_JUG_VARIANTS.length;
   if (type === 'rune-fifteen') return RUNE_FIFTEEN_VARIANTS.length;
+  if (type === 'dorm-assign') return DORM_ASSIGN_VARIANTS.length;
   if (type === 'seismic-locator') return SEISMIC_VARIANTS.length;
   if (type === 'magnet-twins') return MAGNET_FLOORS.length;
   if (type === 'shadow-maze') return SHADOW_MAZE_FLOORS.length;
@@ -1133,9 +1210,16 @@ function getMinigameAnswerSummary(st) {
     if (!v) return '';
     const cornerMap = { '0,0': '左上', '0,3': '右上', '3,0': '左下', '3,3': '右下' };
     const rowsTxt = v.rowColors.map((c) => RUNE_COLOR_LABELS[c]).join('');
-    const colsTxt = v.colSymbols.map((s) => RUNE_SYMBOL_LABELS[s]).join('');
+    const colsTxt = v.colSymbols.map((s) => RUNE_SYMBOL_LABELS[s]).join('、');
     const cName = cornerMap[v.missingCorner.join(',')] || '';
     return `變體 ${v.id}｜橫列：${rowsTxt}｜直行：${colsTxt}｜第16片：${cName}角`;
+  }
+  if (st.type === 'dorm-assign') {
+    const v = DORM_ASSIGN_VARIANTS.find((x) => x.id === st.variantId);
+    if (!v) return '';
+    const f2 = v.solution.slice(0, 4).map((id) => DORM_POKE_LABELS[id]).join(' / ');
+    const f1 = v.solution.slice(4, 8).map((id) => DORM_POKE_LABELS[id]).join(' / ');
+    return `變體 ${v.id}｜2F：${f2}｜1F：${f1}`;
   }
   if (st.type === 'seismic-locator') {
     return `變體 ${st.variantId}（h=${st.depth}km）｜震央：${st.epicenter}｜規模：ML ${st.magnitude}`;
@@ -1759,7 +1843,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       minMoves: 31,
       clues: [
         `必須將全部 5 個圓環完整移動到「${pegNames[targetIdx]}」！`,
-        '五環最少只需 31 步！秘訣：「先鋒（最小環）總先對準目標柱」，且大環不能壓在小環上。',
+        '最少 31 步！大環不可壓小環，最小環先指目標柱。',
       ],
       wrongPolicy: 'reset-position',
       maxRetries: 0,
@@ -1807,6 +1891,20 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'dorm-assign') {
+    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      rooms: [null, null, null, null, null, null, null, null],
+      clues: v.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
   if (type === 'chemistry-lab') {
     const v = pickVariant(CHEMISTRY_VARIANTS, prevState?.variantId, options.variantIndex);
     const shuffledReagents = v.reagents.map((r) => ({ ...r }));
@@ -1836,6 +1934,20 @@ function createMinigameState(type, prevState = null, options = {}) {
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'dorm-assign') {
+    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      rooms: [null, null, null, null, null, null, null, null],
+      clues: v.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -1896,6 +2008,20 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'dorm-assign') {
+    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      rooms: [null, null, null, null, null, null, null, null],
+      clues: v.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
   if (type === 'water-jugs') {
     const v = pickVariant(WATER_JUG_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
@@ -1909,6 +2035,20 @@ function createMinigameState(type, prevState = null, options = {}) {
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'dorm-assign') {
+    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      rooms: [null, null, null, null, null, null, null, null],
+      clues: v.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -1929,6 +2069,20 @@ function createMinigameState(type, prevState = null, options = {}) {
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'dorm-assign') {
+    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      rooms: [null, null, null, null, null, null, null, null],
+      clues: v.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -2048,6 +2202,8 @@ function getClientMinigameState(st) {
       consecutiveUp: st.consecutiveUp,
       maxConsecutiveUp: st.maxConsecutiveUp,
       visited: st.visited,
+      lastTrapEvent: st.lastTrapEvent || null,
+      lastKeyAt: st.lastKeyAt || 0,
       ...common,
     };
   }
@@ -2162,6 +2318,15 @@ function getClientMinigameState(st) {
       missingTile: st.missingTile,
       inserted: !!st.inserted,
       moves: st.moves || 0,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'dorm-assign') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      rooms: Array.isArray(st.rooms) && st.rooms.length === 8 ? st.rooms : [null, null, null, null, null, null, null, null],
       attempts: st.attempts || 0,
       ...common,
     };
@@ -2514,6 +2679,7 @@ function handleMinigameAction(st, action, payload = {}) {
           st.hasKey = false;
           st.consecutiveDir = 0;
           st.visited = [`${st.start[0]},${st.start[1]}`];
+          st.lastTrapEvent = { pos: [x, y], kind: isTrap ? 'spike' : 'curse', at: Date.now() };
           return {
             hitTrap: true,
             rerolled: false,
@@ -2525,6 +2691,7 @@ function handleMinigameAction(st, action, payload = {}) {
           };
         }
         const nextState = createMinigameState('blind-maze', st);
+        nextState.lastTrapEvent = { pos: [x, y], kind: isTrap ? 'spike' : 'curse', at: Date.now() };
         return {
           solved: false,
           hitTrap: true,
@@ -2542,6 +2709,7 @@ function handleMinigameAction(st, action, payload = {}) {
       let msg = `移動至 (${x},${y})`;
       if (!st.hasKey && x === st.keyPos[0] && y === st.keyPos[1]) {
         st.hasKey = true;
+        st.lastKeyAt = Date.now();
         msg = `🗝️ 太棒了！在 (${x},${y}) 拿到鑰匙，現在可以前往終點 (${st.exit[0]},${st.exit[1]})！`;
       } else if (x === st.exit[0] && y === st.exit[1]) {
         if (st.hasKey) {
@@ -3245,6 +3413,78 @@ function handleMinigameAction(st, action, payload = {}) {
           : '❌ 彩磚排列與空位皆尚未對齊，封印磚被彈回了！',
       };
     }
+  }
+
+  if (st.type === 'dorm-assign') {
+    const v = DORM_ASSIGN_VARIANTS.find((x) => x.id === st.variantId) || DORM_ASSIGN_VARIANTS[0];
+    if (!Array.isArray(st.rooms) || st.rooms.length !== 8) {
+      st.rooms = [null, null, null, null, null, null, null, null];
+    }
+
+    if (action === 'place') {
+      const pokeId = String(payload?.pokeId || '');
+      const roomIdx = Number(payload?.roomIdx);
+      if (!DORM_POKE_LABELS[pokeId]) return { error: '無效的寶可夢' };
+      if (!Number.isInteger(roomIdx) || roomIdx < 0 || roomIdx > 7) return { error: '無效的房間編號' };
+      const prevIdx = st.rooms.indexOf(pokeId);
+      const occupant = st.rooms[roomIdx];
+      if (prevIdx === roomIdx) return { solved: false };
+      if (prevIdx >= 0) {
+        st.rooms[prevIdx] = occupant || null;
+      }
+      st.rooms[roomIdx] = pokeId;
+      return { solved: false };
+    }
+
+    if (action === 'remove') {
+      const roomIdx = Number(payload?.roomIdx);
+      if (!Number.isInteger(roomIdx) || roomIdx < 0 || roomIdx > 7) return { error: '無效的房間編號' };
+      st.rooms[roomIdx] = null;
+      return { solved: false };
+    }
+
+    if (action === 'clear') {
+      st.rooms = [null, null, null, null, null, null, null, null];
+      return { solved: false, message: '↺ 已清空所有宿舍房間！' };
+    }
+
+    if (action === 'submit') {
+      if (st.rooms.some((x) => !x)) {
+        return { error: '請先讓 8 隻寶可夢全數入住再敲門點名！' };
+      }
+      let allMatch = true;
+      for (let i = 0; i < 8; i++) {
+        if (st.rooms[i] !== v.solution[i]) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (allMatch) {
+        return {
+          solved: true,
+          message: '🏠 點名完成！8 隻寶可夢全部住進最滿意的宿舍房間！',
+        };
+      }
+      st.retriesUsed = (st.retriesUsed || 0) + 1;
+      const maxR = typeof st.maxRetries === 'number' ? st.maxRetries : 2;
+      if (st.retriesUsed >= maxR) {
+        const nextState = createMinigameState('dorm-assign', st);
+        return {
+          solved: false,
+          rerolled: true,
+          replacedState: nextState,
+          message: '🔄 點名機會用盡！宿舍入住規則已重新洗牌，4 位隊友的線索也已即時更新！',
+        };
+      }
+      const left = maxR - st.retriesUsed;
+      return {
+        solved: false,
+        wrongSubmit: true,
+        message: `🚪 敲門後屋內傳來抗議聲，有人住錯房間了！（尚餘 ${left} 次點名機會）`,
+      };
+    }
+
+    return { error: '未知的宿舍操作' };
   }
 
   if (st.type === 'seismic-locator' && action === 'submit') {

@@ -4440,6 +4440,7 @@ body {
 
 /* 道具看圖＋5 色觸控畫筆燈箱 */
 .pv-modal-content {
+  position: relative;
   max-width: 780px;
   width: 100%;
   height: 92dvh;
@@ -7046,8 +7047,9 @@ body {
 .mg-stone-board {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
+  width: 100%;
   padding: 10px 6px;
   touch-action: none;
 }
@@ -7055,30 +7057,32 @@ body {
 .mg-maze-row,
 .mg-maze-axis-x {
   display: grid;
-  grid-template-columns: 16px repeat(5, 52px);
-  gap: 5px;
+  width: min(calc(100vw - 88px), 410px);
+  max-width: 100%;
+  grid-template-columns: 18px repeat(5, 1fr);
+  gap: 6px;
   align-items: center;
 }
 
 .mg-maze-axis-y,
 .mg-maze-axis-x span {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.38);
   text-align: center;
 }
 
 .mg-stone-cell {
   position: relative;
-  width: 52px;
-  height: 52px;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: #141417;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: clamp(1.1rem, 4.5vw, 1.45rem);
   color: rgba(255, 255, 255, 0.35);
   padding: 0;
   transition: transform 0.12s ease, background 0.2s ease;
@@ -7633,6 +7637,67 @@ body {
   color: #5c3a18;
   border-color: rgba(184, 126, 36, 0.4);
   background: rgba(184, 126, 36, 0.08);
+}
+
+.mg-victory-overlay-pv {
+  position: absolute;
+  inset: 0;
+  z-index: 10025;
+  background: rgba(2, 6, 23, 0.52);
+  backdrop-filter: blur(3px);
+}
+
+/* 方案 A：破關後再次進入之浮動零位移唯讀破關紀念條與底部統一退出鈕 */
+.mg-solved-memorial-bar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: calc(100% - 28px);
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(254, 249, 195, 0.94), rgba(253, 230, 138, 0.9));
+  border: 1.5px solid rgba(217, 119, 6, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  text-align: center;
+  color: #451a03;
+}
+
+.mg-solved-memorial-head {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #15803d;
+  line-height: 1.25;
+}
+
+.mg-solved-memorial-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #78350f;
+  line-height: 1.25;
+}
+
+.mg-solved-exit-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.mg-solved-exit-btn {
+  min-width: 148px;
+  font-weight: 700;
 }
 
 /* 統一機台答錯震動 ＋ 紅框閃光 ＋ 命條熄燈提示 */
@@ -8599,7 +8664,9 @@ body {
 
 .mg-opt-col-axis {
   display: grid;
-  grid-template-columns: 18px repeat(6, 50px);
+  width: min(calc(100vw - 70px), 428px);
+  max-width: 100%;
+  grid-template-columns: 18px repeat(6, 1fr);
   gap: 2px;
   font-size: 0.74rem;
   font-weight: 800;
@@ -8609,6 +8676,8 @@ body {
 
 .mg-opt-body {
   display: flex;
+  width: min(calc(100vw - 70px), 428px);
+  max-width: 100%;
   align-items: stretch;
   gap: 2px;
 }
@@ -8616,7 +8685,7 @@ body {
 .mg-opt-row-axis {
   width: 18px;
   display: grid;
-  grid-template-rows: repeat(6, 50px);
+  grid-template-rows: repeat(6, 1fr);
   gap: 2px;
   align-items: center;
   text-align: center;
@@ -8627,8 +8696,8 @@ body {
 
 .mg-opt-grid-box {
   position: relative;
-  width: 310px;
-  height: 310px;
+  flex: 1;
+  aspect-ratio: 1 / 1;
   border-radius: 12px;
   overflow: hidden;
   border: 1.5px solid rgba(56, 189, 248, 0.32);
@@ -9349,8 +9418,11 @@ body {
 .mg-bp-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(6, 48px);
-  grid-template-rows: repeat(6, 48px);
+  width: min(calc(100vw - 88px), 410px);
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: repeat(6, 1fr);
   gap: 4px;
   touch-action: none;
   user-select: none;
@@ -9358,8 +9430,6 @@ body {
 
 @media (max-width: 400px) {
   .mg-bp-grid {
-    grid-template-columns: repeat(6, 44px);
-    grid-template-rows: repeat(6, 44px);
     gap: 3px;
   }
 }
@@ -12767,23 +12837,23 @@ body {
 }
 
 .mg-rf-tile.col-R {
-  background: linear-gradient(155deg, #f87171 0%, #dc2626 58%, #991b1b 100%);
-  border-color: #fca5a5;
+  background: linear-gradient(155deg, #fb7185 0%, #e11d48 56%, #9f1239 100%);
+  border-color: #fda4af;
 }
 
 .mg-rf-tile.col-B {
-  background: linear-gradient(155deg, #60a5fa 0%, #2563eb 58%, #1e40af 100%);
+  background: linear-gradient(155deg, #60a5fa 0%, #1d4ed8 58%, #1e3a8a 100%);
   border-color: #93c5fd;
 }
 
 .mg-rf-tile.col-G {
-  background: linear-gradient(155deg, #34d399 0%, #059669 58%, #065f46 100%);
-  border-color: #6ee7b7;
+  background: linear-gradient(155deg, #2dd4bf 0%, #0d9488 56%, #115e59 100%);
+  border-color: #99f6e4;
 }
 
 .mg-rf-tile.col-Y {
-  background: linear-gradient(155deg, #fbbf24 0%, #d97706 58%, #92400e 100%);
-  border-color: #fde68a;
+  background: linear-gradient(155deg, #fef08a 0%, #facc15 56%, #ca8a04 100%);
+  border-color: #fef9c3;
 }
 
 .mg-rf-tile.can-push:active {
@@ -12835,4 +12905,513 @@ body {
   0% { transform: scale(1.45) translateY(-14px); opacity: 0.4; }
   65% { transform: scale(0.95) translateY(2px); opacity: 1; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+/* ===== 🏠 寶可夢宿舍分配表（dorm-assign） ===== */
+.mg-dm-lodge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 14px 18px;
+  background: radial-gradient(circle at 50% 0%, #3b2618 0%, #24160e 72%, #180e09 100%);
+  border: 2px solid rgba(217, 119, 6, 0.45);
+  border-radius: 18px;
+  color: #fef3c7;
+}
+
+.mg-dm-hud {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mg-dm-tag {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(120, 53, 15, 0.52);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.mg-dm-house {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #5c3a21 0%, #452815 100%);
+  border: 2.5px solid #92400e;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 2px 4px rgba(255, 255, 255, 0.14);
+}
+
+.mg-dm-house.solved {
+  border-color: #facc15;
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.45), 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+
+.mg-dm-house.knock-shake {
+  animation: mgDmKnockShake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.mg-dm-roof {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, #9a3412 0%, #7c2d12 100%);
+  border-bottom: 2px solid #451a03;
+}
+
+.mg-dm-roof-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fef3c7;
+  letter-spacing: 0.04em;
+}
+
+.mg-dm-floor-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 3px solid #3b200f;
+}
+
+.mg-dm-floor-row:last-child {
+  border-bottom: none;
+}
+
+.mg-dm-floor-badge {
+  width: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fde68a;
+  background: #3b200f;
+  border-right: 2px solid #78350f;
+  letter-spacing: 0.02em;
+}
+
+.mg-dm-floor-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  background: #3b200f;
+  padding: 3px;
+}
+
+.mg-dm-room {
+  position: relative;
+  min-height: 98px;
+  border-radius: 8px;
+  padding: 4px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mg-dm-room.theme-balcony { background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%); color: #0c4a6e; }
+.mg-dm-room.theme-study { background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%); color: #78350f; }
+.mg-dm-room.theme-studio { background: linear-gradient(180deg, #fce7f3 0%, #fbcfe8 100%); color: #831843; }
+.mg-dm-room.theme-star { background: linear-gradient(180deg, #312e81 0%, #1e1b4b 100%); color: #e0e7ff; }
+.mg-dm-room.theme-hearth { background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%); color: #7c2d12; }
+.mg-dm-room.theme-kitchen { background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%); color: #14532d; }
+.mg-dm-room.theme-lounge { background: linear-gradient(180deg, #f5f5f4 0%, #e7e5e4 100%); color: #44403c; }
+.mg-dm-room.theme-tank { background: linear-gradient(180deg, #ccfbf1 0%, #99f6e4 100%); color: #115e59; }
+
+.mg-dm-room.drop-hover {
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.35);
+  transform: scale(1.03);
+  z-index: 2;
+}
+
+.mg-dm-room.selected {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.5);
+}
+
+.mg-dm-room.celebrate .mg-dm-occupant {
+  animation: mgDmHappyHop 0.7s ease-in-out infinite alternate;
+}
+
+.mg-dm-room-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #1e293b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  white-space: nowrap;
+}
+
+.mg-dm-room.theme-star .mg-dm-room-plate {
+  background: rgba(15, 23, 42, 0.72);
+  color: #fef08a;
+}
+
+.mg-dm-room-body {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.mg-dm-empty-hint {
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.35;
+  letter-spacing: 0.06em;
+}
+
+.mg-dm-occupant,
+.mg-dm-token {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 78px;
+  padding: 4px 4px 3px;
+  border-radius: 12px;
+  background: var(--dm-bg, #fff);
+  border: 2px solid var(--dm-ring, #d97706);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+}
+
+.mg-dm-occupant:active,
+.mg-dm-token:active {
+  cursor: grabbing;
+}
+
+.mg-dm-occupant.is-dragging,
+.mg-dm-token.is-dragging {
+  opacity: 0.32;
+  transform: scale(0.92);
+}
+
+.mg-dm-poke-svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.18));
+}
+
+.mg-dm-poke-label {
+  font-size: 10px;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.mg-dm-tray-wrap {
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 8px 12px;
+  border-radius: 14px;
+  background: rgba(69, 26, 3, 0.48);
+  border: 1.5px solid rgba(251, 191, 36, 0.28);
+}
+
+.mg-dm-tray-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.mg-dm-tray-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  justify-items: center;
+}
+
+.mg-dm-tray-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  min-height: 60px;
+}
+
+.mg-dm-tray-slot.is-placed .mg-dm-token {
+  opacity: 0.22;
+  filter: grayscale(0.8);
+  cursor: default;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+.mg-dm-tray-slot.selected .mg-dm-token {
+  transform: translateY(-3px) scale(1.06);
+  box-shadow: 0 0 0 3px #facc15, 0 8px 16px rgba(0, 0, 0, 0.35);
+}
+
+.mg-dm-foot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.mg-dm-submit-btn {
+  min-width: 196px;
+  padding: 10px 22px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.mg-dm-drag-ghost {
+  position: fixed;
+  z-index: 10050;
+  transform: translate(-50%, -50%) scale(1.08);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: var(--dm-bg, #fff);
+  border: 2.5px solid var(--dm-ring, #d97706);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+  color: #1e293b;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+@keyframes mgDmKnockShake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-7px) rotate(-0.8deg); }
+  36% { transform: translateX(7px) rotate(0.8deg); }
+  54% { transform: translateX(-5px) rotate(-0.5deg); }
+  72% { transform: translateX(5px) rotate(0.5deg); }
+}
+
+@keyframes mgDmHappyHop {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-5px) scale(1.05); }
+}
+
+/* ==================== 第二波質感與演出升級 ==================== */
+
+/* MG03 暗室盲走迷宮：地刺彈出、紅光震動、餘燼腳印、鑰匙光環 */
+.mg-stone-board.trap-flash {
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.7), inset 0 0 36px rgba(239, 68, 68, 0.35);
+  border-radius: 14px;
+}
+.mg-stone-cell.trap-burst {
+  background: radial-gradient(circle, #7f1d1d 0%, #450a0a 80%) !important;
+  border-color: #f87171 !important;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.85);
+  animation: mgMazeTrapPop 0.95s ease-out;
+}
+.mg-maze-spike-svg {
+  width: 82%;
+  height: 82%;
+  display: block;
+  transform-origin: bottom center;
+  animation: mgSpikeThrust 0.32s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+}
+@keyframes mgSpikeThrust {
+  0% { transform: scaleY(0.15) translateY(12px); opacity: 0.2; }
+  100% { transform: scaleY(1) translateY(0); opacity: 1; }
+}
+@keyframes mgMazeTrapPop {
+  0%, 100% { transform: scale(1); }
+  20% { transform: scale(1.08); }
+  45% { transform: scale(0.96); }
+}
+.mg-maze-curse-burst {
+  font-size: 1.5rem;
+  display: inline-block;
+  animation: mgMazeCurseSpin 0.65s linear infinite;
+}
+@keyframes mgMazeCurseSpin {
+  to { transform: rotate(360deg); }
+}
+.mg-maze-ember {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fde68a 0%, #f59e0b 70%, transparent 100%);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+  opacity: 0.72;
+}
+.mg-stone-cell.key-got {
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.9), inset 0 0 14px rgba(253, 224, 71, 0.55);
+  border-color: #fde047 !important;
+}
+.mg-maze-key-burst {
+  display: inline-block;
+  animation: mgKeyPop 0.85s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+@keyframes mgKeyPop {
+  0% { transform: scale(0.4) rotate(-30deg); }
+  55% { transform: scale(1.32) rotate(12deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* MG07 盲眼雷射光學陣：流動能量光束、8 芒消散火花、雙寶石共鳴光暈 */
+.mg-beam-flow {
+  stroke-dasharray: 14 26;
+  opacity: 0.92;
+  animation: mgBeamFlow 0.75s linear infinite;
+}
+@keyframes mgBeamFlow {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+.mg-spark-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mgSparkRing 0.58s ease-out forwards;
+}
+@keyframes mgSparkRing {
+  0% { transform: scale(0.3); opacity: 0.95; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+.mg-opt-grid-box.solved-glow {
+  border-color: #34d399;
+  box-shadow: 0 0 28px rgba(52, 211, 153, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.25);
+}
+
+/* MG10 黃銅遺跡密碼筒 */
+.mg-dial-brass {
+  background: radial-gradient(circle at 50% 10%, #1e1b33 0%, #0f172a 75%);
+  border-color: rgba(217, 119, 6, 0.45);
+}
+.mg-dial-brass-box {
+  position: relative;
+  padding: 18px 14px 14px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, #452811 0%, #2a180a 52%, #1c1006 100%);
+  border: 2.5px solid #d97706;
+  box-shadow:
+    inset 0 2px 6px rgba(254, 243, 199, 0.28),
+    inset 0 -8px 18px rgba(0, 0, 0, 0.7),
+    0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.mg-dial-brass-box.err-flash {
+  border-color: #f87171;
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.55), inset 0 0 16px rgba(239, 68, 68, 0.35);
+}
+.mg-dial-brass-box.solved {
+  border-color: #34d399;
+  box-shadow: 0 0 28px rgba(52, 211, 153, 0.55);
+}
+.mg-dial-rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fef08a, #b45309);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.mg-dial-rivet.tl { top: 8px; left: 8px; }
+.mg-dial-rivet.tr { top: 8px; right: 8px; }
+.mg-dial-rivet.bl { bottom: 8px; left: 8px; }
+.mg-dial-rivet.br { bottom: 8px; right: 8px; }
+.mg-dial-brass-box .mg-dial-drum {
+  cursor: ns-resize;
+  touch-action: none;
+  background: linear-gradient(180deg, #78350f 0%, #fef3c7 26%, #fffbeb 50%, #fde68a 74%, #78350f 100%);
+  border: 2px solid #f59e0b;
+  box-shadow: inset 0 6px 10px rgba(0, 0, 0, 0.45), inset 0 -6px 10px rgba(0, 0, 0, 0.45);
+}
+.mg-dial-brass-box .mg-dial-cur {
+  color: #451a03;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.mg-dial-brass-box .mg-dial-ghost {
+  color: rgba(120, 53, 15, 0.48);
+}
+.mg-dial-gems {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(251, 191, 36, 0.25);
+  display: flex;
+  justify-content: space-around;
+  gap: 6px;
+}
+.mg-dial-gem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: rgba(254, 243, 199, 0.65);
+}
+.mg-dial-gem i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.3);
+  border: 1.5px solid var(--gc, #fbbf24);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.mg-dial-gem.lit {
+  color: #fef3c7;
+}
+.mg-dial-gem.lit i {
+  background: var(--gc, #fbbf24);
+  box-shadow: 0 0 10px var(--gc, #fbbf24);
+}
+
+/* MG11 豆子埔溪渡橋記：溪水流動波紋與通關路徑發光 */
+.mg-bp-water-flow {
+  background-size: 200% 200%;
+  animation: mgWaterDrift 9s ease-in-out infinite alternate;
+}
+@keyframes mgWaterDrift {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 60%; }
+}
+.mg-bp-win-glow {
+  filter: drop-shadow(0 0 6px #fef08a);
+}
+
+/* MG53 宿舍點名逐房檢核紅光演出 */
+.mg-dm-room.rollcall-err {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.7), inset 0 0 12px rgba(239, 68, 68, 0.32);
+  transform: scale(1.03);
+}
+
+/* MG13 地震波定位台警報抖動演出 */
+.mg-seis-list.quake-alarm {
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.8), 0 0 22px rgba(239, 68, 68, 0.5);
+  animation: mgQuakeAlarm 0.55s ease-in-out;
+}
+@keyframes mgQuakeAlarm {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-6px) rotate(-0.6deg); }
+  35% { transform: translateX(6px) rotate(0.6deg); }
+  55% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }
