@@ -1616,6 +1616,7 @@ io.on('connection', (socket) => {
 
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
+        cardCodes: groupCards.map((gc) => gc.code),
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,
@@ -1936,6 +1937,7 @@ io.on('connection', (socket) => {
 
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
+        cardCodes: groupCards.map((gc) => gc.code),
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,
@@ -2016,6 +2018,8 @@ io.on('connection', (socket) => {
         io.to(room.id).emit('room:clueUpdated', {
           targetCode: mCode,
           title: isPoke && roleName ? roleName : mission.title || mCode,
+          displayLabel,
+          triggeredBy: player.name,
           carrierCodes: updatedCarriers,
         });
       }
@@ -2089,6 +2093,7 @@ io.on('connection', (socket) => {
 
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
+        cardCodes: groupCards.map((gc) => gc.code),
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,

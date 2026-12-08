@@ -167,6 +167,10 @@
     {
       "name": "凱西",
       "trait": "一天睡 18 小時，遇險瞬間移動逃跑。"
+    },
+    {
+      "name": "齒輪怪",
+      "trait": "高速旋轉赤紅核心，精密咬合的鋼鐵齒輪。"
     }
   ],
   "cards": [
@@ -423,6 +427,40 @@
       "requiredClues": []
     },
     {
+      "code": "MG51",
+      "title": "精靈量杯調水台",
+      "type": "minigame",
+      "minigame": "water-jugs",
+      "wrongPolicy": "immediate-reroll",
+      "maxRetries": 0,
+      "wrongCooldownMs": 1200,
+      "puzzle": "互倒三座量杯，依隊友規則量出目標純水。",
+      "detailRule": "煉金台上有大、中、小三座刻度量杯，起初只有大壺裝滿純水。\n・請先向隊友問出「目標公升數」與「指定量杯及步數上限」，自由互倒後按底部「🔓 驗證調水結果」。\n・可隨時按右上「↺ 重新嘗試」歸零重來，或按底部「🔀 更換一組量杯」洗牌換題（將同步更新隊友線索）。",
+      "answers": [],
+      "hint": "先問隊友要量出幾公升、裝在哪一座量杯以及步數上限，比較「大→中」與「大→小」哪條路線更短！",
+      "requiredClues": [
+        "必須精準量出「5 公升」純水！",
+        "目標水量須裝在「7L 中壺」，且最多倒 8 次！"
+      ]
+    },
+    {
+      "code": "MG52",
+      "title": "符文彩磚陣",
+      "type": "minigame",
+      "minigame": "rune-fifteen",
+      "wrongPolicy": "immediate-reroll",
+      "maxRetries": 0,
+      "wrongCooldownMs": 1200,
+      "puzzle": "滑動 15 塊彩磚依隊友規則對齊，嵌入第 16 片封印磚。",
+      "detailRule": "4×4 神殿石盤上有 15 塊帶顏色與圖案的符文彩磚，盤外擺著遺失的第 16 片封印磚。\n・請先向隊友問出「橫列顏色順序」與「直行圖案順序」，在棋盤任意處四向滑動或點同排連推。\n・排齊後拖曳或點擊第 16 片封印磚嵌入空位驗證；可隨時重試或更換一組彩磚（將同步更新隊友線索）。",
+      "answers": [],
+      "hint": "先問隊友四橫列的顏色順序與四直行的圖案順序，再看盤外第 16 片對應哪一個角落空位！",
+      "requiredClues": [
+        "四橫列由上到下須為「紅、藍、綠、黃」同色列！",
+        "四直行由左到右須為「⚡、🔥、💧、🌿」同圖案行！"
+      ]
+    },
+    {
       "code": "MG14",
       "title": "協力情報卡",
       "type": "clue-only",
@@ -508,48 +546,6 @@
     },
     {
       "code": "MG26",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG27",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG28",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG29",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG30",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG31",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG32",
       "title": "協力情報卡",
       "type": "clue-only",
       "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
@@ -703,6 +699,82 @@
         {
           "carrierCode": "MG45",
           "text": "【超夢情報】橘門可旋轉出口方向，紅壓板可解除凱西的雷射柵欄。"
+        }
+      ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG47",
+      "title": "相位神殿・噴火龍",
+      "fixedCharacter": "噴火龍",
+      "type": "minigame",
+      "minigame": "phase-bridge",
+      "linkedGroup": "phase-bridge-1",
+      "twinRole": "A",
+      "puzzle": "與水箭龜切換紅藍相位，合力抵達神殿終點。",
+      "detailRule": "你與水箭龜共用 3 層 6×6 相位神殿（鎖鏈限距 3 格，須同登 🪜 上樓樓梯）：\n・反置雙拼視野：你只看得到「🔵 藍橋」，看不見自己的紅橋！\n・你每走 1 步都會反轉「🔵 藍橋」開關，快與水箭龜互報橋位並肩登塔！",
+      "hint": "1F 提示：看不見紅橋別硬衝！請水箭龜幫你看紅橋並開橋，帶著 3 格鎖鏈共登 F1！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG48",
+          "text": "噴火龍只見藍橋且每步切換藍橋，快幫他報紅橋位！"
+        }
+      ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG48",
+      "title": "相位神殿・水箭龜",
+      "fixedCharacter": "水箭龜",
+      "type": "minigame",
+      "minigame": "phase-bridge",
+      "linkedGroup": "phase-bridge-1",
+      "twinRole": "B",
+      "puzzle": "與噴火龍切換紅藍相位，合力抵達神殿終點。",
+      "detailRule": "你與噴火龍共用 3 層 6×6 相位神殿（鎖鏈限距 3 格，須同登 🪜 上樓樓梯）：\n・反置雙拼視野：你只看得到「🔴 紅橋」，看不見自己的藍橋！\n・你每走 1 步都會反轉「🔴 紅橋」開關，快與噴火龍互報橋位並肩登塔！",
+      "hint": "2F 提示：從右上 F1 樓梯口出發，先往下取 E5 鑰匙再沿上方互開橋登 A1 樓梯！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG47",
+          "text": "水箭龜只見紅橋且每步切換紅橋，快幫他報藍橋位！"
+        }
+      ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG49",
+      "title": "齒輪密室・齒輪怪",
+      "fixedCharacter": "齒輪怪",
+      "type": "minigame",
+      "minigame": "gear-vault",
+      "linkedGroup": "gear-vault-1",
+      "twinRole": "A",
+      "puzzle": "與耿鬼合力旋轉密室齒輪，載送夥伴與核心通關。",
+      "detailRule": "你與耿鬼共用 3 層鐘錶齒輪密室：\n・你專控各顆 2×2 齒輪的「↺ 逆轉／↻ 順轉」，旋轉時盤上的石牆、耿鬼與能量核都會整組跟著轉 90°！\n・2F 起相鄰齒輪齒牙咬合（轉一輪會帶動相鄰輪逆轉），需請耿鬼踩下 🔩 離合器才能脫鉤單轉。",
+      "hint": "1F 先載耿鬼過斷崖再把藍輪轉去接他；2F 先送耿鬼去踩 A4 離合器單轉藍輪；3F 先踩 B5 離合器將三輪各逆轉 1 次解除相位鎖！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG50",
+          "text": "【齒輪怪情報】齒輪會連同裡面的石牆、角色與能量核整組旋轉 90°。"
+        }
+      ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG50",
+      "title": "齒輪密室・耿鬼",
+      "fixedCharacter": "耿鬼",
+      "type": "minigame",
+      "minigame": "gear-vault",
+      "linkedGroup": "gear-vault-1",
+      "twinRole": "B",
+      "puzzle": "與齒輪怪協力穿越旋轉齒輪，突破三層鐘錶密室。",
+      "detailRule": "你與齒輪怪共用 3 層鐘錶齒輪密室：\n・你專控耿鬼移動（▲▼◀▶ 或點鄰格），並可站在齒輪上讓齒輪怪載你跨過深淵！\n・2F 起踩住 🔩 離合器踏板可讓咬合齒輪暫時脫鉤；3F 需把 💠 能量核推上齒輪運進發光槽才能解鎖終點。",
+      "hint": "2F 踩住 A4 離合器別動，讓齒輪怪單獨順轉藍輪一次；3F 踩 B5 離合器調好三輪後，把能量核往北推上金齒輪展開三輪接力！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG49",
+          "text": "【耿鬼情報】踩住 🔩 離合器踏板時，咬合齒輪會暫時脫鉤單獨旋轉！"
         }
       ],
       "requiredClues": []

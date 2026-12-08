@@ -1532,13 +1532,74 @@ el.selectGmStatus.addEventListener('change', () => {
 el.btnGmRedistribute.addEventListener('click', () => el.btnRedistribute.click());
 el.btnGmReturnLobby.addEventListener('click', () => el.btnReturnLobby.click());
 
+const recentlyUpdatedClueTargets = new Set();
+
+// 高優先級「題目重抽／線索更新」警示彈窗（全任務統一，避免被普通訊息淹沒）
+function showRerollAlertModal({ role = 'task', title = '', message = '', targetLabel = '' } = {}) {
+  const existing = document.getElementById('mg-reroll-alert-overlay');
+  if (existing) existing.remove();
+
+  const isClue = role === 'clue';
+  const heading = title || (isClue ? '手上線索已重新洗牌！' : '題目已重新洗牌！');
+  const badgeText = isClue ? '線索更新警報' : '機關重置警報';
+  const defaultBody = isClue
+    ? `「${targetLabel || '隊友的任務'}」已重新洗牌，你手上的對應線索已即時變更，請務必重新通知隊友新規則！`
+    : '本關卡已換成全新題目，隊友手上的線索也已同步更新，請重新向隊友確認新規則！';
+  const bodyText = message || defaultBody;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'mg-reroll-alert-overlay';
+  overlay.className = `mg-reroll-overlay ${isClue ? 'is-clue' : 'is-task'}`;
+  overlay.setAttribute('role', 'alertdialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.innerHTML = `
+    <div class="mg-reroll-card">
+      <div class="mg-reroll-badge">🔀 ${escapeHtml(badgeText)}</div>
+      <div class="mg-reroll-icon" aria-hidden="true">${isClue ? '📜' : '🔄'}</div>
+      <h3 class="mg-reroll-title">${escapeHtml(heading)}</h3>
+      ${targetLabel ? `<div class="mg-reroll-target">${escapeHtml(targetLabel)}</div>` : ''}
+      <p class="mg-reroll-msg">${escapeHtml(bodyText)}</p>
+      <button type="button" class="mg-reroll-confirm-btn" id="mg-reroll-confirm-btn">✅ 我知道了，重新核對</button>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  playFxSound('broadcast');
+  triggerHaptic([75, 45, 75]);
+  triggerScreenFlash('broadcast');
+
+  const close = () => {
+    overlay.classList.add('closing');
+    setTimeout(() => overlay.remove(), 180);
+  };
+  overlay.querySelector('#mg-reroll-confirm-btn')?.addEventListener('click', close);
+}
+
 socket.on('room:clueUpdated', (info) => {
   if (!info || isBoardMode) return;
-  const myCardCodes = new Set(((currentState && currentState.myCards) || []).map((c) => c.code));
+  const myCards = (currentState && currentState.myCards) || [];
+  const myCardCodes = new Set(myCards.map((c) => c.code));
   const affectsMe = Array.isArray(info.carrierCodes) && info.carrierCodes.some((c) => myCardCodes.has(c));
   if (affectsMe) {
-    triggerHaptic([50, 40, 50]);
-    showToast(`⚠️ ${info.targetCode}（${info.title || ''}）機關已重置，你手上的線索已即時更新！`, 'info');
+    if (info.targetCode) {
+      recentlyUpdatedClueTargets.add(info.targetCode);
+      // 若玩家先前把舊線索勾成「已用畢」，自動取消勾選以免漏看新線索
+      myCards.forEach((c) => {
+        if (!Array.isArray(info.carrierCodes) || !info.carrierCodes.includes(c.code)) return;
+        (c.clues || []).forEach((cl, idx) => {
+          if (cl.targetCode === info.targetCode) {
+            usedClues.delete(`${c.code}_${idx}`);
+          }
+        });
+      });
+    }
+    const label = info.displayLabel || info.title || '隊友任務';
+    showRerollAlertModal({
+      role: 'clue',
+      title: '你手上的線索已更新！',
+      targetLabel: label,
+      message: `${info.triggeredBy ? `${info.triggeredBy} 重置了「${label}」` : `「${label}」機關已重新洗牌`}，你手上對應的線索內容已即時變更，請重新告訴隊友新規則！`,
+    });
   }
 });
 
@@ -3418,6 +3479,14 @@ function renderBoardSpectate() {
         boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
         renderBoardSpectate();
       };
+    } else if (item.minigame === 'phase-bridge') {
+      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
+      roleBtn.classList.remove('hidden');
+      roleBtn.textContent = curRole === 'A' ? '🔥 噴火龍視角（點切換）' : '💧 水箭龜視角（點切換）';
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
+        renderBoardSpectate();
+      };
     } else {
       roleBtn.classList.add('hidden');
     }
@@ -3425,7 +3494,7 @@ function renderBoardSpectate() {
 
   if (!stageEl) return;
   if (item.type === 'minigame' && item.minigameState && window.MinigameUI) {
-    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box'].includes(item.minigame);
+    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge'].includes(item.minigame);
     const fakeCard = {
       code: item.cardCode || item.code,
       title: item.title,
@@ -3456,9 +3525,26 @@ socket.on('board:state', (bState) => {
 
 let boardWrongTimer = null;
 let boardBroadcastTimer = null;
+let lastSelfSolvedAt = 0;
 
-socket.on('board:celebrate', ({ cardCode, title, solverName, isVictory }) => {
-  if (!isBoardMode) return;
+socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, isVictory }) => {
+  const codes = Array.isArray(cardCodes) && cardCodes.length ? cardCodes : [cardCode];
+  if (!isBoardMode) {
+    // 雙卡協力隊友端同步彩帶慶祝（若剛才不是自己本地 callback 觸發）
+    const holdsAny = !!(currentState && Array.isArray(currentState.myHand) && currentState.myHand.some((c) => codes.includes(c.code)));
+    if (holdsAny && Date.now() - lastSelfSolvedAt > 1500) {
+      playFxSound('correct');
+      triggerHaptic([40, 30, 80]);
+      launchConfetti({ count: 75, waves: 1 });
+      const msg = `🎉 與 ${solverName || '隊友'} 協力破解「${title || cardCode}」！`;
+      showToast(msg, 'success');
+      if (activePuzzleCode && codes.includes(activePuzzleCode) && typeof scheduleMinigameVictoryOverlay === 'function') {
+        const myCard = currentState.myHand.find((c) => c.code === activePuzzleCode);
+        if (myCard) scheduleMinigameVictoryOverlay(myCard, msg);
+      }
+    }
+    return;
+  }
   playBoardSound(isVictory ? 'victory' : 'solve');
   triggerScreenFlash('success');
   launchConfetti({ count: isVictory ? 110 : 85, waves: isVictory ? 4 : 1 });
@@ -4030,6 +4116,13 @@ function renderPuzzleModal(state) {
           card.solvedBy = '預覽試玩';
           playFxSound('correct');
           scheduleMinigameVictoryOverlay(card, res.message);
+        } else if (res.rerolled) {
+          showRerollAlertModal({
+            role: 'task',
+            title: '題目與線索已重新洗牌！',
+            targetLabel: card.title || '',
+            message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
+          });
         } else if (isErr) {
           playFxSound('wrong');
           triggerHaptic([80, 40, 80]);
@@ -4056,12 +4149,20 @@ function renderPuzzleModal(state) {
           card.minigameState = res.clientState;
         }
         if (res.solved) {
+          lastSelfSolvedAt = Date.now();
           playFxSound('correct');
           triggerHaptic([40, 30, 80]);
           launchConfetti({ count: 75, waves: 1 });
           showToast(res.message || '🎉 破解成功！', 'success');
           scheduleMinigameVictoryOverlay(card, res.message);
-        } else if (res.rerolled || res.hitTrap || res.wrongSubmit) {
+        } else if (res.rerolled) {
+          showRerollAlertModal({
+            role: 'task',
+            title: '題目與隊友線索已重新洗牌！',
+            targetLabel: card.title || '',
+            message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
+          });
+        } else if (res.hitTrap || res.wrongSubmit) {
           playFxSound('wrong');
           triggerHaptic([80, 40, 80]);
           triggerScreenFlash('wrong');
@@ -4733,10 +4834,11 @@ function renderMyCards(state, opts = {}) {
               !cl.hideTarget &&
               keyword &&
               (cl.targetCode.toUpperCase().includes(keyword) || targetDisp.toUpperCase().includes(keyword));
+            const isJustUpdated = !cl.hideTarget && recentlyUpdatedClueTargets.has(cl.targetCode);
             return `
-              <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''}">
+              <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
                 <div class="clue-header">
-                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}</span>
+                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ' <span class="clue-updated-badge">🆕 剛更新</span>' : ''}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
                     已用畢
@@ -5162,6 +5264,16 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
       } else if (res.floorCleared) {
         playFxSound('floor-up');
+      } else if (res.rerolled) {
+        showRerollAlertModal({
+          role: 'task',
+          title: '題目與線索已重新洗牌！',
+          targetLabel: card.title || '',
+          message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
+        });
+        if (res.cooldownMs && window.MinigameUI.setCooldown) {
+          window.MinigameUI.setCooldown(card.code, res.cooldownMs);
+        }
       } else if (isErr) {
         playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerScreenFlash('wrong');
@@ -5192,6 +5304,16 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         }, delayMs);
       } else if (res.floorCleared) {
         playFxSound('floor-up');
+      } else if (res.rerolled) {
+        showRerollAlertModal({
+          role: 'task',
+          title: '題目與隊友線索已重新洗牌！',
+          targetLabel: card.title || '',
+          message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
+        });
+        if (res.cooldownMs && window.MinigameUI.setCooldown) {
+          window.MinigameUI.setCooldown(card.code, res.cooldownMs);
+        }
       } else if (isErr) {
         playFxSound(card.minigame === 'chemistry-lab' ? 'chem-boom' : 'wrong');
         triggerHaptic([80, 40, 80]);

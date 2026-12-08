@@ -1897,362 +1897,392 @@
     }
   }
 
-  // ===== 統一分頁任務圖卡解說引擎（取代舊聚光燈，小朋友也一看就懂、絕不劇透線索） =====
+  // ===== 精品桌遊規則卡解說引擎（單頁免翻頁、去膠囊化、嚴格不劇透隊友線索） =====
   const GUIDE_CARDS = {
     'potion-bench': {
-      title: '🧪 魔藥調配台',
-      pages: [
+      icon: '🧪',
+      title: '魔藥調配台',
+      subtitle: '依序調配 5 瓶魔藥完成煉製',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🧪',
-          heading: '依正確順序倒入 5 瓶魔藥',
-          points: [
-            '把下方 5 瓶魔藥拖曳或點選放進大釜槽位。',
-            '放錯想調整，點槽位內藥水即可退回，或按「🧹 倒空」。',
-            '5 瓶都排好後，按下底部「✨ 開始煉製」驗證。',
+          label: '操作方式',
+          items: [
+            '將下方 5 瓶魔藥拖曳或點選放入大釜槽位，排好後按「✨ 開始煉製」。',
+            '點槽位內魔藥可退回，或按「🧹 倒空」重新排列。',
           ],
-          clueTip: '💡 正確的魔藥順序藏在隊友手上的線索裡，先問隊友再倒！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '💨',
-          heading: '答錯次數有限',
-          points: [
-            '有 1 次修正機會；若再次失敗，配方會重新洗牌！',
-            '洗牌後隊友的線索會同步更新，記得再確認一次。',
+          label: '規則限制',
+          items: [
+            '共有 1 次修正機會；再次失敗將重新洗牌配方。',
           ],
         },
       ],
     },
     'balance-scale': {
-      title: '⚖️ 天平秤重找假幣',
-      pages: [
+      icon: '⚖️',
+      title: '天平秤重找假幣',
+      subtitle: '在 9 枚金幣中鎖定唯一假幣',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '⚖️',
-          heading: '找出 9 枚金幣中唯一的假幣',
-          points: [
-            '把金幣拖曳或點選放上左右秤盤，按下「⚖️ 開始秤重」。',
-            '確定哪一枚是假幣後，將它放入底部「🔍 假幣鑑定槽」。',
-            '按下「🔓 指認假幣」送出答案。',
+          label: '操作方式',
+          items: [
+            '拖曳或點選金幣放上左右秤盤，按「⚖️ 開始秤重」觀察傾斜。',
+            '確認目標後，放入底部「🔍 假幣鑑定槽」並按「🔓 指認假幣」。',
           ],
-          clueTip: '💡 假幣「比較輕」還是「比較重」寫在隊友線索裡，一定要先問！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '🪙',
-          heading: '最多只能秤 2 次',
-          points: [
-            '其餘 8 枚真幣重量完全相同，只有 1 枚假幣重量不同。',
-            '善用「分成三堆」的思路，2 次就能鎖定唯一假幣！',
+          label: '規則限制',
+          items: [
+            '其餘 8 枚真幣等重，只有 1 枚假幣重量不同，最多可秤重 2 次。',
           ],
         },
       ],
     },
     'blind-maze': {
-      title: '🗺️ 暗室盲走迷宮',
-      pages: [
+      icon: '🗺️',
+      title: '暗室盲走迷宮',
+      subtitle: '先取鑰匙，再安全抵達 (5,5) 出口',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🔑',
-          heading: '先拿鑰匙，再走到終點 (5,5)',
-          points: [
-            '點擊方向鍵或相鄰格子，在 5×5 迷宮中移動。',
-            '必須先走到鑰匙格拿到鑰匙，再到右下角終點才算過關。',
+          label: '操作方式',
+          items: [
+            '點擊方向鍵或相鄰格子，在 5×5 迷宮中一步步前進。',
+            '取得鑰匙後抵達右下角終點即通關。',
           ],
-          clueTip: '💡 隱藏陷阱位置與走法禁忌都在隊友手上，走一步先問一步！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '🚧',
-          heading: '踩中陷阱會傳回起點',
-          points: [
-            '迷宮裡有看不見的陷阱與移動限制。',
-            '不小心踩中陷阱或違規，會立刻退回 (1,1) 重新出發。',
+          label: '規則限制',
+          items: [
+            '迷宮內藏有陷阱與移動禁忌，誤觸會立即退回起點 (1,1)。',
           ],
         },
       ],
     },
     'monster-diner': {
-      title: '🍽️ 怪獸點餐機',
-      pages: [
+      icon: '🍽️',
+      title: '怪獸點餐機',
+      subtitle: '依正確順序出餐 3 隻指定怪獸',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '👾',
-          heading: '依序點選 3 隻正確的怪獸',
-          points: [
-            '仔細觀察每隻怪獸的外觀特徵（體型、眼睛、翅膀、帽子）。',
-            '依正確順序將 3 隻怪獸放上餐盤，按下確認送餐。',
+          label: '操作方式',
+          items: [
+            '觀察每隻怪獸的外觀特徵，依序放入餐盤後按下送餐驗證。',
           ],
-          clueTip: '💡 哪 3 隻怪獸、以及上菜順序都在隊友線索裡，先核對清楚！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '🔄',
-          heading: '點錯會重新洗牌菜單',
-          points: [
-            '怪獸的外觀與特徵必須完全符合隊友的線索描述。',
-            '若送餐失敗超過修正次數，菜單會重抽並更新隊友線索。',
+          label: '規則限制',
+          items: [
+            '送餐錯誤超過修正次數後，菜單將重新洗牌。',
           ],
         },
       ],
     },
     'hanoi-tower': {
-      title: '🗼 五環河內塔',
-      pages: [
+      icon: '🗼',
+      title: '五環河內塔',
+      subtitle: '將 5 個圓環完整移至指定目標柱',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🗼',
-          heading: '將 5 個圓環移到目標柱',
-          points: [
-            '每次只能移動柱子最上面的 1 個圓環。',
-            '拖曳圓環（或依序點擊來源柱與目標柱）即可搬移。',
+          label: '操作方式',
+          items: [
+            '拖曳圓環，或依序點擊來源柱與目標柱進行搬移。',
+            '每次只能移動柱子最上方的 1 個圓環。',
           ],
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '📏',
-          heading: '大環絕對不能壓在小環上',
-          points: [
-            '任何時候，較大的圓環都不可放到較小的圓環上方。',
-            '需要在規定步數內完成，卡住可隨時按「↺ 重置」。',
+          label: '規則限制',
+          items: [
+            '較大的圓環任何時候都不能壓在較小的圓環上方；可隨時按「↺ 重置」。',
           ],
         },
       ],
     },
     'symbol-lock': {
-      title: '🔣 幾何密碼鎖',
-      pages: [
+      icon: '🔐',
+      title: '幾何密碼鎖',
+      subtitle: '推算 ▲ ● ■ 對應的三位數密碼',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🔐',
-          heading: '推算 ▲ ● ■ 解開三位數密碼',
-          points: [
-            '撥動 3 個數字轉輪，輸入 ▲、●、■ 分別對應的數字。',
-            '對齊完成後按下「🔓 解鎖」驗證。',
+          label: '操作方式',
+          items: [
+            '撥動 3 個數字轉輪設定 ▲、●、■ 的數值，確認後按「🔓 解鎖」。',
           ],
-          clueTip: '💡 三個圖形之間的算式線索在隊友手上，收集齊全再一起推算！',
         },
       ],
     },
     'laser-array': {
-      title: '🔦 盲眼雷射光學陣',
-      pages: [
+      icon: '🔦',
+      title: '盲眼雷射光學陣',
+      subtitle: '調整鏡面角度，同時照亮兩顆寶石',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '💎',
-          heading: '把正確色光引導到兩顆寶石',
-          points: [
-            '點擊場上的鏡面即可旋轉反射角度，調整雷射光路徑。',
-            '讓發射出的光線同時命中兩顆寶石即可通關。',
+          label: '操作方式',
+          items: [
+            '點擊盤面上的鏡面旋轉反射方向，引導光束同時命中兩顆寶石即通關。',
           ],
-          clueTip: '💡 隱藏障礙位置與指定寶石顏色在隊友線索裡，先問隊友再調鏡面！',
         },
       ],
     },
     'chemistry-lab': {
-      title: '🧪 盲測溶液調配室',
-      pages: [
+      icon: '⚗️',
+      title: '盲測溶液調配室',
+      subtitle: '先用燒杯預混調色，再匯入中央反應瓶',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '⚗️',
-          heading: '用燒杯預混調色，再匯入反應瓶',
-          points: [
-            '將下方試劑拖曳或點選倒入「預混燒杯 A / B」調出中間色。',
-            '調好後把燒杯倒入中央「最終反應瓶」完成目標溶液。',
+          label: '操作方式',
+          items: [
+            '將下方試劑倒入「預混燒杯 A / B」調出中間溶液，再匯入「最終反應瓶」。',
             '倒錯可點燒杯旁的「倒掉」清空重來。',
           ],
-          clueTip: '💡 目標顏色、試劑順序與絕對禁止混在一起的禁忌，都在隊友線索裡！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '💥',
-          heading: '避開禁忌與干擾試劑',
-          points: [
-            '5 瓶試劑中有 1 瓶是干擾劑，請靠線索辨別。',
-            '觸犯禁忌會引發爆鳴扣分，務必先確認規則再倒液。',
+          label: '規則限制',
+          items: [
+            '5 瓶試劑中含有 1 瓶干擾劑，觸犯混合禁忌會扣除安全額度，歸零將重抽題目。',
           ],
         },
       ],
     },
     'dial-lock': {
-      title: '🧬 基因守護箴言',
-      pages: [
+      icon: '🧬',
+      title: '基因守護箴言',
+      subtitle: '破譯 4 位數密碼解開封印',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🔢',
-          heading: '撥動 4 位數轉輪解鎖',
-          points: [
-            '點選上下箭頭撥動 4 個轉輪，排好正確的 4 位數字。',
-            '確認無誤後按下「🔓 解鎖」送出。',
+          label: '操作方式',
+          items: [
+            '點擊上下箭頭撥動 4 組數字轉輪，排好後按「🔓 解鎖」送出。',
           ],
-          clueTip: '💡 四個位置的秘密藏在隊友手上的詩句線索裡，把四句湊齊就能破譯！',
         },
       ],
     },
     'bridge-path': {
-      title: '🌉 豆子埔溪渡橋記',
-      pages: [
+      icon: '🌉',
+      title: '豆子埔溪渡橋記',
+      subtitle: '一筆畫走遍全部河道抵達終點',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🌉',
-          heading: '一筆畫走遍所有河道至終點',
-          points: [
-            '從起點開始，拖曳或點擊相鄰河道格，一路連到終點。',
-            '必須經過每一格空白河道，且不能重複走同一格。',
-            '連完所有河道後按下確認送出。',
+          label: '操作方式',
+          items: [
+            '從起點拖曳或點擊相鄰河道格一路連到終點，連完後送出驗證。',
           ],
-          clueTip: '💡 河道中兩座神祕橋梁的「通行方向」藏在隊友線索裡，記得先問！',
+        },
+        {
+          label: '規則限制',
+          items: [
+            '必須經過每一格空白河道，且同一格不可重複經過。',
+          ],
         },
       ],
     },
     'river-crossing': {
-      title: '🚤 拉普拉斯盲測渡河',
-      pages: [
+      icon: '🚤',
+      title: '拉普拉斯盲測渡河',
+      subtitle: '7 趟內將 4 隻夥伴全數載抵北岸',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🚤',
-          heading: '7 趟內把 4 隻寶可夢全載到北岸',
-          points: [
-            '點選岸邊的寶可夢登船（或點船上讓牠下船），按下「啟航」。',
-            '拉普拉斯每次最多只能載 2 隻寶可夢過河。',
+          label: '操作方式',
+          items: [
+            '點擊岸邊夥伴登船（點船上可下船），按下「啟航」渡河。',
           ],
-          clueTip: '💡 哪一隻會開船（領航員）、哪兩隻沒人看管會打架，都在隊友線索裡！',
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '💥',
-          heading: '不能留會打架的組合獨處',
-          points: [
-            '只要領航員不在同一岸，相剋的寶可夢就會打起來扣安全額度！',
-            '超過 7 趟或安全額度歸零會重新洗牌規則。',
+          label: '規則限制',
+          items: [
+            '每次最多載 2 隻；超過 7 趟或觸發衝突耗盡安全額度將重新洗牌。',
+          ],
+        },
+      ],
+    },
+    'water-jugs': {
+      icon: '💧',
+      title: '精靈量杯調水台',
+      subtitle: '自由互倒三座量杯，調出目標水量並驗證',
+      sections: [
+        {
+          label: '操作方式',
+          items: [
+            '拖曳有水的量杯到另一座量杯（或先點來源杯、再點目標杯）即可傾倒。',
+            '每次傾倒持續至「來源倒空」或「目標裝滿」為止，完成後按底部「🔓 驗證調水結果」。',
+          ],
+        },
+        {
+          label: '重試與換題',
+          items: [
+            '可隨時按右上「↺ 重新嘗試」把水倒回大壺、步數歸零。',
+            '想換題可按底部「🔀 更換一組量杯」（點兩次確認，將同步更新隊友線索）。',
+          ],
+        },
+      ],
+    },
+    'rune-fifteen': {
+      icon: '🎨',
+      title: '符文彩磚陣',
+      subtitle: '滑動 15 塊雙屬性彩磚，為第 16 片封印磚騰出歸位空槽',
+      sections: [
+        {
+          label: '滑動操作',
+          items: [
+            '在 4×4 棋盤任意處往四方向輕滑即可推磚；點擊與空位同行或同列的彩磚，可一次連推整排！',
+          ],
+        },
+        {
+          label: '驗證與換題',
+          items: [
+            '排好 15 塊彩磚後，拖曳或點擊盤外的「第 16 片封印磚」嵌入空位即可驗證通關。',
+            '可隨時按「↺ 重新嘗試」還原初盤，或按底部「🔀 更換一組彩磚」洗牌換題。',
           ],
         },
       ],
     },
     'seismic-locator': {
-      title: '📡 地震波定位台',
-      pages: [
+      icon: '📡',
+      title: '地震波定位台',
+      subtitle: '定位震央座標並發布正確規模速報',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '📡',
-          heading: '定位震央並發布正確規模速報',
-          points: [
-            '讀取畫面上各測站的波達時間與最大振幅資訊。',
-            '在地圖上點選正確震央位置，並選擇對應地震規模後送出。',
+          label: '操作方式',
+          items: [
+            '讀取各測站波達時間與最大振幅，在地圖點選震央並選擇規模後送出。',
           ],
-          clueTip: '💡 波速換算與規模對照手冊在隊友手上，記得兩人對照計算！',
         },
       ],
     },
     'magnet-twins': {
-      title: '🧲 磁極雙子',
-      pages: [
+      icon: '🧲',
+      title: '磁極雙子',
+      subtitle: '雙人協力突破 3 層 6×6 磁力塔',
+      sections: [
         {
-          badge: '🎯 任務目標',
-          icon: '🚩',
-          heading: '兩人合作突破 3 層磁力塔',
-          points: [
-            '每層都要讓正電拍拍（紅）與負電拍拍（藍）同時站上各自階梯／終點旗。',
-            '用方向鍵（或點相鄰格）在平地移動，深淵與石牆不能直接走。',
+          label: '目標與移動',
+          items: [
+            '點相鄰格或方向鍵在平地移動，兩人同時站上各自終點旗即可登樓。',
+            '兩人站在同行或同列、且中間無石牆或關著的門時，可發射磁力脈衝。',
           ],
         },
         {
-          badge: '⚠️ 已知機關規則',
-          icon: '🚪',
-          heading: '紅藍專屬開關與防夾規則',
-          points: [
-            '紅開關限正電踩開紅門；藍開關限負電踩開藍門。',
-            '隊友還站在門格下時，開關上的人不能離開（需等他完全通過）。',
-            '兩人站在同一行或同一列、且中間沒牆或關著的門，才能發射磁力！',
+          label: '開關規則',
+          items: [
+            '紅板開紅門、藍板開藍門；隊友站在門格時，踏板上的人不可離開。',
           ],
         },
-        {
-          badge: '🤝 雙人分工',
-          icon: '🧲',
-          heading: '正電發射磁力・負電切換 N / S 極',
-          points: [
-            '正電拍拍負責按「🧲 發射磁力」，負電拍拍負責切換 N／S 極性。',
-            '飛離踏板的瞬間開關會斷電，無法靠自己踩開的門自己飛過去。',
-          ],
-          clueTip: '💡 N 極與 S 極各自會把誰推飛或吸過來？兩張卡各有一半線索，先互問！',
-        },
+      ],
+      roles: [
+        { name: '🔴 正電拍拍', desc: '發射磁力脈衝・踩紅開關' },
+        { name: '🔵 負電拍拍', desc: '切換 N／S 極性・踩藍開關' },
       ],
     },
     'shadow-maze': {
-      title: '🌗 光影鏡像迷宮',
-      pages: [
+      icon: '🌗',
+      title: '光影鏡像迷宮',
+      subtitle: '雙人協力走完 3 層 6×6 光影迷宮',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🌗',
-          heading: '互報視野，合力走完 3 層迷宮',
-          points: [
-            '太陽伊布與月亮伊布共用 6×6 迷宮，兩人同時踏上各自終點即登樓。',
-            '使用方向鍵或點擊相鄰格移動，先問隊友路況再踏出下一步！',
-          ],
-          clueTip: '💡 兩人看到的障礙完全不同！動身前一定要大聲互相報位！',
-        },
-        {
-          badge: '⚠️ 已知規則',
-          icon: '🛡️',
-          heading: '撞牆不扣血，踩陷阱會扣盾彈回',
-          points: [
-            '撞到「你看不見的石牆」只會停住不扣血，可當成探路提示。',
-            '踩到幽靈陷阱或無橋深淵會扣 1 點元氣（💖 3/3）並彈回上一格。',
-            '元氣歸零只會重置目前這一層，放心大膽合作嘗試！',
+          label: '目標與移動',
+          items: [
+            '點擊相鄰格或方向鍵移動，兩人同時踏上各自終點即可進入下一層。',
           ],
         },
+        {
+          label: '元氣規則',
+          items: [
+            '每層共有 💖 元氣 3/3；歸零僅重置當前樓層，可放心大膽嘗試。',
+          ],
+        },
+      ],
+      roles: [
+        { name: '☀️ 太陽伊布', desc: '白晝視角探索迷宮' },
+        { name: '🌙 月亮伊布', desc: '黑夜視角探索迷宮' },
       ],
     },
     'gravity-astrolabe': {
-      title: '🌌 重力星盤',
-      pages: [
+      icon: '🌌',
+      title: '重力星盤',
+      subtitle: '傾斜 5×5 星盤，讓紅藍雙球同時進洞',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '🌌',
-          heading: '傾斜星盤，讓紅藍雙球同時進洞',
-          points: [
-            '每次傾斜星盤，紅球與藍球會同時朝同方向一路滑到底！',
-            '球直到撞到邊牆、石柱或「另一顆球」才會停下來。',
-            '當紅球停在紅星洞、藍球停在藍星洞，立即過關登樓（共 3 層）。',
+          label: '物理規則',
+          items: [
+            '每次傾斜星盤，紅球與藍球會同步朝該方向滑到底，直到撞牆、石柱或另一顆球才停下。',
+            '當兩顆球同時停在各自對應的星洞中即過關登樓（共 3 層）。',
           ],
         },
-        {
-          badge: '🤝 雙人分控與視野',
-          icon: '🧭',
-          heading: '上下左右分開控，各自看各自星洞',
-          points: [
-            '一人只能控制「上／下」傾斜，另一人只能控制「左／右」傾斜。',
-            '雙方各自只看得到自己顏色的星洞，要先報出星洞座標！',
-            '巧用其中一顆球先停在路中間當「擋板」，就能幫隊友精準煞車！',
-          ],
-        },
+      ],
+      roles: [
+        { name: '🔴 代歐奇希斯', desc: '操控專屬軸向傾斜星盤' },
+        { name: '🔵 巨金怪', desc: '操控專屬軸向傾斜星盤' },
       ],
     },
     'portal-box': {
-      title: '🌀 傳送門推箱',
-      pages: [
+      icon: '🌀',
+      title: '雙向傳送密室',
+      subtitle: '跨室協力推箱，填滿全部發光核心槽',
+      sections: [
         {
-          badge: '🎯 任務目標與玩法',
-          icon: '📦',
-          heading: '協力把能量箱推到指定目標格',
-          points: [
-            '用方向鍵移動角色，推動箱子前進並善用成對傳送門。',
-            '所有箱子都停在目標點上即可過關。',
+          label: '操作與目標',
+          items: [
+            '點相鄰格、十字鍵或方向鍵移動並推動能量箱，讓全部方型核心槽就位即過關（共 3 層）。',
+            '3F 的能量箱須先推過 ⚡ 充能墊完成充能，再送入核心槽。',
           ],
         },
         {
-          badge: '⚠️ 已知規則',
-          icon: '🌀',
-          heading: '箱子只能推、不能拉',
-          points: [
-            '小心別把箱子推入死角！若卡死可隨時按「↺ 重置」重試。',
-            '箱子與角色皆可穿過開啟的傳送門，記得先規劃好先後順序。',
+          label: '機關限制',
+          items: [
+            '箱子只能推、不能拉；若推入死角，可隨時按「↺ 重置本層」重來。',
           ],
         },
       ],
+      roles: [
+        { name: '🔮 凱西', desc: '守護藍門密室・推動箱子' },
+        { name: '🧬 超夢', desc: '守護橘門密室・推動箱子' },
+      ],
+    },
+    'phase-bridge': {
+      icon: '🏛️',
+      title: '相位神殿',
+      subtitle: '協力跨越紅藍橋面，雙人同登樓梯',
+      sections: [
+        {
+          label: '目標與限制',
+          items: [
+            '共 3 層 6×6 神殿；有 🔑 鑰匙時須先拾取，兩人一起站上「🪜 上樓樓梯」即過關。',
+            '兩人受 ⛓️ 能量鎖鏈牽引，相距上限 3 格；僅終點樓梯格可兩人同站。',
+          ],
+        },
+        {
+          label: '橋面規則',
+          items: [
+            '噴火龍不可走藍橋、水箭龜不可走紅橋；踏上未開啟的橋或腳下橋面關閉皆會墜落重置本層。',
+          ],
+        },
+      ],
+      roles: [
+        { name: '🔥 噴火龍', desc: '移動並引導隊友前行' },
+        { name: '💧 水箭龜', desc: '移動並引導隊友前行' },
+      ],
+    },
+    'gear-vault': {
+      icon: '⚙️',
+      title: '齒輪密室',
+      subtitle: '操控鐘錶齒輪，突破 3 層機械密室',
+      sections: [
+        {
+          label: '目標與操作',
+          items: [
+            '1F、2F 先取得 🔑 鑰匙再抵達終點；3F 須將 💠 能量核推入方型底座再抵達終點。',
+            '相鄰齒輪齒牙互咬，轉動一輪會同步帶動相鄰齒輪；卡住可按「↺ 重置本層」。',
+          ],
+        },
+      ],
+      roles: [
+        { name: '⚙️ 齒輪怪', desc: '點鈕或軸心控制齒輪順／逆轉' },
+        { name: '👻 耿鬼', desc: '點鄰格或方向鍵移動與推核' },
+      ],
     },
   };
+
+  const GUIDE_FOOTNOTE = '※ 部分目標條件與隱藏規則，散落於其他玩家的卡片中。';
 
   function closeTutorial() {
     if (typeof activeTutCleanup === 'function') {
@@ -2263,8 +2293,11 @@
 
   function startTutorial(container, type, force = false) {
     const guide = GUIDE_CARDS[type];
-    if (!guide || !guide.pages || guide.pages.length === 0) return;
-    const storageKey = `mg_guide_v3_${type}`;
+    if (!guide) return;
+    const pages = Array.isArray(guide.pages) && guide.pages.length
+      ? guide.pages
+      : [{ sections: guide.sections || [], roles: guide.roles || null }];
+    const storageKey = `mg_guide_v5_${type}`;
     if (!force) {
       try {
         if (localStorage.getItem(storageKey) === '1') return;
@@ -2280,7 +2313,7 @@
     host.appendChild(overlay);
 
     let pageIdx = 0;
-    const total = guide.pages.length;
+    const total = pages.length;
 
     const markSeen = () => {
       try {
@@ -2298,40 +2331,72 @@
         closeTutorial();
         return;
       }
-      const p = guide.pages[pageIdx];
-      const isFirst = pageIdx === 0;
+      const p = pages[pageIdx];
       const isLast = pageIdx === total - 1;
+
+      const sectionsHtml = (p.sections || [])
+        .map(
+          (sec) => `
+          <div class="mg-guide-sec">
+            <div class="mg-guide-sec-label">${esc(sec.label)}</div>
+            <ul class="mg-guide-list">
+              ${(sec.items || []).map((line) => `<li>${esc(line)}</li>`).join('')}
+            </ul>
+          </div>`
+        )
+        .join('');
+
+      const rolesHtml =
+        p.roles && p.roles.length
+          ? `<div class="mg-guide-sec">
+              <div class="mg-guide-sec-label">雙人分工</div>
+              <div class="mg-guide-roles">
+                ${p.roles
+                  .map(
+                    (r) => `
+                  <div class="mg-guide-role">
+                    <div class="mg-guide-role-name">${esc(r.name)}</div>
+                    <div class="mg-guide-role-desc">${esc(r.desc)}</div>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : '';
+
       const dotsHtml =
         total > 1
-          ? `<div class="mg-guide-dots">${guide.pages
-              .map((_, i) => `<button type="button" class="mg-guide-dot ${i === pageIdx ? 'active' : ''}" data-gpage="${i}" aria-label="第 ${i + 1} 頁"></button>`)
-              .join('')}</div>`
+          ? `<div class="mg-guide-dots" role="tablist" aria-label="規則分頁">
+              ${pages
+                .map(
+                  (_, i) =>
+                    `<button type="button" class="mg-guide-dot ${i === pageIdx ? 'active' : ''}" data-gpage="${i}" aria-label="第 ${i + 1} 頁" aria-selected="${i === pageIdx}"></button>`
+                )
+                .join('')}
+            </div>`
           : '';
 
       overlay.innerHTML = `
         <div class="mg-guide-card" role="dialog" aria-label="${esc(guide.title)} 關卡說明">
           <div class="mg-guide-head">
-            <span class="mg-guide-title">${esc(guide.title)}</span>
-            <button type="button" class="mg-guide-close" aria-label="略過說明">✕</button>
+            <div class="mg-guide-head-main">
+              <span class="mg-guide-emblem" aria-hidden="true">${guide.icon || '📖'}</span>
+              <div class="mg-guide-head-text">
+                <div class="mg-guide-title">${esc(guide.title)}</div>
+                ${guide.subtitle ? `<div class="mg-guide-subtitle">${esc(guide.subtitle)}</div>` : ''}
+              </div>
+            </div>
+            <button type="button" class="mg-guide-close" aria-label="關閉說明">✕</button>
           </div>
           <div class="mg-guide-body">
-            <div class="mg-guide-badge">${esc(p.badge)}${total > 1 ? ` · ${pageIdx + 1}/${total}` : ''}</div>
-            <div class="mg-guide-icon">${p.icon || '📖'}</div>
-            <h4 class="mg-guide-heading">${esc(p.heading)}</h4>
-            <ul class="mg-guide-points">
-              ${(p.points || []).map((line) => `<li>${esc(line)}</li>`).join('')}
-            </ul>
-            ${p.clueTip ? `<div class="mg-guide-clue-tip">${esc(p.clueTip)}</div>` : ''}
+            ${sectionsHtml}
+            ${rolesHtml}
+            <div class="mg-guide-footnote">${esc(GUIDE_FOOTNOTE)}</div>
           </div>
           ${dotsHtml}
           <div class="mg-guide-foot">
-            ${
-              total > 1
-                ? `<button type="button" class="mg-guide-btn ghost" data-gnav="prev" ${isFirst ? 'disabled' : ''}>◀ 上一頁</button>`
-                : '<span></span>'
-            }
             <button type="button" class="mg-guide-btn primary" data-gnav="next">
-              ${isLast ? '🚀 開始挑戰！' : '下一頁 ▶'}
+              ${isLast ? '開始挑戰' : '下一頁'}
             </button>
           </div>
         </div>`;
@@ -2344,18 +2409,13 @@
       overlay.querySelectorAll('[data-gpage]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          playSfx('pop');
-          pageIdx = Number(btn.dataset.gpage) || 0;
-          renderPage();
+          const next = Number(btn.dataset.gpage) || 0;
+          if (next !== pageIdx) {
+            playSfx('pop');
+            pageIdx = next;
+            renderPage();
+          }
         });
-      });
-      overlay.querySelector('[data-gnav="prev"]')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (pageIdx > 0) {
-          playSfx('pop');
-          pageIdx -= 1;
-          renderPage();
-        }
       });
       overlay.querySelector('[data-gnav="next"]')?.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -2369,7 +2429,6 @@
       });
     };
 
-    // 支援左右滑動翻頁
     let swipeStartX = 0;
     const onTouchStart = (e) => {
       if (e.touches && e.touches.length === 1) swipeStartX = e.touches[0].clientX;
@@ -2378,7 +2437,7 @@
       if (!swipeStartX || !e.changedTouches || !e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - swipeStartX;
       swipeStartX = 0;
-      if (Math.abs(dx) < 42) return;
+      if (Math.abs(dx) < 40) return;
       if (dx < 0 && pageIdx < total - 1) {
         playSfx('pop');
         pageIdx += 1;
@@ -2610,6 +2669,31 @@
         maxTrips: 7,
         safetyLeft: 2,
         maxSafety: 2,
+      };
+    } else if (card.minigame === 'water-jugs') {
+      init = {
+        type: 'water-jugs',
+        variantId: 'wj1',
+        caps: [10, 7, 3],
+        amounts: [10, 0, 0],
+        poursUsed: 0,
+        lastPour: null,
+      };
+    } else if (card.minigame === 'rune-fifteen') {
+      const pvBoard = [
+        ['R_bolt', 'B_flame', 'R_drop', 'G_leaf'],
+        ['B_bolt', 'R_flame', 'Y_drop', 'B_leaf'],
+        ['G_bolt', 'G_flame', 'B_drop', 'Y_leaf'],
+        ['Y_bolt', 'Y_flame', 'G_drop', null],
+      ];
+      init = {
+        type: 'rune-fifteen',
+        variantId: 'rf1',
+        board: pvBoard.map((r) => [...r]),
+        _initBoard: pvBoard.map((r) => [...r]),
+        missingTile: 'R_leaf',
+        inserted: false,
+        moves: 0,
       };
     } else if (card.minigame === 'seismic-locator') {
       init = {
@@ -3011,6 +3095,115 @@
         return { solved: false, message: nextSide === 'R' ? '⛵ 拉普拉斯已靠泊北岸！' : '⛵ 拉普拉斯已返回南岸！' };
       }
     }
+    if (st.type === 'water-jugs') {
+      const labels = ['大壺', '中壺', '小壺'];
+      if (action === 'reset') {
+        st.amounts = [st.caps[0], 0, 0];
+        st.poursUsed = 0;
+        st.lastPour = null;
+        return { solved: false, message: '↺（預覽試玩）已倒回大壺、步數歸零！' };
+      }
+      if (action === 'reroll') {
+        st.amounts = [st.caps[0], 0, 0];
+        st.poursUsed = 0;
+        st.lastPour = null;
+        st.attempts = (st.attempts || 0) + 1;
+        return { solved: false, rerolled: true, message: '🔄（預覽試玩）已更換一組新題庫！' };
+      }
+      if (action === 'pour') {
+        const from = Number(payload?.from);
+        const to = Number(payload?.to);
+        if (![0, 1, 2].includes(from) || ![0, 1, 2].includes(to) || from === to) return { error: '請選擇兩個不同的量杯！' };
+        if (st.amounts[from] <= 0) return { error: `${labels[from]}是空的！` };
+        if (st.amounts[to] >= st.caps[to]) return { error: `${labels[to]}已裝滿！` };
+        const moved = Math.min(st.amounts[from], st.caps[to] - st.amounts[to]);
+        st.amounts[from] -= moved;
+        st.amounts[to] += moved;
+        st.poursUsed = (st.poursUsed || 0) + 1;
+        st.lastPour = { from, to, moved };
+        return { solved: false, message: `💧（預覽）${labels[from]}倒入${labels[to]} ${moved}L（已傾倒 ${st.poursUsed} 次）` };
+      }
+      if (action === 'submit') {
+        const okVol = st.amounts[1] === 5;
+        const okSteps = (st.poursUsed || 0) <= 8;
+        if (okVol && okSteps) return { solved: true, message: `✨（預覽試玩）共傾倒 ${st.poursUsed} 次，成功在 7L 中壺量出 5L 純水！` };
+        if (okVol && !okSteps) return { solved: false, wrongSubmit: true, message: '❌（預覽）水量正確，但傾倒次數已超過規定上限！' };
+        if (!okVol && !okSteps) return { solved: false, wrongSubmit: true, message: '❌（預覽）尚未在指定量杯量出目標水量，且傾倒次數已超過規定上限！' };
+        return { solved: false, wrongSubmit: true, message: '❌（預覽）尚未在指定量杯量出目標水量，請再核對隊友線索！' };
+      }
+    }
+    if (st.type === 'rune-fifteen') {
+      const findEmpty = () => {
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            if (st.board[r][c] === null) return [r, c];
+          }
+        }
+        return [-1, -1];
+      };
+      if (action === 'reset') {
+        st.board = (st._initBoard || st.board).map((row) => [...row]);
+        st.moves = 0;
+        st.inserted = false;
+        return { solved: false, message: '↺（預覽試玩）已還原至初始彩磚排列！' };
+      }
+      if (action === 'reroll') {
+        st.board = (st._initBoard || st.board).map((row) => [...row]);
+        st.moves = 0;
+        st.inserted = false;
+        st.attempts = (st.attempts || 0) + 1;
+        return { solved: false, rerolled: true, message: '🔄（預覽試玩）已更換一組新彩磚陣！' };
+      }
+      if (action === 'slide') {
+        const r = Number(payload?.r);
+        const c = Number(payload?.c);
+        const [er, ec] = findEmpty();
+        if (er < 0 || (r === er && c === ec) || (r !== er && c !== ec)) return { solved: false, blocked: true };
+        if (r === er) {
+          const step = c > ec ? 1 : -1;
+          for (let col = ec; col !== c; col += step) st.board[r][col] = st.board[r][col + step];
+          st.board[r][c] = null;
+        } else {
+          const step = r > er ? 1 : -1;
+          for (let row = er; row !== r; row += step) st.board[row][c] = st.board[row + step][c];
+          st.board[r][c] = null;
+        }
+        st.moves = (st.moves || 0) + 1;
+        return { solved: false, moved: true };
+      }
+      if (action === 'swipe') {
+        const dir = String(payload?.dir || '');
+        const [er, ec] = findEmpty();
+        let sr = er;
+        let sc = ec;
+        if (dir === 'left') sc = ec + 1;
+        else if (dir === 'right') sc = ec - 1;
+        else if (dir === 'up') sr = er + 1;
+        else if (dir === 'down') sr = er - 1;
+        if (sr < 0 || sr >= 4 || sc < 0 || sc >= 4) return { solved: false, blocked: true };
+        st.board[er][ec] = st.board[sr][sc];
+        st.board[sr][sc] = null;
+        st.moves = (st.moves || 0) + 1;
+        return { solved: false, moved: true };
+      }
+      if (action === 'insert') {
+        const rc = ['R', 'B', 'G', 'Y'];
+        const cs = ['bolt', 'flame', 'drop', 'leaf'];
+        let ok = true;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const want = r === 0 && c === 3 ? null : `${rc[r]}_${cs[c]}`;
+            if (st.board[r][c] !== want) ok = false;
+          }
+        }
+        if (ok) {
+          st.board[0][3] = st.missingTile;
+          st.inserted = true;
+          return { solved: true, inserted: true, message: `✨（預覽試玩）封印契合！共滑動 ${st.moves} 步！` };
+        }
+        return { solved: false, wrongSubmit: true, message: '❌（預覽）彩磚排列尚未對齊，封印磚被彈回了！' };
+      }
+    }
     if (st.type === 'seismic-locator' && action === 'submit') {
       const epi = String(payload?.epicenter || '').trim().toUpperCase();
       const mag = String(payload?.magnitude || '').trim();
@@ -3327,6 +3520,570 @@
       resetBtn.addEventListener('click', () => {
         playSfx('pop');
         onAction('reset', {});
+      });
+    }
+  }
+
+  function renderWaterJugs(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const JUG_NAMES = ['大壺', '中壺', '小壺'];
+    const caps = Array.isArray(st.caps) && st.caps.length === 3 ? st.caps : [8, 5, 3];
+    const amounts = Array.isArray(st.amounts) && st.amounts.length === 3 ? st.amounts : [caps[0], 0, 0];
+    const maxCap = Math.max(...caps, 1);
+    const poursUsed = typeof st.poursUsed === 'number' ? st.poursUsed : 0;
+    const disabled = !isOwner || isSolved;
+
+    const ui = getUiState(card.code, () => ({
+      selectedJug: null,
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+      lastAnimKey: '',
+      confirmRerollUntil: 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.selectedJug = null;
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+      ui.lastAnimKey = '';
+      ui.confirmRerollUntil = 0;
+    }
+    if (ui.selectedJug !== null && (amounts[ui.selectedJug] <= 0 || disabled)) {
+      ui.selectedJug = null;
+    }
+
+    const pourKey = st.lastPour ? `${poursUsed}-${st.lastPour.from}-${st.lastPour.to}-${st.lastPour.moved}` : '';
+    const animatePour = pourKey && pourKey !== ui.lastAnimKey ? st.lastPour : null;
+    if (pourKey) ui.lastAnimKey = pourKey;
+
+    const renderJugSvg = (idx) => {
+      const cap = caps[idx];
+      const amt = amounts[idx];
+      const uid = `wj_${esc(card.code)}_${idx}`;
+      // 依容量比例縮放瓶身高度與寬度（大壺高胖、中壺中等、小壺精緻）
+      const bodyH = Math.round(76 + (cap / maxCap) * 58); // 94 ~ 134
+      const bodyW = idx === 0 ? 74 : idx === 1 ? 64 : 56;
+      const svgW = 96;
+      const svgH = 152;
+      const x0 = Math.round((svgW - bodyW) / 2);
+      const yBottom = 140;
+      const yTop = yBottom - bodyH;
+      const innerPad = 4;
+      const innerH = bodyH - innerPad * 2;
+      const ratio = Math.max(0, Math.min(1, amt / cap));
+      const fillH = Math.round(innerH * ratio);
+      const fillY = yBottom - innerPad - fillH;
+
+      // 刻度線（每 1L 一格，偶數或半量較長）
+      let ticks = '';
+      for (let t = 1; t < cap; t++) {
+        const ty = (yBottom - innerPad - (innerH * t) / cap).toFixed(1);
+        const isMajor = t % 2 === 0 || t === Math.floor(cap / 2);
+        const tw = isMajor ? 11 : 6;
+        ticks += `<line x1="${x0 + bodyW - 3 - tw}" y1="${ty}" x2="${x0 + bodyW - 3}" y2="${ty}" stroke="rgba(226,232,240,${isMajor ? 0.78 : 0.45})" stroke-width="${isMajor ? 1.5 : 1}" stroke-linecap="round"/>`;
+      }
+
+      const waterSvg =
+        amt > 0
+          ? `<g clip-path="url(#${uid}_clip)">
+              <rect x="${x0}" y="${fillY}" width="${bodyW}" height="${fillH + 6}" fill="url(#${uid}_water)"/>
+              <ellipse cx="${x0 + bodyW / 2}" cy="${fillY}" rx="${bodyW / 2 - 2}" ry="3.5" fill="#7dd3fc" opacity="0.85"/>
+              <path d="M${x0} ${fillY} Q${x0 + bodyW * 0.25} ${fillY - 3} ${x0 + bodyW * 0.5} ${fillY} T${x0 + bodyW} ${fillY}" fill="none" stroke="#e0f2fe" stroke-width="1.6" opacity="0.9"/>
+              ${fillH > 18 ? `<circle cx="${x0 + bodyW * 0.34}" cy="${fillY + fillH * 0.45}" r="2.2" fill="#e0f2fe" opacity="0.55"/><circle cx="${x0 + bodyW * 0.62}" cy="${fillY + fillH * 0.72}" r="1.6" fill="#e0f2fe" opacity="0.45"/>` : ''}
+            </g>`
+          : '';
+
+      return `<svg viewBox="0 0 ${svgW} ${svgH}" class="mg-wj-svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="${uid}_water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#38bdf8"/>
+            <stop offset="55%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#0369a1"/>
+          </linearGradient>
+          <linearGradient id="${uid}_glass" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="rgba(255,255,255,0.28)"/>
+            <stop offset="22%" stop-color="rgba(255,255,255,0.06)"/>
+            <stop offset="82%" stop-color="rgba(255,255,255,0.04)"/>
+            <stop offset="100%" stop-color="rgba(255,255,255,0.2)"/>
+          </linearGradient>
+          <clipPath id="${uid}_clip">
+            <rect x="${x0 + 2}" y="${yTop + 2}" width="${bodyW - 4}" height="${bodyH - 4}" rx="8"/>
+          </clipPath>
+        </defs>
+        <!-- 壺嘴 -->
+        <path d="M${x0 + 2} ${yTop + 2} L${x0 - 7} ${yTop - 3} L${x0 + 8} ${yTop + 8} Z" fill="rgba(224,242,254,0.35)" stroke="rgba(226,232,240,0.75)" stroke-width="1.5" stroke-linejoin="round"/>
+        <!-- 玻璃本體背景 -->
+        <rect x="${x0}" y="${yTop}" width="${bodyW}" height="${bodyH}" rx="10" fill="url(#${uid}_glass)" stroke="rgba(226,232,240,0.72)" stroke-width="2.2"/>
+        <!-- 水柱 -->
+        ${waterSvg}
+        <!-- 刻度線 -->
+        ${ticks}
+        <!-- 玻璃高光 -->
+        <rect x="${x0 + 5}" y="${yTop + 8}" width="4" height="${Math.max(12, bodyH - 18)}" rx="2" fill="rgba(255,255,255,0.28)"/>
+        <!-- 壺口金環 -->
+        <rect x="${x0 - 2}" y="${yTop - 1}" width="${bodyW + 4}" height="4" rx="2" fill="rgba(253,230,138,0.65)"/>
+      </svg>`;
+    };
+
+    const jugsHtml = [0, 1, 2]
+      .map((idx) => {
+        const cap = caps[idx];
+        const amt = amounts[idx];
+        const isSel = ui.selectedJug === idx;
+        const canReceive = ui.selectedJug !== null && ui.selectedJug !== idx && amt < cap && !disabled;
+        const canDrag = !disabled && amt > 0;
+        const pourSrcCls = animatePour && animatePour.from === idx ? 'just-poured-src' : '';
+        const pourDstCls = animatePour && animatePour.to === idx ? 'just-poured-dst' : '';
+        const deltaBadge =
+          animatePour && animatePour.to === idx
+            ? `<span class="mg-wj-delta">+${animatePour.moved}L</span>`
+            : animatePour && animatePour.from === idx
+              ? `<span class="mg-wj-delta out">-${animatePour.moved}L</span>`
+              : '';
+
+        return `<div class="mg-wj-jug ${isSel ? 'is-selected' : ''} ${canReceive ? 'is-target-ready' : ''} ${canDrag ? 'is-draggable' : ''} ${pourSrcCls} ${pourDstCls}" data-wj-jug="${idx}">
+          ${deltaBadge}
+          <div class="mg-wj-vol-pill ${amt > 0 ? 'has-water' : ''}"><strong>${amt}</strong><span>/${cap}L</span></div>
+          <div class="mg-wj-vessel-wrap">
+            ${renderJugSvg(idx)}
+          </div>
+          <div class="mg-wj-plate">
+            <span class="mg-wj-name">${JUG_NAMES[idx]}</span>
+            <span class="mg-wj-cap">${cap}L</span>
+          </div>
+        </div>`;
+      })
+      .join('');
+
+    const defaultWhisper =
+      isSolved
+        ? '✨ 已精準調配完成！'
+        : ui.selectedJug !== null
+          ? `已拿起【${JUG_NAMES[ui.selectedJug]}】，請點擊要倒入的量杯（再點一次可放下）`
+          : '拖曳量杯互倒或輕點操作，完成後按底部「🔓 驗證調水結果」';
+
+    const atStart = amounts[0] === caps[0] && amounts[1] === 0 && amounts[2] === 0 && poursUsed === 0;
+    const isConfirmingReroll = ui.confirmRerollUntil > Date.now();
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-wj-bench">
+        <div class="mg-wj-hud">
+          <span class="mg-wj-tag">💧 已傾倒 <strong>${poursUsed}</strong> 次</span>
+          ${tutBtnHtml()}
+        </div>
+
+        <div class="mg-wj-countertop ${feedback?.type === 'err' ? 'shake' : ''} ${isSolved ? 'solved' : ''}">
+          <div class="mg-wj-shelf-bar">
+            <span class="mg-wj-shelf-title">⚗️ 煉金刻度台</span>
+            <button type="button" class="mg-inline-clear-btn mg-wj-refill-btn" id="mg-wj-refill" ${disabled || atStart ? 'disabled' : ''}>↺ 重新嘗試</button>
+          </div>
+          <div class="mg-wj-stage">
+            ${jugsHtml}
+          </div>
+          <div class="mg-wj-wood-lip" aria-hidden="true"></div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        <div class="mg-wj-foot">
+          <button type="button" class="mg-key-amber mg-wj-submit" id="mg-wj-submit" ${disabled ? 'disabled' : ''}>${isSolved ? '✨ 調配已完成' : '🔓 驗證調水結果'}</button>
+          ${
+            !isSolved
+              ? `<button type="button" class="mg-wj-reroll-ghost ${isConfirmingReroll ? 'is-confirming' : ''}" id="mg-wj-reroll" ${disabled ? 'disabled' : ''}>${isConfirmingReroll ? '⚠️ 再點一次確認更換（將更新隊友線索）' : '🔀 更換一組量杯'}</button>`
+              : ''
+          }
+        </div>
+      </div>`;
+
+    container.querySelectorAll('[data-wj-jug]').forEach((jugEl) => {
+      const idx = Number(jugEl.dataset.wjJug);
+      const canDragThis = !disabled && amounts[idx] > 0;
+      bindDragAndTap(jugEl, {
+        disabled: disabled,
+        dropSelector: canDragThis ? `[data-wj-jug]:not([data-wj-jug="${idx}"])` : '__none__',
+        onTap: () => {
+          if (disabled) return;
+          ui.confirmRerollUntil = 0;
+          if (ui.selectedJug === null) {
+            if (amounts[idx] <= 0) {
+              playSfx('wrong');
+              renderWaterJugs(container, card, st, isOwner, isSolved, onAction, {
+                type: 'err',
+                text: `${JUG_NAMES[idx]}是空的，請先選有水的量杯！`,
+              });
+              return;
+            }
+            ui.selectedJug = idx;
+            playSfx('pop');
+            renderWaterJugs(container, card, st, isOwner, isSolved, onAction, null);
+          } else if (ui.selectedJug === idx) {
+            ui.selectedJug = null;
+            playSfx('pop');
+            renderWaterJugs(container, card, st, isOwner, isSolved, onAction, null);
+          } else {
+            const from = ui.selectedJug;
+            ui.selectedJug = null;
+            playSfx('chem-pour');
+            onAction('pour', { from, to: idx });
+          }
+        },
+        onDrop: (dropZone) => {
+          if (!canDragThis || !dropZone) return;
+          const to = Number(dropZone.dataset.wjJug);
+          if (to === idx || Number.isNaN(to)) return;
+          ui.selectedJug = null;
+          ui.confirmRerollUntil = 0;
+          playSfx('chem-pour');
+          onAction('pour', { from: idx, to });
+        },
+      });
+    });
+
+    const refillBtn = container.querySelector('#mg-wj-refill');
+    if (refillBtn) {
+      refillBtn.addEventListener('click', () => {
+        ui.selectedJug = null;
+        ui.confirmRerollUntil = 0;
+        playSfx('chem-empty');
+        onAction('reset', {});
+      });
+    }
+
+    const submitBtn = container.querySelector('#mg-wj-submit');
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        ui.selectedJug = null;
+        ui.confirmRerollUntil = 0;
+        playSfx('pop');
+        onAction('submit', {});
+      });
+    }
+
+    const rerollBtn = container.querySelector('#mg-wj-reroll');
+    if (rerollBtn) {
+      rerollBtn.addEventListener('click', () => {
+        ui.selectedJug = null;
+        if (ui.confirmRerollUntil > Date.now()) {
+          ui.confirmRerollUntil = 0;
+          playSfx('pop');
+          onAction('reroll', {});
+          return;
+        }
+        ui.confirmRerollUntil = Date.now() + 3500;
+        playSfx('pop');
+        renderWaterJugs(container, card, st, isOwner, isSolved, onAction, null);
+        setTimeout(() => {
+          if (ui.confirmRerollUntil > 0 && Date.now() >= ui.confirmRerollUntil) {
+            ui.confirmRerollUntil = 0;
+            const liveBtn = container.querySelector('#mg-wj-reroll');
+            if (liveBtn && document.body.contains(liveBtn)) {
+              liveBtn.classList.remove('is-confirming');
+              liveBtn.textContent = '🔀 更換一組量杯';
+            }
+          }
+        }, 3600);
+      });
+    }
+  }
+
+  function renderRuneSymbolSvg(sym) {
+    if (sym === 'bolt') {
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M21 3L8 20h9l-2 13 13-17h-9l2-13z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    }
+    if (sym === 'flame') {
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18.5 3.5c2 5.2-2.2 8.2-1.2 12.2 1.8-1.4 3.5-3.8 3.7-6.4 4.2 3.2 7 7.8 7 12.7 0 5.8-4.5 10.5-10 10.5S8 27.8 8 22c0-5.4 3.8-9.7 6.5-13.2 1.4-1.8 2.8-3.4 4-5.3z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.5" stroke-linejoin="round"/><path d="M18 19.5c2.2 2 3.5 4.2 3.5 6.4a3.5 3.5 0 0 1-7 0c0-2.2 1.3-4.4 3.5-6.4z" fill="rgba(251,191,36,0.65)"/></svg>`;
+    }
+    if (sym === 'drop') {
+      return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M18 4.5C18 4.5 8.5 15.2 8.5 22a9.5 9.5 0 0 0 19 0C27.5 15.2 18 4.5 18 4.5z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 22.5a4.5 4.5 0 0 0 4 4.5" fill="none" stroke="rgba(14,165,233,0.55)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+    }
+    return `<svg viewBox="0 0 36 36" class="mg-rf-glyph" aria-hidden="true"><path d="M29.5 6.5C18.5 6.5 9.5 12.5 8 24.5c-.3 2.4 1.6 4.2 4 4 12-1.5 17.5-10.5 17.5-22z" fill="#fffbeb" stroke="rgba(15,23,42,0.45)" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.5 27.5C14 22 20 16.5 26 11.5" fill="none" stroke="rgba(16,185,129,0.6)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  }
+
+  function renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const board = Array.isArray(st.board) && st.board.length === 4 ? st.board : [];
+    const missingTile = String(st.missingTile || 'R_leaf');
+    const [mCol, mSym] = missingTile.split('_');
+    const moves = typeof st.moves === 'number' ? st.moves : 0;
+    const inserted = !!st.inserted || isSolved;
+    const disabled = !isOwner || isSolved;
+
+    const ui = getUiState(card.code, () => ({
+      variantId: st.variantId,
+      attempts: st.attempts || 0,
+      prevPos: {},
+      confirmRerollUntil: 0,
+    }));
+    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
+      ui.variantId = st.variantId;
+      ui.attempts = st.attempts || 0;
+      ui.prevPos = {};
+      ui.confirmRerollUntil = 0;
+    }
+
+    let emptyR = -1;
+    let emptyC = -1;
+    const curPos = {};
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const id = board[r] && board[r][c];
+        if (id === null) {
+          emptyR = r;
+          emptyC = c;
+        } else if (id) {
+          curPos[id] = [r, c];
+        }
+      }
+    }
+
+    const cellsBgHtml = Array.from({ length: 16 }, (_, idx) => {
+      const r = Math.floor(idx / 4);
+      const c = idx % 4;
+      const isEmpty = r === emptyR && c === emptyC;
+      return `<div class="mg-rf-slot ${isEmpty ? 'is-empty' : ''}" data-rf-empty="${isEmpty ? '1' : '0'}" data-rf-r="${r}" data-rf-c="${c}"></div>`;
+    }).join('');
+
+    const tilesHtml = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const id = board[r] && board[r][c];
+        if (!id) continue;
+        const [col, sym] = id.split('_');
+        const canPush = !disabled && (r === emptyR || c === emptyC);
+        const isInsertedNow = inserted && id === missingTile;
+        tilesHtml.push(
+          `<div class="mg-rf-tile col-${esc(col)} ${canPush ? 'can-push' : ''} ${isInsertedNow ? 'just-inserted' : ''}" data-rf-tile="${esc(id)}" data-rf-r="${r}" data-rf-c="${c}" style="left:calc(${c} * 25% + 3px);top:calc(${r} * 25% + 3px);">
+            <div class="mg-rf-tile-face">${renderRuneSymbolSvg(sym)}</div>
+          </div>`
+        );
+      }
+    }
+
+    const isConfirmingReroll = ui.confirmRerollUntil > Date.now();
+    const defaultWhisper = isSolved
+      ? '✨ 第 16 片封印磚已完美嵌入神殿！'
+      : '盤面任意處四方向滑動，或輕點同排彩磚連推；排好後拖曳或點擊第 16 片嵌入驗證';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-rf-temple">
+        <div class="mg-rf-hud">
+          <span class="mg-rf-tag">🪨 已滑動 <strong>${moves}</strong> 步</span>
+          ${tutBtnHtml()}
+        </div>
+
+        <div class="mg-rf-pedestal ${inserted ? 'is-sealed' : ''} ${feedback?.type === 'err' ? 'bounce-reject' : ''}">
+          <div class="mg-rf-pedestal-left">
+            <div class="mg-rf-relic-slot">
+              ${
+                inserted
+                  ? `<div class="mg-rf-relic-done">✨</div>`
+                  : `<div class="mg-rf-tile mg-rf-relic-tile col-${esc(mCol)}" id="mg-rf-relic" data-rf-relic="1">
+                      <div class="mg-rf-tile-face">${renderRuneSymbolSvg(mSym)}</div>
+                    </div>`
+              }
+            </div>
+            <div class="mg-rf-pedestal-info">
+              <div class="mg-rf-pedestal-title">${inserted ? '封印已完成' : '第 16 片封印磚'}</div>
+              <div class="mg-rf-pedestal-sub">${inserted ? '16 塊符文彩磚全數歸位！' : '拖進空位或點擊右側嵌入驗證'}</div>
+            </div>
+          </div>
+          ${
+            inserted
+              ? ''
+              : `<button type="button" class="mg-key-amber mg-rf-insert-btn" id="mg-rf-insert-btn" ${disabled ? 'disabled' : ''}>🔓 嵌入驗證</button>`
+          }
+        </div>
+
+        <div class="mg-rf-board-wrap ${isSolved ? 'solved' : ''}">
+          <div class="mg-rf-board-bar">
+            <span class="mg-rf-board-title">🏛️ 4×4 神殿彩磚盤</span>
+            <button type="button" class="mg-inline-clear-btn mg-rf-reset-btn" id="mg-rf-reset" ${disabled || moves === 0 ? 'disabled' : ''}>↺ 重新嘗試</button>
+          </div>
+          <div class="mg-rf-board" id="mg-rf-board">
+            <div class="mg-rf-grid-bg">${cellsBgHtml}</div>
+            <div class="mg-rf-tiles-layer">${tilesHtml.join('')}</div>
+          </div>
+        </div>
+
+        ${
+          feedback
+            ? `<div class="mg-msg-slot ${feedback.type || ''} ${feedback.type === 'err' ? 'shake' : ''}"><span>${esc(feedback.text)}</span></div>`
+            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+        }
+
+        ${
+          !isSolved
+            ? `<div class="mg-rf-foot">
+                <button type="button" class="mg-wj-reroll-ghost ${isConfirmingReroll ? 'is-confirming' : ''}" id="mg-rf-reroll" ${disabled ? 'disabled' : ''}>${isConfirmingReroll ? '⚠️ 再點一次確認更換（將更新隊友線索）' : '🔀 更換一組彩磚'}</button>
+              </div>`
+            : ''
+        }
+      </div>`;
+
+    const prevPos = ui.prevPos || {};
+    container.querySelectorAll('[data-rf-tile]').forEach((tileEl) => {
+      const id = tileEl.dataset.rfTile;
+      const oldP = prevPos[id];
+      const newP = curPos[id];
+      if (oldP && newP && (oldP[0] !== newP[0] || oldP[1] !== newP[1])) {
+        const dxPct = (oldP[1] - newP[1]) * 100;
+        const dyPct = (oldP[0] - newP[0]) * 100;
+        tileEl.style.transition = 'none';
+        tileEl.style.transform = `translate3d(${dxPct}%, ${dyPct}%, 0)`;
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            tileEl.style.transition = 'transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1)';
+            tileEl.style.transform = 'translate3d(0, 0, 0)';
+          });
+        });
+      }
+    });
+    ui.prevPos = curPos;
+
+    const boardEl = container.querySelector('#mg-rf-board');
+    if (boardEl && !disabled) {
+      let ptrDown = false;
+      let startX = 0;
+      let startY = 0;
+      let startTileEl = null;
+
+      boardEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        ptrDown = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startTileEl = e.target.closest('[data-rf-tile]');
+        try { boardEl.setPointerCapture(e.pointerId); } catch {}
+      });
+
+      const finishGesture = (ev) => {
+        if (!ptrDown) return;
+        ptrDown = false;
+        ui.confirmRerollUntil = 0;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist >= 18) {
+          const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+          if (startTileEl) {
+            const tr = Number(startTileEl.dataset.rfR);
+            const tc = Number(startTileEl.dataset.rfC);
+            const towardEmpty =
+              (tr === emptyR && ((dir === 'left' && tc > emptyC) || (dir === 'right' && tc < emptyC))) ||
+              (tc === emptyC && ((dir === 'up' && tr > emptyR) || (dir === 'down' && tr < emptyR)));
+            if (towardEmpty) {
+              playSfx('step');
+              onAction('slide', { r: tr, c: tc });
+              return;
+            }
+          }
+          const canSwipe =
+            (dir === 'left' && emptyC < 3) ||
+            (dir === 'right' && emptyC > 0) ||
+            (dir === 'up' && emptyR < 3) ||
+            (dir === 'down' && emptyR > 0);
+          if (canSwipe) {
+            playSfx('step');
+            onAction('swipe', { dir });
+          }
+          return;
+        }
+
+        if (startTileEl) {
+          const tr = Number(startTileEl.dataset.rfR);
+          const tc = Number(startTileEl.dataset.rfC);
+          if (tr === emptyR || tc === emptyC) {
+            playSfx('step');
+            onAction('slide', { r: tr, c: tc });
+          } else {
+            startTileEl.classList.remove('mg-rf-nudge');
+            void startTileEl.offsetWidth;
+            startTileEl.classList.add('mg-rf-nudge');
+          }
+        }
+      };
+
+      boardEl.addEventListener('pointerup', finishGesture);
+      boardEl.addEventListener('pointercancel', () => { ptrDown = false; });
+
+      activeMazeKeyHandler = (e) => {
+        if (!document.body.contains(boardEl)) {
+          clearMazeKeyboard();
+          return;
+        }
+        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        const dir = map[e.key];
+        if (!dir) return;
+        e.preventDefault();
+        playSfx('step');
+        onAction('swipe', { dir });
+      };
+      window.addEventListener('keydown', activeMazeKeyHandler);
+    }
+
+    const relicEl = container.querySelector('#mg-rf-relic');
+    if (relicEl && !disabled && !inserted) {
+      bindDragAndTap(relicEl, {
+        disabled: disabled,
+        dropSelector: '[data-rf-empty="1"]',
+        onTap: () => {
+          ui.confirmRerollUntil = 0;
+          playSfx('pop');
+          onAction('insert', {});
+        },
+        onDrop: () => {
+          ui.confirmRerollUntil = 0;
+          playSfx('pop');
+          onAction('insert', {});
+        },
+      });
+    }
+
+    const insertBtn = container.querySelector('#mg-rf-insert-btn');
+    if (insertBtn) {
+      insertBtn.addEventListener('click', () => {
+        ui.confirmRerollUntil = 0;
+        playSfx('pop');
+        onAction('insert', {});
+      });
+    }
+
+    const resetBtn = container.querySelector('#mg-rf-reset');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        ui.confirmRerollUntil = 0;
+        playSfx('pop');
+        onAction('reset', {});
+      });
+    }
+
+    const rerollBtn = container.querySelector('#mg-rf-reroll');
+    if (rerollBtn) {
+      rerollBtn.addEventListener('click', () => {
+        if (ui.confirmRerollUntil > Date.now()) {
+          ui.confirmRerollUntil = 0;
+          playSfx('pop');
+          onAction('reroll', {});
+          return;
+        }
+        ui.confirmRerollUntil = Date.now() + 3500;
+        playSfx('pop');
+        renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, null);
+        setTimeout(() => {
+          if (ui.confirmRerollUntil > 0 && Date.now() >= ui.confirmRerollUntil) {
+            ui.confirmRerollUntil = 0;
+            const liveBtn = container.querySelector('#mg-rf-reroll');
+            if (liveBtn && document.body.contains(liveBtn)) {
+              liveBtn.classList.remove('is-confirming');
+              liveBtn.textContent = '🔀 更換一組彩磚';
+            }
+          }
+        }, 3600);
       });
     }
   }
@@ -4955,9 +5712,10 @@
       return;
     }
 
+    const gridN = st.gridSize || 5;
     let boardHtml = '';
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 5; x++) {
+    for (let y = 0; y < gridN; y++) {
+      for (let x = 0; x < gridN; x++) {
         const p = [x, y];
         const isRock = hasPos(st.rocks, p);
         const showGoalA = activeRole === 'A' && samePos(p, st.goalA);
@@ -5114,6 +5872,31 @@
       ui.lastTpAt = tpAt;
       playSfx('chime');
     }
+    if (sc && sc.at && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
+
+    const renderAbraSvg = () => `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <polygon points="9,16 5,4 16,12" fill="#facc15" stroke="#854d0e" stroke-width="1.5" stroke-linejoin="round"/>
+      <polygon points="31,16 35,4 24,12" fill="#facc15" stroke="#854d0e" stroke-width="1.5" stroke-linejoin="round"/>
+      <ellipse cx="20" cy="22" rx="13" ry="10.5" fill="#fde047" stroke="#854d0e" stroke-width="1.6"/>
+      <ellipse cx="20" cy="26.5" rx="9" ry="5.5" fill="#fef08a"/>
+      <path d="M12.5 20 L17 21.5 M27.5 20 L23 21.5" stroke="#422006" stroke-width="2" stroke-linecap="round"/>
+      <rect x="15" y="13" width="10" height="4.5" rx="2" fill="#78350f"/>
+      <circle cx="20" cy="15.2" r="1.4" fill="#38bdf8"/>
+    </svg>`;
+
+    const renderMewtwoSvg = () => `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
+      <rect x="11" y="5" width="4.5" height="9" rx="2" fill="#e9d5ff" stroke="#581c87" stroke-width="1.5"/>
+      <rect x="24.5" y="5" width="4.5" height="9" rx="2" fill="#e9d5ff" stroke="#581c87" stroke-width="1.5"/>
+      <circle cx="20" cy="22.5" r="12" fill="#f3e8ff" stroke="#581c87" stroke-width="1.6"/>
+      <path d="M13 19 L17.5 21.5 L13.5 23 Z" fill="#a855f7"/>
+      <path d="M27 19 L22.5 21.5 L26.5 23 Z" fill="#a855f7"/>
+      <circle cx="15.5" cy="21" r="1.1" fill="#fff"/>
+      <circle cx="24.5" cy="21" r="1.1" fill="#fff"/>
+      <path d="M17.5 27.5 Q20 26 22.5 27.5" fill="none" stroke="#6b21a8" stroke-width="1.3" stroke-linecap="round"/>
+    </svg>`;
 
     const portalSvg = (color, deg) => {
       const c1 = color === 'blue' ? '#38bdf8' : '#fb923c';
@@ -5137,44 +5920,49 @@
     };
 
     const boxSvg = (charged, boxId) => {
-      const top = charged ? '#fde047' : '#93c5fd';
+      const top = charged ? '#fef08a' : '#bae6fd';
       const face = charged ? '#f59e0b' : '#3b82f6';
-      const side = charged ? '#b45309' : '#1d4ed8';
-      const core = charged ? '#fffbeb' : '#e0f2fe';
+      const side = charged ? '#92400e' : '#1e3a8a';
+      const core = charged ? '#fffbeb' : '#eff6ff';
       return `<svg class="mg-pb-box-svg ${charged ? 'charged' : ''}" viewBox="0 0 56 56" aria-hidden="true">
-        <rect x="7" y="7" width="42" height="42" rx="9" fill="${side}" stroke="${top}" stroke-width="2.5"/>
-        <rect x="11" y="10" width="34" height="33" rx="6" fill="${face}"/>
-        <rect x="16" y="15" width="24" height="23" rx="4" fill="${core}" opacity="0.92"/>
+        <rect x="7" y="10" width="42" height="40" rx="8" fill="${side}"/>
+        <rect x="7" y="6" width="42" height="40" rx="8" fill="${face}" stroke="${top}" stroke-width="1.8"/>
+        <rect x="11" y="9" width="34" height="28" rx="5" fill="${core}" opacity="0.22"/>
+        <rect x="15" y="13" width="26" height="24" rx="5" fill="${core}" stroke="${top}" stroke-width="1.2"/>
         ${
           charged
-            ? '<path d="M30 16 L22 28 H28 L25 38 L35 25 H29 Z" fill="#d97706"/>'
-            : `<text x="28" y="32" text-anchor="middle" font-size="14" font-weight="900" fill="#1e3a8a">${boxId}</text>`
+            ? '<path d="M30 15 L22 27 H28 L25 36 L35 24 H29 Z" fill="#d97706"/>'
+            : `<text x="28" y="30" text-anchor="middle" font-size="14" font-weight="900" fill="${side}">${boxId}</text>`
         }
       </svg>`;
     };
 
-    const playerSvg = (roleA) => {
-      const bg1 = roleA ? '#fef08a' : '#e9d5ff';
-      const bg2 = roleA ? '#eab308' : '#9333ea';
-      const stroke = roleA ? '#fef9c3' : '#f3e8ff';
-      const label = roleA ? '凱西' : '超夢';
-      const icon = roleA ? '🔮' : '🧬';
-      return `<svg class="mg-pb-player-svg" viewBox="0 0 56 56" aria-hidden="true">
-        <defs>
-          <radialGradient id="pb-p-${roleA ? 'a' : 'b'}" cx="35%" cy="30%" r="70%">
-            <stop offset="0%" stop-color="${bg1}"/>
-            <stop offset="100%" stop-color="${bg2}"/>
-          </radialGradient>
-        </defs>
-        <circle cx="28" cy="28" r="22" fill="url(#pb-p-${roleA ? 'a' : 'b'})" stroke="${stroke}" stroke-width="2.6"/>
-        <text x="28" y="25" text-anchor="middle" font-size="15">${icon}</text>
-        <text x="28" y="40" text-anchor="middle" font-size="10.5" font-weight="900" fill="${roleA ? '#422006' : '#fff'}">${label}</text>
+    const chargerSvg = () => `<svg class="mg-mt-plate-svg" viewBox="0 0 36 36" aria-hidden="true">
+      <polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" fill="#451a03" stroke="#fbbf24" stroke-width="1.5"/>
+      <polygon points="18,7 27,12.2 27,23.8 18,29 9,23.8 9,12.2" fill="#78350f" stroke="#fde047" stroke-width="1"/>
+      <path d="M19.5 10 L13.5 19 H18 L16.5 26 L22.5 17 H18 Z" fill="#fef08a"/>
+    </svg>`;
+
+    const goalSvg = (ok, needCharge) => {
+      const ring = ok ? '#34d399' : needCharge ? '#fbbf24' : '#f59e0b';
+      const fill = ok ? 'rgba(6, 95, 70, 0.72)' : 'rgba(15, 23, 42, 0.78)';
+      const inner = ok ? '#a7f3d0' : '#fde68a';
+      return `<svg class="mg-pb-goal-svg ${ok ? 'ok' : ''}" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="3" y="3" width="30" height="30" rx="6" fill="${fill}" stroke="${ring}" stroke-width="1.8" ${ok ? '' : 'stroke-dasharray="4 2.5"'}/>
+        <path d="M3 10 V5 Q3 3 5 3 H10 M26 3 H31 Q33 3 33 5 V10 M3 26 V31 Q3 33 5 33 H10 M26 33 H31 Q33 33 33 31 V26" fill="none" stroke="${inner}" stroke-width="2" stroke-linecap="round"/>
+        <rect x="11" y="11" width="14" height="14" rx="3" fill="none" stroke="${ring}" stroke-width="1.2" opacity="0.78"/>
+        ${
+          needCharge && !ok
+            ? '<path d="M19 12 L15 18 H18 L17 24 L21 18 H18 Z" fill="#fde047"/>'
+            : `<rect x="15" y="15" width="6" height="6" rx="1.5" fill="${inner}" opacity="${ok ? '0.95' : '0.65'}"/>`
+        }
       </svg>`;
     };
 
+    const gridN = st.gridSize || 5;
     let boardHtml = '';
-    for (let y = 0; y < 5; y++) {
-      for (let x = 0; x < 5; x++) {
+    for (let y = 0; y < gridN; y++) {
+      for (let x = 0; x < gridN; x++) {
         const pt = [x, y];
         const isWall = hasPos(myWalls, pt);
         const isGate = hasPos(myGates, pt);
@@ -5199,32 +5987,23 @@
         if (isExitPreview) cellCls += isA ? ' exit-blue' : ' exit-orange';
         if (isAdj) cellCls += ' adj';
 
-        let inner = `<span class="mg-pb-coord">${cols[x]}${y + 1}</span>`;
+        let inner = '';
         if (isWall) {
-          inner += `<div class="mg-pb-wall-block"></div>`;
+          inner += renderMtWallSvg();
         } else {
-          if (isGate) {
-            inner += myGateOpen
-              ? `<span class="mg-pb-floor-tag open">🔓 通行</span>`
-              : `<div class="mg-pb-laser-bars"><span></span><span></span><span></span></div>`;
-          }
-          if (isSwitch) {
-            inner += `<div class="mg-pb-switch-pad ${switchPressed ? 'on' : ''}"><span>紅壓板</span></div>`;
-          }
-          if (isCharger) {
-            inner += `<div class="mg-pb-charger-pad"><span>⚡充能</span></div>`;
-          }
-          if (isGoal) {
-            inner += `<div class="mg-pb-goal-slot ${goalSatisfied ? 'ok' : ''}"><span>${st.needCharge ? '⚡核心' : '🎯核心'}</span></div>`;
-          }
-          if (isPortal) {
-            inner += portalSvg(isA ? 'blue' : 'orange', dirDeg[myDir] || 0);
+          if (isGate && !myGateOpen) inner += renderMtLaserGateSvg(isA ? 'gold' : 'blue');
+          if (isSwitch) inner += renderMtPlateSvg(isA ? 'blue' : 'gold', switchPressed);
+          if (isCharger) inner += chargerSvg();
+          if (isGoal) inner += goalSvg(goalSatisfied, st.needCharge);
+          if (isPortal) inner += portalSvg(isA ? 'blue' : 'orange', dirDeg[myDir] || 0);
+          if (isExitPreview && !boxHere && !isPlayerHere) {
+            inner += `<span class="mg-pb-exit-tag">📥 出口</span>`;
           }
           if (boxHere) {
             inner += `<div class="mg-pb-box-wrap ${justArrived ? 'tp-pop' : ''}">${boxSvg(boxHere.charged, boxHere.id)}</div>`;
           }
           if (isPlayerHere) {
-            inner += `<div class="mg-pb-player-wrap">${playerSvg(isA)}</div>`;
+            inner += `<span class="mg-mt-token ${isA ? 'role-a' : 'role-b'} mine ${isSolved || sc ? 'celebrate' : ''}">${isA ? renderAbraSvg() : renderMewtwoSvg()}</span>`;
           }
         }
 
@@ -5240,55 +6019,71 @@
       (st.goalsA || []).filter(([gx, gy]) => (st.boxes || []).some((b) => b.room === 'A' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))).length +
       (st.goalsB || []).filter(([gx, gy]) => (st.boxes || []).some((b) => b.room === 'B' && b.x === gx && b.y === gy && (!st.needCharge || b.charged))).length;
 
+    const exitBlocked =
+      exitCell[0] < 0 || exitCell[0] >= gridN || exitCell[1] < 0 || exitCell[1] >= gridN ||
+      hasPos(myWalls, exitCell) || (hasPos(myGates, exitCell) && !myGateOpen);
+
+    const colAxisHtml = Array.from({ length: gridN }, (_, i) => `<span>${'ABCDEF'[i]}</span>`).join('');
+    const rowAxisHtml = Array.from({ length: gridN }, (_, i) => `<span>${i + 1}</span>`).join('');
+
     const showFloorBanner = !isSolved && !sc && ui.prevFloorIdx !== undefined && ui.prevFloorIdx !== floorIdx;
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-pb-switch">⇄ ${isA ? '🔵 凱西藍室' : '🟠 超夢橘室'}</button>`
+      : `<span class="mg-led-pill ${isA ? 'lit' : 'warn'}">${isA ? '🔵 凱西藍室' : '🟠 超夢橘室'}</span>`;
+
     const controlsHtml = sc
       ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-pb-highfive')
       : `
-        <div class="mg-pb-ctrl-row">
-          <div class="mg-pb-dpad">
-            <button type="button" class="mg-pb-dir up" data-pb-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
-            <button type="button" class="mg-pb-dir left" data-pb-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
-            <span class="mg-pb-dpad-mid">移動</span>
-            <button type="button" class="mg-pb-dir right" data-pb-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
-            <button type="button" class="mg-pb-dir down" data-pb-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
+        <div class="mg-mt-actions">
+          <div class="mg-stone-dpad mg-mt-dpad">
+            <button type="button" class="mg-dpad-key up" data-pb-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
+            <button type="button" class="mg-dpad-key left" data-pb-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
+            <span class="mg-dpad-core"></span>
+            <button type="button" class="mg-dpad-key right" data-pb-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
+            <button type="button" class="mg-dpad-key down" data-pb-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
           </div>
-          <button type="button" class="mg-pb-rot-btn ${isA ? 'blue' : 'orange'}" id="mg-pb-rotate" ${disabled ? 'disabled' : ''}>
-            <span class="mg-pb-rot-icon">↻</span>
-            <span class="mg-pb-rot-lbl">旋轉${isA ? '藍門' : '橘門'}</span>
-            <span class="mg-pb-rot-dir">出口 ${dirArrow[myDir]}</span>
+          <button type="button" class="mg-pb-rot-btn ${isA ? 'blue' : 'orange'} ${exitBlocked ? 'blocked' : ''}" id="mg-pb-rotate" ${disabled ? 'disabled' : ''}>
+            <span class="mg-pb-rot-dial" aria-hidden="true">
+              <svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="11.5" fill="rgba(15,23,42,0.55)" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/><g transform="rotate(${dirDeg[myDir] || 0} 14 14)"><polygon points="14,4 19,12 16,12 16,21 12,21 12,12 9,12" fill="#fff"/></g></svg>
+            </span>
+            <span class="mg-pb-rot-text">
+              <span class="mg-pb-rot-lbl">↻ 旋轉${isA ? '藍' : '橘'}門</span>
+              <span class="mg-pb-rot-dir">${exitBlocked ? '⚠️ 出口撞牆' : `出口 ${dirArrow[myDir]}`}</span>
+            </span>
           </button>
         </div>`;
 
     container.innerHTML = `
       <div class="mg-apparatus mg-pb-stage ${isA ? 'role-a' : 'role-b'}">
-        <div class="mg-stage-top">
-          <div class="mg-stage-badges">
-            <span class="mg-pill accent">🏢 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
-            <span class="mg-pill ${isA ? 'blue' : 'orange'}">${isA ? '🔵 凱西藍室' : '🟠 超夢橘室'}</span>
-            <span class="mg-pill">🎯 核心 ${filledGoals}/${totalGoals}</span>
-            <span class="mg-pill">📦 本室 ${myBoxes.length}・對室 ${otherBoxes.length}</span>
-          </div>
-          <div class="mg-stage-tools">
-            ${
-              isGmPreview
-                ? `<button type="button" class="mg-tool-btn" id="mg-pb-switch">🔄 切${isA ? '超夢橘室' : '凱西藍室'}</button>`
-                : ''
-            }
-            <button type="button" class="mg-tool-btn" id="mg-pb-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
-            <button type="button" class="mg-tool-btn" data-mg-tut="portal-box">❓ 教學</button>
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🌀 雙向傳送密室</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-pb-reset" ${disabled ? 'disabled' : ''}>↺ 重置</button>
+            ${tutBtnHtml()}
           </div>
         </div>
 
-        <div class="mg-pb-board-wrap">
-          <div class="mg-pb-board ${isSolved ? 'solved' : ''}">
-            ${boardHtml}
-            ${
-              sc
-                ? renderCoopStageBanner(st.floorTitle, sc.praise)
-                : showFloorBanner
-                ? `<div class="mg-mt-floor-banner"><strong>🌀 時空同步</strong><span>進入 ${esc(st.floorTitle)}</span></div>`
-                : ''
-            }
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">🏢 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          <span class="mg-led-pill ${filledGoals >= totalGoals ? 'lit' : ''}">🎯 核心 ${filledGoals}/${totalGoals}</span>
+          <span class="mg-led-pill">📦 本室 ${myBoxes.length}・對室 ${otherBoxes.length}</span>
+        </div>
+
+        <div class="mg-ga-board-wrap">
+          <div class="mg-opt-col-axis mg-pb-col-axis ${gridN === 6 ? 'size-6' : ''}"><span></span>${colAxisHtml}</div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis mg-pb-row-axis ${gridN === 6 ? 'size-6' : ''}">${rowAxisHtml}</div>
+            <div class="mg-pb-board ${gridN === 6 ? 'size-6' : ''} ${showFloorBanner ? 'floor-enter' : ''} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}">
+              ${boardHtml}
+              ${
+                sc
+                  ? renderCoopStageBanner(st.floorTitle, sc.praise)
+                  : showFloorBanner
+                  ? `<div class="mg-mt-floor-banner"><strong>🌀 時空同步</strong><span>進入 ${esc(st.floorTitle)}</span></div>`
+                  : ''
+              }
+            </div>
           </div>
         </div>
 
@@ -5367,6 +6162,831 @@
     ui.prevFloorIdx = floorIdx;
   }
 
+  function renderPbTokenSvg(role) {
+    if (role === 'A') {
+      // 噴火龍立繪徽章（雙角、龍吻、熾焰光環）
+      return `<svg viewBox="0 0 44 44" aria-hidden="true">
+        <defs>
+          <radialGradient id="pbCharBg" cx="35%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="52%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#991b1b"/>
+          </radialGradient>
+        </defs>
+        <circle cx="22" cy="22" r="20" fill="url(#pbCharBg)" stroke="#fef08a" stroke-width="2.2"/>
+        <!-- 雙角 -->
+        <path d="M13 15 L8 5 L18 11 Z" fill="#ea580c" stroke="#7c2d12" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M31 15 L36 5 L26 11 Z" fill="#ea580c" stroke="#7c2d12" stroke-width="1.2" stroke-linejoin="round"/>
+        <!-- 龍頭與下顎 -->
+        <path d="M12 20 C12 12 32 12 32 20 C32 27 29 33 22 34 C15 33 12 27 12 20 Z" fill="#fb923c" stroke="#7c2d12" stroke-width="1.3"/>
+        <path d="M15 26 Q22 33 29 26 Q26 32 22 33 Q18 32 15 26 Z" fill="#fef3c7"/>
+        <!-- 銳利雙眼 -->
+        <path d="M14.5 19 L19.5 21 L15.5 22.5 Z" fill="#ffffff"/>
+        <circle cx="17.3" cy="21" r="1.2" fill="#0f766e"/>
+        <path d="M29.5 19 L24.5 21 L28.5 22.5 Z" fill="#ffffff"/>
+        <circle cx="26.7" cy="21" r="1.2" fill="#0f766e"/>
+        <!-- 鼻孔與火焰微光 -->
+        <circle cx="20" cy="25.5" r="0.9" fill="#7c2d12"/>
+        <circle cx="24" cy="25.5" r="0.9" fill="#7c2d12"/>
+        <path d="M19 35.5 Q22 39 25 35.5 Q22 37 19 35.5 Z" fill="#fef08a"/>
+      </svg>`;
+    }
+    // 水箭龜立繪徽章（雙肩水砲、龜殼邊框、水藍護盾）
+    return `<svg viewBox="0 0 44 44" aria-hidden="true">
+      <defs>
+        <radialGradient id="pbBlasBg" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#bae6fd"/>
+          <stop offset="52%" stop-color="#2563eb"/>
+          <stop offset="100%" stop-color="#1e3a8a"/>
+        </radialGradient>
+      </defs>
+      <circle cx="22" cy="22" r="20" fill="url(#pbBlasBg)" stroke="#bae6fd" stroke-width="2.2"/>
+      <!-- 雙肩水砲 -->
+      <rect x="6.5" y="9" width="6.5" height="10" rx="2" transform="rotate(-20 10 14)" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
+      <rect x="31" y="9" width="6.5" height="10" rx="2" transform="rotate(20 34 14)" fill="#cbd5e1" stroke="#334155" stroke-width="1.2"/>
+      <!-- 龜殼弧線 -->
+      <path d="M10 26 Q22 18 34 26 L32 34 Q22 38 12 34 Z" fill="#92400e" stroke="#f8fafc" stroke-width="1.5"/>
+      <!-- 頭部與耳鰭 -->
+      <path d="M13 18 L10 13 L16 15 Z" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1"/>
+      <path d="M31 18 L34 13 L28 15 Z" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1"/>
+      <ellipse cx="22" cy="23" rx="9.5" ry="8.5" fill="#60a5fa" stroke="#1e3a8a" stroke-width="1.3"/>
+      <!-- 下顎淡黃 -->
+      <path d="M14.5 26 Q22 32 29.5 26 Q26 30.5 22 31 Q18 30.5 14.5 26 Z" fill="#fef3c7"/>
+      <!-- 堅定雙眼 -->
+      <path d="M15.5 20.5 L19.8 21.8 L16 23.2 Z" fill="#ffffff"/>
+      <circle cx="17.8" cy="21.9" r="1.2" fill="#7c2d12"/>
+      <path d="M28.5 20.5 L24.2 21.8 L28 23.2 Z" fill="#ffffff"/>
+      <circle cx="26.2" cy="21.9" r="1.2" fill="#7c2d12"/>
+    </svg>`;
+  }
+
+  function renderPbWallSvg() {
+    return `<svg class="mg-phb-wall-svg" viewBox="0 0 48 48" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="48" height="48" rx="6" fill="#1e293b"/>
+      <rect x="2" y="2" width="21" height="13" rx="2" fill="#475569" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="25" y="2" width="21" height="13" rx="2" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="2" y="17.5" width="12" height="13" rx="2" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="16" y="17.5" width="16" height="13" rx="2" fill="#475569" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="34" y="17.5" width="12" height="13" rx="2" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="2" y="33" width="21" height="13" rx="2" fill="#475569" stroke="#0f172a" stroke-width="1.5"/>
+      <rect x="25" y="33" width="21" height="13" rx="2" fill="#334155" stroke="#0f172a" stroke-width="1.5"/>
+      <path d="M3 4 H22 M26 4 H45 M17 19.5 H31 M3 35 H22" stroke="rgba(226,232,240,0.32)" stroke-width="1.5" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderPbStairsSvg(unlocked, dockedCount) {
+    const stepFill = unlocked ? (dockedCount >= 2 ? '#4ade80' : '#fbbf24') : '#94a3b8';
+    const stepSide = unlocked ? (dockedCount >= 2 ? '#15803d' : '#b45309') : '#475569';
+    const bgGlow = unlocked ? 'rgba(251, 191, 36, 0.2)' : 'rgba(148, 163, 184, 0.12)';
+    return `<svg class="mg-phb-stairs-svg ${unlocked ? 'unlocked' : 'locked'}" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="3" y="3" width="42" height="42" rx="7" fill="${bgGlow}" stroke="${stepFill}" stroke-width="1.8" stroke-dasharray="${unlocked ? 'none' : '4 3'}"/>
+      <!-- 階梯立體側影與踏面 -->
+      <path d="M8 38 H40 V12 H32 V18.5 H24 V25 H16 V31.5 H8 Z" fill="${stepSide}"/>
+      <rect x="8" y="31.5" width="32" height="4" rx="1" fill="${stepFill}"/>
+      <rect x="16" y="25" width="24" height="4" rx="1" fill="${stepFill}"/>
+      <rect x="24" y="18.5" width="16" height="4" rx="1" fill="${stepFill}"/>
+      <rect x="32" y="12" width="8" height="4" rx="1" fill="${stepFill}"/>
+      <!-- 上樓箭頭 -->
+      <path d="M14 20 L21 11 L21 16 L24 16 L24 8 L16 8 L16 11 L19 11 L11.5 18 Z" fill="${unlocked ? '#fef08a' : '#cbd5e1'}"/>
+    </svg>`;
+  }
+
+  function playPhbSfx(kind) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!window.__phbAudioCtx) window.__phbAudioCtx = new AC();
+      const ctx = window.__phbAudioCtx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+
+      if (kind === 'fall') {
+        // 1.1s 卡通下滑墜落哨音 + 落底砰聲
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(760, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.88);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.94);
+
+        const thud = ctx.createOscillator();
+        const tg = ctx.createGain();
+        thud.type = 'triangle';
+        thud.frequency.setValueAtTime(130, now + 0.84);
+        thud.frequency.exponentialRampToValueAtTime(42, now + 1.08);
+        tg.gain.setValueAtTime(0.001, now + 0.84);
+        tg.gain.linearRampToValueAtTime(0.24, now + 0.87);
+        tg.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        thud.connect(tg);
+        tg.connect(ctx.destination);
+        thud.start(now + 0.84);
+        thud.stop(now + 1.12);
+        return;
+      }
+
+      if (kind === 'tether') {
+        // 0.5s 鎖鏈／橡皮筋繃緊彈回音
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.linearRampToValueAtTime(360, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.48);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.13, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.52);
+        return;
+      }
+
+      if (kind === 'bump') {
+        // 0.42s 撞牆悶響
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(155, now);
+        osc.frequency.exponentialRampToValueAtTime(62, now + 0.36);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.42);
+        return;
+      }
+
+      if (kind === 'key') {
+        // 0.85s 取得聖火鑰匙四音琶音
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          const t0 = now + idx * 0.11;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.001, t0);
+          g.gain.linearRampToValueAtTime(0.16, t0 + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(t0);
+          osc.stop(t0 + 0.45);
+        });
+      }
+    } catch (_) {}
+  }
+
+  function renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A', lastPlayedFxId: 0 }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+
+    // 檢查是否有新的墜落／鑰匙演出事件（Show, Don't Just Tell）
+    const fx = st.lastFx || null;
+    const isNewFall = !!(fx && fx.kind === 'fall' && fx.id && ui.lastPlayedFxId !== fx.id);
+    const isNewKey = !!(fx && fx.kind === 'key' && fx.id && ui.lastPlayedFxId !== fx.id);
+    if (isNewFall) {
+      ui.lastPlayedFxId = fx.id;
+      ui.fallShow = { ...fx };
+      playPhbSfx('fall');
+      if (ui.fallTimer) clearTimeout(ui.fallTimer);
+      ui.fallTimer = setTimeout(() => {
+        ui.fallShow = null;
+        ui.fallTimer = null;
+        renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+      }, 1180);
+    } else if (isNewKey) {
+      ui.lastPlayedFxId = fx.id;
+      ui.keyBurst = { at: fx.at, until: Date.now() + 950 };
+      playPhbSfx('key');
+    }
+
+    const fallShow = ui.fallShow || null;
+    const disabled = !isOwner || isSolved || !!fallShow;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const floorIdx = st.floorIdx || 0;
+    const redOn = fallShow ? !!fallShow.prevRedOn : !!st.redOn;
+    const blueOn = fallShow ? !!fallShow.prevBlueOn : !!st.blueOn;
+    const showPosA = fallShow ? fallShow.prevPosA : st.posA;
+    const showPosB = fallShow ? fallShow.prevPosB : st.posB;
+    const sc = !isSolved && !fallShow ? st.stageClear : null;
+    const defaultWhisper =
+      activeRole === 'A'
+        ? `👁️ 你只看得到「🔵 藍橋」並控制其開關！看不見紅橋，快請水箭龜幫你報位！`
+        : `👁️ 你只看得到「🔴 紅橋」並控制其開關！看不見藍橋，快請噴火龍幫你報位！`;
+
+    const buildControlsHtml = () => {
+      if (sc) {
+        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-phb-highfive');
+      }
+      return `
+        <div class="mg-stone-dpad mg-mt-dpad">
+          <button type="button" class="mg-dpad-key up" data-phb-dir="up" ${disabled ? 'disabled' : ''}>▲</button>
+          <button type="button" class="mg-dpad-key left" data-phb-dir="left" ${disabled ? 'disabled' : ''}>◀</button>
+          <span class="mg-dpad-core">${activeRole === 'A' ? '🔥' : '💧'}</span>
+          <button type="button" class="mg-dpad-key right" data-phb-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
+          <button type="button" class="mg-dpad-key down" data-phb-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
+        </div>`;
+    };
+
+    const triggerLocalAnim = (clsName, durMs, alsoChainSnap) => {
+      const tokEl = container.querySelector(activeRole === 'A' ? '#mg-phb-tok-a' : '#mg-phb-tok-b');
+      if (tokEl) {
+        tokEl.classList.remove('bump-up', 'bump-down', 'bump-left', 'bump-right', 'tether-up', 'tether-down', 'tether-left', 'tether-right');
+        void tokEl.offsetWidth;
+        tokEl.classList.add(clsName);
+        setTimeout(() => tokEl.classList.remove(clsName), durMs);
+      }
+      if (alsoChainSnap) {
+        const chainEl = container.querySelector('.mg-phb-chain-svg');
+        if (chainEl) {
+          chainEl.classList.remove('snap-shake');
+          void chainEl.offsetWidth;
+          chainEl.classList.add('snap-shake');
+          setTimeout(() => chainEl.classList.remove('snap-shake'), durMs);
+        }
+      }
+    };
+
+    const bindInteractions = () => {
+      const doMove = (dir) => {
+        if (disabled) return;
+        const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+        const [dx, dy] = dirs[dir] || [0, 0];
+        const myPos = activeRole === 'A' ? st.posA : st.posB;
+        const matePos = activeRole === 'A' ? st.posB : st.posA;
+        const nx = myPos[0] + dx;
+        const ny = myPos[1] + dy;
+        const g = st.grid || [];
+        const gh = g.length || 6;
+        const gw = g[0]?.length || 6;
+        const gp = st.goal || st.goalA;
+        const isGoal = gp && nx === gp[0] && ny === gp[1];
+
+        // 前端即時演繹碰撞／鎖鏈拉緊（Show, Don't Just Tell）
+        if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g[ny][nx] === '#' || (!isGoal && nx === matePos[0] && ny === matePos[1])) {
+          playPhbSfx('bump');
+          triggerLocalAnim(`bump-${dir}`, 480, false);
+          return;
+        }
+        const ch = g[ny][nx];
+        if ((activeRole === 'A' && ch === 'B') || (activeRole === 'B' && ch === 'R')) {
+          playPhbSfx('bump');
+          triggerLocalAnim(`bump-${dir}`, 480, false);
+          return;
+        }
+        const mDist = st.maxDist || 3;
+        if (Math.abs(nx - matePos[0]) + Math.abs(ny - matePos[1]) > mDist) {
+          playPhbSfx('tether');
+          triggerLocalAnim(`tether-${dir}`, 580, true);
+          return;
+        }
+
+        playSfx('pop');
+        onAction('move', { role: activeRole, dir });
+      };
+
+      container.querySelectorAll('[data-phb-dir]').forEach((btn) => {
+        btn.onclick = () => doMove(btn.dataset.phbDir);
+      });
+
+      container.querySelectorAll('.mg-phb-cell[data-x][data-y]').forEach((cell) => {
+        cell.onclick = () => {
+          if (disabled || sc) return;
+          const tx = Number(cell.dataset.x);
+          const ty = Number(cell.dataset.y);
+          const myPos = activeRole === 'A' ? st.posA : st.posB;
+          const dx = tx - myPos[0];
+          const dy = ty - myPos[1];
+          if (Math.abs(dx) + Math.abs(dy) !== 1) return;
+          const dir = dx === 1 ? 'right' : dx === -1 ? 'left' : dy === 1 ? 'down' : 'up';
+          doMove(dir);
+        };
+      });
+
+      const swBtn = container.querySelector('#mg-phb-switch');
+      if (swBtn) {
+        swBtn.onclick = () => {
+          ui.previewRole = activeRole === 'A' ? 'B' : 'A';
+          playSfx('gate-click');
+          renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+        };
+      }
+
+      const resetBtn = container.querySelector('#mg-phb-reset');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          playSfx('pop');
+          onAction('reset', {});
+        };
+      }
+
+      const hfBtn = container.querySelector('#mg-phb-highfive');
+      if (hfBtn) {
+        hfBtn.onclick = () => {
+          if (disabled) return;
+          playSfx('gate-click');
+          onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+        };
+      }
+
+      if (!disabled && !sc) {
+        activeMazeKeyHandler = (e) => {
+          if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+          const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+          if (map[e.key]) {
+            e.preventDefault();
+            doMove(map[e.key]);
+          }
+        };
+        window.addEventListener('keydown', activeMazeKeyHandler);
+      }
+    };
+
+    const grid = st.grid || [];
+    const H = grid.length || 6;
+    const W = grid[0]?.length || 6;
+    const goalPos = st.goal || st.goalA;
+    const maxDist = st.maxDist || 3;
+    const curDist = Math.abs(showPosA[0] - showPosB[0]) + Math.abs(showPosA[1] - showPosB[1]);
+    const coStand = samePos(showPosA, showPosB);
+    const dockedCount = (samePos(showPosA, goalPos) ? 1 : 0) + (samePos(showPosB, goalPos) ? 1 : 0);
+    const showKeyBurst = !!(ui.keyBurst && Date.now() < ui.keyBurst.until);
+
+    let cellsHtml = '';
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const ch = grid[y][x];
+        const p = [x, y];
+        const isWall = ch === '#';
+        const isFallSpot = !!(fallShow && samePos(p, fallShow.at));
+        // 反置雙拼視野：兩邊都顯示深淵！噴火龍(A)見藍橋、紅橋顯示為暗黑深淵；水箭龜(B)見紅橋、藍橋顯示為暗黑深淵
+        const seeRed = ch === 'R' && (activeRole === 'B' || isFallSpot);
+        const seeBlue = ch === 'B' && (activeRole === 'A' || isFallSpot);
+        const isHiddenAbyss = (ch === 'R' || ch === 'B') && !seeRed && !seeBlue;
+        const isSolid = (seeRed && redOn) || (seeBlue && blueOn) || (!isWall && !seeRed && !seeBlue && !isHiddenAbyss);
+        const isGoal = samePos(p, goalPos);
+        const showKey = st.keyPos && !st.hasKey && samePos(p, st.keyPos);
+        const isKeyBurstCell = showKeyBurst && samePos(p, ui.keyBurst.at);
+        const cls = [
+          'mg-phb-cell',
+          isWall ? 'wall' : seeRed ? 'bridge-r' : seeBlue ? 'bridge-b' : isHiddenAbyss ? 'abyss' : 'stone',
+          !isWall && !isHiddenAbyss ? (isSolid ? 'solid' : 'void') : '',
+          isFallSpot ? 'fall-reveal' : '',
+          isGoal && !st.hasKey ? 'goal-locked' : '',
+          isGoal && dockedCount > 0 ? 'docked' : '',
+        ].filter(Boolean).join(' ');
+
+        let inner = '';
+        if (isWall) inner += renderMtWallSvg();
+        if (isGoal) inner += renderMtStairsSvg('gold');
+        if (showKey) inner += `<span class="mg-phb-key">🔑</span>`;
+        if (isFallSpot) inner += `<span class="mg-phb-fall-splash">💥</span>`;
+        if (isKeyBurstCell) inner += `<span class="mg-phb-key-burst">🔑✨</span>`;
+        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`;
+      }
+    }
+
+    const axC = showPosA[0] * 100 + 50;
+    const ayC = showPosA[1] * 100 + 50;
+    const bxC = showPosB[0] * 100 + 50;
+    const byC = showPosB[1] * 100 + 50;
+    const chainColor = curDist >= maxDist ? '#f87171' : curDist === maxDist - 1 ? '#fbbf24' : '#38bdf8';
+    const chainSvgHtml = !coStand
+      ? `<svg class="mg-phb-chain-svg ${curDist >= maxDist ? 'tense' : ''}" viewBox="0 0 ${W * 100} ${H * 100}" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="${axC}" y1="${ayC}" x2="${bxC}" y2="${byC}" stroke="${chainColor}" stroke-width="14" stroke-opacity="0.26" stroke-linecap="round"/>
+          <line x1="${axC}" y1="${ayC}" x2="${bxC}" y2="${byC}" stroke="${chainColor}" stroke-width="6" stroke-dasharray="14 9" stroke-linecap="round"/>
+        </svg>`
+      : '';
+
+    const aFalling = !!(fallShow && fallShow.victimRole === 'A');
+    const bFalling = !!(fallShow && fallShow.victimRole === 'B');
+    const tokenLayerHtml = `
+      <div class="mg-phb-token-layer" aria-hidden="true">
+        ${chainSvgHtml}
+        <div class="mg-phb-token role-a ${activeRole === 'A' ? 'mine' : ''} ${coStand ? 'co-left' : ''} ${aFalling ? 'falling' : ''}" id="mg-phb-tok-a" style="--px:${showPosA[0]};--py:${showPosA[1]};">
+          ${renderPbTokenSvg('A')}
+        </div>
+        <div class="mg-phb-token role-b ${activeRole === 'B' ? 'mine' : ''} ${coStand ? 'co-right' : ''} ${bFalling ? 'falling' : ''}" id="mg-phb-tok-b" style="--px:${showPosB[0]};--py:${showPosB[1]};">
+          ${renderPbTokenSvg('B')}
+        </div>
+      </div>`;
+
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-phb-switch">⇄ ${activeRole === 'A' ? '🔥 噴火龍（見藍橋）' : '💧 水箭龜（見紅橋）'}</button>`
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '🔥 噴火龍（見藍橋）' : '💧 水箭龜（見紅橋）'}</span>`;
+
+    const keyPill = st.keyPos
+      ? `<span class="mg-led-pill ${st.hasKey ? 'lit' : 'warn'}">${st.hasKey ? '🔑 已取鑰匙' : '🔑 未取鑰匙'}</span>`
+      : '';
+
+    const chainPill = `<span class="mg-led-pill ${curDist >= maxDist ? 'warn' : 'lit'}">⛓️ 鎖鏈 ${curDist}/${maxDist}</span>`;
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-phb-temple">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🏛️ 相位神殿</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-phb-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">🏛️ ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          ${activeRole === 'B'
+            ? `<span class="mg-led-pill ${redOn ? 'warn' : ''}">🔴 紅橋：${redOn ? '開' : '關'}</span>`
+            : `<span class="mg-led-pill ${blueOn ? 'lit' : ''}">🔵 藍橋：${blueOn ? '開' : '關'}</span>`}
+          ${chainPill}
+          ${keyPill}
+          <span class="mg-led-pill">步數 ${st.steps || 0}</span>
+        </div>
+
+        <div class="mg-phb-board-wrap">
+          <div class="mg-opt-col-axis mg-phb-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis mg-phb-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="mg-phb-board ${activeRole === 'B' ? (redOn ? 'phase-red' : '') : (blueOn ? 'phase-blue' : '')} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" id="mg-phb-board">
+              ${cellsHtml}
+              ${tokenLayerHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
+          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
+        </div>
+
+        <div class="mg-phb-controls">
+          ${buildControlsHtml()}
+        </div>
+      </div>
+    `;
+
+    bindInteractions();
+  }
+
+  // ===== 齒輪密室（Gear Vault：齒輪怪 × 耿鬼）=====
+  function renderGvGengarSvg() {
+    return `<svg class="mg-gv-gengar-svg" viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+      <defs>
+        <radialGradient id="gvGengarG" cx="38%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="#a855f7"/>
+          <stop offset="60%" stop-color="#6d28d9"/>
+          <stop offset="100%" stop-color="#3b0764"/>
+        </radialGradient>
+      </defs>
+      <path d="M8 15 L6 5 L15 11 L20 7 L25 11 L34 5 L32 15 C35 19 35 28 31 33 L27 36 L23 33 L20 35 L17 33 L13 36 L9 33 C5 28 5 19 8 15 Z"
+            fill="url(#gvGengarG)" stroke="#e9d5ff" stroke-width="1.6" stroke-linejoin="round"/>
+      <polygon points="11,17 18,20 12,21.5" fill="#ef4444"/>
+      <polygon points="29,17 22,20 28,21.5" fill="#ef4444"/>
+      <circle cx="14.2" cy="19.4" r="1" fill="#1e1b4b"/>
+      <circle cx="25.8" cy="19.4" r="1" fill="#1e1b4b"/>
+      <path d="M12 24.5 Q20 30.5 28 24.5 Q20 27.2 12 24.5 Z" fill="#f8fafc" stroke="#3b0764" stroke-width="0.9"/>
+      <line x1="16" y1="26" x2="16" y2="28.3" stroke="#3b0764" stroke-width="0.9"/>
+      <line x1="20" y1="26.5" x2="20" y2="29" stroke="#3b0764" stroke-width="0.9"/>
+      <line x1="24" y1="26" x2="24" y2="28.3" stroke="#3b0764" stroke-width="0.9"/>
+    </svg>`;
+  }
+
+  function renderGvGearWheelSvg(color, label) {
+    const palettes = {
+      gold: { rim: '#f59e0b', fill: 'rgba(245, 158, 11, 0.16)', stroke: '#fcd34d', hub: '#d97706' },
+      blue: { rim: '#38bdf8', fill: 'rgba(56, 189, 248, 0.16)', stroke: '#7dd3fc', hub: '#0284c7' },
+      emerald: { rim: '#34d399', fill: 'rgba(52, 211, 153, 0.16)', stroke: '#6ee7b7', hub: '#059669' },
+    };
+    const p = palettes[color] || palettes.gold;
+    let teeth = '';
+    for (let i = 0; i < 12; i++) {
+      const ang = i * 30;
+      teeth += `<rect x="46" y="1" width="8" height="9" rx="2" fill="${p.rim}" transform="rotate(${ang} 50 50)"/>`;
+    }
+    return `<svg class="mg-gv-wheel-svg" viewBox="0 0 100 100" aria-hidden="true">
+      ${teeth}
+      <circle cx="50" cy="50" r="42" fill="${p.fill}" stroke="${p.stroke}" stroke-width="3.2"/>
+      <circle cx="50" cy="50" r="34" fill="none" stroke="${p.rim}" stroke-width="1.2" stroke-dasharray="6 4" opacity="0.7"/>
+      <line x1="50" y1="12" x2="50" y2="88" stroke="${p.stroke}" stroke-width="1.4" opacity="0.45"/>
+      <line x1="12" y1="50" x2="88" y2="50" stroke="${p.stroke}" stroke-width="1.4" opacity="0.45"/>
+      <circle cx="50" cy="50" r="10" fill="${p.hub}" stroke="#fef3c7" stroke-width="2"/>
+      <circle cx="50" cy="50" r="3.5" fill="#fef3c7"/>
+    </svg>`;
+  }
+
+  function renderGvCoreSvg(docked) {
+    return `<svg class="mg-gv-core-svg ${docked ? 'docked' : ''}" viewBox="0 0 36 36" width="30" height="30" aria-hidden="true">
+      <rect x="4" y="4" width="28" height="28" rx="6" fill="${docked ? '#10b981' : '#0ea5e9'}" stroke="${docked ? '#fef08a' : '#bae6fd'}" stroke-width="2.4"/>
+      <rect x="10" y="10" width="16" height="16" rx="3" fill="${docked ? '#fef08a' : '#e0f2fe'}" opacity="0.92"/>
+      <circle cx="18" cy="18" r="3.5" fill="${docked ? '#047857' : '#0284c7'}"/>
+    </svg>`;
+  }
+
+  function renderGvGoalSvg(unlocked) {
+    const stroke = unlocked ? '#4ade80' : '#f59e0b';
+    const fill = unlocked ? 'rgba(74,222,128,0.22)' : 'rgba(245,158,11,0.14)';
+    return `<svg class="mg-gv-goal-svg ${unlocked ? 'unlocked' : ''}" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <path d="M8 31 V16 A10 10 0 0 1 28 16 V31 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.4"/>
+      <circle cx="18" cy="18" r="4" fill="${stroke}" opacity="${unlocked ? '1' : '0.55'}"/>
+    </svg>`;
+  }
+
+  function renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const disabled = !isOwner || isSolved;
+
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const N = st.gridSize || (st.grid ? st.grid.length : 5);
+    const floorIdx = st.floorIdx || 0;
+    const sc = !isSolved ? st.stageClear : null;
+    const hasMesh = (st.meshes || []).length > 0;
+    const clutchActive = !!st.clutchActive;
+    const coreDocked = !!(st.socketPos && samePos(st.corePos, st.socketPos));
+    const goalUnlocked = (!st.keyPos || st.hasKey) && (!st.socketPos || coreDocked);
+
+    const defaultWhisper =
+      activeRole === 'A'
+        ? hasMesh
+          ? clutchActive
+            ? '⚙️ 齒輪怪：🔩 離合器已踩下！現在可單獨旋轉任一顆齒輪！'
+            : '⚙️ 齒輪怪：相鄰齒輪齒牙咬合中，轉一輪會帶動相鄰輪逆轉！'
+          : '⚙️ 齒輪怪：點擊下方順／逆轉鈕（或點齒輪軸心），載耿鬼跨過深淵！'
+        : st.socketPos
+          ? '👻 耿鬼：把 💠 能量核推上齒輪運進方型底座，再抵達終點！'
+          : '👻 耿鬼：走進齒輪讓隊友載你過斷崖，拿 🔑 鑰匙後抵達終點！';
+
+    const buildControlsHtml = () => {
+      if (sc) {
+        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-gv-highfive');
+      }
+      if (activeRole === 'A') {
+        const gearBtns = (st.gears || [])
+          .map((g, idx) => `
+            <div class="mg-gv-gear-ctrl color-${g.color || 'gold'}">
+              <span class="mg-gv-gear-tag">${esc(g.label)}</span>
+              <div class="mg-gv-rot-pair">
+                <button type="button" class="mg-gv-rot-btn" data-gv-gear="${idx}" data-gv-dir="ccw" ${disabled ? 'disabled' : ''}>↺ 逆轉</button>
+                <button type="button" class="mg-gv-rot-btn" data-gv-gear="${idx}" data-gv-dir="cw" ${disabled ? 'disabled' : ''}>↻ 順轉</button>
+              </div>
+            </div>
+          `)
+          .join('');
+        return `<div class="mg-gv-rot-panel">${gearBtns}</div>`;
+      }
+      return `
+        <div class="mg-gv-dpad">
+          <button type="button" class="mg-dpad-btn up" data-gv-move="up" ${disabled ? 'disabled' : ''}>▲</button>
+          <div class="mg-dpad-mid">
+            <button type="button" class="mg-dpad-btn left" data-gv-move="left" ${disabled ? 'disabled' : ''}>◀</button>
+            <span class="mg-gv-dpad-core">👻</span>
+            <button type="button" class="mg-dpad-btn right" data-gv-move="right" ${disabled ? 'disabled' : ''}>▶</button>
+          </div>
+          <button type="button" class="mg-dpad-btn down" data-gv-move="down" ${disabled ? 'disabled' : ''}>▼</button>
+        </div>`;
+    };
+
+    const bindInteractions = () => {
+      const doRotate = (gearIdx, dir) => {
+        if (disabled || sc || activeRole !== 'A') return;
+        playSfx('gate-click');
+        onAction('rotate', { role: 'A', gearIdx, dir });
+      };
+      const doMove = (dir) => {
+        if (disabled || sc || activeRole !== 'B') return;
+        playSfx('pop');
+        onAction('move', { role: 'B', dir });
+      };
+
+      container.querySelectorAll('[data-gv-gear]').forEach((btn) => {
+        btn.onclick = () => doRotate(Number(btn.dataset.gvGear), btn.dataset.gvDir);
+      });
+
+      container.querySelectorAll('[data-gv-hub]').forEach((hub) => {
+        hub.onclick = () => doRotate(Number(hub.dataset.gvHub), 'cw');
+      });
+
+      container.querySelectorAll('[data-gv-move]').forEach((btn) => {
+        btn.onclick = () => doMove(btn.dataset.gvMove);
+      });
+
+      container.querySelectorAll('.mg-gv-cell[data-x][data-y]').forEach((cell) => {
+        cell.onclick = () => {
+          if (disabled || sc || activeRole !== 'B') return;
+          const tx = Number(cell.dataset.x);
+          const ty = Number(cell.dataset.y);
+          const dx = tx - st.pos[0];
+          const dy = ty - st.pos[1];
+          if (Math.abs(dx) + Math.abs(dy) !== 1) return;
+          const dir = dx === 1 ? 'right' : dx === -1 ? 'left' : dy === 1 ? 'down' : 'up';
+          doMove(dir);
+        };
+      });
+
+      const swBtn = container.querySelector('#mg-gv-switch');
+      if (swBtn) {
+        swBtn.onclick = () => {
+          ui.previewRole = activeRole === 'A' ? 'B' : 'A';
+          playSfx('gate-click');
+          renderGearVault(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+        };
+      }
+
+      const resetBtn = container.querySelector('#mg-gv-reset');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          playSfx('pop');
+          onAction('reset', {});
+        };
+      }
+
+      const hfBtn = container.querySelector('#mg-gv-highfive');
+      if (hfBtn) {
+        hfBtn.onclick = () => {
+          if (disabled) return;
+          playSfx('gate-click');
+          onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+        };
+      }
+
+      if (!disabled && !sc && activeRole === 'B') {
+        activeMazeKeyHandler = (e) => {
+          if (!document.body.contains(container) || container.classList.contains('hidden')) return;
+          const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+          if (map[e.key]) {
+            e.preventDefault();
+            doMove(map[e.key]);
+          }
+        };
+        window.addEventListener('keydown', activeMazeKeyHandler);
+      }
+    };
+
+    // Map each cell to its gear index (if inside a 2x2 gear)
+    const cellGearMap = new Map();
+    (st.gears || []).forEach((g, idx) => {
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 2; dx++) {
+          cellGearMap.set(`${g.x + dx},${g.y + dy}`, { idx, color: g.color || 'gold' });
+        }
+      }
+    });
+
+    // Underlay rotating gear discs + mesh link badges
+    const lastRotSet = new Set((st.lastRotated || []).map((r) => r.idx));
+    const gearDiscsHtml = (st.gears || [])
+      .map((g, idx) => {
+        const deg = (st.gearAngles && st.gearAngles[idx]) || 0;
+        const pulsed = lastRotSet.has(idx) ? 'pulsed' : '';
+        return `
+          <div class="mg-gv-gear-disc color-${g.color || 'gold'} ${pulsed}"
+               style="--gx:${g.x};--gy:${g.y};--deg:${deg};">
+            ${renderGvGearWheelSvg(g.color, g.label)}
+          </div>`;
+      })
+      .join('');
+
+    const meshBadgesHtml = (st.meshes || [])
+      .map(([a, b]) => {
+        const ga = st.gears[a];
+        const gb = st.gears[b];
+        if (!ga || !gb) return '';
+        const mx = (ga.x + 1 + gb.x + 1) / 2;
+        const my = (ga.y + 1 + gb.y + 1) / 2;
+        return `<div class="mg-gv-mesh-badge ${clutchActive ? 'decoupled' : 'meshed'}"
+                     style="--mx:${mx};--my:${my};"
+                     title="${clutchActive ? '離合器脫鉤中' : '齒牙咬合中'}">
+          ${clutchActive ? '🔓' : '⚙️'}
+        </div>`;
+      })
+      .join('');
+
+    // Clickable center hubs for Role A (optional shortcut to rotate CW)
+    const gearHubsHtml = activeRole === 'A' && !disabled && !sc
+      ? (st.gears || [])
+          .map((g, idx) => `
+            <button type="button" class="mg-gv-hub-btn color-${g.color || 'gold'}"
+                    data-gv-hub="${idx}"
+                    style="--hx:${g.x + 1};--hy:${g.y + 1};"
+                    title="點擊順轉 ${esc(g.label)}">${esc(g.id)}</button>`)
+          .join('')
+      : (st.gears || [])
+          .map((g) => `
+            <span class="mg-gv-hub-label color-${g.color || 'gold'}"
+                  style="--hx:${g.x + 1};--hy:${g.y + 1};">${esc(g.id)}</span>`)
+          .join('');
+
+    const grid = st.grid || [];
+    let cellsHtml = '';
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const ch = (grid[y] && grid[y][x]) || '.';
+        const p = [x, y];
+        const gInfo = cellGearMap.get(`${x},${y}`);
+        const isWall = ch === '#';
+        const isAbyss = ch === '~';
+        const isClutch = samePos(p, st.clutchPos);
+        const isSocket = samePos(p, st.socketPos);
+        const isGoal = samePos(p, st.goal);
+        const cls = [
+          'mg-gv-cell',
+          isWall ? 'wall' : isAbyss ? 'abyss' : 'floor',
+          gInfo ? `in-gear gear-${gInfo.color}` : '',
+          isClutch ? (clutchActive ? 'clutch active' : 'clutch') : '',
+          isSocket ? (coreDocked ? 'socket docked' : 'socket') : '',
+          isGoal ? (goalUnlocked ? 'goal unlocked' : 'goal') : '',
+        ].filter(Boolean).join(' ');
+
+        let inner = '';
+        if (isWall) inner += `<div class="mg-gv-wall-block"></div>`;
+        if (isClutch) inner += `<span class="mg-gv-clutch-pad" title="離合器踏板">🔩</span>`;
+        if (isSocket) inner += `<div class="mg-gv-socket-frame ${coreDocked ? 'lit' : ''}"></div>`;
+        if (isGoal) inner += renderGvGoalSvg(goalUnlocked);
+        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`;
+      }
+    }
+
+    const tokenLayerHtml = `
+      <div class="mg-gv-token-layer" aria-hidden="true">
+        ${st.keyPos && !st.hasKey ? `<div class="mg-gv-token key" style="--px:${st.keyPos[0]};--py:${st.keyPos[1]};">🔑</div>` : ''}
+        ${st.corePos ? `<div class="mg-gv-token core ${coreDocked ? 'docked' : ''}" style="--px:${st.corePos[0]};--py:${st.corePos[1]};">${renderGvCoreSvg(coreDocked)}</div>` : ''}
+        <div class="mg-gv-token gengar" style="--px:${st.pos[0]};--py:${st.pos[1]};">${renderGvGengarSvg()}</div>
+      </div>`;
+
+    const colLetters = 'ABCDEF'.slice(0, N).split('').map((c) => `<span>${c}</span>`).join('');
+    const rowNums = Array.from({ length: N }, (_, i) => `<span>${i + 1}</span>`).join('');
+
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-gv-switch">⇄ ${activeRole === 'A' ? '⚙️ 齒輪怪' : '👻 耿鬼'}</button>`
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '⚙️ 齒輪怪' : '👻 耿鬼'}</span>`;
+
+    const meshPill = hasMesh
+      ? `<span class="mg-led-pill ${clutchActive ? 'lit' : 'warn'}">${clutchActive ? '🔩 已脫鉤・可單轉' : '⚙️ 咬合連動中'}</span>`
+      : '';
+
+    const objPill = st.keyPos
+      ? `<span class="mg-led-pill ${st.hasKey ? 'lit' : 'warn'}">${st.hasKey ? '🔑 已取鑰匙' : '🔑 未取鑰匙'}</span>`
+      : st.socketPos
+        ? `<span class="mg-led-pill ${coreDocked ? 'lit' : 'warn'}">${coreDocked ? '💠 核心已入槽' : '💠 核心未入槽'}</span>`
+        : '';
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-gv-chamber">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">⚙️ 齒輪密室</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-gv-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status">
+          <span class="mg-led-pill lit">⚙️ ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          ${meshPill}
+          ${objPill}
+          <span class="mg-led-pill">步數 ${st.steps || 0}</span>
+        </div>
+
+        <div class="mg-gv-board-wrap">
+          <div class="mg-opt-col-axis" style="grid-template-columns: 18px repeat(${N}, 1fr);"><span></span>${colLetters}</div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis" style="grid-template-rows: repeat(${N}, 1fr);">${rowNums}</div>
+            <div class="mg-gv-board ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" style="--gv-n:${N};" id="mg-gv-board">
+              <div class="mg-gv-gear-layer" aria-hidden="true">${gearDiscsHtml}</div>
+              ${cellsHtml}
+              <div class="mg-gv-overlay-layer">${meshBadgesHtml}${gearHubsHtml}</div>
+              ${tokenLayerHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
+          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
+        </div>
+
+        <div class="mg-gv-controls">
+          ${buildControlsHtml()}
+        </div>
+      </div>
+    `;
+
+    bindInteractions();
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     if (!st) {
@@ -5386,11 +7006,15 @@
     else if (st.type === 'dial-lock') renderDialLock(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'bridge-path') renderBridgePath(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'river-crossing') renderRiverCrossing(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'water-jugs') renderWaterJugs(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'rune-fifteen') renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'gravity-astrolabe') renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'portal-box') renderPortalBox(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'phase-bridge') renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'gear-vault') renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
 
     if (feedback && feedback.type === 'err') {
       const appEl = container.querySelector('.mg-apparatus');

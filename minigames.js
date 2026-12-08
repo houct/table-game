@@ -580,6 +580,218 @@ const RIVER_VARIANTS = [
   },
 ];
 
+const WATER_JUG_LABELS = ['大壺', '中壺', '小壺'];
+
+// 經 BFS 驗證最短解之 6 組三壺調水變體（一致偏難 8～10 步，無方向禁忌）
+const WATER_JUG_VARIANTS = [
+  {
+    id: 'wj1',
+    caps: [10, 7, 3],
+    targetJug: 1,
+    targetAmt: 5,
+    maxPours: 8,
+    solution: '大→中、中→小、小→大、中→小、小→大、中→小、大→中、中→小',
+    clues: [
+      '必須精準量出「5 公升」純水！',
+      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
+    ],
+  },
+  {
+    id: 'wj2',
+    caps: [12, 7, 5],
+    targetJug: 1,
+    targetAmt: 6,
+    maxPours: 10,
+    solution: '大→中、中→小、小→大、中→小、大→中、中→小、小→大、中→小、大→中、中→小',
+    clues: [
+      '必須精準量出「6 公升」純水！',
+      '目標水量須裝在「7L 中壺」，且最多倒 10 次！',
+    ],
+  },
+  {
+    id: 'wj3',
+    caps: [10, 7, 4],
+    targetJug: 1,
+    targetAmt: 5,
+    maxPours: 8,
+    solution: '大→小、大→中、小→大、中→小、小→大、中→小、大→中、中→小',
+    clues: [
+      '必須精準量出「5 公升」純水！',
+      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
+    ],
+  },
+  {
+    id: 'wj4',
+    caps: [11, 7, 4],
+    targetJug: 1,
+    targetAmt: 5,
+    maxPours: 8,
+    solution: '大→小、小→中、大→小、小→中、中→大、小→中、大→小、小→中',
+    clues: [
+      '必須精準量出「5 公升」純水！',
+      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
+    ],
+  },
+  {
+    id: 'wj5',
+    caps: [12, 9, 5],
+    targetJug: 1,
+    targetAmt: 6,
+    maxPours: 8,
+    solution: '大→小、大→中、小→大、中→小、小→大、中→小、大→中、中→小',
+    clues: [
+      '必須精準量出「6 公升」純水！',
+      '目標水量須裝在「9L 中壺」，且最多倒 8 次！',
+    ],
+  },
+  {
+    id: 'wj6',
+    caps: [10, 7, 3],
+    targetJug: 0,
+    targetAmt: 5,
+    maxPours: 9,
+    solution: '大→中、中→小、小→大、中→小、小→大、中→小、大→中、中→小、小→大',
+    clues: [
+      '必須精準量出「5 公升」純水！',
+      '目標水量須裝在「10L 大壺」，且最多倒 9 次！',
+    ],
+  },
+];
+
+const RUNE_COLOR_LABELS = { R: '紅', B: '藍', G: '綠', Y: '黃' };
+const RUNE_SYMBOL_LABELS = { bolt: '⚡', flame: '🔥', drop: '💧', leaf: '🌿' };
+
+// 6 組一致偏難之雙屬性 15-puzzle（4 色 × 4 圖案，四角落隨機缺第 16 片，反向合法打亂保證 100% 可解）
+const RUNE_FIFTEEN_VARIANTS = [
+  {
+    id: 'rf1',
+    rowColors: ['R', 'B', 'G', 'Y'],
+    colSymbols: ['bolt', 'flame', 'drop', 'leaf'],
+    missingCorner: [0, 3], // 右上：紅🌿
+    clues: [
+      '四橫列由上到下須為「紅、藍、綠、黃」同色列！',
+      '四直行由左到右須為「⚡、🔥、💧、🌿」同圖案行！',
+    ],
+  },
+  {
+    id: 'rf2',
+    rowColors: ['B', 'Y', 'R', 'G'],
+    colSymbols: ['drop', 'bolt', 'leaf', 'flame'],
+    missingCorner: [3, 0], // 左下：綠💧
+    clues: [
+      '四橫列由上到下須為「藍、黃、紅、綠」同色列！',
+      '四直行由左到右須為「💧、⚡、🌿、🔥」同圖案行！',
+    ],
+  },
+  {
+    id: 'rf3',
+    rowColors: ['G', 'R', 'Y', 'B'],
+    colSymbols: ['flame', 'leaf', 'bolt', 'drop'],
+    missingCorner: [0, 0], // 左上：綠🔥
+    clues: [
+      '四橫列由上到下須為「綠、紅、黃、藍」同色列！',
+      '四直行由左到右須為「🔥、🌿、⚡、💧」同圖案行！',
+    ],
+  },
+  {
+    id: 'rf4',
+    rowColors: ['Y', 'G', 'B', 'R'],
+    colSymbols: ['leaf', 'drop', 'flame', 'bolt'],
+    missingCorner: [3, 3], // 右下：紅⚡
+    clues: [
+      '四橫列由上到下須為「黃、綠、藍、紅」同色列！',
+      '四直行由左到右須為「🌿、💧、🔥、⚡」同圖案行！',
+    ],
+  },
+  {
+    id: 'rf5',
+    rowColors: ['R', 'G', 'Y', 'B'],
+    colSymbols: ['bolt', 'drop', 'leaf', 'flame'],
+    missingCorner: [3, 0], // 左下：藍⚡
+    clues: [
+      '四橫列由上到下須為「紅、綠、黃、藍」同色列！',
+      '四直行由左到右須為「⚡、💧、🌿、🔥」同圖案行！',
+    ],
+  },
+  {
+    id: 'rf6',
+    rowColors: ['B', 'R', 'G', 'Y'],
+    colSymbols: ['flame', 'bolt', 'drop', 'leaf'],
+    missingCorner: [0, 3], // 右上：藍🌿
+    clues: [
+      '四橫列由上到下須為「藍、紅、綠、黃」同色列！',
+      '四直行由左到右須為「🔥、⚡、💧、🌿」同圖案行！',
+    ],
+  },
+];
+
+function buildRuneGoalBoard(v) {
+  const board = [];
+  for (let r = 0; r < 4; r++) {
+    const row = [];
+    for (let c = 0; c < 4; c++) {
+      if (r === v.missingCorner[0] && c === v.missingCorner[1]) row.push(null);
+      else row.push(`${v.rowColors[r]}_${v.colSymbols[c]}`);
+    }
+    board.push(row);
+  }
+  return board;
+}
+
+function runeBoardManhattan(board, v) {
+  let dist = 0;
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const id = board[r][c];
+      if (!id) continue;
+      const [col, sym] = id.split('_');
+      const tr = v.rowColors.indexOf(col);
+      const tc = v.colSymbols.indexOf(sym);
+      if (tr >= 0 && tc >= 0) dist += Math.abs(r - tr) + Math.abs(c - tc);
+    }
+  }
+  return dist;
+}
+
+function scrambleRuneBoard(v) {
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  let bestBoard = null;
+  let bestDist = -1;
+  // 反向合法滑動確保 100% 可解，並挑選曼哈頓距離達標的一致偏難盤面
+  for (let trial = 0; trial < 12; trial++) {
+    const b = buildRuneGoalBoard(v);
+    let er = v.missingCorner[0];
+    let ec = v.missingCorner[1];
+    let prevR = -1;
+    let prevC = -1;
+    const walkSteps = 58 + Math.floor(Math.random() * 14);
+    for (let s = 0; s < walkSteps; s++) {
+      const opts = [];
+      for (const [dr, dc] of dirs) {
+        const nr = er + dr;
+        const nc = ec + dc;
+        if (nr < 0 || nr >= 4 || nc < 0 || nc >= 4) continue;
+        if (nr === prevR && nc === prevC) continue;
+        opts.push([nr, nc]);
+      }
+      const [nr, nc] = opts[Math.floor(Math.random() * opts.length)];
+      b[er][ec] = b[nr][nc];
+      b[nr][nc] = null;
+      prevR = er;
+      prevC = ec;
+      er = nr;
+      ec = nc;
+    }
+    const d = runeBoardManhattan(b, v);
+    if (d > bestDist) {
+      bestDist = d;
+      bestBoard = b;
+    }
+    if (d >= 26 && d <= 36) return b;
+  }
+  return bestBoard;
+}
+
 const CHEM_DECOY_COLORS = [
   { state: 'DECOY_AMBER', label: '淡琥珀液', ph: 'NEUTRAL' },
   { state: 'DECOY_VIOLET', label: '淺紫混合液', ph: 'NEUTRAL' },
@@ -867,11 +1079,15 @@ function getMinigameVariantCount(type) {
   if (type === 'chemistry-lab') return CHEMISTRY_VARIANTS.length;
   if (type === 'bridge-path') return BRIDGE_VARIANTS.length;
   if (type === 'river-crossing') return RIVER_VARIANTS.length;
+  if (type === 'water-jugs') return WATER_JUG_VARIANTS.length;
+  if (type === 'rune-fifteen') return RUNE_FIFTEEN_VARIANTS.length;
   if (type === 'seismic-locator') return SEISMIC_VARIANTS.length;
   if (type === 'magnet-twins') return MAGNET_FLOORS.length;
   if (type === 'shadow-maze') return SHADOW_MAZE_FLOORS.length;
   if (type === 'gravity-astrolabe') return ASTROLABE_FLOORS.length;
   if (type === 'portal-box') return PORTAL_BOX_FLOORS.length;
+  if (type === 'phase-bridge') return PHASE_BRIDGE_FLOORS.length;
+  if (type === 'gear-vault') return GEAR_VAULT_FLOORS.length;
   if (type === 'hanoi-tower') return 2;
   return 1;
 }
@@ -906,6 +1122,21 @@ function getMinigameAnswerSummary(st) {
     const v = RIVER_VARIANTS.find((x) => x.id === st.variantId);
     return v ? `變體 ${v.id}｜領航：${v.nav.join('/')}｜同船禁：${v.boat.join('/')}` : '';
   }
+  if (st.type === 'water-jugs') {
+    const v = WATER_JUG_VARIANTS.find((x) => x.id === st.variantId);
+    return v
+      ? `變體 ${v.id}｜目標：${v.caps[v.targetJug]}L ${WATER_JUG_LABELS[v.targetJug]} ${v.targetAmt}L（限 ${v.maxPours} 步）｜解：${v.solution}`
+      : '';
+  }
+  if (st.type === 'rune-fifteen') {
+    const v = RUNE_FIFTEEN_VARIANTS.find((x) => x.id === st.variantId);
+    if (!v) return '';
+    const cornerMap = { '0,0': '左上', '0,3': '右上', '3,0': '左下', '3,3': '右下' };
+    const rowsTxt = v.rowColors.map((c) => RUNE_COLOR_LABELS[c]).join('');
+    const colsTxt = v.colSymbols.map((s) => RUNE_SYMBOL_LABELS[s]).join('');
+    const cName = cornerMap[v.missingCorner.join(',')] || '';
+    return `變體 ${v.id}｜橫列：${rowsTxt}｜直行：${colsTxt}｜第16片：${cName}角`;
+  }
   if (st.type === 'seismic-locator') {
     return `變體 ${st.variantId}（h=${st.depth}km）｜震央：${st.epicenter}｜規模：ML ${st.magnitude}`;
   }
@@ -925,7 +1156,265 @@ function getMinigameAnswerSummary(st) {
     const f = PORTAL_BOX_FLOORS[st.floorIdx || 0];
     return `雙向傳送箱庭（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜${f?.answerTip || ''}`;
   }
+  if (st.type === 'phase-bridge') {
+    const f = PHASE_BRIDGE_FLOORS[st.floorIdx || 0];
+    return `相位神殿（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜${f?.answerTip || ''}`;
+  }
+  if (st.type === 'gear-vault') {
+    const f = GEAR_VAULT_FLOORS[st.floorIdx || 0];
+    return `齒輪密室（${(st.floorIdx || 0) + 1}/${st.totalFloors || 3} 層）｜${f?.answerTip || ''}`;
+  }
   return '';
+}
+
+const PHASE_BRIDGE_FLOORS = [
+  {
+    id: 'pb1',
+    title: '1F 雙橋初試',
+    grid: [
+      '###...',
+      '##.R..',
+      '#.R#B.',
+      '.B.#..',
+      '..#...',
+      '......',
+    ],
+    startA: [0, 5],
+    startB: [1, 5],
+    goal: [5, 0],
+    keyPos: null,
+    maxDist: 3,
+    initRed: false,
+    initBlue: false,
+    optimalSteps: 19,
+    answerTip: '反置雙拼視野！互相報出對方看不見的橋，帶著 3 格鎖鏈並肩登上 F1 樓梯',
+  },
+  {
+    id: 'pb2',
+    title: '2F 聖火鑰匙',
+    grid: [
+      '.B....',
+      '...RB.',
+      'R#..B.',
+      'B..B.#',
+      '.R#..R',
+      '..#..B',
+    ],
+    startA: [5, 0],
+    startB: [4, 0],
+    goal: [0, 0],
+    keyPos: [4, 4],
+    maxDist: 3,
+    initRed: false,
+    initBlue: false,
+    optimalSteps: 25,
+    answerTip: '從右上 F1 樓梯口出發，先往下取 E5 鑰匙再沿上方互開紅藍橋登上 A1 樓梯',
+  },
+  {
+    id: 'pb3',
+    title: '3F 雙相終局',
+    grid: [
+      '.....R',
+      '.RR..R',
+      '.#R.RR',
+      '.BR.R#',
+      '#..B..',
+      '.RBR..',
+    ],
+    startA: [0, 0],
+    startB: [1, 0],
+    goal: [5, 5],
+    keyPos: [1, 3],
+    maxDist: 3,
+    initRed: false,
+    initBlue: false,
+    optimalSteps: 35,
+    answerTip: '從左上 A1 樓梯口出發，水箭龜取 B4 藍橋鑰匙後，兩人精算奇偶步數共登 F6',
+  },
+];
+
+function buildPhaseBridgeFloorState(fIdx, prev) {
+  const f = PHASE_BRIDGE_FLOORS[fIdx];
+  return {
+    type: 'phase-bridge',
+    variantId: f.id,
+    floorIdx: fIdx,
+    totalFloors: PHASE_BRIDGE_FLOORS.length,
+    floorTitle: f.title,
+    grid: f.grid.slice(),
+    posA: [...f.startA],
+    posB: [...f.startB],
+    goal: [...f.goal],
+    goalA: [...f.goal],
+    goalB: [...f.goal],
+    keyPos: f.keyPos ? [...f.keyPos] : null,
+    hasKey: !f.keyPos,
+    maxDist: f.maxDist || 3,
+    redOn: !!f.initRed,
+    blueOn: !!f.initBlue,
+    steps: 0,
+    lastFx: null,
+    stageClear: null,
+    clues: [],
+    wrongPolicy: 'reset-position',
+    maxRetries: 0,
+    retriesUsed: 0,
+    attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
+  };
+}
+
+const GEAR_VAULT_FLOORS = [
+  {
+    id: 'gv1',
+    title: '1F 旋轉電梯',
+    gridSize: 5,
+    grid: [
+      '..#~.',
+      '~#.~.',
+      '~~.~.',
+      '~.#..',
+      '..##~',
+    ],
+    gears: [
+      { id: 'A', label: '金齒輪', color: 'gold', x: 1, y: 0 },
+      { id: 'B', label: '藍齒輪', color: 'blue', x: 2, y: 3 },
+    ],
+    meshes: [],
+    clutchPos: null,
+    start: [0, 0],
+    keyPos: [4, 0],
+    corePos: null,
+    socketPos: null,
+    goal: [0, 4],
+    optimalSteps: 19,
+    answerTip: '先乘金齒輪順轉 2 次到 C2 下樓，藍齒輪逆轉接耿鬼上車再順轉至右方取鑰匙，最後回藍齒輪轉 180° 抵達終點（19 步）',
+  },
+  {
+    id: 'gv2',
+    title: '2F 咬合脫鉤',
+    gridSize: 5,
+    grid: [
+      '.~~~.',
+      '.#.#.',
+      '####~',
+      '.~.~.',
+      '~~.~~',
+    ],
+    gears: [
+      { id: 'A', label: '金齒輪', color: 'gold', x: 0, y: 1 },
+      { id: 'B', label: '藍齒輪', color: 'blue', x: 2, y: 1 },
+    ],
+    meshes: [[0, 1]],
+    clutchPos: [0, 3],
+    start: [0, 0],
+    keyPos: [4, 0],
+    corePos: null,
+    socketPos: null,
+    goal: [2, 4],
+    optimalSteps: 17,
+    answerTip: '金藍齒輪咬合連動！先乘金輪逆轉下到 A4 踩離合器，脫鉤單獨順轉藍輪一次，再回金輪乘車跨過藍輪取鑰匙並轉向終點（17 步）',
+  },
+  {
+    id: 'gv3',
+    title: '3F 三輪鐘錶中樞',
+    gridSize: 6,
+    grid: [
+      '######',
+      '#..##.',
+      '###..#',
+      '..~##~',
+      '..~...',
+      '######',
+    ],
+    gears: [
+      { id: 'A', label: '金齒輪', color: 'gold', x: 1, y: 1 },
+      { id: 'B', label: '藍齒輪', color: 'blue', x: 3, y: 1 },
+      { id: 'C', label: '翡翠輪', color: 'emerald', x: 3, y: 3 },
+    ],
+    meshes: [[0, 1], [1, 2]],
+    clutchPos: [1, 4],
+    start: [0, 3],
+    keyPos: null,
+    corePos: [1, 3],
+    socketPos: [5, 4],
+    goal: [5, 1],
+    optimalSteps: 19,
+    answerTip: '先踩 B5 離合器將三輪各逆轉 1 次解除相位鎖，再把能量核推上金輪，靠三輪連鎖傳動依序送往藍輪、翡翠輪入槽，最後轉開通道直達終點（19 步）',
+  },
+];
+
+function rotateCoordInGear(x, y, g, dir) {
+  if (x < g.x || x > g.x + 1 || y < g.y || y > g.y + 1) return [x, y];
+  const lx = x - g.x;
+  const ly = y - g.y;
+  if (dir === 1) return [g.x + (1 - ly), g.y + lx];
+  return [g.x + ly, g.y + (1 - lx)];
+}
+
+function computeGearVaultLiveGrid(baseGrid, gears, gearAngles) {
+  const H = baseGrid.length;
+  const W = baseGrid[0]?.length || H;
+  const out = [];
+  for (let y = 0; y < H; y++) {
+    let row = '';
+    for (let x = 0; x < W; x++) {
+      let ch = baseGrid[y][x];
+      for (let i = 0; i < gears.length; i++) {
+        const g = gears[i];
+        if (x >= g.x && x <= g.x + 1 && y >= g.y && y <= g.y + 1) {
+          let rx = x;
+          let ry = y;
+          const norm = (((gearAngles[i] || 0) % 4) + 4) % 4;
+          const inv = (4 - norm) % 4;
+          for (let k = 0; k < inv; k++) {
+            [rx, ry] = rotateCoordInGear(rx, ry, g, 1);
+          }
+          ch = baseGrid[ry][rx];
+          break;
+        }
+      }
+      row += ch;
+    }
+    out.push(row);
+  }
+  return out;
+}
+
+function buildGearVaultFloorState(fIdx, prev) {
+  const f = GEAR_VAULT_FLOORS[fIdx];
+  const gearAngles = f.gears.map(() => 0);
+  const samePos = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+  const clutchActive = !!(f.clutchPos && (samePos(f.start, f.clutchPos) || samePos(f.corePos, f.clutchPos)));
+  return {
+    type: 'gear-vault',
+    variantId: f.id,
+    floorIdx: fIdx,
+    totalFloors: GEAR_VAULT_FLOORS.length,
+    floorTitle: f.title,
+    gridSize: f.gridSize || f.grid.length,
+    baseGrid: f.grid.slice(),
+    grid: computeGearVaultLiveGrid(f.grid, f.gears, gearAngles),
+    gears: f.gears.map((g) => ({ ...g })),
+    meshes: (f.meshes || []).map((m) => [...m]),
+    gearAngles,
+    clutchPos: f.clutchPos ? [...f.clutchPos] : null,
+    clutchActive,
+    pos: [...f.start],
+    keyPos: f.keyPos ? [...f.keyPos] : null,
+    hasKey: !f.keyPos,
+    corePos: f.corePos ? [...f.corePos] : null,
+    socketPos: f.socketPos ? [...f.socketPos] : null,
+    goal: [...f.goal],
+    steps: 0,
+    rotations: 0,
+    lastRotated: [],
+    stageClear: null,
+    clues: [],
+    wrongPolicy: 'reset-position',
+    maxRetries: 0,
+    retriesUsed: 0,
+    attempts: (prev?.attempts || 0) + (prev ? 1 : 0),
+  };
 }
 
 const ASTROLABE_FLOORS = [
@@ -993,47 +1482,48 @@ const PORTAL_BOX_FLOORS = [
   {
     id: 'pb1',
     title: '1F 初試傳送',
-    startA: [0, 2], portalA: [4, 2], initDirA: 'left',
-    wallsA: [[2, 0], [2, 1], [2, 3], [2, 4]],
+    startA: [1, 0], portalA: [4, 2], initDirA: 'left',
+    wallsA: [[2, 0], [2, 1], [0, 3], [1, 3], [3, 3]],
     gatesA: [], switchesA: [], chargersA: [], goalsA: [],
-    startB: [3, 4], portalB: [1, 2], initDirB: 'left',
-    wallsB: [[0, 2], [1, 1], [3, 0], [3, 1], [3, 3], [3, 4]],
-    gatesB: [], switchesB: [], chargersB: [], goalsB: [[4, 2]],
-    boxes: [{ id: 1, room: 'A', x: 1, y: 2, charged: false }],
+    startB: [4, 4], portalB: [1, 2], initDirB: 'left',
+    wallsB: [[0, 2], [1, 1], [3, 0], [3, 1], [3, 3]],
+    gatesB: [], switchesB: [], chargersB: [], goalsB: [[4, 1]],
+    boxes: [{ id: 1, room: 'A', x: 1, y: 1, charged: false }],
     needCharge: false,
-    answerTip: '超夢將橘門轉向右 → 凱西將方塊推進藍門 → 超夢接住推到 E3 核心槽。',
+    answerTip: '超夢將橘門轉向右 → 凱西把方塊往下推一格再繞左側推進藍門 → 超夢接住推到 E3 後繞下方推入 E2 核心槽！',
   },
   {
     id: 'pb2',
-    title: '2F 跨室解鎖',
-    startA: [1, 3], portalA: [4, 3], initDirA: 'left',
-    wallsA: [[0, 2], [2, 2], [3, 2], [4, 2]],
-    gatesA: [[1, 2]], switchesA: [], chargersA: [], goalsA: [[3, 4]],
-    startB: [3, 3], portalB: [0, 2], initDirB: 'up',
-    wallsB: [[0, 1], [3, 0], [3, 4]],
-    gatesB: [], switchesB: [[2, 1]], chargersB: [], goalsB: [[4, 2]],
+    title: '2F 雙閘互鎖陣',
+    startA: [0, 3], portalA: [0, 1], initDirA: 'down',
+    wallsA: [[2, 0], [2, 1], [2, 3], [2, 4]],
+    gatesA: [[2, 2]], switchesA: [[3, 2]], chargersA: [], goalsA: [[4, 2]],
+    startB: [2, 4], portalB: [1, 2], initDirB: 'left',
+    wallsB: [[0, 0], [3, 0], [3, 1], [3, 3], [3, 4]],
+    gatesB: [[3, 2]], switchesB: [[2, 1]], chargersB: [], goalsB: [[4, 2]],
     boxes: [
-      { id: 1, room: 'A', x: 2, y: 3, charged: false },
-      { id: 2, room: 'A', x: 2, y: 1, charged: false },
+      { id: 1, room: 'A', x: 0, y: 2, charged: false },
+      { id: 2, room: 'B', x: 1, y: 3, charged: false },
     ],
     needCharge: false,
-    answerTip: '凱西先送下方方塊給超夢 → 超夢壓住 C2 紅壓板開雷射門 → 凱西救出上方方塊推至 D5 → 超夢將方塊推至 E3。',
+    answerTip: '雙重互鎖！① 凱西藍門朝右、超夢橘門朝上 ② 凱西寄 1 號讓超夢壓住 C2 開凱西 C3 門 ③ 超夢寄 2 號給凱西，凱西先停在 D3 紅壓板開超夢 D3 門（別急著推進 E3！）④ 超夢把 1 號推進 E3 後，凱西再推進 E3！',
   },
   {
     id: 'pb3',
-    title: '3F 超能回流',
-    startA: [1, 2], portalA: [4, 2], initDirA: 'up',
-    wallsA: [[0, 0], [2, 0], [3, 3], [3, 4]],
-    gatesA: [], switchesA: [], chargersA: [[2, 2]], goalsA: [[1, 4]],
-    startB: [4, 2], portalB: [0, 2], initDirB: 'up',
-    wallsB: [[0, 1], [2, 0], [3, 4]],
-    gatesB: [], switchesB: [], chargersB: [], goalsB: [[4, 1]],
+    title: '3F 雙域對等迴圈',
+    gridSize: 6,
+    startA: [0, 2], portalA: [3, 2], initDirA: 'left',
+    wallsA: [[3, 0], [3, 1], [3, 3], [3, 4], [3, 5], [5, 3], [1, 0]],
+    gatesA: [[4, 3]], switchesA: [[4, 4]], chargersA: [[4, 2]], goalsA: [[4, 5]],
+    startB: [0, 2], portalB: [2, 3], initDirB: 'up',
+    wallsB: [[3, 0], [3, 1], [3, 3], [3, 4], [3, 5], [0, 4]],
+    gatesB: [[3, 2]], switchesB: [[1, 1]], chargersB: [], goalsB: [[5, 4]],
     boxes: [
-      { id: 1, room: 'B', x: 2, y: 2, charged: false },
-      { id: 2, room: 'B', x: 2, y: 3, charged: false },
+      { id: 1, room: 'A', x: 2, y: 2, charged: false },
+      { id: 2, room: 'B', x: 1, y: 2, charged: false },
     ],
     needCharge: true,
-    answerTip: '凱西藍門朝左、超夢橘門朝右 → 超夢先傳 1 號方塊給凱西過 C3 充能墊再寄回壓 E2 → 再傳 2 號方塊給凱西充能壓 B5。',
+    answerTip: '50/50 雙邊互鎖！① 超夢轉橘門朝左、凱西寄 1 號給超夢，凱西轉藍門朝右並站到 F3 ② 超夢先把 2 號推開到 C3 騰位，再把 1 號寄去凱西 E3 ⚡充能並接回壓住 B2 橘壓板開凱西 E4 門 ③ 超夢再把 2 號繞道寄去凱西 E3 充能，凱西推過 E4 門壓 E5 藍壓板開超夢 D3 藍門 ④ 超夢把已充能的 1 號推離 B2 進 F5，凱西再把 2 號推下 E6！',
   },
 ];
 
@@ -1045,6 +1535,7 @@ function buildPortalBoxFloorState(fIdx, prev) {
     floorIdx: fIdx,
     totalFloors: PORTAL_BOX_FLOORS.length,
     floorTitle: f.title,
+    gridSize: f.gridSize || 5,
     posA: [...f.startA],
     posB: [...f.startB],
     portalA: [...f.portalA],
@@ -1405,6 +1896,44 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'water-jugs') {
+    const v = pickVariant(WATER_JUG_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: v.id,
+      caps: [...v.caps],
+      amounts: [v.caps[0], 0, 0],
+      poursUsed: 0,
+      maxPours: v.maxPours,
+      lastPour: null,
+      clues: v.clues,
+      wrongPolicy: 'immediate-reroll',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
+  if (type === 'rune-fifteen') {
+    const v = pickVariant(RUNE_FIFTEEN_VARIANTS, prevState?.variantId, options.variantIndex);
+    const board = scrambleRuneBoard(v);
+    const missingTile = `${v.rowColors[v.missingCorner[0]]}_${v.colSymbols[v.missingCorner[1]]}`;
+    return {
+      type,
+      variantId: v.id,
+      board,
+      initialBoard: board.map((row) => [...row]),
+      missingTile,
+      inserted: false,
+      moves: 0,
+      clues: v.clues,
+      wrongPolicy: 'immediate-reroll',
+      maxRetries: 0,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
   if (type === 'seismic-locator') {
     const v = pickVariant(SEISMIC_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
@@ -1467,6 +1996,16 @@ function createMinigameState(type, prevState = null, options = {}) {
   if (type === 'portal-box') {
     const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % PORTAL_BOX_FLOORS.length : 0;
     return buildPortalBoxFloorState(fIdx, prevState);
+  }
+
+  if (type === 'phase-bridge') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % PHASE_BRIDGE_FLOORS.length : 0;
+    return buildPhaseBridgeFloorState(fIdx, prevState);
+  }
+
+  if (type === 'gear-vault') {
+    const fIdx = typeof options.variantIndex === 'number' ? options.variantIndex % GEAR_VAULT_FLOORS.length : 0;
+    return buildGearVaultFloorState(fIdx, prevState);
   }
 
   return null;
@@ -1603,6 +2142,30 @@ function getClientMinigameState(st) {
       ...common,
     };
   }
+  if (st.type === 'water-jugs') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      caps: st.caps,
+      amounts: st.amounts,
+      poursUsed: st.poursUsed || 0,
+      lastPour: st.lastPour || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'rune-fifteen') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      board: st.board,
+      missingTile: st.missingTile,
+      inserted: !!st.inserted,
+      moves: st.moves || 0,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
   if (st.type === 'seismic-locator') {
     return {
       type: st.type,
@@ -1696,6 +2259,7 @@ function getClientMinigameState(st) {
       floorIdx: st.floorIdx || 0,
       totalFloors: st.totalFloors || PORTAL_BOX_FLOORS.length,
       floorTitle: st.floorTitle || '1F',
+      gridSize: st.gridSize || 5,
       posA: st.posA,
       posB: st.posB,
       portalA: st.portalA,
@@ -1718,6 +2282,59 @@ function getClientMinigameState(st) {
       gateBOpen: isPortalBoxGateOpen(st, 'B'),
       steps: st.steps || 0,
       lastTeleport: st.lastTeleport || null,
+      stageClear: st.stageClear || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'phase-bridge') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || PHASE_BRIDGE_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      grid: st.grid || [],
+      posA: st.posA,
+      posB: st.posB,
+      goal: st.goal || st.goalA,
+      goalA: st.goalA,
+      goalB: st.goalB,
+      keyPos: st.keyPos || null,
+      hasKey: !!st.hasKey,
+      maxDist: st.maxDist || 3,
+      redOn: !!st.redOn,
+      blueOn: !!st.blueOn,
+      steps: st.steps || 0,
+      lastFx: st.lastFx || null,
+      stageClear: st.stageClear || null,
+      attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'gear-vault') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      floorIdx: st.floorIdx || 0,
+      totalFloors: st.totalFloors || GEAR_VAULT_FLOORS.length,
+      floorTitle: st.floorTitle || '1F',
+      gridSize: st.gridSize || (st.grid ? st.grid.length : 5),
+      grid: st.grid || [],
+      gears: st.gears || [],
+      meshes: st.meshes || [],
+      gearAngles: st.gearAngles || [],
+      clutchPos: st.clutchPos || null,
+      clutchActive: !!st.clutchActive,
+      pos: st.pos,
+      keyPos: st.keyPos || null,
+      hasKey: !!st.hasKey,
+      corePos: st.corePos || null,
+      socketPos: st.socketPos || null,
+      goal: st.goal,
+      steps: st.steps || 0,
+      rotations: st.rotations || 0,
+      lastRotated: st.lastRotated || [],
       stageClear: st.stageClear || null,
       attempts: st.attempts || 0,
       ...common,
@@ -2441,6 +3058,195 @@ function handleMinigameAction(st, action, payload = {}) {
     }
   }
 
+  if (st.type === 'water-jugs') {
+    const v = WATER_JUG_VARIANTS.find((x) => x.id === st.variantId) || WATER_JUG_VARIANTS[0];
+
+    if (action === 'reset') {
+      st.amounts = [v.caps[0], 0, 0];
+      st.poursUsed = 0;
+      st.lastPour = null;
+      return { solved: false, message: '↺ 已倒回大壺、步數歸零，請重新嘗試！' };
+    }
+
+    if (action === 'reroll') {
+      const nextState = createMinigameState('water-jugs', st);
+      return {
+        solved: false,
+        rerolled: true,
+        nextState,
+        message: '🔄 已更換一組全新量杯題庫，隊友手上的線索也已即時更新！',
+      };
+    }
+
+    if (action === 'pour') {
+      const from = Number(payload?.from);
+      const to = Number(payload?.to);
+      if (![0, 1, 2].includes(from) || ![0, 1, 2].includes(to) || from === to) {
+        return { error: '請選擇兩個不同的量杯進行傾倒！' };
+      }
+      if (st.amounts[from] <= 0) {
+        return { error: `${WATER_JUG_LABELS[from]}是空的，無法倒水！` };
+      }
+      if (st.amounts[to] >= st.caps[to]) {
+        return { error: `${WATER_JUG_LABELS[to]}已經裝滿了！` };
+      }
+
+      const moved = Math.min(st.amounts[from], st.caps[to] - st.amounts[to]);
+      st.amounts[from] -= moved;
+      st.amounts[to] += moved;
+      st.poursUsed = (st.poursUsed || 0) + 1;
+      st.lastPour = { from, to, moved };
+
+      return {
+        solved: false,
+        poured: { from, to, moved },
+        message: `💧 ${WATER_JUG_LABELS[from]}倒入${WATER_JUG_LABELS[to]} ${moved}L（已傾倒 ${st.poursUsed} 次）`,
+      };
+    }
+
+    if (action === 'submit') {
+      const okVol = st.amounts[v.targetJug] === v.targetAmt;
+      const okSteps = (st.poursUsed || 0) <= v.maxPours;
+      if (okVol && okSteps) {
+        return {
+          solved: true,
+          message: `✨ 精準調配完成！共傾倒 ${st.poursUsed} 次，成功在 ${v.caps[v.targetJug]}L ${WATER_JUG_LABELS[v.targetJug]} 量出 ${v.targetAmt}L 純水！`,
+        };
+      }
+      if (okVol && !okSteps) {
+        return {
+          solved: false,
+          wrongSubmit: true,
+          message: '❌ 水量正確，但傾倒次數已超過規定上限！請按「↺ 重新嘗試」再挑戰。',
+        };
+      }
+      if (!okVol && !okSteps) {
+        return {
+          solved: false,
+          wrongSubmit: true,
+          message: '❌ 尚未在指定量杯量出目標水量，且傾倒次數已超過規定上限！',
+        };
+      }
+      return {
+        solved: false,
+        wrongSubmit: true,
+        message: '❌ 尚未在指定量杯量出目標水量，請再核對隊友線索！',
+      };
+    }
+  }
+
+  if (st.type === 'rune-fifteen') {
+    const v = RUNE_FIFTEEN_VARIANTS.find((x) => x.id === st.variantId) || RUNE_FIFTEEN_VARIANTS[0];
+
+    const findEmpty = () => {
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (st.board[r][c] === null) return [r, c];
+        }
+      }
+      return [-1, -1];
+    };
+
+    if (action === 'reset') {
+      st.board = (st.initialBoard || scrambleRuneBoard(v)).map((row) => [...row]);
+      st.moves = 0;
+      st.inserted = false;
+      return { solved: false, message: '↺ 已還原至初始彩磚排列、步數歸零！' };
+    }
+
+    if (action === 'reroll') {
+      const nextState = createMinigameState('rune-fifteen', st);
+      return {
+        solved: false,
+        rerolled: true,
+        nextState,
+        message: '🔄 已更換一組全新符文彩磚陣，隊友手上的線索也已即時更新！',
+      };
+    }
+
+    if (action === 'slide') {
+      const r = Number(payload?.r);
+      const c = Number(payload?.c);
+      if (![0, 1, 2, 3].includes(r) || ![0, 1, 2, 3].includes(c)) {
+        return { error: '無效的彩磚位置！' };
+      }
+      const [er, ec] = findEmpty();
+      if (er < 0 || (r === er && c === ec)) return { solved: false, blocked: true };
+      if (r !== er && c !== ec) return { solved: false, blocked: true };
+
+      // 支援同行／同列一次連推整排
+      if (r === er) {
+        const step = c > ec ? 1 : -1;
+        for (let col = ec; col !== c; col += step) {
+          st.board[r][col] = st.board[r][col + step];
+        }
+        st.board[r][c] = null;
+      } else {
+        const step = r > er ? 1 : -1;
+        for (let row = er; row !== r; row += step) {
+          st.board[row][c] = st.board[row + step][c];
+        }
+        st.board[r][c] = null;
+      }
+      st.moves = (st.moves || 0) + 1;
+      return { solved: false, moved: true };
+    }
+
+    if (action === 'swipe') {
+      const dir = String(payload?.dir || '');
+      const [er, ec] = findEmpty();
+      if (er < 0) return { solved: false, blocked: true };
+      // 玩家往 dir 滑動 → 空格反方向的鄰磚順著 dir 滑入空格
+      let sr = er;
+      let sc = ec;
+      if (dir === 'left') sc = ec + 1;
+      else if (dir === 'right') sc = ec - 1;
+      else if (dir === 'up') sr = er + 1;
+      else if (dir === 'down') sr = er - 1;
+      else return { error: '無效的滑動方向' };
+
+      if (sr < 0 || sr >= 4 || sc < 0 || sc >= 4) {
+        return { solved: false, blocked: true };
+      }
+      st.board[er][ec] = st.board[sr][sc];
+      st.board[sr][sc] = null;
+      st.moves = (st.moves || 0) + 1;
+      return { solved: false, moved: true };
+    }
+
+    if (action === 'insert') {
+      const goal = buildRuneGoalBoard(v);
+      let allMatch = true;
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 4; c++) {
+          if (st.board[r][c] !== goal[r][c]) {
+            allMatch = false;
+            break;
+          }
+        }
+        if (!allMatch) break;
+      }
+      if (allMatch) {
+        st.board[v.missingCorner[0]][v.missingCorner[1]] = st.missingTile;
+        st.inserted = true;
+        return {
+          solved: true,
+          inserted: true,
+          message: `✨ 封印契合！共滑動 ${st.moves} 步，成功將第 16 片彩磚嵌入神殿！`,
+        };
+      }
+      const [er, ec] = findEmpty();
+      const rightCorner = er === v.missingCorner[0] && ec === v.missingCorner[1];
+      return {
+        solved: false,
+        wrongSubmit: true,
+        message: rightCorner
+          ? '❌ 彩磚排列尚未完全符合橫列與直行順序，封印磚無法契合！'
+          : '❌ 彩磚排列與空位皆尚未對齊，封印磚被彈回了！',
+      };
+    }
+  }
+
   if (st.type === 'seismic-locator' && action === 'submit') {
     const epi = String(payload.epicenter || '').trim().toUpperCase();
     const mag = String(payload.magnitude || '').trim();
@@ -2994,7 +3800,7 @@ function handleMinigameAction(st, action, payload = {}) {
       st.lastDir = dir;
 
       const labelMap = { up: '⬆️ 北傾', down: '⬇️ 南傾', left: '⬅️ 西傾', right: '➡️ 東傾' };
-      const cols = 'ABCDE';
+      const cols = 'ABCDEF';
       const posTxt = `紅球 ${cols[nax]}${nay + 1}・藍球 ${cols[nbx]}${nby + 1}`;
 
       if (samePos(st.posA, st.goalA) && samePos(st.posB, st.goalB)) {
@@ -3082,13 +3888,14 @@ function handleMinigameAction(st, action, payload = {}) {
       const role = payload?.role === 'B' ? 'B' : 'A';
       const dir = payload?.dir;
       if (!PORTAL_BOX_DIRS[dir]) return { error: '無效移動方向' };
+      const gridN = st.gridSize || 5;
       const [dx, dy] = PORTAL_BOX_DIRS[dir];
       const [px, py] = role === 'A' ? st.posA : st.posB;
       const nx = px + dx;
       const ny = py + dy;
 
       const isBlocked = (room, x, y) => {
-        if (x < 0 || x >= 5 || y < 0 || y >= 5) return true;
+        if (x < 0 || x >= gridN || y < 0 || y >= gridN) return true;
         const walls = room === 'A' ? st.wallsA : st.wallsB;
         if ((walls || []).some((p) => p[0] === x && p[1] === y)) return true;
         const gates = room === 'A' ? st.gatesA : st.gatesB;
@@ -3212,6 +4019,400 @@ function handleMinigameAction(st, action, payload = {}) {
       return {
         solved: false,
         message: `${role === 'A' ? '🔮 凱西' : '🧬 超夢'} 移動至 ${cols[nx]}${ny + 1}${justCharged ? '（⚡ 方塊完成超能充能！）' : ''}${gateMsg}`,
+      };
+    }
+  }
+
+  if (st.type === 'phase-bridge') {
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    if (action === 'reset') {
+      const fIdx = st.floorIdx || 0;
+      const fresh = buildPhaseBridgeFloorState(fIdx, st);
+      Object.assign(st, fresh);
+      return { solved: false, message: `↺ 已重置 ${st.floorTitle}！` };
+    }
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        const nextState = buildPhaseBridgeFloorState(st.stageClear.nextFloorIdx, st);
+        Object.assign(st, nextState);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起開啟「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '水箭龜' : '噴火龍';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
+    }
+    if (action === 'move') {
+      const role = payload?.role === 'B' ? 'B' : 'A';
+      const dir = payload?.dir;
+      const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      if (!dirs[dir]) return { error: '無效移動方向' };
+      const [dx, dy] = dirs[dir];
+      const curPos = role === 'A' ? st.posA : st.posB;
+      const matePos = role === 'A' ? st.posB : st.posA;
+      const nx = curPos[0] + dx;
+      const ny = curPos[1] + dy;
+      const grid = st.grid || [];
+      const H = grid.length;
+      const W = grid[0]?.length || 5;
+      if (nx < 0 || nx >= W || ny < 0 || ny >= H) {
+        return { error: '🧱 已抵達神殿邊界！', fx: { kind: 'bump', role, dir, reason: 'wall' } };
+      }
+      const ch = grid[ny][nx];
+      if (ch === '#') {
+        return { error: '🧱 前方是石牆，無法通行！', fx: { kind: 'bump', role, dir, reason: 'wall' } };
+      }
+      const goalPos = st.goal || st.goalA;
+      const isGoalTile = (x, y) => goalPos && x === goalPos[0] && y === goalPos[1];
+      if (!isGoalTile(nx, ny) && nx === matePos[0] && ny === matePos[1]) {
+        return { error: '🤝 隊友擋在前面（僅終點樓梯可同格站立）！', fx: { kind: 'bump', role, dir, reason: 'mate' } };
+      }
+      if (role === 'A' && ch === 'B') {
+        return { error: '🔥 噴火龍畏懼蒼藍水橋，無法踏上！', fx: { kind: 'bump', role, dir, reason: 'element' } };
+      }
+      if (role === 'B' && ch === 'R') {
+        return { error: '💧 水箭龜畏懼熾紅火橋，無法踏上！', fx: { kind: 'bump', role, dir, reason: 'element' } };
+      }
+
+      const maxDist = st.maxDist || 3;
+      const nextDist = Math.abs(nx - matePos[0]) + Math.abs(ny - matePos[1]);
+      if (nextDist > maxDist) {
+        return {
+          error: `⛓️ 鎖鏈拉緊了！兩人最多相隔 ${maxDist} 格，請隊友靠過來！`,
+          fx: { kind: 'tether', role, dir },
+        };
+      }
+
+      const prevPosA = [...st.posA];
+      const prevPosB = [...st.posB];
+      const nextRed = role === 'B' ? !st.redOn : !!st.redOn;
+      const nextBlue = role === 'A' ? !st.blueOn : !!st.blueOn;
+      const canStandRole = (rName, x, y, rOn, bOn) => {
+        const tile = grid[y][x];
+        if (tile === '#') return false;
+        if (rName === 'A') return tile !== 'B' && (tile !== 'R' || rOn);
+        return tile !== 'R' && (tile !== 'B' || bOn);
+      };
+
+      const mateRole = role === 'A' ? 'B' : 'A';
+      if (!canStandRole(role, nx, ny, nextRed, nextBlue)) {
+        const fIdx = st.floorIdx || 0;
+        const fresh = buildPhaseBridgeFloorState(fIdx, st);
+        fresh.lastFx = {
+          id: Date.now(),
+          kind: 'fall',
+          victimRole: role,
+          at: [nx, ny],
+          byMate: false,
+          prevPosA: role === 'A' ? [nx, ny] : prevPosA,
+          prevPosB: role === 'B' ? [nx, ny] : prevPosB,
+          prevRedOn: nextRed,
+          prevBlueOn: nextBlue,
+        };
+        Object.assign(st, fresh);
+        const who = role === 'A' ? '噴火龍' : '水箭龜';
+        return {
+          solved: false,
+          hitTrap: true,
+          message: `💥 ${who} 踏空虛幻橋面墜落！${st.floorTitle} 已重置！`,
+        };
+      }
+      if (!canStandRole(mateRole, matePos[0], matePos[1], nextRed, nextBlue)) {
+        const fIdx = st.floorIdx || 0;
+        const fresh = buildPhaseBridgeFloorState(fIdx, st);
+        fresh.lastFx = {
+          id: Date.now(),
+          kind: 'fall',
+          victimRole: mateRole,
+          at: [...matePos],
+          byMate: true,
+          prevPosA: role === 'A' ? [nx, ny] : prevPosA,
+          prevPosB: role === 'B' ? [nx, ny] : prevPosB,
+          prevRedOn: nextRed,
+          prevBlueOn: nextBlue,
+        };
+        Object.assign(st, fresh);
+        const killer = role === 'A' ? '噴火龍' : '水箭龜';
+        const victim = role === 'A' ? '水箭龜' : '噴火龍';
+        return {
+          solved: false,
+          hitTrap: true,
+          message: `💥 ${killer} 關掉了隊友腳下的橋，${victim}墜落！${st.floorTitle} 已重置！`,
+        };
+      }
+
+      if (role === 'A') st.posA = [nx, ny];
+      else st.posB = [nx, ny];
+      st.redOn = nextRed;
+      st.blueOn = nextBlue;
+      st.steps = (st.steps || 0) + 1;
+
+      let gotKeyNow = false;
+      if (!st.hasKey && st.keyPos && nx === st.keyPos[0] && ny === st.keyPos[1]) {
+        st.hasKey = true;
+        gotKeyNow = true;
+      }
+      st.lastFx = gotKeyNow
+        ? { id: Date.now(), kind: 'key', role, at: [...st.keyPos] }
+        : { id: Date.now(), kind: 'step', role };
+
+      const cols = 'ABCDEF';
+      const toggledTxt = role === 'A' ? `🔵藍橋${nextBlue ? '開' : '關'}` : `🔴紅橋${nextRed ? '開' : '關'}`;
+      if (samePos(st.posA, goalPos) && samePos(st.posB, goalPos) && st.hasKey) {
+        const curIdx = st.floorIdx || 0;
+        if (curIdx + 1 < PHASE_BRIDGE_FLOORS.length) {
+          const optLen = PHASE_BRIDGE_FLOORS[curIdx]?.optimalSteps || 99;
+          st.stageClear = {
+            nextFloorIdx: curIdx + 1,
+            nextFloorTitle: PHASE_BRIDGE_FLOORS[curIdx + 1].title,
+            readyA: false,
+            readyB: false,
+            praise: (st.steps || 0) <= optLen ? '🌟 最短步數神默契！' : '⛓️ 完美雙相共振！',
+            at: Date.now(),
+          };
+          return {
+            solved: false,
+            stageCleared: true,
+            message: '🎉 雙人同登樓梯！點擊「✋ 擊掌準備」開啟下一層！',
+          };
+        }
+        return {
+          solved: true,
+          message: '🏆 相位神殿制霸！噴火龍與水箭龜聯手突破全部 3 層！',
+        };
+      }
+
+      const whoIcon = role === 'A' ? '🔥 噴火龍' : '💧 水箭龜';
+      return {
+        solved: false,
+        fx: gotKeyNow ? { kind: 'key', role, at: [...st.keyPos] } : { kind: 'step', role },
+        message: `${whoIcon} 移至 ${cols[nx]}${ny + 1}｜${toggledTxt}${gotKeyNow ? '（🔑 取得聖火鑰匙！）' : ''}`,
+      };
+    }
+  }
+
+  if (st.type === 'gear-vault') {
+    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const checkWin = () => {
+      if (!samePos(st.pos, st.goal)) return null;
+      if (st.keyPos && !st.hasKey) return null;
+      if (st.socketPos && !samePos(st.corePos, st.socketPos)) return null;
+      const curIdx = st.floorIdx || 0;
+      if (curIdx + 1 < GEAR_VAULT_FLOORS.length) {
+        const optLen = GEAR_VAULT_FLOORS[curIdx]?.optimalSteps || 99;
+        st.stageClear = {
+          nextFloorIdx: curIdx + 1,
+          nextFloorTitle: GEAR_VAULT_FLOORS[curIdx + 1].title,
+          readyA: false,
+          readyB: false,
+          praise: (st.steps || 0) <= optLen ? '🌟 最短步數鐘錶大師！' : '⚙️ 齒輪完美咬合過關！',
+          at: Date.now(),
+        };
+        return {
+          solved: false,
+          stageCleared: true,
+          message: '🎉 齒輪密室突破！跟隊友擊掌後點擊「✋ 擊掌準備」前往下一層！',
+        };
+      }
+      return {
+        solved: true,
+        message: '🏆 鐘錶中樞全數貫通！齒輪怪與耿鬼聯手破解全部 3 層齒輪密室！',
+      };
+    };
+
+    if (action === 'reset') {
+      const fIdx = st.floorIdx || 0;
+      const fresh = buildGearVaultFloorState(fIdx, st);
+      Object.assign(st, fresh);
+      return { solved: false, message: `↺ 已重置 ${st.floorTitle}！` };
+    }
+
+    if (action === 'readyNext') {
+      if (!st.stageClear) return { error: '目前不在過關慶祝階段' };
+      if (payload?.previewAll) {
+        st.stageClear.readyA = true;
+        st.stageClear.readyB = true;
+      } else if (payload?.role === 'B') {
+        st.stageClear.readyB = true;
+      } else {
+        st.stageClear.readyA = true;
+      }
+      if (st.stageClear.readyA && st.stageClear.readyB) {
+        const nextState = buildGearVaultFloorState(st.stageClear.nextFloorIdx, st);
+        Object.assign(st, nextState);
+        return {
+          solved: false,
+          floorCleared: true,
+          message: `✋✨ 雙人擊掌完成！一起開啟「${st.floorTitle}」！`,
+        };
+      }
+      const actorName = payload?.role === 'B' ? '耿鬼' : '齒輪怪';
+      return {
+        solved: false,
+        stageReady: true,
+        message: `✋ ${actorName} 已擊掌就緒 (1/2)，等待隊友擊掌開門！`,
+      };
+    }
+
+    if (st.stageClear) {
+      return { solved: false, message: '🎉 本層已突破！請點擊「✋ 擊掌準備」一起前往下一層！' };
+    }
+
+    if (action === 'rotate') {
+      if (payload?.role && payload.role !== 'A') {
+        return { error: '⚙️ 只有齒輪怪能操控齒輪旋轉！' };
+      }
+      const gi = Number(payload?.gearIdx);
+      const dir = payload?.dir === 'ccw' ? -1 : 1;
+      if (!Number.isInteger(gi) || gi < 0 || gi >= (st.gears || []).length) {
+        return { error: '無效的齒輪編號' };
+      }
+
+      const decoupled = !!(st.clutchPos && (samePos(st.pos, st.clutchPos) || samePos(st.corePos, st.clutchPos)));
+      const rotList = [];
+      if (decoupled || !(st.meshes || []).length) {
+        rotList.push({ idx: gi, dir });
+      } else {
+        const adj = st.gears.map(() => []);
+        for (const [a, b] of st.meshes) {
+          adj[a].push(b);
+          adj[b].push(a);
+        }
+        const seenG = new Map([[gi, dir]]);
+        const gq = [gi];
+        while (gq.length) {
+          const cur = gq.shift();
+          const cdir = seenG.get(cur);
+          for (const nb of adj[cur]) {
+            if (!seenG.has(nb)) {
+              seenG.set(nb, -cdir);
+              gq.push(nb);
+            }
+          }
+        }
+        for (const [idx, d] of seenG.entries()) rotList.push({ idx, dir: d });
+      }
+
+      for (const { idx, dir: d } of rotList) {
+        st.gearAngles[idx] = (st.gearAngles[idx] || 0) + d;
+        st.pos = rotateCoordInGear(st.pos[0], st.pos[1], st.gears[idx], d);
+        if (st.keyPos && !st.hasKey) {
+          st.keyPos = rotateCoordInGear(st.keyPos[0], st.keyPos[1], st.gears[idx], d);
+        }
+        if (st.corePos) {
+          st.corePos = rotateCoordInGear(st.corePos[0], st.corePos[1], st.gears[idx], d);
+        }
+      }
+
+      st.grid = computeGearVaultLiveGrid(st.baseGrid, st.gears, st.gearAngles);
+      st.clutchActive = !!(st.clutchPos && (samePos(st.pos, st.clutchPos) || samePos(st.corePos, st.clutchPos)));
+      st.steps = (st.steps || 0) + 1;
+      st.rotations = (st.rotations || 0) + 1;
+      st.lastRotated = rotList.map((r) => ({ idx: r.idx, dir: r.dir }));
+
+      const win = checkWin();
+      if (win) return win;
+
+      const gName = st.gears[gi].label;
+      const dirTxt = dir === 1 ? '↻ 順時針' : '↺ 逆時針';
+      const meshNote =
+        rotList.length > 1
+          ? `（咬合連動 ${rotList.length} 輪！）`
+          : decoupled && (st.meshes || []).length
+            ? '（🔩 離合器脫鉤・單獨旋轉！）'
+            : '';
+      return {
+        solved: false,
+        rotated: true,
+        message: `⚙️ 齒輪怪將「${gName}」${dirTxt}轉 90°${meshNote}`,
+      };
+    }
+
+    if (action === 'move') {
+      if (payload?.role && payload.role !== 'B') {
+        return { error: '👻 只有耿鬼能在密室通道中移動！' };
+      }
+      const dir = payload?.dir;
+      const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+      if (!dirs[dir]) return { error: '無效移動方向' };
+      const [dx, dy] = dirs[dir];
+      const N = st.gridSize || st.grid.length || 5;
+      const nx = st.pos[0] + dx;
+      const ny = st.pos[1] + dy;
+      if (nx < 0 || nx >= N || ny < 0 || ny >= N) {
+        return { error: '🧱 已抵達密室邊界！' };
+      }
+      const ch = st.grid[ny][nx];
+      if (ch === '#') return { error: '🧱 前方是石牆，請齒輪怪轉動齒輪開路！' };
+      if (ch === '~') return { error: '🕳️ 前方是機械深淵，需乘齒輪跨越！' };
+
+      let pushedCore = false;
+      let dockedCoreNow = false;
+      if (st.corePos && st.corePos[0] === nx && st.corePos[1] === ny) {
+        const cx = nx + dx;
+        const cy = ny + dy;
+        if (cx < 0 || cx >= N || cy < 0 || cy >= N) {
+          return { error: '💠 能量核已頂到邊界，推不動！' };
+        }
+        const cch = st.grid[cy][cx];
+        if (cch === '#' || cch === '~') {
+          return { error: '💠 能量核後方受阻，請先轉動齒輪對齊通道！' };
+        }
+        st.corePos = [cx, cy];
+        pushedCore = true;
+        if (st.socketPos && samePos(st.corePos, st.socketPos)) {
+          dockedCoreNow = true;
+        }
+      }
+
+      st.pos = [nx, ny];
+      st.steps = (st.steps || 0) + 1;
+      st.lastRotated = [];
+
+      let gotKeyNow = false;
+      if (st.keyPos && !st.hasKey && samePos(st.pos, st.keyPos)) {
+        st.hasKey = true;
+        gotKeyNow = true;
+      }
+
+      const prevClutch = !!st.clutchActive;
+      st.clutchActive = !!(st.clutchPos && (samePos(st.pos, st.clutchPos) || samePos(st.corePos, st.clutchPos)));
+      const clutchMsg = !prevClutch && st.clutchActive
+        ? '（🔩 踩下離合器！齒輪已脫鉤可單獨旋轉）'
+        : prevClutch && !st.clutchActive
+          ? '（⚙️ 離開離合器，齒輪恢復咬合）'
+          : '';
+
+      const win = checkWin();
+      if (win) return win;
+
+      const cols = 'ABCDEF';
+      const extras = [
+        gotKeyNow ? '🔑 取得鑰匙！' : '',
+        dockedCoreNow ? '💠 能量核成功入槽！終點已解鎖！' : pushedCore ? '💠 推動能量核' : '',
+        clutchMsg,
+      ].filter(Boolean).join(' ');
+      return {
+        solved: false,
+        message: `👻 耿鬼移至 ${cols[nx]}${ny + 1}${extras ? '｜' + extras : ''}`,
       };
     }
   }
