@@ -572,6 +572,27 @@ function playFxSound(type) {
     } else if (type === 'gate-click') {
       // 電磁門解鎖／極性切換清脆機械音
       tone(740, 0, 0.05, 'square', 0.06, 980);
+    } else if (type === 'gear-tick') {
+      // 拖轉齒輪時的微弱棘輪「喀」觸感音
+      tone(920, 0, 0.025, 'triangle', 0.05, 540);
+    } else if (type === 'gear-turn' || type === 'gear-mesh') {
+      // 鐘錶重型黃銅齒輪轉動：低頻軸承滾動＋三段棘輪喀嗒＋終點卡榫鎖定聲
+      tone(96, 0, 0.34, 'sawtooth', 0.055, 74);
+      tone(420, 0.02, 0.04, 'triangle', 0.08, 280);
+      tone(470, 0.12, 0.04, 'triangle', 0.08, 310);
+      tone(520, 0.22, 0.045, 'triangle', 0.09, 340);
+      tone(220, 0.33, 0.09, 'square', 0.075, 110);
+      if (type === 'gear-mesh') {
+        // 咬合連動時多一層金屬齒牙傳動共鳴與高頻咬合微響
+        tone(680, 0.07, 0.07, 'sine', 0.065, 860);
+        tone(820, 0.19, 0.08, 'triangle', 0.06, 620);
+        tone(1180, 0.31, 0.06, 'sine', 0.05, 880);
+      }
+    } else if (type === 'clutch-toggle') {
+      // 離合器液壓踏板脫鉤／重新咬合「鏗—喀！」
+      tone(260, 0, 0.09, 'sawtooth', 0.08, 520);
+      tone(780, 0.08, 0.11, 'triangle', 0.11, 460);
+      tone(1040, 0.12, 0.08, 'sine', 0.07, 1320);
     } else if (type === 'floor-up') {
       // 登樓上行三音階
       tone(523.25, 0, 0.11, 'triangle', 0.14);
@@ -1537,7 +1558,8 @@ el.selectGmStatus.addEventListener('change', () => {
 el.btnGmRedistribute.addEventListener('click', () => el.btnRedistribute.click());
 el.btnGmReturnLobby.addEventListener('click', () => el.btnReturnLobby.click());
 
-const recentlyUpdatedClueTargets = new Set();
+// 記錄每張目標卡的線索更新版次與未讀狀態：{ count: number, unread: boolean }
+const clueUpdateMeta = new Map();
 
 // 高優先級「題目重抽／線索更新」警示彈窗（全任務統一，避免被普通訊息淹沒）
 function showRerollAlertModal({ role = 'task', title = '', message = '', targetLabel = '' } = {}) {
@@ -1586,8 +1608,11 @@ socket.on('room:clueUpdated', (info) => {
   const myCardCodes = new Set(myCards.map((c) => c.code));
   const affectsMe = Array.isArray(info.carrierCodes) && info.carrierCodes.some((c) => myCardCodes.has(c));
   if (affectsMe) {
+    let nextCount = 1;
     if (info.targetCode) {
-      recentlyUpdatedClueTargets.add(info.targetCode);
+      const prev = clueUpdateMeta.get(info.targetCode) || { count: 0, unread: false };
+      nextCount = prev.count + 1;
+      clueUpdateMeta.set(info.targetCode, { count: nextCount, unread: true });
       // 若玩家先前把舊線索勾成「已用畢」，自動取消勾選以免漏看新線索
       myCards.forEach((c) => {
         if (!Array.isArray(info.carrierCodes) || !info.carrierCodes.includes(c.code)) return;
@@ -1601,7 +1626,7 @@ socket.on('room:clueUpdated', (info) => {
     const label = info.displayLabel || info.title || '隊友任務';
     showRerollAlertModal({
       role: 'clue',
-      title: '你手上的線索已更新！',
+      title: nextCount >= 2 ? `你手上的線索已更新（第 ${nextCount} 次）！` : '你手上的線索已更新！',
       targetLabel: label,
       message: `${info.triggeredBy ? `${info.triggeredBy} 重置了「${label}」` : `「${label}」機關已重新洗牌`}，你手上對應的線索內容已即時變更，請重新告訴隊友新規則！`,
     });
@@ -4919,11 +4944,21 @@ function renderMyCards(state, opts = {}) {
               !cl.hideTarget &&
               keyword &&
               (cl.targetCode.toUpperCase().includes(keyword) || targetDisp.toUpperCase().includes(keyword));
-            const isJustUpdated = !cl.hideTarget && recentlyUpdatedClueTargets.has(cl.targetCode);
+            const updateMeta = !cl.hideTarget ? clueUpdateMeta.get(cl.targetCode) : null;
+            const targetSolved = !!(
+              !cl.hideTarget &&
+              state.overview &&
+              state.overview.find((o) => o.code === cl.targetCode && o.solved)
+            );
+            if (updateMeta && targetSolved && updateMeta.unread) {
+              updateMeta.unread = false;
+            }
+            const isJustUpdated = !!(updateMeta && updateMeta.unread && !targetSolved);
+            const updatedBadgeText = updateMeta && updateMeta.count >= 2 ? `🆕 第 ${updateMeta.count} 次更新` : '🆕 剛更新';
             return `
               <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
                 <div class="clue-header">
-                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ' <span class="clue-updated-badge">🆕 剛更新</span>' : ''}</span>
+                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ` <button type="button" class="clue-updated-badge" onclick="dismissClueUpdated('${escapeHtml(cl.targetCode)}')" title="點擊標記已讀">${updatedBadgeText} ✕</button>` : ''}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
                     已用畢
@@ -5627,9 +5662,30 @@ window.submitInlineAnswer = (e, cardCode) => {
   });
 };
 
+window.dismissClueUpdated = (targetCode) => {
+  if (!currentState || !targetCode) return;
+  const meta = clueUpdateMeta.get(targetCode);
+  if (meta && meta.unread) {
+    meta.unread = false;
+    if (typeof window.playFxSound === 'function') window.playFxSound('pop');
+    renderMyCards(currentState);
+    if (activePuzzleCode) renderPuzzleModal(currentState);
+  }
+};
+
 window.onToggleClueUsed = (clueKey) => {
   if (!currentState) return;
   toggleUsedClue(currentState.roomId, clueKey);
+  if (usedClues.has(clueKey)) {
+    const [cardCode, idxStr] = String(clueKey).split('_');
+    const idx = Number(idxStr);
+    const card = (currentState.myCards || []).find((c) => c.code === cardCode);
+    const cl = card && Array.isArray(card.clues) ? card.clues[idx] : null;
+    if (cl && cl.targetCode) {
+      const meta = clueUpdateMeta.get(cl.targetCode);
+      if (meta) meta.unread = false;
+    }
+  }
   renderMyCards(currentState);
   if (activePuzzleCode) renderPuzzleModal(currentState);
 };
