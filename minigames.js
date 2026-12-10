@@ -2197,20 +2197,6 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
-  if (type === 'dorm-assign') {
-    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
-    return {
-      type,
-      variantId: v.id,
-      rooms: [null, null, null, null, null, null, null, null],
-      clues: v.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
-      retriesUsed: 0,
-      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
-    };
-  }
-
   if (type === 'dial-lock') {
     const digits = Math.max(2, Math.min(8, Number(options.digits) || 4));
     const answers = Array.isArray(options.answers) && options.answers.length
@@ -2266,20 +2252,6 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
-  if (type === 'dorm-assign') {
-    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
-    return {
-      type,
-      variantId: v.id,
-      rooms: [null, null, null, null, null, null, null, null],
-      clues: v.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
-      retriesUsed: 0,
-      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
-    };
-  }
-
   if (type === 'water-jugs') {
     const v = pickVariant(WATER_JUG_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
@@ -2293,20 +2265,6 @@ function createMinigameState(type, prevState = null, options = {}) {
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
-      retriesUsed: 0,
-      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
-    };
-  }
-
-  if (type === 'dorm-assign') {
-    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
-    return {
-      type,
-      variantId: v.id,
-      rooms: [null, null, null, null, null, null, null, null],
-      clues: v.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -2327,20 +2285,6 @@ function createMinigameState(type, prevState = null, options = {}) {
       clues: v.clues,
       wrongPolicy: 'immediate-reroll',
       maxRetries: 0,
-      retriesUsed: 0,
-      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
-    };
-  }
-
-  if (type === 'dorm-assign') {
-    const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
-    return {
-      type,
-      variantId: v.id,
-      rooms: [null, null, null, null, null, null, null, null],
-      clues: v.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
