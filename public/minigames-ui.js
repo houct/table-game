@@ -2381,20 +2381,20 @@
     'prism-relay': {
       icon: '🔦',
       title: '雙室光纖陣',
-      subtitle: '跨室折射濾光，合力點亮全部能量寶石',
+      subtitle: '調整雙室光路，同時點亮所有寶石',
       sections: [
         {
           label: '操作與目標',
           items: [
-            '點擊本室鏡座可切換「直通 ／ ╱ ／ ╲」，即時調整雷射光束路徑。',
-            '光線穿過濾光片會染成對應顏色，遇分光鏡會同時直穿並折射 90°。',
-            '當雷丘室與電龍室所有寶石同時以指定顏色點亮即過關（共 3 層）。',
+            '點擊本室鏡座，依序切換直通、╱、╲。兩室光束會立即更新。',
+            '有連字的鏡座可帶動同標記的鏡面。分光鏡會讓光束同時直穿並折射。',
+            '把兩室寶石同時點亮。紅、藍寶石只收同色光；紫寶石需要兩色同時抵達。',
           ],
         },
       ],
       roles: [
-        { name: '⚡ 雷丘', desc: '守護左室・調整發射端鏡面' },
-        { name: '💡 電龍', desc: '守護右室・調整接收端鏡面' },
+        { name: '⚡ 雷丘', desc: '操作左室鏡面，發出紅光' },
+        { name: '💡 電龍', desc: '操作右室鏡面，發出藍光' },
       ],
     },
   };
@@ -8101,90 +8101,94 @@
     </svg>`;
   }
 
-  function renderPrFilterSvg(color) {
-    const fill = color === 'R' ? 'rgba(239,68,68,0.34)' : 'rgba(56,189,248,0.34)';
-    const stroke = color === 'R' ? '#f87171' : '#38bdf8';
-    return `<svg class="mg-pr-filter-svg" viewBox="0 0 40 40" aria-hidden="true">
-      <rect x="6" y="6" width="28" height="28" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
-      <rect x="12" y="12" width="16" height="16" rx="3" fill="${stroke}" opacity="0.45"/>
-    </svg>`;
-  }
-
   function renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
     clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
     const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
     const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
     const disabled = !isOwner || isSolved;
+    const justSolved = isSolved && ui.wasSolved === false;
+    ui.wasSolved = !!isSolved;
 
     const N = st.gridSize || 5;
     const floorIdx = st.floorIdx || 0;
     const sc = !isSolved ? st.stageClear : null;
     const isA = activeRole === 'A';
 
-    const walls = new Set((isA ? st.wallsA : st.wallsB || []).map(([x, y]) => `${x},${y}`));
     const mirrorCoords = isA ? (st.mirrorCoordsA || []) : (st.mirrorCoordsB || []);
     const mirrorStates = isA ? (st.mirrorsA || []) : (st.mirrorsB || []);
     const mirrorMap = new Map(mirrorCoords.map(([x, y], idx) => [`${x},${y}`, { idx, state: mirrorStates[idx] || 0 }]));
-    const filterMap = new Map((isA ? st.filtersA : st.filtersB || []).map((f) => [`${f.x},${f.y}`, f.color]));
+    const links = (isA ? st.linksA : st.linksB) || [];
+    const followers = new Map(links.map((link) => [`${link.x},${link.y}`, link.state]));
+    const drivers = new Set(links.map((link) => link.driver));
     const splitterMap = new Map((isA ? st.splittersA : st.splittersB || []).map((s) => [`${s.x},${s.y}`, s.kind]));
     const gemMap = new Map((isA ? st.gemsA : st.gemsB || []).map((g) => [`${g.x},${g.y}`, g]));
     const emitterMap = new Map((st.emitters || []).filter((e) => e.room === activeRole).map((e) => [`${e.x},${e.y}`, e]));
     const segs = isA ? (st.segsA || []) : (st.segsB || []);
     const ports = st.ports || [];
     const portFlows = st.portFlows || {};
+    const axes = Array.from({ length: N }, (_, i) => i);
 
     const allGems = [...(st.gemsA || []), ...(st.gemsB || [])];
     const litCount = allGems.filter((g) => g.lit).length;
 
-    const defaultWhisper = isA
-      ? '⚡ 雷丘（左室）：點擊鏡座切換「直通 ／ ╱ ／ ╲」，把光線送進右側光纖孔！'
-      : '💡 電龍（右室）：承接左側光纖孔射來的光線，折射濾光點亮所有寶石！';
+    const defaultWhisper = '紅、藍寶石只收同色光；紫寶石需要兩色同時抵達。';
 
     let cellsHtml = '';
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const k = `${x},${y}`;
-        const isWall = walls.has(k);
         const mir = mirrorMap.get(k);
-        const filt = filterMap.get(k);
+        const follower = followers.get(k);
         const split = splitterMap.get(k);
         const gem = gemMap.get(k);
         const emit = emitterMap.get(k);
+        const mixed = gem && !gem.lit && gem.colors.length > 1;
 
         const cls = [
           'mg-pr-cell',
-          isWall ? 'wall' : 'floor',
-          mir ? 'has-mirror' : '',
+          'floor',
+          mir || follower !== undefined ? 'has-mirror' : '',
           mir && !disabled && !sc ? 'interactive' : '',
           gem && gem.lit ? 'gem-lit' : '',
         ].filter(Boolean).join(' ');
 
         let inner = '';
-        if (isWall) inner += renderMtWallSvg();
-        if (emit) inner += `<span class="mg-pr-emitter" title="雷射發射器">⚡▶</span>`;
-        if (filt) inner += renderPrFilterSvg(filt);
+        if (emit) inner += `<span class="mg-pr-emitter beam-${emit.color.toLowerCase()}" title="${emit.color === 'R' ? '紅光' : '藍光'}發射器">${['▲', '▶', '▼', '◀'][emit.dir]}</span>`;
         if (split) inner += renderPrSplitterSvg(split);
         if (gem) inner += renderPrGemSvg(gem.color, gem.lit);
-        if (mir) inner += renderPrMirrorSvg(mir.state);
+        if (mir || follower !== undefined) inner += renderPrMirrorSvg(mir ? mir.state : follower);
+        if (follower !== undefined || (mir && drivers.has(mir.idx))) {
+          inner += `<span class="mg-pr-link" title="${mir ? '連動鏡座' : '隨連動鏡座轉向'}">連</span>`;
+        }
+        if (mixed) inner += '<span class="mg-pr-mixed" title="混入其他光色">混色</span>';
 
         cellsHtml += `<div class="${cls}" ${mir ? `data-pr-mirror="${mir.idx}"` : ''} data-x="${x}" data-y="${y}">${inner}</div>`;
       }
     }
 
-    // Live SVG Laser Beams (viewBox 0 0 500 500)
+    // 光束座標以每格 100 單位對齊盤面。
     const beamColors = {
-      W: { core: '#fef9c3', glow: '#facc15' },
       R: { core: '#fecaca', glow: '#ef4444' },
       B: { core: '#bae6fd', glow: '#38bdf8' },
     };
+    const edgeKey = (s) => [`${s.x1},${s.y1}`, `${s.x2},${s.y2}`].sort().join(':');
+    const edgeColors = new Map();
+    for (const s of segs) {
+      const key = edgeKey(s);
+      if (!edgeColors.has(key)) edgeColors.set(key, new Set());
+      edgeColors.get(key).add(s.color);
+    }
     const beamLinesHtml = segs
       .map((s) => {
-        const bc = beamColors[s.color] || beamColors.W;
-        const x1 = (s.x1 + 0.5) * 100;
-        const y1 = (s.y1 + 0.5) * 100;
-        const x2 = (s.x2 + 0.5) * 100;
-        const y2 = (s.y2 + 0.5) * 100;
+        const bc = beamColors[s.color];
+        const offset = edgeColors.get(edgeKey(s)).size > 1 ? (s.color === 'R' ? -5 : 5) : 0;
+        const xOffset = s.x1 === s.x2 ? offset : 0;
+        const yOffset = s.y1 === s.y2 ? offset : 0;
+        const x1 = (s.x1 + 0.5) * 100 + xOffset;
+        const y1 = (s.y1 + 0.5) * 100 + yOffset;
+        const x2 = (s.x2 + 0.5) * 100 + xOffset;
+        const y2 = (s.y2 + 0.5) * 100 + yOffset;
         return `
           <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.glow}" stroke-width="14" stroke-opacity="0.38" stroke-linecap="round"/>
           <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.core}" stroke-width="5" stroke-linecap="round"/>`;
@@ -8192,15 +8196,14 @@
       .join('');
 
     // Fiber Port Connectors mounted on Right border (Room A) or Left border (Room B)
-    const portLabels = ['①', '②', '③'];
+    const portLabels = ['①', '②', '③', '④', '⑤'];
     const portsHtml = ports
       .map((row, i) => {
         const flow = portFlows[row] || {};
-        const activeColor = flow.outAB || flow.outBA || null;
-        const arrow = flow.outAB && flow.outBA ? '⇄' : flow.outAB ? '▶' : flow.outBA ? '◀' : '';
-        const colorCls = activeColor ? `lit-${activeColor.toLowerCase()}` : '';
-        return `<div class="mg-pr-port ${isA ? 'side-right' : 'side-left'} ${colorCls}" style="--py:${row};" title="光纖孔 ${portLabels[i] || i + 1}">
-          <span>${portLabels[i] || i + 1}${arrow}</span>
+        const arrows = (colors, arrow) => (colors || []).map((color) =>
+          `<span class="beam-${color.toLowerCase()}" title="${color === 'R' ? '紅光' : '藍光'}">${arrow}</span>`).join('');
+        return `<div class="mg-pr-port ${isA ? 'side-right' : 'side-left'}" style="top:${(row + 0.5) * 100 / N}%;" title="光纖孔 ${portLabels[i]}">
+          <span>${portLabels[i]}${arrows(flow.outAB, '▶')}${arrows(flow.outBA, '◀')}</span>
         </div>`;
       })
       .join('');
@@ -8215,7 +8218,7 @@
            <span class="mg-pr-plaque-icon">${isA ? '⚡' : '💡'}</span>
            <div class="mg-pr-plaque-text">
              <strong>${isA ? '雷丘左室 → 右側光纖孔對接電龍' : '左側光纖孔對接雷丘 → 電龍右室'}</strong>
-             <span>輕點本室圓形鏡座，切換「直通 ／ ╱ ／ ╲」</span>
+             <span>${links.length ? '點擊帶「連」字的鏡座可同時帶動另一面鏡。' : '輕點本室鏡座，切換直通、╱、╲。'}</span>
            </div>
          </div>`;
 
@@ -8236,13 +8239,13 @@
         </div>
 
         <div class="mg-pr-board-wrap">
-          <div class="mg-opt-col-axis" style="grid-template-columns: 18px repeat(5, 1fr);"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+          <div class="mg-opt-col-axis" style="grid-template-columns: 18px repeat(${N}, 1fr);"><span></span>${axes.map((i) => `<span>${'ABCDEF'[i]}</span>`).join('')}</div>
           <div class="mg-opt-body">
-            <div class="mg-opt-row-axis" style="grid-template-rows: repeat(5, 1fr);"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            <div class="mg-opt-row-axis" style="grid-template-rows: repeat(${N}, 1fr);">${axes.map((i) => `<span>${i + 1}</span>`).join('')}</div>
             <div class="mg-pr-board-shell ${isA ? 'room-a' : 'room-b'}">
-              <div class="mg-pr-board ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}">
+              <div class="mg-pr-board ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''} ${justSolved ? 'resonance' : ''}" style="--pr-grid-size:${N}">
                 ${cellsHtml}
-                <svg class="mg-pr-beam-svg" viewBox="0 0 500 500" preserveAspectRatio="none" aria-hidden="true">
+                <svg class="mg-pr-beam-svg" viewBox="0 0 ${N * 100} ${N * 100}" preserveAspectRatio="none" aria-hidden="true">
                   ${beamLinesHtml}
                 </svg>
               </div>

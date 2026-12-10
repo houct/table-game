@@ -1993,7 +1993,10 @@ io.on('connection', (socket) => {
       return callback?.({ error: `冷卻中，請稍候 ${waitSec} 秒再試！`, cooldownMs: remMs });
     }
 
-    const res = handleMinigameAction(room.minigameStates[mCode], action, payload);
+    const minigameState = room.minigameStates[mCode];
+    const prismRole = minigameState.type === 'prism-relay' ? cardDef?.twinRole : undefined;
+    if (prismRole) payload = { ...payload, role: prismRole, previewAll: false };
+    const res = handleMinigameAction(minigameState, action, payload);
     if (res.error) return callback?.({ error: res.error });
 
     const replacedNext = (res.rerolled && res.nextState) ? res.nextState : res.replacedState;

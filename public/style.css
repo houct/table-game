@@ -13727,8 +13727,8 @@ body {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--pr-grid-size, 5), 1fr);
+  grid-template-rows: repeat(var(--pr-grid-size, 5), 1fr);
   gap: 3px;
   padding: 6px;
   border-radius: 14px;
@@ -13782,28 +13782,17 @@ body {
   transform: scale(0.93);
 }
 
-.mg-pr-cell.wall {
-  background: transparent;
-}
-
-.mg-pr-cell.wall .mg-mt-wall-svg {
-  width: 92%;
-  height: 92%;
-}
-
 .mg-pr-emitter {
   position: absolute;
   left: 3px;
   font-size: 0.9rem;
   font-weight: 900;
-  color: #fef08a;
-  text-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
+  text-shadow: 0 0 8px currentColor;
   z-index: 4;
 }
 
 .mg-pr-mirror-svg,
 .mg-pr-splitter-svg,
-.mg-pr-filter-svg,
 .mg-pr-gem-svg {
   width: 84%;
   height: 84%;
@@ -13839,7 +13828,6 @@ body {
 
 .mg-pr-port {
   position: absolute;
-  top: calc((var(--py, 0) + 0.5) * 20%);
   transform: translateY(-50%);
   padding: 2px 5px;
   border-radius: 7px;
@@ -13852,33 +13840,56 @@ body {
   white-space: nowrap;
 }
 
+.mg-pr-bench .beam-r {
+  color: #fca5a5;
+}
+
+.mg-pr-bench .beam-b {
+  color: #7dd3fc;
+}
+
+.mg-pr-link,
+.mg-pr-mixed {
+  position: absolute;
+  bottom: 1px;
+  right: 2px;
+  padding: 0 3px;
+  border-radius: 4px;
+  color: #fef3c7;
+  background: #3b2856;
+  font-size: 0.65rem;
+  z-index: 5;
+}
+
+.mg-pr-mixed {
+  background: #881337;
+}
+
+.mg-pr-board.resonance::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(circle, #f5d0fe 0%, transparent 65%);
+  animation: mgPrResonance 950ms ease-out both;
+}
+
+@keyframes mgPrResonance {
+  from { opacity: 0.7; transform: scale(0.25); }
+  to { opacity: 0; transform: scale(1.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-pr-board.resonance::after { animation: none; opacity: 0; }
+}
+
 .mg-pr-port.side-right {
   right: -14px;
 }
 
 .mg-pr-port.side-left {
   left: -14px;
-}
-
-.mg-pr-port.lit-w {
-  background: #854d0e;
-  border-color: #fde047;
-  color: #fef9c3;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
-}
-
-.mg-pr-port.lit-r {
-  background: #991b1b;
-  border-color: #fca5a5;
-  color: #fee2e2;
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
-}
-
-.mg-pr-port.lit-b {
-  background: #075985;
-  border-color: #7dd3fc;
-  color: #e0f2fe;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
 }
 
 .mg-pr-controls {

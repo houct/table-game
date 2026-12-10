@@ -1352,107 +1352,72 @@ function buildPhaseBridgeFloorState(fIdx, prev) {
   };
 }
 
+// A linked pair shares one control. The follower turns one position ahead.
 const PRISM_RELAY_FLOORS = [
   {
     id: 'pr1',
-    title: '1F 光纖初試',
+    title: '1F 雙光初接',
+    gridSize: 5,
     ports: [1, 3],
-    emitters: [{ room: 'A', x: 0, y: 1, dir: 1, color: 'W' }],
-    wallsA: [[3, 1], [1, 3]],
-    wallsB: [[2, 3], [3, 1]],
-    mirrorsA: [
-      { x: 2, y: 1, init: 0 },
-      { x: 2, y: 3, init: 0 },
-    ],
-    mirrorsB: [
-      { x: 1, y: 3, init: 0 },
-      { x: 1, y: 0, init: 0 },
-      { x: 4, y: 0, init: 0 },
-    ],
-    filtersA: [],
-    filtersB: [],
-    splittersA: [],
-    splittersB: [],
-    gemsA: [],
-    gemsB: [
-      { x: 3, y: 0, color: 'W' },
-      { x: 4, y: 3, color: 'W' },
-    ],
-    answerTip: '雷丘：C2(╲) → C4(╲) 從②號孔射向電龍；電龍：B4(╱) → B1(╱) → E1(╲) 連點兩顆白寶石',
+    emitters: [{ room: 'A', x: 0, y: 1, dir: 1, color: 'R' }, { room: 'B', x: 2, y: 4, dir: 0, color: 'B' }],
+    mirrorsA: [{ x: 2, y: 1 }, { x: 2, y: 3 }],
+    mirrorsB: [{ x: 2, y: 3 }, { x: 2, y: 1 }],
+    gemsA: [{ x: 2, y: 2, color: 'R' }],
+    gemsB: [{ x: 4, y: 3, color: 'R' }, { x: 4, y: 1, color: 'B' }],
+    answerTip: '雷丘 C2(╲)、C4(╲)，紅光走②；電龍 C4(直通) 讓紅藍交錯，C2(╱) 把藍光折往 E2。',
   },
   {
     id: 'pr2',
-    title: '2F 跨室濾光',
-    ports: [0, 3],
-    emitters: [{ room: 'A', x: 0, y: 2, dir: 1, color: 'W' }],
-    wallsA: [[2, 2], [3, 1]],
-    wallsB: [[2, 1], [1, 2]],
-    mirrorsA: [
-      { x: 1, y: 2, init: 0 },
-      { x: 1, y: 0, init: 0 },
-      { x: 2, y: 3, init: 0 },
-    ],
-    mirrorsB: [
-      { x: 3, y: 0, init: 0 },
-      { x: 3, y: 3, init: 0 },
-    ],
-    filtersA: [],
-    filtersB: [{ x: 3, y: 2, color: 'B' }],
-    splittersA: [],
-    splittersB: [],
-    gemsA: [{ x: 2, y: 4, color: 'B' }],
-    gemsB: [{ x: 1, y: 3, color: 'B' }],
-    answerTip: '雷丘：B3(╱) → B1(╱) 從①號孔送白光去電龍室染藍，再將②號孔回傳的藍光由 C4(╱) 折向 C5 藍寶石；電龍：D1(╲) → D4(╱)',
+    title: '2F 雙向換光',
+    gridSize: 5,
+    ports: [3, 4],
+    emitters: [{ room: 'A', x: 0, y: 1, dir: 1, color: 'R' }, { room: 'B', x: 4, y: 4, dir: 3, color: 'B' }],
+    mirrorsA: [{ x: 2, y: 1 }, { x: 2, y: 3 }, { x: 2, y: 4 }],
+    mirrorsB: [{ x: 2, y: 4, init: 1 }, { x: 2, y: 1 }],
+    linksB: [{ driver: 0, x: 2, y: 3, offset: 1 }],
+    gemsA: [{ x: 0, y: 3, color: 'B' }],
+    gemsB: [{ x: 2, y: 2, color: 'R' }, { x: 0, y: 1, color: 'R' }, { x: 3, y: 4, color: 'B' }],
+    answerTip: '雷丘 C2、C4、C5 全用╲。電龍 C5 直通（帶動 C4 為╱）、C2 用╲。紅光走①，藍光走②，雷丘 C4 同時轉送兩色。',
   },
   {
     id: 'pr3',
-    title: '3F 雙色合光陣',
-    ports: [1, 4],
-    emitters: [{ room: 'A', x: 0, y: 3, dir: 1, color: 'W' }],
-    wallsA: [[2, 3], [3, 2]],
-    wallsB: [[2, 2], [1, 3]],
-    mirrorsA: [
-      { x: 1, y: 3, init: 0 },
-      { x: 1, y: 0, init: 0 },
-      { x: 4, y: 0, init: 0 },
-      { x: 4, y: 4, init: 0 },
-    ],
-    mirrorsB: [
-      { x: 3, y: 1, init: 0 },
-      { x: 4, y: 4, init: 0 },
-      { x: 4, y: 3, init: 0 },
-    ],
-    filtersA: [{ x: 2, y: 1, color: 'R' }],
-    filtersB: [{ x: 2, y: 4, color: 'B' }],
-    splittersA: [{ x: 1, y: 1, kind: 1 }],
-    splittersB: [],
-    gemsA: [{ x: 3, y: 1, color: 'R' }],
-    gemsB: [
-      { x: 3, y: 4, color: 'B' },
-      { x: 3, y: 3, color: 'P' },
-    ],
-    answerTip: '雷丘：B4(╱) 打向 B2 分光鏡（紅光直走①號孔，白光經 B1(╱)→E1(╲)→E5(╲) 走②號孔）；電龍：D2(╲)、E5(╱)→E4(╲) 讓紅藍光在 D4 紫寶石合光！',
+    title: '3F 折返合光',
+    gridSize: 6,
+    ports: [1, 2, 3, 5],
+    emitters: [{ room: 'A', x: 0, y: 1, dir: 1, color: 'R' }, { room: 'B', x: 5, y: 5, dir: 3, color: 'B' }],
+    mirrorsA: [{ x: 2, y: 1 }, { x: 2, y: 3 }, { x: 2, y: 5 }, { x: 2, y: 2, init: 2 }],
+    linksA: [{ driver: 0, x: 4, y: 3, offset: 1 }],
+    mirrorsB: [{ x: 4, y: 5, init: 1 }, { x: 2, y: 2, init: 1 }, { x: 2, y: 1, init: 2 }],
+    linksB: [{ driver: 0, x: 2, y: 3, offset: 1 }],
+    splittersB: [{ x: 1, y: 3, kind: 2 }],
+    gemsA: [{ x: 2, y: 0, color: 'R' }, { x: 0, y: 3, color: 'B' }],
+    gemsB: [{ x: 1, y: 1, color: 'R' }, { x: 3, y: 5, color: 'B' }, { x: 1, y: 5, color: 'P' }],
+    answerTip: '雷丘 C2(╲)、C4(╲)、C6(╲)、C3(直通)，連動 E4 直通。電龍 E6(直通)、C3(直通)、C2(╲)，連動 C4 為╱。紅光經③去、①回；藍光走④，電龍 B6 合紫光。',
   },
 ];
 
+function prismLinkedMirrorState(link, mirrors) {
+  return (mirrors[link.driver] + link.offset) % 3;
+}
+
 function tracePrismRelayBeams(floor, mirrorsA, mirrorsB) {
-  const N = 5;
+  const N = floor.gridSize;
   const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const REFL_SLASH = [1, 0, 3, 2];
   const REFL_BACK = [3, 2, 1, 0];
   const ports = new Set(floor.ports || []);
-  const wallsA = new Set((floor.wallsA || []).map(([x, y]) => `${x},${y}`));
-  const wallsB = new Set((floor.wallsB || []).map(([x, y]) => `${x},${y}`));
-  const filtA = new Map((floor.filtersA || []).map((f) => [`${f.x},${f.y}`, f.color]));
-  const filtB = new Map((floor.filtersB || []).map((f) => [`${f.x},${f.y}`, f.color]));
   const splitA = new Map((floor.splittersA || []).map((s) => [`${s.x},${s.y}`, s.kind]));
   const splitB = new Map((floor.splittersB || []).map((s) => [`${s.x},${s.y}`, s.kind]));
-  const mirA = new Map((floor.mirrorsA || []).map((m, i) => [`${m.x},${m.y}`, mirrorsA[i] || 0]));
-  const mirB = new Map((floor.mirrorsB || []).map((m, i) => [`${m.x},${m.y}`, mirrorsB[i] || 0]));
+  const makeMirrors = (positions, links, states) => new Map([
+    ...positions.map((m, i) => [`${m.x},${m.y}`, states[i]]),
+    ...(links || []).map((m) => [`${m.x},${m.y}`, prismLinkedMirrorState(m, states)]),
+  ]);
+  const mirA = makeMirrors(floor.mirrorsA, floor.linksA, mirrorsA);
+  const mirB = makeMirrors(floor.mirrorsB, floor.linksB, mirrorsB);
 
   const segsA = [];
   const segsB = [];
-  const portFlows = {}; // row -> { outAB?: color, outBA?: color }
+  const portFlows = {};
   const hitsA = new Map();
   const hitsB = new Map();
   const visited = new Set();
@@ -1463,26 +1428,24 @@ function tracePrismRelayBeams(floor, mirrorsA, mirrorsB) {
     map.get(k).add(c);
   };
 
-  const q = (floor.emitters || []).map((e) => ({ ...e }));
-  let guard = 0;
-  while (q.length && guard < 400) {
-    guard++;
-    const { room, x, y, dir, color } = q.shift();
+  const addPortFlow = (row, direction, color) => {
+    const flow = portFlows[row] ||= { outAB: [], outBA: [] };
+    if (!flow[direction].includes(color)) flow[direction].push(color);
+  };
+
+  const q = floor.emitters.slice();
+  for (let i = 0; i < q.length; i++) {
+    const { room, x, y, dir, color } = q[i];
     const vKey = `${room}:${x},${y}:${dir}:${color}`;
     if (visited.has(vKey)) continue;
     visited.add(vKey);
 
-    const walls = room === 'A' ? wallsA : wallsB;
-    const filt = room === 'A' ? filtA : filtB;
     const split = room === 'A' ? splitA : splitB;
     const mir = room === 'A' ? mirA : mirB;
     const segs = room === 'A' ? segsA : segsB;
     const hits = room === 'A' ? hitsA : hitsB;
     const k = `${x},${y}`;
-    if (walls.has(k)) continue;
-
-    const outColor = filt.has(k) ? filt.get(k) : color;
-    addHit(hits, x, y, outColor);
+    addHit(hits, x, y, color);
 
     const outDirs = [];
     if (split.has(k)) {
@@ -1502,36 +1465,29 @@ function tracePrismRelayBeams(floor, mirrorsA, mirrorsB) {
       const ny = y + dy;
       if (nx < 0 || nx >= N || ny < 0 || ny >= N) {
         if (room === 'A' && nd === 1 && nx === N && ports.has(y)) {
-          segs.push({ x1: x, y1: y, x2: x + 0.5, y2: y, color: outColor });
-          if (!portFlows[y]) portFlows[y] = {};
-          portFlows[y].outAB = outColor;
-          q.push({ room: 'B', x: 0, y, dir: 1, color: outColor });
+          segs.push({ x1: x, y1: y, x2: x + 0.5, y2: y, color });
+          segsB.push({ x1: -0.5, y1: y, x2: 0, y2: y, color });
+          addPortFlow(y, 'outAB', color);
+          q.push({ room: 'B', x: 0, y, dir: 1, color });
         } else if (room === 'B' && nd === 3 && nx === -1 && ports.has(y)) {
-          segs.push({ x1: x, y1: y, x2: x - 0.5, y2: y, color: outColor });
-          if (!portFlows[y]) portFlows[y] = {};
-          portFlows[y].outBA = outColor;
-          q.push({ room: 'A', x: N - 1, y, dir: 3, color: outColor });
+          segs.push({ x1: x, y1: y, x2: x - 0.5, y2: y, color });
+          segsA.push({ x1: N - 0.5, y1: y, x2: N - 1, y2: y, color });
+          addPortFlow(y, 'outBA', color);
+          q.push({ room: 'A', x: N - 1, y, dir: 3, color });
         } else {
-          segs.push({ x1: x, y1: y, x2: x + dx * 0.45, y2: y + dy * 0.45, color: outColor });
+          segs.push({ x1: x, y1: y, x2: x + dx * 0.45, y2: y + dy * 0.45, color });
         }
         continue;
       }
-      if (walls.has(`${nx},${ny}`)) {
-        segs.push({ x1: x, y1: y, x2: x + dx * 0.45, y2: y + dy * 0.45, color: outColor });
-        continue;
-      }
-      segs.push({ x1: x, y1: y, x2: nx, y2: ny, color: outColor });
-      q.push({ room, x: nx, y: ny, dir: nd, color: outColor });
+      segs.push({ x1: x, y1: y, x2: nx, y2: ny, color });
+      q.push({ room, x: nx, y: ny, dir: nd, color });
     }
   }
 
   const evalGems = (gems, hits) =>
     (gems || []).map((g) => {
       const set = hits.get(`${g.x},${g.y}`) || new Set();
-      let lit = false;
-      if (g.color === 'W') lit = set.size > 0;
-      else if (g.color === 'P') lit = set.has('R') && set.has('B');
-      else lit = set.has(g.color);
+      const lit = g.color === 'P' ? set.has('R') && set.has('B') : set.has(g.color) && set.size === 1;
       return { x: g.x, y: g.y, color: g.color, lit, colors: [...set] };
     });
 
@@ -1552,19 +1508,17 @@ function buildPrismRelayFloorState(fIdx, prev) {
     floorIdx: fIdx,
     totalFloors: PRISM_RELAY_FLOORS.length,
     floorTitle: f.title,
-    gridSize: 5,
+    gridSize: f.gridSize,
     ports: f.ports.slice(),
     emitters: f.emitters.map((e) => ({ ...e })),
-    wallsA: f.wallsA.map((w) => [...w]),
-    wallsB: f.wallsB.map((w) => [...w]),
     mirrorCoordsA: f.mirrorsA.map((m) => [m.x, m.y]),
     mirrorCoordsB: f.mirrorsB.map((m) => [m.x, m.y]),
     mirrorsA,
     mirrorsB,
-    filtersA: f.filtersA.map((x) => ({ ...x })),
-    filtersB: f.filtersB.map((x) => ({ ...x })),
-    splittersA: f.splittersA.map((x) => ({ ...x })),
-    splittersB: f.splittersB.map((x) => ({ ...x })),
+    linksA: f.linksA || [],
+    linksB: f.linksB || [],
+    splittersA: f.splittersA || [],
+    splittersB: f.splittersB || [],
     segsA: trace.segsA,
     segsB: trace.segsB,
     portFlows: trace.portFlows,
@@ -2757,14 +2711,12 @@ function getClientMinigameState(st) {
       gridSize: st.gridSize || 5,
       ports: st.ports || [],
       emitters: st.emitters || [],
-      wallsA: st.wallsA || [],
-      wallsB: st.wallsB || [],
       mirrorCoordsA: st.mirrorCoordsA || [],
       mirrorCoordsB: st.mirrorCoordsB || [],
       mirrorsA: st.mirrorsA || [],
       mirrorsB: st.mirrorsB || [],
-      filtersA: st.filtersA || [],
-      filtersB: st.filtersB || [],
+      linksA: st.linksA.map((link) => ({ ...link, state: prismLinkedMirrorState(link, st.mirrorsA) })),
+      linksB: st.linksB.map((link) => ({ ...link, state: prismLinkedMirrorState(link, st.mirrorsB) })),
       splittersA: st.splittersA || [],
       splittersB: st.splittersB || [],
       segsA: st.segsA || [],
@@ -4966,56 +4918,51 @@ function handleMinigameAction(st, action, payload = {}) {
     if (st.stageClear) {
       return { solved: false, message: '🎉 本層光路全亮！請點擊「✋ 擊掌準備」前往下一層！' };
     }
-    if (action === 'toggleMirror') {
-      const role = payload?.role === 'B' ? 'B' : 'A';
-      const idx = Number(payload?.mirrorIdx);
-      const arr = role === 'A' ? st.mirrorsA : st.mirrorsB;
-      const coords = role === 'A' ? st.mirrorCoordsA : st.mirrorCoordsB;
-      if (!Number.isInteger(idx) || idx < 0 || idx >= arr.length) {
-        return { error: '無效的鏡面編號' };
-      }
-      arr[idx] = ((arr[idx] || 0) + 1) % 3; // 0=直通 -> 1=╱ -> 2=╲
-      st.steps = (st.steps || 0) + 1;
+    const role = payload?.role === 'B' ? 'B' : 'A';
+    const f = PRISM_RELAY_FLOORS[st.floorIdx || 0];
+    if (action !== 'toggleMirror') return { error: '不支援的光纖陣操作' };
+    const idx = payload?.mirrorIdx;
+    const arr = role === 'A' ? st.mirrorsA : st.mirrorsB;
+    const coords = role === 'A' ? st.mirrorCoordsA : st.mirrorCoordsB;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= arr.length) {
+      return { error: '無效的鏡面編號' };
+    }
+    arr[idx] = (arr[idx] + 1) % 3;
+    st.steps += 1;
 
-      const f = PRISM_RELAY_FLOORS[st.floorIdx || 0];
-      const trace = tracePrismRelayBeams(f, st.mirrorsA, st.mirrorsB);
-      st.segsA = trace.segsA;
-      st.segsB = trace.segsB;
-      st.portFlows = trace.portFlows;
-      st.gemsA = trace.gemsA;
-      st.gemsB = trace.gemsB;
+    const trace = tracePrismRelayBeams(f, st.mirrorsA, st.mirrorsB);
+    st.segsA = trace.segsA;
+    st.segsB = trace.segsB;
+    st.portFlows = trace.portFlows;
+    st.gemsA = trace.gemsA;
+    st.gemsB = trace.gemsB;
 
-      if (trace.allLit) {
-        const curIdx = st.floorIdx || 0;
-        if (curIdx + 1 < PRISM_RELAY_FLOORS.length) {
-          st.stageClear = {
-            nextFloorIdx: curIdx + 1,
-            nextFloorTitle: PRISM_RELAY_FLOORS[curIdx + 1].title,
-            readyA: false,
-            readyB: false,
-            praise: '🔦 跨室光路完美共鳴！',
-            at: Date.now(),
-          };
-          return {
-            solved: false,
-            stageCleared: true,
-            message: '🎉 全部寶石同時點亮！跟隊友擊掌後點擊「✋ 擊掌準備」開啟下一層！',
-          };
-        }
+    if (trace.allLit) {
+      const curIdx = st.floorIdx || 0;
+      if (curIdx + 1 < PRISM_RELAY_FLOORS.length) {
+        st.stageClear = {
+          nextFloorIdx: curIdx + 1,
+          nextFloorTitle: PRISM_RELAY_FLOORS[curIdx + 1].title,
+          readyA: false,
+          readyB: false,
+          praise: '🔦 跨室光路完美共鳴！',
+          at: Date.now(),
+        };
         return {
-          solved: true,
-          message: '🏆 雙色合光完成！雷丘與電龍聯手貫通全部 3 層雙室光纖陣！',
+          solved: false,
+          stageCleared: true,
+          message: '🎉 全部寶石同時點亮！跟隊友擊掌後點擊「✋ 擊掌準備」開啟下一層！',
         };
       }
-
-      const cols = 'ABCDE';
-      const [mx, my] = coords[idx];
-      const sym = arr[idx] === 1 ? '╱' : arr[idx] === 2 ? '╲' : '直通';
       return {
-        solved: false,
-        message: `${role === 'A' ? '⚡ 雷丘' : '💡 電龍'} 調整 ${cols[mx]}${my + 1} 鏡面 →「${sym}」`,
+        solved: true,
+        message: '🏆 雙色合光完成！雷丘與電龍聯手貫通全部 3 層雙室光纖陣！',
       };
     }
+
+    const [mx, my] = coords[idx];
+    const symbol = ['直通', '╱', '╲'][arr[idx]];
+    return { solved: false, message: `${'ABCDEF'[mx]}${my + 1} 鏡面 →「${symbol}」` };
   }
 
   return { error: '不支援的小遊戲操作' };
