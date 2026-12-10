@@ -725,6 +725,53 @@ const RUNE_FIFTEEN_VARIANTS = [
   },
 ];
 
+const BACKPACK_SIZE = 5;
+const BACKPACK_ITEMS = [
+  ['bottle', '水壺', '💧', [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]]],
+  ['stove', '營火爐', '🔥', [[0, 0], [1, 0], [2, 0], [2, 1]]],
+  ['tent', '帳篷', '⛺', [[0, 0], [0, 1], [0, 2], [1, 1]]],
+  ['mat', '睡墊', '🛏️', [[0, 0], [0, 1], [1, 0], [1, 1]]],
+  ['rope', '繩索', '🪢', [[0, 0], [0, 1], [0, 2], [1, 0], [1, 2]]],
+  ['compass', '指南針', '🧭', [[0, 0], [0, 1], [1, 0]]],
+].map(([id, label, icon, cells]) => {
+  const turns = Array.from({ length: 4 }, () => {
+    const current = cells;
+    const height = Math.max(...cells.map(([r]) => r)) + 1;
+    cells = cells.map(([r, c]) => [c, height - 1 - r]);
+    return current;
+  });
+  return { id, label, icon, turns };
+});
+
+const BACKPACK_VARIANTS = [
+  ['左', true, [[1, 0, 2], [3, 0, 3], [0, 3, 1], [3, 3, 0], [0, 2, 3], [0, 0, 0]]],
+  ['上', false, [[0, 1, 3], [0, 0, 0], [2, 3, 1], [3, 0, 0], [2, 2, 3], [0, 3, 1]]],
+  ['右', true, [[1, 3, 0], [0, 2, 1], [2, 0, 3], [0, 0, 0], [2, 1, 1], [3, 3, 2]]],
+  ['下', false, [[3, 1, 1], [2, 3, 2], [0, 0, 3], [0, 3, 0], [0, 1, 1], [3, 0, 3]]],
+].map(([edge, matAdjacent, solution], index) => ({
+  id: `pack${index + 1}`,
+  solution,
+  clues: [
+    `水壺至少有一格緊貼背包最${edge}側。`,
+    '營火爐怕燙壞帳篷，兩件裝備不可共邊。',
+    '煮水要方便，水壺和營火爐至少有一格共邊。',
+    matAdjacent ? '睡墊要靠著帳篷收納，兩件裝備至少有一格共邊。' : '睡墊要分開收納，不可和帳篷共邊。',
+  ],
+}));
+
+function backpackCells(item, { r, c, turn }) {
+  return item.turns[turn].map(([y, x]) => [r + y, c + x]);
+}
+
+function backpackFits(items, placements, id, placement) {
+  const cells = backpackCells(items.find((item) => item.id === id), placement);
+  if (cells.some(([r, c]) => r < 0 || r >= BACKPACK_SIZE || c < 0 || c >= BACKPACK_SIZE)) return false;
+  const occupied = new Set(items.flatMap((item) => item.id !== id && placements[item.id]
+    ? backpackCells(item, placements[item.id]).map(([r, c]) => r * BACKPACK_SIZE + c)
+    : []));
+  return cells.every(([r, c]) => !occupied.has(r * BACKPACK_SIZE + c));
+}
+
 // ===== 寶可夢宿舍分配表（dorm-assign）：6 組 8 房 (2×4) 嚴格唯一解且 4 線索全必備之燒腦邏輯謎題 =====
 // 房間索引：0:201陽台 1:202書房 2:203畫室 3:204觀星 | 4:101暖爐 5:102廚房 6:103大廳 7:104魚缸
 const DORM_POKE_LABELS = {
@@ -1158,6 +1205,7 @@ function getMinigameVariantCount(type) {
   if (type === 'water-jugs') return WATER_JUG_VARIANTS.length;
   if (type === 'rune-fifteen') return RUNE_FIFTEEN_VARIANTS.length;
   if (type === 'dorm-assign') return DORM_ASSIGN_VARIANTS.length;
+  if (type === 'backpack-pack') return BACKPACK_VARIANTS.length;
   if (type === 'seismic-locator') return SEISMIC_VARIANTS.length;
   if (type === 'magnet-twins') return MAGNET_FLOORS.length;
   if (type === 'shadow-maze') return SHADOW_MAZE_FLOORS.length;
@@ -1172,6 +1220,11 @@ function getMinigameVariantCount(type) {
 
 function getMinigameAnswerSummary(st) {
   if (!st) return '';
+  if (st.type === 'backpack-pack') {
+    const variant = BACKPACK_VARIANTS.find(({ id }) => id === st.variantId);
+    return variant.solution.map(([r, c, turn], index) =>
+      `${BACKPACK_ITEMS[index].label} ${'ABCDE'[c]}${r + 1}↻${turn * 90}°`).join('｜');
+  }
   if (st.type === 'potion-bench') return `魔藥順序：${(st.answerOrder || []).map((c) => POTION_COLORS[c]?.label || c).join(' → ')}`;
   if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeType === 'heavy' ? '較重' : '較輕'}）`;
   if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos?.r},${st.keyPos?.c}) → 出口 (${st.exitPos?.r},${st.exitPos?.c})`;
@@ -2082,6 +2135,20 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'backpack-pack') {
+    const variant = pickVariant(BACKPACK_VARIANTS, prevState?.variantId, options.variantIndex);
+    return {
+      type,
+      variantId: variant.id,
+      placements: {},
+      clues: variant.clues,
+      wrongPolicy: 'retry-then-reroll',
+      maxRetries: 2,
+      retriesUsed: 0,
+      attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
+    };
+  }
+
   if (type === 'dorm-assign') {
     const v = pickVariant(DORM_ASSIGN_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
@@ -2515,6 +2582,16 @@ function getClientMinigameState(st) {
       inserted: !!st.inserted,
       moves: st.moves || 0,
       attempts: st.attempts || 0,
+      ...common,
+    };
+  }
+  if (st.type === 'backpack-pack') {
+    return {
+      type: st.type,
+      variantId: st.variantId,
+      items: BACKPACK_ITEMS,
+      placements: st.placements,
+      attempts: st.attempts,
       ...common,
     };
   }
@@ -3638,6 +3715,56 @@ function handleMinigameAction(st, action, payload = {}) {
           : '❌ 彩磚排列與空位皆尚未對齊，封印磚被彈回了！',
       };
     }
+  }
+
+  if (st.type === 'backpack-pack') {
+    if (action === 'clear') {
+      st.placements = {};
+      return { solved: false, message: '裝備已全部取出。' };
+    }
+    if (action === 'place' || action === 'remove') {
+      const { id, r, c, turn } = payload || {};
+      if (!BACKPACK_ITEMS.some((item) => item.id === id)) return { error: '找不到這件裝備。' };
+      if (action === 'remove') {
+        delete st.placements[id];
+        return { solved: false };
+      }
+      if (![r, c, turn].every(Number.isInteger) || turn < 0 || turn > 3) return { error: '無效的裝備位置。' };
+      const placement = { r, c, turn };
+      if (!backpackFits(BACKPACK_ITEMS, st.placements, id, placement)) {
+        return { error: '裝備超出背包或與其他裝備重疊。' };
+      }
+      st.placements[id] = placement;
+      return { solved: false };
+    }
+    if (action !== 'submit') return { error: '未知的背包操作。' };
+    if (BACKPACK_ITEMS.some(({ id }) => !st.placements[id])) return { error: '請先用全部裝備填滿背包。' };
+
+    const variant = BACKPACK_VARIANTS.find(({ id }) => id === st.variantId);
+    const matches = BACKPACK_ITEMS.every((item, index) => {
+      const [r, c, turn] = variant.solution[index];
+      const expected = new Set(backpackCells(item, { r, c, turn }).map((cell) => cell.join(',')));
+      return backpackCells(item, st.placements[item.id]).every((cell) => expected.has(cell.join(',')));
+    });
+    if (matches) return { solved: true, message: '🎒 拉鍊順利拉上，裝備已就緒！' };
+
+    st.retriesUsed += 1;
+    if (st.retriesUsed >= st.maxRetries) {
+      return {
+        solved: false,
+        rerolled: true,
+        replacedState: createMinigameState(st.type, st, {
+          variantIndex: (BACKPACK_VARIANTS.indexOf(variant) + 1) % BACKPACK_VARIANTS.length,
+        }),
+        message: '驗證次數用盡，收納規則已重抽。請向隊友確認新線索！',
+      };
+    }
+    return {
+      solved: false,
+      wrongSubmit: true,
+      retriesLeft: st.maxRetries - st.retriesUsed,
+      message: '拉鍊卡住了，請再核對隊友的收納線索。',
+    };
   }
 
   if (st.type === 'dorm-assign') {

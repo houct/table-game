@@ -2214,6 +2214,20 @@
         },
       ],
     },
+    'backpack-pack': {
+      icon: '🎒',
+      title: '探險家背包塞箱',
+      subtitle: '和隊友一起把六件裝備裝進背包',
+      sections: [
+        { label: '收納裝備', items: [
+          '拖曳裝備到背包，或選取裝備後點選左上定位格。用「旋轉 90°」調整方向，用「取出」放回桌面。',
+          '裝備不能重疊、翻面或超出邊界。共邊指兩格用一條邊相接，只碰到角不算。',
+        ] },
+        { label: '拉上拉鍊', items: [
+          '依隊友的四條線索填滿 25 格，再驗證收納。驗證兩次失敗會重抽並更新隊友線索。',
+        ] },
+      ],
+    },
     'dorm-assign': {
       icon: '🏠',
       title: '寶可夢宿舍分配表',
@@ -4373,6 +4387,186 @@
       <circle cx="30.5" cy="26" r="2.4" fill="#0d9488"/><circle cx="29.7" cy="25" r="0.9" fill="#fff"/>
       <path d="M21.5 32.5 Q24 34.8 26.5 32.5" fill="none" stroke="#831843" stroke-width="1.7" stroke-linecap="round"/>
     </svg>`;
+  }
+
+  function renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const disabled = !isOwner || isSolved;
+    const ui = getUiState(card.code, () => ({}));
+    const round = `${st.variantId}:${st.attempts}`;
+    if (ui.round !== round) Object.assign(ui, { round, id: null, turns: {} });
+
+    const board = Array(25).fill(null);
+    for (const item of st.items) {
+      const p = st.placements[item.id];
+      if (!p) continue;
+      for (const [r, c] of item.turns[p.turn]) {
+        board[(p.r + r) * 5 + p.c + c] = { item, icon: r === item.turns[p.turn][0][0] && c === item.turns[p.turn][0][1] };
+      }
+    }
+    const selected = st.items.find((item) => item.id === ui.id);
+    const placed = selected && st.placements[selected.id];
+    const turnFor = (item) => ui.turns[item.id] ?? st.placements[item.id]?.turn ?? 0;
+    const gear = (item) => {
+      const cells = item.turns[turnFor(item)];
+      const width = Math.max(...cells.map(([, c]) => c)) + 1;
+      const height = Math.max(...cells.map(([r]) => r)) + 1;
+      return `<svg class="mg-pack-shape" aria-hidden="true" viewBox="0 0 ${width * 16} ${height * 16}">
+        ${cells.map(([r, c]) => `<rect x="${c * 16}" y="${r * 16}" width="16" height="16" rx="2"/>`).join('')}
+      </svg>`;
+    };
+    const count = Object.keys(st.placements).length;
+    container.innerHTML = `<div class="mg-apparatus mg-pack ${isSolved && feedback?.type === 'ok' ? 'mg-pack-win' : ''}">
+      <div class="mg-pack-case">
+        <div class="mg-pack-header"><strong>🎒 探險背包</strong><span>已裝 ${count} / 6</span></div>
+        <div class="mg-pack-board" aria-label="背包 5×5 盤面">
+          ${board.map((cell, index) => {
+            const coord = `${'ABCDE'[index % 5]}${Math.floor(index / 5) + 1}`;
+            return `<button type="button" class="mg-pack-cell ${cell ? `gear-${cell.item.id}` : ''}"
+              data-cell="${index}" ${cell ? `data-gear="${cell.item.id}"` : ''}
+              aria-label="${coord} ${cell?.item.label || '空格'}" ${disabled ? 'disabled' : ''}>${cell?.icon ? cell.item.icon : ''}</button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="btn btn-sm mg-pack-clear" data-pack-action="clear" ${disabled || !count ? 'disabled' : ''}>清空背包</button>
+      </div>
+      <div class="mg-pack-tray" aria-label="探險裝備">
+        ${st.items.map((item) => `<button type="button" class="mg-pack-gear gear-${item.id}"
+          data-gear="${item.id}" aria-pressed="${item === selected}" ${disabled ? 'disabled' : ''}>
+          <span class="mg-pack-preview">${gear(item)}</span><span>${item.icon} ${item.label}</span>
+          <small>${st.placements[item.id] ? '已裝入' : '待收納'}</small>
+        </button>`).join('')}
+      </div>
+      <div class="mg-pack-controls">
+        <button type="button" class="btn btn-sm" data-pack-action="rotate" ${disabled || !selected ? 'disabled' : ''}>↻ 旋轉 90°</button>
+        <button type="button" class="btn btn-sm" data-pack-action="remove" ${disabled || !placed ? 'disabled' : ''}>取出裝備</button>
+      </div>
+      <div class="mg-pack-status" role="status">${esc(feedback?.text || (selected ? `已選取 ${selected.label}` : '拖曳裝備，或選取裝備後點定位格。'))}</div>
+      <div class="mg-pack-submit">
+        <span>剩餘驗證 ${st.maxRetries - st.retriesUsed} / ${st.maxRetries}</span>
+        <button type="button" class="btn btn-primary" data-pack-action="submit" ${disabled || count !== st.items.length ? 'disabled' : ''}>拉上拉鍊</button>
+      </div>
+    </div>`;
+    if (disabled) return;
+
+    const root = container.firstElementChild;
+    const grid = root.querySelector('.mg-pack-board');
+    const status = root.querySelector('.mg-pack-status');
+    bindCooldownButton(card.code, root.querySelector('[data-pack-action="submit"]'), '拉上拉鍊', count !== st.items.length);
+    const redraw = () => renderBackpack(container, card, st, isOwner, isSolved, onAction);
+    const select = (id) => {
+      ui.id = id;
+      playSfx('step');
+      redraw();
+    };
+    const fits = (item, r, c, turn) => item.turns[turn].every(([y, x]) => {
+      const row = r + y;
+      const col = c + x;
+      if (row < 0 || col < 0 || row >= 5 || col >= 5) return false;
+      const occupant = board[row * 5 + col];
+      return !occupant || occupant.item.id === item.id;
+    });
+    const place = (item, r, c, turn) => {
+      if (!fits(item, r, c, turn)) {
+        status.textContent = '這個位置放不下，請調整位置或方向。';
+        grid.classList.remove('mg-pack-bump');
+        void grid.offsetWidth;
+        grid.classList.add('mg-pack-bump');
+        playSfx('wrong');
+        return;
+      }
+      delete ui.turns[item.id];
+      ui.id = item.id;
+      playSfx('gate-click');
+      onAction('place', { id: item.id, r, c, turn });
+    };
+    root.onclick = (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const { cell, gear: id, packAction } = button.dataset;
+      if (cell !== undefined) {
+        if (selected) place(selected, Math.floor(Number(cell) / 5), Number(cell) % 5, turnFor(selected));
+        else if (id) select(id);
+      } else if (id) {
+        select(id);
+      } else if (packAction === 'rotate') {
+        const turn = (turnFor(selected) + 1) % 4;
+        if (placed) place(selected, placed.r, placed.c, turn);
+        else {
+          ui.turns[selected.id] = turn;
+          playSfx('gate-click');
+          redraw();
+        }
+      } else if (packAction === 'remove') {
+        ui.turns[selected.id] = placed.turn;
+        onAction('remove', { id: selected.id });
+      } else if (packAction === 'clear') {
+        Object.assign(ui, { id: null, turns: {} });
+        onAction('clear', {});
+      } else if (packAction === 'submit') {
+        onAction('submit', {});
+      }
+    };
+
+    root.onpointerdown = (event) => {
+      const source = event.target.closest('button[data-gear]');
+      if (!source || !event.isPrimary || event.button !== 0) return;
+      const item = st.items.find(({ id }) => id === source.dataset.gear);
+      const turn = turnFor(item);
+      const origin = st.placements[item.id];
+      const index = source.dataset.cell === undefined ? null : Number(source.dataset.cell);
+      const grabRow = index === null ? 0 : Math.floor(index / 5) - origin.r;
+      const grabCol = index === null ? 0 : index % 5 - origin.c;
+      const { clientX: startX, clientY: startY, pointerId } = event;
+      const lift = event.pointerType === 'touch' ? 44 : 0;
+      source.setPointerCapture(pointerId);
+      let ghost;
+      const target = (e) => {
+        const rect = grid.getBoundingClientRect();
+        const size = rect.width / 5;
+        const x = e.clientX - rect.left;
+        const y = e.clientY - lift - rect.top;
+        if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
+        return { r: Math.floor(y / size) - grabRow, c: Math.floor(x / size) - grabCol };
+      };
+      const highlight = (position) => {
+        const cells = position && fits(item, position.r, position.c, turn)
+          ? new Set(item.turns[turn].map(([r, c]) => (position.r + r) * 5 + position.c + c))
+          : new Set();
+        [...grid.children].forEach((cell, i) => cell.classList.toggle('mg-pack-drop', cells.has(i)));
+      };
+      source.onpointermove = (e) => {
+        if (e.pointerId !== pointerId) return;
+        if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
+        const size = grid.getBoundingClientRect().width / 5;
+        if (!ghost) {
+          ghost = document.createElement('div');
+          ghost.className = `mg-pack-ghost gear-${item.id}`;
+          ghost.innerHTML = gear(item);
+          const width = Math.max(...item.turns[turn].map(([, c]) => c)) + 1;
+          ghost.style.width = `${size * width}px`;
+          root.append(ghost);
+          playSfx('step');
+        }
+        ghost.style.left = `${e.clientX - (grabCol + 0.5) * size}px`;
+        ghost.style.top = `${e.clientY - lift - (grabRow + 0.5) * size}px`;
+        highlight(target(e));
+      };
+      const finish = (e) => {
+        if (e.pointerId !== pointerId) return;
+        source.onpointermove = source.onpointerup = source.onpointercancel = source.onlostpointercapture = null;
+        if (!ghost) return;
+        ghost.remove();
+        highlight(null);
+        if (e.type !== 'pointerup') return;
+        const ignoreDragClick = (click) => click.stopPropagation();
+        source.addEventListener('click', ignoreDragClick, { once: true });
+        setTimeout(() => source.removeEventListener('click', ignoreDragClick), 0);
+        const position = target(e);
+        if (position) place(item, position.r, position.c, turn);
+        else if (origin) onAction('remove', { id: item.id });
+      };
+      source.onpointerup = source.onpointercancel = source.onlostpointercapture = finish;
+    };
   }
 
   function renderDormAssign(container, card, st, isOwner, isSolved, onAction, feedback) {
@@ -8322,6 +8516,7 @@
     else if (st.type === 'water-jugs') renderWaterJugs(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'rune-fifteen') renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'dorm-assign') renderDormAssign(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'backpack-pack') renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);

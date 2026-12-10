@@ -541,11 +541,23 @@
       "requiredClues": []
     },
     {
-      "code": "MG25",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
+      "code": "MG56",
+      "title": "探險家背包塞箱",
+      "type": "minigame",
+      "minigame": "backpack-pack",
+      "wrongPolicy": "retry-then-reroll",
+      "maxRetries": 2,
+      "wrongCooldownMs": 1200,
+      "puzzle": "依隊友的收納線索，將六件裝備塞滿探險背包。",
+      "detailRule": "把六件裝備拖入 5×5 背包，或選取裝備後點左上定位格。裝備可順時針轉 90°，不可翻面、重疊或越界。填滿後拉上拉鍊驗證；兩次失敗會重抽規則。",
+      "answers": [],
+      "hint": "先問齊四條線索。從要貼邊的裝備試起，再用剩下的空間排除不可能的方向。",
+      "requiredClues": [
+        "水壺至少有一格緊貼背包最左側。",
+        "營火爐怕燙壞帳篷，兩件裝備不可共邊。",
+        "煮水要方便，水壺和營火爐至少有一格共邊。",
+        "睡墊要靠著帳篷收納，兩件裝備至少有一格共邊。"
+      ]
     },
     {
       "code": "MG39",

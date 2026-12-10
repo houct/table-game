@@ -255,6 +255,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       solved: !!result.solved,
       floorCleared: !!result.floorCleared,
       rerolled: !!result.rerolled,
+      wrongSubmit: !!result.wrongSubmit,
       hitTrap: !!result.hitTrap,
       conflictIds: result.conflictIds || [],
       conflictSide: result.conflictSide || null,
