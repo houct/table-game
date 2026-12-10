@@ -2374,8 +2374,27 @@
         },
       ],
       roles: [
-        { name: '⚙️ 齒輪怪', desc: '按住齒輪或黃銅曲柄滑轉 90°' },
+        { name: '⚙️ 齒輪怪', desc: '點按齒輪順時針旋轉 90°' },
         { name: '👻 耿鬼', desc: '點鄰格或十字鍵移動與推核' },
+      ],
+    },
+    'prism-relay': {
+      icon: '🔦',
+      title: '雙室光纖陣',
+      subtitle: '跨室折射濾光，合力點亮全部能量寶石',
+      sections: [
+        {
+          label: '操作與目標',
+          items: [
+            '點擊本室鏡座可切換「直通 ／ ╱ ／ ╲」，即時調整雷射光束路徑。',
+            '光線穿過濾光片會染成對應顏色，遇分光鏡會同時直穿並折射 90°。',
+            '當雷丘室與電龍室所有寶石同時以指定顏色點亮即過關（共 3 層）。',
+          ],
+        },
+      ],
+      roles: [
+        { name: '⚡ 雷丘', desc: '守護左室・調整發射端鏡面' },
+        { name: '💡 電龍', desc: '守護右室・調整接收端鏡面' },
       ],
     },
   };
@@ -7307,7 +7326,7 @@
         if (showKey) inner += `<span class="mg-phb-key">🔑</span>`;
         if (isFallSpot) inner += `<span class="mg-phb-fall-splash">💥</span>`;
         if (isKeyBurstCell) inner += `<span class="mg-phb-key-burst">🔑✨</span>`;
-        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`;
+        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}"${gInfo ? ` data-gv-cell-gear="${gInfo.idx}"` : ''}>${inner}</div>`;
       }
     }
 
@@ -7469,23 +7488,63 @@
   }
 
   function renderGvClutchSvg(active) {
-    // 圓形機械底座＋實體撥動拉桿（未踩向左傾橘紅鎖定；踩下向右扳起翠綠發光，徹底區別於方型石牆與底座）
+    // 2.5D 工業黃銅底座＋深槽滑軌＋立體拉桿與金屬球頭（未踩：左傾橘紅鎖定；踩下：右扳翡翠發光脫鉤）
+    const id = active ? 'on' : 'off';
+    const led = active ? '#34d399' : '#f59e0b';
+    const knobHi = active ? '#d1fae5' : '#fef3c7';
+    const knobMid = active ? '#10b981' : '#ea580c';
+    const knobLo = active ? '#065f46' : '#7c2d12';
+    const plateStroke = active ? '#6ee7b7' : '#fbbf24';
     return `<svg class="mg-gv-clutch-svg ${active ? 'active' : ''}" viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="28" r="15" fill="${active ? '#064e3b' : '#3b1706'}" stroke="${active ? '#34d399' : '#f59e0b'}" stroke-width="2.4"/>
-      <circle cx="24" cy="28" r="10" fill="${active ? '#047857' : '#78350f'}" stroke="${active ? '#6ee7b7' : '#fcd34d'}" stroke-width="1.2" opacity="0.85"/>
-      <path d="M14 28 A10 10 0 0 1 34 28" fill="none" stroke="${active ? '#a7f3d0' : '#fde68a'}" stroke-width="1.5" stroke-dasharray="2.5 2"/>
-      <g transform="rotate(${active ? 32 : -32} 24 28)">
-        <rect x="21.6" y="7" width="4.8" height="21" rx="2.4" fill="url(#gv_lever_rod_${active ? 'on' : 'off'})" stroke="#0f172a" stroke-width="1"/>
-        <circle cx="24" cy="7.5" r="5.5" fill="${active ? '#34d399' : '#ef4444'}" stroke="${active ? '#ecfdf5' : '#fef3c7'}" stroke-width="1.8"/>
-      </g>
       <defs>
-        <linearGradient id="gv_lever_rod_${active ? 'on' : 'off'}" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id="gvClBase_${id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#64748b"/>
+          <stop offset="55%" stop-color="#334155"/>
+          <stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <linearGradient id="gvClPlinth_${id}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#0f172a"/>
+          <stop offset="50%" stop-color="#1e293b"/>
+          <stop offset="100%" stop-color="#090d16"/>
+        </linearGradient>
+        <linearGradient id="gvClRod_${id}" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stop-color="#f8fafc"/>
-          <stop offset="55%" stop-color="#94a3b8"/>
+          <stop offset="45%" stop-color="#cbd5e1"/>
           <stop offset="100%" stop-color="#475569"/>
         </linearGradient>
+        <radialGradient id="gvClKnob_${id}" cx="32%" cy="28%" r="68%">
+          <stop offset="0%" stop-color="${knobHi}"/>
+          <stop offset="48%" stop-color="${knobMid}"/>
+          <stop offset="100%" stop-color="${knobLo}"/>
+        </radialGradient>
       </defs>
-      <circle cx="24" cy="28" r="4.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.4"/>
+      <!-- 2.5D 地面投影 -->
+      <ellipse cx="24" cy="40.5" rx="18" ry="4.5" fill="rgba(0,0,0,0.55)"/>
+      <!-- 2.5D 金屬底座側面厚度 -->
+      <path d="M8 31 L40 31 L42 38 Q42 40.5 39 40.5 L9 40.5 Q6 40.5 6 38 Z" fill="url(#gvClPlinth_${id})" stroke="#0f172a" stroke-width="1"/>
+      <!-- 2.5D 金屬底座上斜面（帶四角鉚釘） -->
+      <path d="M11 22 L37 22 L40 32.5 Q40 34.5 37.5 34.5 L10.5 34.5 Q8 34.5 8 32.5 Z" fill="url(#gvClBase_${id})" stroke="${plateStroke}" stroke-width="1.35" stroke-linejoin="round"/>
+      <circle cx="12.5" cy="24.5" r="1.15" fill="#cbd5e1"/>
+      <circle cx="35.5" cy="24.5" r="1.15" fill="#cbd5e1"/>
+      <circle cx="11" cy="31.8" r="1.15" fill="#94a3b8"/>
+      <circle cx="37" cy="31.8" r="1.15" fill="#94a3b8"/>
+      <!-- 凹陷滑軌溝槽 -->
+      <rect x="14" y="26.2" width="20" height="4.4" rx="2.2" fill="#090d16" stroke="#0f172a" stroke-width="0.9"/>
+      <line x1="16" y1="28.4" x2="32" y2="28.4" stroke="${led}" stroke-width="1.4" stroke-linecap="round" opacity="${active ? '0.95' : '0.45'}"/>
+      <!-- 底座前緣狀態燈 -->
+      <rect x="19" y="36.2" width="10" height="2.4" rx="1.2" fill="${led}"/>
+      <!-- 2.5D 立體拉桿與金屬球頭 -->
+      <g transform="rotate(${active ? 30 : -30} 24 28.4)">
+        <!-- 拉桿軸套 -->
+        <rect x="20.4" y="23.2" width="7.2" height="6.2" rx="1.8" fill="#475569" stroke="#0f172a" stroke-width="0.9"/>
+        <!-- 鍍鉻金屬拉桿 -->
+        <rect x="22" y="9" width="4" height="16" rx="2" fill="url(#gvClRod_${id})" stroke="#1e293b" stroke-width="0.8"/>
+        <!-- 球頭頸環 -->
+        <rect x="20.8" y="11" width="6.4" height="2.4" rx="1" fill="#d97706" stroke="#451a03" stroke-width="0.6"/>
+        <!-- 金屬球形握把 -->
+        <circle cx="24" cy="7.5" r="5.6" fill="url(#gvClKnob_${id})" stroke="${knobHi}" stroke-width="1.1"/>
+        <ellipse cx="22" cy="5.6" rx="1.8" ry="1.1" fill="#ffffff" opacity="0.65" transform="rotate(-25 22 5.6)"/>
+      </g>
     </svg>`;
   }
 
@@ -7494,6 +7553,31 @@
       <rect x="4" y="4" width="28" height="28" rx="6" fill="${docked ? '#10b981' : '#0ea5e9'}" stroke="${docked ? '#fef08a' : '#bae6fd'}" stroke-width="2.4"/>
       <rect x="10" y="10" width="16" height="16" rx="3" fill="${docked ? '#fef08a' : '#e0f2fe'}" opacity="0.92"/>
       <circle cx="18" cy="18" r="3.5" fill="${docked ? '#047857' : '#0284c7'}"/>
+    </svg>`;
+  }
+
+  function renderGvPillarSvg(color) {
+    const palettes = {
+      gold: { hi: '#fef3c7', mid: '#d97706', dark: '#78350f', rim: '#fde68a', slot: '#451a03' },
+      blue: { hi: '#e0f2fe', mid: '#0284c7', dark: '#1e3a8a', rim: '#bae6fd', slot: '#0c1f4a' },
+      emerald: { hi: '#d1fae5', mid: '#059669', dark: '#064e3b', rim: '#a7f3d0', slot: '#022c22' },
+    };
+    const p = palettes[color] || palettes.gold;
+    const gid = `gvPil_${color || 'gold'}`;
+    return `<svg class="mg-gv-pillar-svg" viewBox="0 0 40 40" aria-hidden="true">
+      <defs>
+        <radialGradient id="${gid}" cx="34%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="${p.hi}"/>
+          <stop offset="48%" stop-color="${p.mid}"/>
+          <stop offset="100%" stop-color="${p.dark}"/>
+        </radialGradient>
+      </defs>
+      <circle cx="21" cy="22.5" r="15.5" fill="rgba(0,0,0,0.48)"/>
+      <circle cx="20" cy="20" r="15" fill="${p.dark}" stroke="${p.rim}" stroke-width="1.6"/>
+      <circle cx="20" cy="19.2" r="12.2" fill="url(#${gid})" stroke="${p.hi}" stroke-width="0.9" stroke-opacity="0.7"/>
+      <circle cx="20" cy="19.2" r="8.2" fill="none" stroke="${p.slot}" stroke-width="1" stroke-opacity="0.45"/>
+      <path d="M15.2 19.2 H24.8 M20 14.4 V24" stroke="${p.slot}" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M15.2 18.6 H24.8 M20 13.8 V23.4" stroke="${p.hi}" stroke-width="0.75" stroke-opacity="0.55" stroke-linecap="round"/>
     </svg>`;
   }
 
@@ -7595,8 +7679,8 @@
         return `
           <div class="mg-gv-crank-plaque">
             <div class="mg-gv-plaque-icon">↻</div>
-            <div class="mg-gv-plaque-title">直接撥轉盤面齒輪</div>
-            <div class="mg-gv-plaque-sub">按住任一齒輪或黃銅曲柄，順／逆時針滑轉 90°</div>
+            <div class="mg-gv-plaque-title">輕點盤面齒輪順轉</div>
+            <div class="mg-gv-plaque-sub">點按任一齒輪，立即順時針旋轉 90°</div>
           </div>`;
       }
       // 完全對齊磁極雙子／光影迷宮／雙向傳送／相位神殿的 3×3 Grid 石磚十字鍵
@@ -7682,22 +7766,18 @@
         return `
           ${
             isInteractive
-              ? `<div class="mg-gv-spin-zone color-${g.color || 'gold'}"
+              ? `<button type="button" class="mg-gv-spin-zone color-${g.color || 'gold'}"
                       data-gv-spin="${idx}"
                       style="--gx:${g.x};--gy:${g.y};"
-                      title="按住順／逆時針撥轉 ${esc(g.label)}"></div>`
+                      aria-label="順時針旋轉 ${esc(g.label)} 90 度"
+                      title="點擊順時針旋轉 ${esc(g.label)} 90°"></button>`
               : ''
           }
           <div class="mg-gv-crank color-${g.color || 'gold'} ${isInteractive ? 'interactive' : 'passive'}"
                data-gv-crank="${idx}"
                data-base-deg="${crankDeg}"
-               style="--hx:${g.x + 1};--hy:${g.y + 1};transform:translate(-50%,-50%) rotate(${crankDeg}deg);">
-            <span class="mg-gv-crank-hub">${esc(g.id)}</span>
-            ${
-              isInteractive
-                ? `<span class="mg-gv-crank-arm"><span class="mg-gv-crank-knob"></span></span>`
-                : ''
-            }
+               style="--hx:${g.x + 1};--hy:${g.y + 1};transform:translate(-50%,-50%);">
+            <span class="mg-gv-crank-hub">${isInteractive ? '↻' : esc(g.id)}</span>
           </div>`;
       })
       .join('');
@@ -7732,7 +7812,7 @@
           inner += isFinalFloor ? renderMtPortalSvg('gold') : renderMtStairsSvg('gold');
           if (!goalUnlocked) inner += `<span class="mg-gv-goal-lock" aria-hidden="true">🔒</span>`;
         }
-        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}">${inner}</div>`;
+        cellsHtml += `<div class="${cls}" data-x="${x}" data-y="${y}"${gInfo ? ` data-gv-cell-gear="${gInfo.idx}"` : ''}>${inner}</div>`;
       }
     }
 
@@ -7745,7 +7825,7 @@
             const gx = g.x + dx;
             const gy = g.y + dy;
             if ((grid[gy] && grid[gy][gx]) === '#') {
-              items += `<div class="mg-gv-gear-wall-slot" style="--dx:${dx};--dy:${dy};"><div class="mg-gv-mobile-wall color-${g.color || 'gold'}">${renderMtWallSvg()}</div></div>`;
+              items += `<div class="mg-gv-gear-wall-slot" style="--dx:${dx};--dy:${dy};"><div class="mg-gv-upright" data-gv-upright="${idx}"><div class="mg-gv-pillar-wrap">${renderGvPillarSvg(g.color || 'gold')}</div></div></div>`;
             }
           }
         }
@@ -7840,24 +7920,21 @@
       </div>
     `;
 
-    // ===== FLIP 剛體同步旋轉（齒輪盤＋曲柄＋齒輪上石牆＋耿鬼＋能量核＋鑰匙全部 100% 同步 90° 公轉！） =====
-    const liveOffsets = ui.liveDragOffsets || {};
+    // ===== FLIP 剛體同步旋轉（齒輪盤＋黃銅機械圓柱＋耿鬼＋能量核＋鑰匙全部 100% 同向 90° 公轉且保持水平！） =====
     gears.forEach((g, idx) => {
       const oldStep = prevAngles[idx] ?? curAngles[idx];
       const newStep = curAngles[idx] ?? 0;
-      if (oldStep === newStep) return;
+      const deltaStep = newStep - oldStep;
+      if (deltaStep === 0) return;
       const phase = gearParity[idx] ? 11.25 : 0;
-      const dragOff = liveOffsets[idx] || 0;
-      const startDiscDeg = oldStep * 90 + phase + dragOff;
+      const startDiscDeg = oldStep * 90 + phase;
       const endDiscDeg = newStep * 90 + phase;
-      const startCrankDeg = oldStep * 90 + dragOff;
-      const endCrankDeg = newStep * 90;
       const rotInfo = lastRotMap.get(idx);
-      const delayMs = rotInfo && rotInfo.order > 0 ? 40 : 0;
-      const payloadFromDeg = (rotInfo && rotInfo.dir === 'cw' ? -90 : 90) + dragOff;
+      const delayMs = rotInfo && rotInfo.order > 0 ? 35 : 0;
+      // deltaStep > 0 為順時針轉 90°，故從 -90deg 順轉回 0deg；deltaStep < 0 為逆時針，從 +90deg 逆轉回 0deg
+      const payloadFromDeg = deltaStep > 0 ? -90 : 90;
 
       const discEl = container.querySelector(`[data-gv-disc="${idx}"]`);
-      const crankEl = container.querySelector(`[data-gv-crank="${idx}"]`);
       const payloadEl = container.querySelector(`[data-gv-payload="${idx}"]`);
       const uprights = container.querySelectorAll(`[data-gv-upright="${idx}"]`);
 
@@ -7866,18 +7943,8 @@
         discEl.style.transform = `rotate(${startDiscDeg}deg)`;
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            discEl.style.transition = `transform 0.48s cubic-bezier(0.22, 1.08, 0.36, 1) ${delayMs}ms`;
+            discEl.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
             discEl.style.transform = `rotate(${endDiscDeg}deg)`;
-          });
-        });
-      }
-      if (crankEl) {
-        crankEl.style.transition = 'none';
-        crankEl.style.transform = `translate(-50%,-50%) rotate(${startCrankDeg}deg)`;
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            crankEl.style.transition = `transform 0.48s cubic-bezier(0.22, 1.08, 0.36, 1) ${delayMs}ms`;
-            crankEl.style.transform = `translate(-50%,-50%) rotate(${endCrankDeg}deg)`;
           });
         });
       }
@@ -7890,10 +7957,10 @@
         });
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
-            payloadEl.style.transition = `transform 0.48s cubic-bezier(0.22, 1.08, 0.36, 1) ${delayMs}ms`;
+            payloadEl.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
             payloadEl.style.transform = 'rotate(0deg)';
             uprights.forEach((u) => {
-              u.style.transition = `transform 0.48s cubic-bezier(0.22, 1.08, 0.36, 1) ${delayMs}ms`;
+              u.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
               u.style.transform = 'rotate(0deg)';
             });
           });
@@ -7905,13 +7972,12 @@
     ui.prevClutchActive = clutchActive;
     ui.liveDragOffsets = null;
 
-    // ===== 互動綁定 =====
-    const doRotate = (gearIdx, dir, liveOffMap = null) => {
+    // ===== 互動綁定（點按齒輪固定順時針轉 90°） =====
+    const doRotate = (gearIdx) => {
       if (disabled || sc || activeRole !== 'A') return;
       const chain = getConnectedChain(gearIdx);
-      ui.liveDragOffsets = liveOffMap;
       playSfx(chain.size > 1 ? 'gear-mesh' : 'gear-turn');
-      onAction('rotate', { role: 'A', gearIdx, dir });
+      onAction('rotate', { role: 'A', gearIdx, dir: 'cw' });
     };
     const doMove = (dir) => {
       if (disabled || sc || activeRole !== 'B') return;
@@ -7922,130 +7988,24 @@
     if (activeRole === 'A' && !disabled && !sc) {
       container.querySelectorAll('[data-gv-spin]').forEach((zoneEl) => {
         const gearIdx = Number(zoneEl.dataset.gvSpin);
-        let dragging = false;
-        let cx = 0;
-        let cy = 0;
-        let lastAng = 0;
-        let accumDeg = 0;
-        let lastTickStep = 0;
-        let chain = null;
-
-        const applyLive = (degDelta) => {
-          if (!chain) return;
-          const clamped = Math.max(-75, Math.min(75, degDelta));
-          chain.forEach((sign, idx) => {
-            const d = sign * clamped;
-            const disc = container.querySelector(`[data-gv-disc="${idx}"]`);
-            const crank = container.querySelector(`[data-gv-crank="${idx}"]`);
-            const payload = container.querySelector(`[data-gv-payload="${idx}"]`);
-            const uprights = container.querySelectorAll(`[data-gv-upright="${idx}"]`);
-            if (disc) {
-              const base = Number(disc.dataset.baseDeg || 0);
-              disc.style.transition = 'none';
-              disc.style.transform = `rotate(${base + d}deg)`;
-            }
-            if (crank) {
-              const base = Number(crank.dataset.baseDeg || 0);
-              crank.style.transition = 'none';
-              crank.style.transform = `translate(-50%,-50%) rotate(${base + d}deg)`;
-            }
-            if (payload) {
-              payload.style.transition = 'none';
-              payload.style.transform = `rotate(${d}deg)`;
-            }
-            uprights.forEach((u) => {
-              u.style.transition = 'none';
-              u.style.transform = `rotate(${-d}deg)`;
-            });
-          });
-        };
-
-        const springBack = () => {
-          if (!chain) return;
-          chain.forEach((_sign, idx) => {
-            const disc = container.querySelector(`[data-gv-disc="${idx}"]`);
-            const crank = container.querySelector(`[data-gv-crank="${idx}"]`);
-            const payload = container.querySelector(`[data-gv-payload="${idx}"]`);
-            const uprights = container.querySelectorAll(`[data-gv-upright="${idx}"]`);
-            const ease = 'transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            if (disc) {
-              const base = Number(disc.dataset.baseDeg || 0);
-              disc.style.transition = ease;
-              disc.style.transform = `rotate(${base}deg)`;
-            }
-            if (crank) {
-              const base = Number(crank.dataset.baseDeg || 0);
-              crank.style.transition = ease;
-              crank.style.transform = `translate(-50%,-50%) rotate(${base}deg)`;
-            }
-            if (payload) {
-              payload.style.transition = ease;
-              payload.style.transform = 'rotate(0deg)';
-            }
-            uprights.forEach((u) => {
-              u.style.transition = ease;
-              u.style.transform = 'rotate(0deg)';
-            });
-          });
-        };
-
-        zoneEl.addEventListener('pointerdown', (e) => {
-          if (e.button !== 0 && e.pointerType === 'mouse') return;
-          e.preventDefault();
-          const rect = zoneEl.getBoundingClientRect();
-          cx = rect.left + rect.width / 2;
-          cy = rect.top + rect.height / 2;
-          lastAng = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
-          accumDeg = 0;
-          lastTickStep = 0;
-          chain = getConnectedChain(gearIdx);
-          dragging = true;
-          zoneEl.classList.add('is-grabbing');
-          try { zoneEl.setPointerCapture(e.pointerId); } catch {}
+        zoneEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          doRotate(gearIdx);
         });
-
-        zoneEl.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
-          const distFromCenter = Math.hypot(e.clientX - cx, e.clientY - cy);
-          if (distFromCenter < 8) return;
-          const curAng = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
-          let step = curAng - lastAng;
-          if (step > 180) step -= 360;
-          if (step < -180) step += 360;
-          lastAng = curAng;
-          accumDeg += step;
-          applyLive(accumDeg);
-
-          const tickStep = Math.floor(Math.abs(accumDeg) / 14);
-          if (tickStep > lastTickStep) {
-            lastTickStep = tickStep;
-            playSfx('gear-tick');
-          }
+      });
+      container.querySelectorAll('[data-gv-crank]').forEach((hubEl) => {
+        const gearIdx = Number(hubEl.dataset.gvCrank);
+        hubEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          doRotate(gearIdx);
         });
-
-        const endDrag = () => {
-          if (!dragging) return;
-          dragging = false;
-          zoneEl.classList.remove('is-grabbing');
-          if (Math.abs(accumDeg) >= 18) {
-            const dir = accumDeg > 0 ? 'cw' : 'ccw';
-            const offMap = {};
-            const clamped = Math.max(-75, Math.min(75, accumDeg));
-            chain.forEach((sign, idx) => { offMap[idx] = sign * clamped; });
-            doRotate(gearIdx, dir, offMap);
-          } else {
-            springBack();
-            const crankEl = container.querySelector(`[data-gv-crank="${gearIdx}"]`);
-            if (crankEl) {
-              crankEl.classList.remove('mg-gv-crank-hint');
-              void crankEl.offsetWidth;
-              crankEl.classList.add('mg-gv-crank-hint');
-            }
-          }
-        };
-
-        zoneEl.addEventListener('pointerup', endDrag);
-        zoneEl.addEventListener('pointercancel', endDrag);
+      });
+      container.querySelectorAll('[data-gv-cell-gear]').forEach((cellEl) => {
+        const gearIdx = Number(cellEl.dataset.gvCellGear);
+        cellEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          doRotate(gearIdx);
+        });
       });
     }
 
@@ -8105,6 +8065,238 @@
     }
   }
 
+  // ===== 雙室光纖陣（Prism Relay：雷丘 × 電龍）=====
+  function renderPrGemSvg(color, lit) {
+    const pal = {
+      W: { off: '#475569', on: '#fef08a', stroke: '#fde047', glow: 'rgba(250,204,21,0.75)' },
+      R: { off: '#7f1d1d', on: '#f87171', stroke: '#fecaca', glow: 'rgba(239,68,68,0.8)' },
+      B: { off: '#1e3a8a', on: '#38bdf8', stroke: '#bae6fd', glow: 'rgba(56,189,248,0.8)' },
+      P: { off: '#4c1d95', on: '#c084fc', stroke: '#f3e8ff', glow: 'rgba(192,132,252,0.85)' },
+    }[color] || { off: '#475569', on: '#fef08a', stroke: '#fde047', glow: 'rgba(250,204,21,0.75)' };
+    return `<svg class="mg-pr-gem-svg ${lit ? 'lit' : ''}" viewBox="0 0 40 40" style="--gem-glow:${pal.glow};" aria-hidden="true">
+      <polygon points="20,4 34,15 28,35 12,35 6,15" fill="${lit ? pal.on : pal.off}" stroke="${pal.stroke}" stroke-width="${lit ? 2.2 : 1.5}" stroke-linejoin="round"/>
+      <polygon points="20,9 29,16 25,30 15,30 11,16" fill="#ffffff" opacity="${lit ? 0.45 : 0.12}"/>
+      ${lit ? '<circle cx="20" cy="20" r="4" fill="#ffffff" opacity="0.9"/>' : ''}
+    </svg>`;
+  }
+
+  function renderPrMirrorSvg(state) {
+    const line =
+      state === 1
+        ? '<line x1="9" y1="31" x2="31" y2="9" stroke="#e2e8f0" stroke-width="4.2" stroke-linecap="round"/><line x1="9" y1="31" x2="31" y2="9" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>'
+        : state === 2
+          ? '<line x1="9" y1="9" x2="31" y2="31" stroke="#e2e8f0" stroke-width="4.2" stroke-linecap="round"/><line x1="9" y1="9" x2="31" y2="31" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>'
+          : '<circle cx="20" cy="20" r="4.5" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="2.5 2"/>';
+    return `<svg class="mg-pr-mirror-svg" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="15.5" fill="rgba(15,23,42,0.55)" stroke="${state > 0 ? '#fbbf24' : 'rgba(148,163,184,0.45)'}" stroke-width="1.6" stroke-dasharray="${state > 0 ? 'none' : '4 3'}"/>
+      ${line}
+    </svg>`;
+  }
+
+  function renderPrSplitterSvg(kind) {
+    const coords = kind === 1 ? 'x1="8" y1="32" x2="32" y2="8"' : 'x1="8" y1="8" x2="32" y2="32"';
+    return `<svg class="mg-pr-splitter-svg" viewBox="0 0 40 40" aria-hidden="true">
+      <polygon points="20,4 36,20 20,36 4,20" fill="rgba(56,189,248,0.16)" stroke="#7dd3fc" stroke-width="1.6"/>
+      <line ${coords} stroke="#e0f2fe" stroke-width="3" stroke-dasharray="4 2.5" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function renderPrFilterSvg(color) {
+    const fill = color === 'R' ? 'rgba(239,68,68,0.34)' : 'rgba(56,189,248,0.34)';
+    const stroke = color === 'R' ? '#f87171' : '#38bdf8';
+    return `<svg class="mg-pr-filter-svg" viewBox="0 0 40 40" aria-hidden="true">
+      <rect x="6" y="6" width="28" height="28" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+      <rect x="12" y="12" width="16" height="16" rx="3" fill="${stroke}" opacity="0.45"/>
+    </svg>`;
+  }
+
+  function renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
+    const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
+    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const disabled = !isOwner || isSolved;
+
+    const N = st.gridSize || 5;
+    const floorIdx = st.floorIdx || 0;
+    const sc = !isSolved ? st.stageClear : null;
+    const isA = activeRole === 'A';
+
+    const walls = new Set((isA ? st.wallsA : st.wallsB || []).map(([x, y]) => `${x},${y}`));
+    const mirrorCoords = isA ? (st.mirrorCoordsA || []) : (st.mirrorCoordsB || []);
+    const mirrorStates = isA ? (st.mirrorsA || []) : (st.mirrorsB || []);
+    const mirrorMap = new Map(mirrorCoords.map(([x, y], idx) => [`${x},${y}`, { idx, state: mirrorStates[idx] || 0 }]));
+    const filterMap = new Map((isA ? st.filtersA : st.filtersB || []).map((f) => [`${f.x},${f.y}`, f.color]));
+    const splitterMap = new Map((isA ? st.splittersA : st.splittersB || []).map((s) => [`${s.x},${s.y}`, s.kind]));
+    const gemMap = new Map((isA ? st.gemsA : st.gemsB || []).map((g) => [`${g.x},${g.y}`, g]));
+    const emitterMap = new Map((st.emitters || []).filter((e) => e.room === activeRole).map((e) => [`${e.x},${e.y}`, e]));
+    const segs = isA ? (st.segsA || []) : (st.segsB || []);
+    const ports = st.ports || [];
+    const portFlows = st.portFlows || {};
+
+    const allGems = [...(st.gemsA || []), ...(st.gemsB || [])];
+    const litCount = allGems.filter((g) => g.lit).length;
+
+    const defaultWhisper = isA
+      ? '⚡ 雷丘（左室）：點擊鏡座切換「直通 ／ ╱ ／ ╲」，把光線送進右側光纖孔！'
+      : '💡 電龍（右室）：承接左側光纖孔射來的光線，折射濾光點亮所有寶石！';
+
+    let cellsHtml = '';
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const k = `${x},${y}`;
+        const isWall = walls.has(k);
+        const mir = mirrorMap.get(k);
+        const filt = filterMap.get(k);
+        const split = splitterMap.get(k);
+        const gem = gemMap.get(k);
+        const emit = emitterMap.get(k);
+
+        const cls = [
+          'mg-pr-cell',
+          isWall ? 'wall' : 'floor',
+          mir ? 'has-mirror' : '',
+          mir && !disabled && !sc ? 'interactive' : '',
+          gem && gem.lit ? 'gem-lit' : '',
+        ].filter(Boolean).join(' ');
+
+        let inner = '';
+        if (isWall) inner += renderMtWallSvg();
+        if (emit) inner += `<span class="mg-pr-emitter" title="雷射發射器">⚡▶</span>`;
+        if (filt) inner += renderPrFilterSvg(filt);
+        if (split) inner += renderPrSplitterSvg(split);
+        if (gem) inner += renderPrGemSvg(gem.color, gem.lit);
+        if (mir) inner += renderPrMirrorSvg(mir.state);
+
+        cellsHtml += `<div class="${cls}" ${mir ? `data-pr-mirror="${mir.idx}"` : ''} data-x="${x}" data-y="${y}">${inner}</div>`;
+      }
+    }
+
+    // Live SVG Laser Beams (viewBox 0 0 500 500)
+    const beamColors = {
+      W: { core: '#fef9c3', glow: '#facc15' },
+      R: { core: '#fecaca', glow: '#ef4444' },
+      B: { core: '#bae6fd', glow: '#38bdf8' },
+    };
+    const beamLinesHtml = segs
+      .map((s) => {
+        const bc = beamColors[s.color] || beamColors.W;
+        const x1 = (s.x1 + 0.5) * 100;
+        const y1 = (s.y1 + 0.5) * 100;
+        const x2 = (s.x2 + 0.5) * 100;
+        const y2 = (s.y2 + 0.5) * 100;
+        return `
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.glow}" stroke-width="14" stroke-opacity="0.38" stroke-linecap="round"/>
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.core}" stroke-width="5" stroke-linecap="round"/>`;
+      })
+      .join('');
+
+    // Fiber Port Connectors mounted on Right border (Room A) or Left border (Room B)
+    const portLabels = ['①', '②', '③'];
+    const portsHtml = ports
+      .map((row, i) => {
+        const flow = portFlows[row] || {};
+        const activeColor = flow.outAB || flow.outBA || null;
+        const arrow = flow.outAB && flow.outBA ? '⇄' : flow.outAB ? '▶' : flow.outBA ? '◀' : '';
+        const colorCls = activeColor ? `lit-${activeColor.toLowerCase()}` : '';
+        return `<div class="mg-pr-port ${isA ? 'side-right' : 'side-left'} ${colorCls}" style="--py:${row};" title="光纖孔 ${portLabels[i] || i + 1}">
+          <span>${portLabels[i] || i + 1}${arrow}</span>
+        </div>`;
+      })
+      .join('');
+
+    const rolePill = isGmPreview
+      ? `<button type="button" class="mg-tut-pill-btn" id="mg-pr-switch">⇄ ${isA ? '⚡ 雷丘（左室）' : '💡 電龍（右室）'}</button>`
+      : `<span class="mg-led-pill ${isA ? 'warn' : 'lit'}">${isA ? '⚡ 雷丘（左室）' : '💡 電龍（右室）'}</span>`;
+
+    const controlsHtml = sc
+      ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-pr-highfive')
+      : `<div class="mg-pr-plaque">
+           <span class="mg-pr-plaque-icon">${isA ? '⚡' : '💡'}</span>
+           <div class="mg-pr-plaque-text">
+             <strong>${isA ? '雷丘左室 → 右側光纖孔對接電龍' : '左側光纖孔對接雷丘 → 電龍右室'}</strong>
+             <span>輕點本室圓形鏡座，切換「直通 ／ ╱ ／ ╲」</span>
+           </div>
+         </div>`;
+
+    container.innerHTML = `
+      <div class="mg-apparatus mg-pr-bench">
+        <div class="mg-top-bar">
+          <span class="mg-app-title">🔦 雙室光纖陣</span>
+          <div class="mg-top-right">
+            ${rolePill}
+            <button type="button" class="mg-tut-pill-btn" id="mg-pr-reset" ${disabled ? 'disabled' : ''}>↺ 重置本層</button>
+            ${tutBtnHtml()}
+          </div>
+        </div>
+
+        <div class="mg-mt-status mg-pr-status">
+          <span class="mg-led-pill lit">🔦 ${esc(st.floorTitle || '1F')} (${floorIdx + 1}/${st.totalFloors || 3})</span>
+          <span class="mg-led-pill ${litCount === allGems.length ? 'lit' : 'warn'}">💎 寶石 ${litCount}/${allGems.length}</span>
+        </div>
+
+        <div class="mg-pr-board-wrap">
+          <div class="mg-opt-col-axis" style="grid-template-columns: 18px repeat(5, 1fr);"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+          <div class="mg-opt-body">
+            <div class="mg-opt-row-axis" style="grid-template-rows: repeat(5, 1fr);"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+            <div class="mg-pr-board-shell ${isA ? 'room-a' : 'room-b'}">
+              <div class="mg-pr-board ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}">
+                ${cellsHtml}
+                <svg class="mg-pr-beam-svg" viewBox="0 0 500 500" preserveAspectRatio="none" aria-hidden="true">
+                  ${beamLinesHtml}
+                </svg>
+              </div>
+              <div class="mg-pr-ports-layer" aria-hidden="true">${portsHtml}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
+          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
+        </div>
+
+        <div class="mg-pr-controls">
+          ${controlsHtml}
+        </div>
+      </div>
+    `;
+
+    if (!disabled && !sc) {
+      container.querySelectorAll('[data-pr-mirror]').forEach((el) => {
+        el.onclick = () => {
+          playSfx('gate-click');
+          onAction('toggleMirror', { role: activeRole, mirrorIdx: Number(el.dataset.prMirror) });
+        };
+      });
+    }
+
+    const swBtn = container.querySelector('#mg-pr-switch');
+    if (swBtn) {
+      swBtn.onclick = () => {
+        ui.previewRole = isA ? 'B' : 'A';
+        playSfx('gate-click');
+        renderPrismRelay(container, card, st, isOwner, isSolved, onAction, null, isPreview);
+      };
+    }
+
+    const resetBtn = container.querySelector('#mg-pr-reset');
+    if (resetBtn) {
+      resetBtn.onclick = () => {
+        playSfx('pop');
+        onAction('reset', {});
+      };
+    }
+
+    const hfBtn = container.querySelector('#mg-pr-highfive');
+    if (hfBtn) {
+      hfBtn.onclick = () => {
+        if (disabled) return;
+        playSfx('gate-click');
+        onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+      };
+    }
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     if (!st) {
@@ -8134,6 +8326,7 @@
     else if (st.type === 'portal-box') renderPortalBox(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'phase-bridge') renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'gear-vault') renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'prism-relay') renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
 
     if (feedback && feedback.type === 'err') {
       const appEl = container.querySelector('.mg-apparatus');

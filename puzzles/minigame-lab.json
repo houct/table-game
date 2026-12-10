@@ -171,6 +171,14 @@
     {
       "name": "齒輪怪",
       "trait": "高速旋轉赤紅核心，精密咬合的鋼鐵齒輪。"
+    },
+    {
+      "name": "雷丘",
+      "trait": "十萬伏特蓄電尾尖，掌控光纖發射的高壓高手。"
+    },
+    {
+      "name": "電龍",
+      "trait": "尾端燈塔寶珠閃耀千里，精通折射合光的燈塔守護者。"
     }
   ],
   "cards": [
@@ -540,13 +548,6 @@
       "requiredClues": []
     },
     {
-      "code": "MG26",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
       "code": "MG39",
       "title": "磁極雙子・正極 N",
       "fixedCharacter": "正電拍拍",
@@ -775,10 +776,41 @@
       "requiredClues": []
     },
     {
-      "code": "MG27",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "code": "MG54",
+      "title": "雙室光纖・雷丘",
+      "fixedCharacter": "雷丘",
+      "type": "minigame",
+      "minigame": "prism-relay",
+      "linkedGroup": "prism-relay-1",
+      "twinRole": "A",
+      "puzzle": "與電龍跨室對接光纖孔，點亮全部能量寶石。",
+      "detailRule": "你與電龍各守一間 5×5 光學室，透過邊界光纖孔連通：\n・點擊自己房間的鏡座切換「直通／╱／╲」，將光束導向光纖孔或寶石！\n・當兩室所有寶石皆以指定顏色同時點亮即過關（共 3 層）。",
+      "hint": "1F 調 C2(╲) 與 C4(╲) 從②號孔射去電龍室；2F 從①號孔送白光去染藍，再把回傳藍光由 C4(╱) 折向 C5；3F 善用 B2 分光鏡同時走①②兩孔！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG55",
+          "text": "光線射入光纖孔會從對面同列射出，也能反向回傳！"
+        }
+      ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG55",
+      "title": "雙室光纖・電龍",
+      "fixedCharacter": "電龍",
+      "type": "minigame",
+      "minigame": "prism-relay",
+      "linkedGroup": "prism-relay-1",
+      "twinRole": "B",
+      "puzzle": "與雷丘跨室折射濾光，合力點亮全部能量寶石。",
+      "detailRule": "你與雷丘各守一間 5×5 光學室，透過邊界光纖孔連通：\n・點擊自己房間的鏡座切換「直通／╱／╲」，承接雷丘送來的光束、穿過濾光片並點亮寶石！\n・當兩室所有寶石皆以指定顏色同時點亮即過關（共 3 層）。",
+      "hint": "1F 調 B4(╱)→B1(╱)→E1(╲)；2F 調 D1(╲) 過藍濾鏡再由 D4(╱) 反打回②號孔；3F 讓①號孔紅光與②號孔藍光在 D4 紫寶石交會！",
+      "fixedClues": [
+        {
+          "carrierCode": "MG54",
+          "text": "紅光與藍光同時命中紫寶石即可合光點亮！"
+        }
+      ],
       "requiredClues": []
     }
   ]

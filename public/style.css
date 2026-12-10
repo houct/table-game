@@ -7173,6 +7173,13 @@ body {
 
 .mg-dpad-core {
   grid-area: core;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
   border-radius: 50%;
   background: radial-gradient(circle, #3f3f46, #18181b);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -12157,22 +12164,23 @@ body {
   top: calc(var(--gy, 0) * 100% / var(--gv-n, 5));
   width: calc(200% / var(--gv-n, 5));
   height: calc(200% / var(--gv-n, 5));
-  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: transparent;
+  border-radius: 12px;
   pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
-  z-index: 6;
+  cursor: pointer;
+  z-index: 8;
   transition: background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .mg-gv-spin-zone:hover {
-  background: radial-gradient(circle, rgba(253, 224, 71, 0.1) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.12) 0%, transparent 72%);
 }
 
-.mg-gv-spin-zone.is-grabbing {
-  cursor: grabbing;
-  background: radial-gradient(circle, rgba(253, 224, 71, 0.18) 0%, transparent 74%);
-  box-shadow: inset 0 0 18px rgba(251, 191, 36, 0.32);
+.mg-gv-spin-zone:active {
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.22) 0%, transparent 74%);
+  box-shadow: inset 0 0 18px rgba(251, 191, 36, 0.35);
 }
 
 /* 實體黃銅曲柄轉桿（長在齒輪軸心上，跟著齒輪旋轉） */
@@ -12183,8 +12191,13 @@ body {
   width: 26px;
   height: 26px;
   pointer-events: none;
-  z-index: 7;
+  z-index: 9;
   will-change: transform;
+}
+
+.mg-gv-crank.interactive {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .mg-gv-crank-hub {
@@ -12383,10 +12396,36 @@ body {
   filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.75));
 }
 
-.mg-gv-gengar-svg,
+.mg-gv-pillar-wrap {
+  width: 88%;
+  height: 88%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-gv-pillar-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+}
+
+.mg-gv-gengar-svg {
+  width: 82%;
+  height: 82%;
+  animation: mgGvGengarBreathe 2.3s ease-in-out infinite;
+  transform-origin: 50% 60%;
+}
+
 .mg-gv-core-svg {
   width: 82%;
   height: 82%;
+}
+
+@keyframes mgGvGengarBreathe {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.05, 0.97); }
 }
 
 .mg-gv-controls {
@@ -13656,4 +13695,232 @@ body {
   35% { transform: translateX(6px) rotate(0.6deg); }
   55% { transform: translateX(-4px); }
   75% { transform: translateX(4px); }
+}
+
+/* ===== 雙室光纖陣（Prism Relay：雷丘 × 電龍）===== */
+.mg-pr-bench {
+  background: radial-gradient(circle at 50% 8%, #172038 0%, #090d18 82%);
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+}
+
+.mg-pr-status {
+  flex-wrap: nowrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.mg-pr-board-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 10px 0 12px;
+}
+
+.mg-pr-board-shell {
+  position: relative;
+  width: min(calc(100vw - 88px), 410px);
+  aspect-ratio: 1 / 1;
+}
+
+.mg-pr-board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 3px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #060a14;
+  border: 2px solid rgba(56, 189, 248, 0.42);
+  box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.88), 0 8px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.mg-pr-board-shell.room-a .mg-pr-board {
+  border-right-color: rgba(250, 204, 21, 0.65);
+}
+
+.mg-pr-board-shell.room-b .mg-pr-board {
+  border-left-color: rgba(250, 204, 21, 0.65);
+}
+
+.mg-pr-board.stage-clear,
+.mg-pr-board.solved {
+  border-color: #4ade80 !important;
+  box-shadow: 0 0 24px rgba(74, 222, 128, 0.45);
+}
+
+.mg-pr-cell {
+  position: relative;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  z-index: 2;
+}
+
+.mg-pr-cell.floor {
+  background: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.mg-pr-cell.interactive {
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+.mg-pr-cell.interactive:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(51, 65, 85, 0.78);
+}
+
+.mg-pr-cell.interactive:active {
+  transform: scale(0.93);
+}
+
+.mg-pr-cell.wall {
+  background: transparent;
+}
+
+.mg-pr-cell.wall .mg-mt-wall-svg {
+  width: 92%;
+  height: 92%;
+}
+
+.mg-pr-emitter {
+  position: absolute;
+  left: 3px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #fef08a;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
+  z-index: 4;
+}
+
+.mg-pr-mirror-svg,
+.mg-pr-splitter-svg,
+.mg-pr-filter-svg,
+.mg-pr-gem-svg {
+  width: 84%;
+  height: 84%;
+  position: relative;
+  z-index: 4;
+}
+
+.mg-pr-gem-svg.lit {
+  filter: drop-shadow(0 0 10px var(--gem-glow, rgba(250, 204, 21, 0.85)));
+  animation: mgPrGemPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mgPrGemPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.mg-pr-beam-svg {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mg-pr-ports-layer {
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mg-pr-port {
+  position: absolute;
+  top: calc((var(--py, 0) + 0.5) * 20%);
+  transform: translateY(-50%);
+  padding: 2px 5px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: #e2e8f0;
+  background: #1e293b;
+  border: 1.5px solid #94a3b8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+}
+
+.mg-pr-port.side-right {
+  right: -14px;
+}
+
+.mg-pr-port.side-left {
+  left: -14px;
+}
+
+.mg-pr-port.lit-w {
+  background: #854d0e;
+  border-color: #fde047;
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+}
+
+.mg-pr-port.lit-r {
+  background: #991b1b;
+  border-color: #fca5a5;
+  color: #fee2e2;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+}
+
+.mg-pr-port.lit-b {
+  background: #075985;
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+}
+
+.mg-pr-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 92px;
+  margin-top: 10px;
+}
+
+.mg-pr-plaque {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #e2e8f0;
+  width: 100%;
+  max-width: 360px;
+}
+
+.mg-pr-plaque-icon {
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+.mg-pr-plaque-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.mg-pr-plaque-text strong {
+  color: #fef08a;
+  font-size: 0.84rem;
+}
+
+.mg-pr-plaque-text span {
+  color: #94a3b8;
+  font-size: 0.75rem;
 }
