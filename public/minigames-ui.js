@@ -2224,7 +2224,7 @@
           '裝備不能重疊、翻面或超出邊界。共邊指兩格用一條邊相接，只碰到角不算。',
         ] },
         { label: '拉上拉鍊', items: [
-          '依隊友的四條線索填滿 25 格，再驗證收納。驗證兩次失敗會重抽並更新隊友線索。',
+          '依隊友的三條線索填滿 25 格，再驗證收納。驗證兩次失敗會重抽並更新隊友線索。',
         ] },
       ],
     },
@@ -4279,6 +4279,7 @@
     { idx: 6, floor: '1F', num: '103', name: '大廳', icon: '🛋️', theme: 'lounge' },
     { idx: 7, floor: '1F', num: '104', name: '魚缸', icon: '🐠', theme: 'tank' },
   ];
+  const curtainHeads = ['pika', 'eeve', 'psyd', 'jigg'];
 
   const DORM_POKES_META = [
     { id: 'pika', name: '皮卡丘', bg: '#fef08a', ring: '#eab308' },
@@ -4389,6 +4390,138 @@
     </svg>`;
   }
 
+  // The grip of every prop is at (0, 0), so it follows the paw through each pose.
+  const curtainProps = {
+    手杖: '<path d="M0 33 L0 -12 Q0 -23 7 -21 Q13 -19 8 -13" fill="none" stroke="#57351d" stroke-width="5"/><path d="M0 32 V-12 Q0 -21 7 -20 Q11 -18 8 -14" fill="none" stroke="#e5b665" stroke-width="2"/>',
+    花束: '<path d="M-13 -19 L2 8 L12 -21" fill="#dfbd8c"/><path d="M0 4 L-9 -20 M1 3 L5 -26 M2 4 L12 -19" stroke="#496842" stroke-width="2"/><g stroke="#823d42" fill="#f29b90"><circle cx="-10" cy="-20" r="5"/><circle cx="1" cy="-26" r="6"/><circle cx="11" cy="-20" r="5"/></g><path d="M-4 -2 L5 1" stroke="#a52843" stroke-width="3"/>',
+    信封: '<g transform="rotate(-12)"><rect x="-6" y="-15" width="27" height="18" rx="1.5" fill="#f8e5b9" stroke="#795948"/><path d="M-5 -14 L7 -4 L20 -14" fill="none" stroke="#a27a58"/><circle cx="7" cy="-4" r="2" fill="#9b3542"/></g>',
+    鈴鼓: '<g transform="translate(4 -10) rotate(-18)"><ellipse rx="13" ry="12" fill="#92592e" stroke="#493225" stroke-width="2"/><ellipse cy="-2" rx="11" ry="9" fill="#efd4a4"/><path d="M-10 4 l2 2 M0 8 h3 M9 3 l2 -2" stroke="#fff1bc" stroke-width="3"/></g>',
+  };
+
+  const curtainGroupSpots = [
+    { x: 81, y: 197, scale: 1.17, hand: -1 },
+    { x: 132, y: 215, scale: 1.28, hand: 1 },
+    { x: 228, y: 214, scale: 1.28, hand: 1 },
+    { x: 279, y: 196, scale: 1.17, hand: -1 },
+  ];
+
+  function curtainPortrait({ actor, badge, prop }, act, spot) {
+    const fur = ['#f6cc44', '#bc8558', '#e9b747', '#efa5b4'][actor];
+    const coat = ['#294d60', '#713c45', '#456454', '#5e4772'][actor];
+    const facing = (spot < 2) !== (act === 1) ? 1 : -1;
+    const lean = [-7, 11, 18][act] + (actor % 2 ? 3 : -3);
+    const stride = [6, -8, 1][act];
+    const groupSpot = curtainGroupSpots[spot];
+    const hand = act === 1 || (act === 2 && spot === 2) ? -groupSpot.hand : groupSpot.hand;
+    const outer = spot === 0 || spot === 3;
+    const x = groupSpot.x + (act === 1 && outer ? (spot === 0 ? 11 : -11) : 0);
+    const y = groupSpot.y - (act === 1 && outer ? 8 : act === 2 && spot === 1 ? 7 : 0);
+    const bowArm = [6, 27, 12, 6][spot];
+    const armByAct = [spot % 2 === 0 ? -10 : 8, outer ? -32 : -3, bowArm];
+    const arm = armByAct[act] + actor * 3;
+    const pin = badge === '星形'
+      ? 'M0 -6 L2 -2 L6 -2 L3 1 L4 5 L0 3 L-4 5 L-3 1 L-6 -2 L-2 -2 Z'
+      : 'M3 -6 A6 6 0 1 0 5 4 A5.8 5.8 0 0 1 3 -6 Z';
+    return `<g transform="translate(${x} ${y}) scale(${groupSpot.scale}) translate(-50 -113)">
+      <ellipse cx="49" cy="115" rx="30" ry="4" fill="#201720" opacity=".38"/>
+      <g transform="translate(50 113) scale(${facing} 1)">
+        <g fill="#4b342f" stroke="#332825" stroke-width="2">
+          <ellipse cx="${-12-stride}" cy="-4" rx="9" ry="4"/><ellipse cx="${12+stride}" cy="-3" rx="9" ry="4"/>
+        </g>
+        <g transform="rotate(${lean} 0 -8)">
+          <path d="M-12 -43 Q-22 -37 -25 -22 Q-25 -17 -19 -18 L-8 -31" fill="${coat}" stroke="#3e3030"/>
+          <path d="M-13 -47 Q0 -54 14 -46 L22 -10 Q1 -3 -21 -10 Z" fill="${coat}" stroke="#34292c" stroke-width="2"/>
+          <path d="M-12 -46 L-2 -26 L3 -44 L11 -45 L2 -20 L0 -9" fill="none" stroke="#c5a16c" stroke-width="2"/>
+          <path class="curtain-pin" transform="translate(${act === 0 ? -9 : -9 * hand} -32)" d="${pin}" fill="#ffe9a3" stroke="#77532e" stroke-width=".8"/>
+          <g transform="translate(-34 -105) rotate(${[-4,-11,10][act]} 34 55) scale(1.4)">${renderDormPokeSvg(curtainHeads[actor]).replace('<svg ', '<svg width="48" height="48" ')}</g>
+          <g transform="translate(${11 * hand} -39) scale(${hand} 1) rotate(${arm})">
+            <path d="M-3 -2 Q5 -7 12 -2 L18 4 L13 11 Q4 9 -2 5 Z" fill="${coat}" stroke="#443035"/>
+            <g class="curtain-held-prop" transform="translate(17 6)">${curtainProps[prop]}<ellipse cx="-1" cy="1" rx="4.5" ry="3.8" fill="${fur}" stroke="#795542"/></g>
+          </g>
+        </g>
+      </g></g>`;
+  }
+
+  function renderCurtainCall(container, card, st, isOwner, isSolved, onAction, feedback) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({}));
+    if (ui.variant !== st.variantId) Object.assign(ui, { variant: st.variantId, act: 0, spot: null, route: [-1, -1, -1] });
+    const acts = ['第一幕', '第二幕', '第三幕'];
+    const locked = !isOwner || isSolved;
+    container.innerHTML = `<div class="mg-apparatus curtain-game">
+      <div class="curtain-nav"><button type="button" data-prev aria-label="上一幕">‹</button>
+        <strong data-caption aria-live="polite"></strong><button type="button" data-next aria-label="下一幕">›</button></div>
+      <div class="curtain-reel" tabindex="0" aria-label="三幕劇照，可左右滑動">
+        ${st.scenes.map((scene, act) => `<section class="curtain-photo" aria-label="${acts[act]}">
+          <div class="curtain-shot"><svg class="curtain-group-art" viewBox="0 0 360 240" aria-hidden="true">
+            ${[3, 0, 2, 1].map(spot => curtainPortrait(scene[spot], act, spot)).join('')}
+          </svg><div class="curtain-cast">${scene.map((player, spot) => `<button type="button" data-spot="${spot}" aria-label="${acts[act]}第 ${spot+1} 位，${esc(st.cast[player.actor])}，${player.badge}徽章，${player.prop}"></button>`).join('')}</div></div></section>`).join('')}
+      </div>
+      <button type="button" class="btn btn-ghost btn-xs" data-wide>看全景</button>
+      <div class="curtain-route">${acts.map((label, act) => `<div class="curtain-route-row" role="group" aria-label="${label}指認">
+        <span>${label}</span>${st.cast.map((name, actor) => `<button type="button" data-act="${act}" data-actor="${actor}" aria-label="${esc(name)}" aria-pressed="false" ${locked ? 'disabled' : ''}>
+          ${renderDormPokeSvg(curtainHeads[actor])}<span>${esc(name)}</span>
+        </button>`).join('')}
+      </div>`).join('')}</div>
+      <div class="mg-msg-slot ${feedback?.type || 'whisper'}" role="status">${esc(feedback?.text || '滑動換幕，點演員放大。依隊友紀錄指認三幕身分。')}</div>
+      <button type="button" class="btn btn-primary" data-submit>提交三幕指認</button></div>`;
+    const reel = container.querySelector('.curtain-reel');
+    const prev = container.querySelector('[data-prev]');
+    const next = container.querySelector('[data-next]');
+    const wide = container.querySelector('[data-wide]');
+    const submit = container.querySelector('[data-submit]');
+    const choices = container.querySelectorAll('[data-actor]');
+    function update() {
+      container.querySelector('[data-caption]').textContent = acts[ui.act] + '　' + (ui.act + 1) + ' / 3';
+      prev.disabled = ui.act === 0;
+      next.disabled = ui.act === 2;
+      wide.hidden = ui.spot === null;
+      submit.disabled = locked || ui.route.includes(-1);
+      choices.forEach(button => button.setAttribute('aria-pressed', String(ui.route[Number(button.dataset.act)] === Number(button.dataset.actor))));
+    }
+    function zoom(spot) {
+      ui.spot = spot;
+      reel.classList.toggle('zoomed', spot !== null);
+      reel.querySelectorAll('[data-spot]').forEach(button => {
+        button.tabIndex = spot === null || Number(button.dataset.spot) === spot ? 0 : -1;
+      });
+      const center = curtainGroupSpots[spot ?? 0].x / 3.6;
+      reel.style.setProperty('--shot-origin', `${Math.max(0, Math.min(100, (2.4 * center - 50) / 1.4))}%`);
+      update();
+    }
+    function go(act) {
+      ui.act = Math.max(0, Math.min(2, act));
+      reel.scrollLeft = reel.clientWidth * ui.act;
+      update();
+    }
+    zoom(ui.spot);
+    go(ui.act);
+    prev.onclick = () => go(ui.act - 1);
+    next.onclick = () => go(ui.act + 1);
+    reel.onscroll = () => {
+      if (!reel.clientWidth) return;
+      ui.act = Math.max(0, Math.min(2, Math.round(reel.scrollLeft / reel.clientWidth)));
+      update();
+    };
+    reel.onkeydown = e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      go(ui.act + (e.key === 'ArrowRight' ? 1 : -1));
+    };
+    reel.onclick = e => {
+      const button = e.target.closest('[data-spot]');
+      if (button) zoom(ui.spot === null ? Number(button.dataset.spot) : null);
+    };
+    wide.onclick = () => zoom(null);
+    choices.forEach(button => {
+      button.onclick = () => {
+        ui.route[Number(button.dataset.act)] = Number(button.dataset.actor);
+        update();
+      };
+    });
+    submit.onclick = () => onAction('submit', { route: [...ui.route] });
+  }
+
   function renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
     const disabled = !isOwner || isSolved;
@@ -4417,33 +4550,39 @@
     };
     const count = Object.keys(st.placements).length;
     container.innerHTML = `<div class="mg-apparatus mg-pack ${isSolved && feedback?.type === 'ok' ? 'mg-pack-win' : ''}">
-      <div class="mg-pack-case">
-        <div class="mg-pack-header"><strong>🎒 探險背包</strong><span>已裝 ${count} / 6</span></div>
-        <div class="mg-pack-board" aria-label="背包 5×5 盤面">
-          ${board.map((cell, index) => {
-            const coord = `${'ABCDE'[index % 5]}${Math.floor(index / 5) + 1}`;
-            return `<button type="button" class="mg-pack-cell ${cell ? `gear-${cell.item.id}` : ''}"
-              data-cell="${index}" ${cell ? `data-gear="${cell.item.id}"` : ''}
-              aria-label="${coord} ${cell?.item.label || '空格'}" ${disabled ? 'disabled' : ''}>${cell?.icon ? cell.item.icon : ''}</button>`;
-          }).join('')}
+      <div class="mg-top-bar">
+        <span class="mg-app-title">🎒 探險背包</span>
+        ${tutBtnHtml()}
+      </div>
+      <div class="mg-pack-meters">
+        <span class="mg-led-pill lit">已裝 ${count} / ${st.items.length}</span>
+        <span class="mg-led-pill">剩餘驗證 ${st.maxRetries - st.retriesUsed} / ${st.maxRetries}</span>
+      </div>
+      <div class="mg-pack-workspace">
+        <div class="mg-pack-case">
+          <div class="mg-pack-board" aria-label="背包 5×5 盤面">
+            ${board.map((cell, index) => {
+              const coord = `${'ABCDE'[index % 5]}${Math.floor(index / 5) + 1}`;
+              return `<button type="button" class="mg-pack-cell ${cell ? `gear-${cell.item.id}` : ''}"
+                data-cell="${index}" ${cell ? `data-gear="${cell.item.id}"` : ''}
+                aria-label="${coord} ${cell?.item.label || '空格'}" ${disabled ? 'disabled' : ''}>${cell?.icon ? cell.item.icon : ''}</button>`;
+            }).join('')}
+          </div>
         </div>
-        <button type="button" class="btn btn-sm mg-pack-clear" data-pack-action="clear" ${disabled || !count ? 'disabled' : ''}>清空背包</button>
+        <div class="mg-pack-tray" aria-label="探險裝備">
+          ${st.items.map((item) => `<button type="button" class="mg-pack-gear gear-${item.id}"
+            data-gear="${item.id}" aria-pressed="${item === selected}" ${disabled ? 'disabled' : ''}>
+            <span class="mg-pack-preview">${gear(item)}</span><span>${item.label}</span>
+            ${st.placements[item.id] ? '<small>已裝入</small>' : ''}
+          </button>`).join('')}
+        </div>
       </div>
-      <div class="mg-pack-tray" aria-label="探險裝備">
-        ${st.items.map((item) => `<button type="button" class="mg-pack-gear gear-${item.id}"
-          data-gear="${item.id}" aria-pressed="${item === selected}" ${disabled ? 'disabled' : ''}>
-          <span class="mg-pack-preview">${gear(item)}</span><span>${item.icon} ${item.label}</span>
-          <small>${st.placements[item.id] ? '已裝入' : '待收納'}</small>
-        </button>`).join('')}
-      </div>
+      <div class="mg-msg-slot mg-pack-status ${feedback?.type || 'whisper'}" role="status">${esc(feedback?.text || (selected ? `已選取 ${selected.label}` : '拖曳裝備，或選取裝備後點定位格。'))}</div>
       <div class="mg-pack-controls">
         <button type="button" class="btn btn-sm" data-pack-action="rotate" ${disabled || !selected ? 'disabled' : ''}>↻ 旋轉 90°</button>
         <button type="button" class="btn btn-sm" data-pack-action="remove" ${disabled || !placed ? 'disabled' : ''}>取出裝備</button>
-      </div>
-      <div class="mg-pack-status" role="status">${esc(feedback?.text || (selected ? `已選取 ${selected.label}` : '拖曳裝備，或選取裝備後點定位格。'))}</div>
-      <div class="mg-pack-submit">
-        <span>剩餘驗證 ${st.maxRetries - st.retriesUsed} / ${st.maxRetries}</span>
-        <button type="button" class="btn btn-primary" data-pack-action="submit" ${disabled || count !== st.items.length ? 'disabled' : ''}>拉上拉鍊</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-pack-action="clear" ${disabled || !count ? 'disabled' : ''}>清空背包</button>
+        <button type="button" class="btn btn-primary btn-sm" data-pack-action="submit" ${disabled || count !== st.items.length ? 'disabled' : ''}>拉上拉鍊</button>
       </div>
     </div>`;
     if (disabled) return;
@@ -4522,11 +4661,13 @@
       let ghost;
       const target = (e) => {
         const rect = grid.getBoundingClientRect();
-        const size = rect.width / 5;
         const x = e.clientX - rect.left;
         const y = e.clientY - lift - rect.top;
         if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
-        return { r: Math.floor(y / size) - grabRow, c: Math.floor(x / size) - grabCol };
+        return {
+          r: Math.floor(y / (rect.height / 5)) - grabRow,
+          c: Math.floor(x / (rect.width / 5)) - grabCol,
+        };
       };
       const highlight = (position) => {
         const cells = position && fits(item, position.r, position.c, turn)
@@ -4537,18 +4678,22 @@
       source.onpointermove = (e) => {
         if (e.pointerId !== pointerId) return;
         if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
-        const size = grid.getBoundingClientRect().width / 5;
+        const rect = grid.getBoundingClientRect();
+        const cellWidth = rect.width / 5;
+        const cellHeight = rect.height / 5;
         if (!ghost) {
           ghost = document.createElement('div');
           ghost.className = `mg-pack-ghost gear-${item.id}`;
           ghost.innerHTML = gear(item);
-          const width = Math.max(...item.turns[turn].map(([, c]) => c)) + 1;
-          ghost.style.width = `${size * width}px`;
+          ghost.firstElementChild.setAttribute('preserveAspectRatio', 'none');
           root.append(ghost);
           playSfx('step');
         }
-        ghost.style.left = `${e.clientX - (grabCol + 0.5) * size}px`;
-        ghost.style.top = `${e.clientY - lift - (grabRow + 0.5) * size}px`;
+        const { width, height } = ghost.firstElementChild.viewBox.baseVal;
+        ghost.style.width = `${cellWidth * width / 16}px`;
+        ghost.style.height = `${cellHeight * height / 16}px`;
+        ghost.style.left = `${e.clientX - (grabCol + 0.5) * cellWidth}px`;
+        ghost.style.top = `${e.clientY - lift - (grabRow + 0.5) * cellHeight}px`;
         highlight(target(e));
       };
       const finish = (e) => {
@@ -8517,6 +8662,7 @@
     else if (st.type === 'rune-fifteen') renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'dorm-assign') renderDormAssign(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'backpack-pack') renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback);
+    else if (st.type === 'curtain-call') renderCurtainCall(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'seismic-locator') renderSeismicLocator(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'magnet-twins') renderMagnetTwins(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'shadow-maze') renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
@@ -8525,6 +8671,10 @@
     else if (st.type === 'phase-bridge') renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'gear-vault') renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'prism-relay') renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else {
+      container.innerHTML = '';
+      return;
+    }
 
     if (feedback && feedback.type === 'err') {
       const appEl = container.querySelector('.mg-apparatus');

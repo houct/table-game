@@ -871,7 +871,7 @@ function updateDeckPreview() {
 
 // ===== GM 免開房玩家視角預覽 =====
 let isGmPreviewMode = false;
-let gmPreviewRawDeck = null;
+let gmPreviewCards = [];
 
 function updatePreviewDeckDesc() {
   const sel = document.getElementById('select-preview-deck');
@@ -891,14 +891,11 @@ function normalizeLocalAnswer(str) {
     .toUpperCase();
 }
 
-function buildGmPreviewState(deck, onlyMissions) {
+function buildGmPreviewState(deck) {
   const isBadge = deck.deckMode === 'badge';
-  const filteredCards = (deck.cards || []).filter((c) => {
-    if (!onlyMissions) return true;
-    return isBadge ? !!c.mission : c.type !== 'clue-only';
-  });
+  const deckCards = deck.cards || [];
   // 預覽模式中，互動關卡牌組採逆向排序（最新關卡排在第一張方便測試）
-  const rawCards = isBadge ? filteredCards : [...filteredCards].reverse();
+  const rawCards = isBadge ? deckCards : [...deckCards].reverse();
 
   const allRoles = Array.isArray(deck.candidateRoles) ? [...deck.candidateRoles] : [];
   const reservedPreviewNames = new Set(
@@ -945,6 +942,8 @@ function buildGmPreviewState(deck, onlyMissions) {
     const fixedName = c.fixedRole || c.fixedCharacter || '';
     const fixedRoleObj = fixedName ? allRoles.find((r) => r.name === fixedName) : null;
     const pickedRole = !fixedName && rolePool.length > 0 ? rolePool[roleIdx++ % rolePool.length] : null;
+    const fixedClues = (c.fixedClues || []).filter(clue => clue?.text);
+    const previewClues = fixedClues.length ? fixedClues : (c.requiredClues || []);
     return {
       code: c.code,
       isBadge: false,
@@ -964,12 +963,15 @@ function buildGmPreviewState(deck, onlyMissions) {
       wrongCooldownMs: typeof c.wrongCooldownMs === 'number' ? c.wrongCooldownMs : 1800,
       answers: c.answers || [],
       propImages: c.propImages || [],
-      requiredClueCount: (c.requiredClues || []).length,
+      requiredClueCount: previewClues.length,
+      previewUsesFixedClues: fixedClues.length > 0,
       receivedClues: [],
-      clues: (c.requiredClues || []).map((text, idx2) => ({
+      clues: previewClues.map((clue, idx2) => ({
         id: `pv_${c.code}_${idx2}`,
         targetCode: c.code,
-        text,
+        text: typeof clue === 'string' ? clue : clue?.text || '',
+        ...(clue?.imageUrl ? { imageUrl: clue.imageUrl } : {}),
+        hideTarget: !!clue?.hideTarget,
         delivered: false,
       })),
       solved: false,
@@ -979,24 +981,6 @@ function buildGmPreviewState(deck, onlyMissions) {
       isShared: false,
     };
   });
-
-  if (!isBadge) {
-    const previewCardByCode = new Map(myCards.map((mc) => [mc.code, mc]));
-    rawCards.forEach((c) => {
-      if (!Array.isArray(c.fixedClues) || c.fixedClues.length === 0) return;
-      const ownCard = previewCardByCode.get(c.code);
-      if (!ownCard) return;
-      ownCard.clues = c.fixedClues
-        .filter((fc) => fc && fc.text)
-        .map((fc, idx2) => ({
-          id: `pv_${c.code}_fc_${idx2}`,
-          targetCode: c.code,
-          text: fc.text,
-          delivered: false,
-        }));
-      ownCard.requiredClueCount = ownCard.clues.length;
-    });
-  }
 
   return {
     isPreview: true,
@@ -1015,7 +999,22 @@ function buildGmPreviewState(deck, onlyMissions) {
   };
 }
 
+function setGmPreviewCardFilter(onlyMissions) {
+  currentState.myCards = onlyMissions
+    ? gmPreviewCards.filter((card) => card.isBadge ? !!card.mission : card.type !== 'clue-only')
+    : gmPreviewCards;
+  selectedHandIndex = 0;
+  activeHandCardCode = currentState.myCards[0]?.code || null;
+}
+
 let gmPreviewSessionSeed = Date.now().toString(36);
+
+function refreshGmPreviewLightbox(cardCode) {
+  const item = pvState.items[pvState.activeIdx];
+  if (!el.modalPropViewer.classList.contains('hidden') && item?.virtualTool === 'minigame' && item.cardCode === cardCode) {
+    renderMinigameIntoContainer(document.getElementById('pv-virtual-minigame'), cardCode);
+  }
+}
 
 async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, action = null, payload = null) {
   if (!card || card.type !== 'minigame' || !card.minigame) return null;
@@ -1033,14 +1032,18 @@ async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, acti
     }),
   });
   const data = await res.json();
-  if (!data || !data.ok) return data;
+  if (!data || !data.ok) {
+    if (!card.minigameState) card.previewLoadError = data?.error || '伺服器沒有提供關卡資料';
+    return data;
+  }
+  delete card.previewLoadError;
   if (data.clientState) card.minigameState = data.clientState;
   card.previewVariantIndex = data.variantIndex;
   card.previewVariantCount = data.variantCount;
   card.previewAnswerSummary = data.answerSummary || '';
-  if (Array.isArray(data.clues) && data.clues.length > 0) {
+  if (!card.previewUsesFixedClues && Array.isArray(data.clues) && data.clues.length > 0) {
     card.requiredClueCount = data.clues.length;
-    card.clues = data.clues.map((rawClue, idx2) => {
+    const ownClues = data.clues.map((rawClue, idx2) => {
       const text = typeof rawClue === 'string' ? rawClue : (rawClue && rawClue.text) || '';
       const imageUrl = rawClue && typeof rawClue === 'object' ? rawClue.imageUrl || null : null;
       return {
@@ -1051,6 +1054,7 @@ async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, acti
         delivered: false,
       };
     });
+    card.clues = ownClues;
   }
   updateGmPreviewVariantBtn(card);
   return data;
@@ -1075,7 +1079,7 @@ async function launchGmPlayerPreview(onlyMissions) {
   try {
     const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}`);
     if (!res.ok) throw new Error('讀取劇本失敗');
-    gmPreviewRawDeck = await res.json();
+    const deck = await res.json();
     gmPreviewSessionSeed = Date.now().toString(36);
     isGmPreviewMode = true;
     document.body.classList.add('is-gm-preview');
@@ -1083,13 +1087,14 @@ async function launchGmPlayerPreview(onlyMissions) {
     const chk = document.getElementById('gm-preview-only-missions');
     if (chk) chk.checked = !!onlyMissions;
 
-    currentState = buildGmPreviewState(gmPreviewRawDeck, onlyMissions);
+    currentState = buildGmPreviewState(deck);
+    gmPreviewCards = currentState.myCards;
+    setGmPreviewCardFilter(onlyMissions);
     await Promise.all(
-      (currentState.myCards || [])
+      gmPreviewCards
         .filter((c) => c.type === 'minigame' && c.minigame)
         .map((c) => syncGmPreviewMinigame(c, 'init', 0))
     );
-    activeHandCardCode = currentState.myCards[0]?.code || null;
     switchView('game');
     renderMyCards(currentState);
     updateGmPreviewVariantBtn(currentState.myCards[0]);
@@ -1101,7 +1106,7 @@ async function launchGmPlayerPreview(onlyMissions) {
 
 function exitGmPlayerPreview() {
   isGmPreviewMode = false;
-  gmPreviewRawDeck = null;
+  gmPreviewCards = [];
   currentState = null;
   document.body.classList.remove('is-gm-preview');
   document.getElementById('gm-preview-bar')?.classList.add('hidden');
@@ -1135,9 +1140,8 @@ document.getElementById('btn-launch-preview-missions')?.addEventListener('click'
 document.getElementById('btn-launch-preview-all')?.addEventListener('click', () => launchGmPlayerPreview(false));
 document.getElementById('btn-gm-preview-exit')?.addEventListener('click', exitGmPlayerPreview);
 document.getElementById('gm-preview-only-missions')?.addEventListener('change', (e) => {
-  if (!isGmPreviewMode || !gmPreviewRawDeck) return;
-  currentState = buildGmPreviewState(gmPreviewRawDeck, e.target.checked);
-  activeHandCardCode = currentState.myCards[0]?.code || null;
+  if (!isGmPreviewMode || !currentState?.isPreview) return;
+  setGmPreviewCardFilter(e.target.checked);
   renderMyCards(currentState);
 });
 document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async () => {
@@ -1155,12 +1159,7 @@ document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async
     await syncGmPreviewMinigame(card, 'reset', card.previewVariantIndex || 0);
   }
   renderMyCards(currentState);
-  if (!el.puzzleModal.classList.contains('hidden')) {
-    const modalTarget = document.getElementById('pm-minigame-slot');
-    if (modalTarget && currentMinigameCardCode === card.code) {
-      mountMinigameForContainer(modalTarget, card.code);
-    }
-  }
+  refreshGmPreviewLightbox(card.code);
   showToast(`↺ 已重置「${card.title || card.code}」至初始狀態`, 'info');
 });
 
@@ -1174,12 +1173,7 @@ document.getElementById('btn-gm-preview-variant')?.addEventListener('click', asy
   card.solvedBy = null;
   await syncGmPreviewMinigame(card, 'switch', nextIdx);
   renderMyCards(currentState);
-  if (!el.puzzleModal.classList.contains('hidden')) {
-    const modalTarget = document.getElementById('pm-minigame-slot');
-    if (modalTarget && currentMinigameCardCode === card.code) {
-      mountMinigameForContainer(modalTarget, card.code);
-    }
-  }
+  refreshGmPreviewLightbox(card.code);
   showToast(`🔀 已切換至第 ${nextIdx + 1}/${card.previewVariantCount || 1} 組題庫（提示已同步更新）`, 'success');
 });
 
@@ -5375,11 +5369,16 @@ function decorateSolvedMinigameContainer(containerEl, card, isPreview) {
 }
 
 function renderMinigameIntoContainer(containerEl, cardCode) {
-  if (!containerEl || !currentState || !window.MinigameUI) return;
+  if (!containerEl || !currentState) return;
   const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
   const sharedCard = (currentState.sharedCards || []).find((c) => c.code === cardCode);
   const card = myCard || sharedCard;
   if (!card) return;
+  if (!window.MinigameUI) {
+    containerEl.classList.remove('hidden');
+    containerEl.textContent = '互動機關載入失敗，請重新整理頁面後再開啟。';
+    return;
+  }
 
   const canOperate = !!myCard || !!currentState.isPreview;
   const runAction = async (action, payload) => {
@@ -5510,6 +5509,13 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
     null,
     !!currentState.isPreview
   );
+  if (containerEl.childElementCount === 0) {
+    containerEl.classList.remove('hidden');
+    containerEl.textContent = currentState.isPreview
+      ? `無法載入預覽盤面（${card.previewLoadError || '缺少關卡資料'}）。請使用最新版伺服器重新開啟主持人預覽。`
+      : '無法取得這關的盤面。請重新整理頁面；若仍無法開啟，請由主持人在最新版伺服器重新開局。';
+    return;
+  }
   if (card.solved) {
     decorateSolvedMinigameContainer(containerEl, card, !!currentState.isPreview);
   }

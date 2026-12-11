@@ -726,6 +726,7 @@ const RUNE_FIFTEEN_VARIANTS = [
 ];
 
 const BACKPACK_SIZE = 5;
+const curtainCall = require('./curtain-call');
 const BACKPACK_ITEMS = [
   ['bottle', '水壺', '💧', [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0]]],
   ['stove', '營火爐', '🔥', [[0, 0], [1, 0], [2, 0], [2, 1]]],
@@ -752,10 +753,9 @@ const BACKPACK_VARIANTS = [
   id: `pack${index + 1}`,
   solution,
   clues: [
-    `水壺至少有一格緊貼背包最${edge}側。`,
-    '營火爐怕燙壞帳篷，兩件裝備不可共邊。',
-    '煮水要方便，水壺和營火爐至少有一格共邊。',
-    matAdjacent ? '睡墊要靠著帳篷收納，兩件裝備至少有一格共邊。' : '睡墊要分開收納，不可和帳篷共邊。',
+    `水壺貼著背包的${edge}邊，睡墊貼著對面的那條邊。`,
+    '營火爐要和水壺共邊，且不能和帳篷共邊。',
+    matAdjacent ? '帳篷要和睡墊共邊。' : '帳篷不能和睡墊共邊。',
   ],
 }));
 
@@ -1194,6 +1194,7 @@ function pickVariant(list, prevId, variantIndex) {
 }
 
 function getMinigameVariantCount(type) {
+  if (type === 'curtain-call') return curtainCall.cases.length;
   if (type === 'potion-bench') return POTION_VARIANTS.length;
   if (type === 'blind-maze') return MAZE_VARIANTS.length;
   if (type === 'monster-diner') return MONSTER_VARIANTS.length;
@@ -1220,6 +1221,7 @@ function getMinigameVariantCount(type) {
 
 function getMinigameAnswerSummary(st) {
   if (!st) return '';
+  if (st.type === 'curtain-call') return st.answer.map((actor) => curtainCall.cast[actor]).join(' → ');
   if (st.type === 'backpack-pack') {
     const variant = BACKPACK_VARIANTS.find(({ id }) => id === st.variantId);
     return variant.solution.map(([r, c, turn], index) =>
@@ -2135,6 +2137,10 @@ function createMinigameState(type, prevState = null, options = {}) {
     };
   }
 
+  if (type === 'curtain-call') {
+    const v = pickVariant(curtainCall.cases, prevState?.variantId, options.variantIndex);
+    return { type, variantId: v.id, scenes: v.scenes, clues: v.clues, answer: v.answer };
+  }
   if (type === 'backpack-pack') {
     const variant = pickVariant(BACKPACK_VARIANTS, prevState?.variantId, options.variantIndex);
     return {
@@ -2375,6 +2381,9 @@ function createMinigameState(type, prevState = null, options = {}) {
 // 只回傳給前端的安全狀態（絕不洩漏答案、陷阱或假幣編號）
 function getClientMinigameState(st) {
   if (!st) return null;
+  if (st.type === 'curtain-call') {
+    return { type: st.type, variantId: st.variantId, scenes: st.scenes, cast: curtainCall.cast };
+  }
   const common = {
     wrongPolicy: st.wrongPolicy || 'immediate-reroll',
     maxRetries: st.maxRetries || 0,
@@ -2789,6 +2798,16 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
 }
 
 function handleMinigameAction(st, action, payload = {}) {
+  if (st?.type === 'curtain-call') {
+    const route = payload?.route;
+    if (action !== 'submit' || !Array.isArray(route) || route.length !== 3 ||
+        !route.every((actor) => Number.isInteger(actor) && actor >= 0 && actor < curtainCall.cast.length)) {
+      return { error: '請完成三幕指認。' };
+    }
+    return st.answer.every((actor, act) => actor === route[act])
+      ? { solved: true, message: '三幕身分全部吻合，謝幕！' }
+      : { wrongSubmit: true, message: '這條路線與後台紀錄不符。' };
+  }
   if (!st) return { error: '此任務沒有互動小遊戲狀態' };
 
   if (st.type === 'potion-bench' && action === 'submit') {
