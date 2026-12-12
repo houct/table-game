@@ -1,6 +1,9 @@
 // 4 款「操作在你這，規則在別人那」互動小遊戲引擎
 // 支援伺服器端狀態管理、防作弊驗證、猜錯重抽與動態線索即時更新
 
+const sealBoundary = require('./seal-boundary');
+const starChart = require('./star-chart');
+
 const POTION_COLORS = {
   red: { label: '紅藥水', hex: '#ef4444' },
   blue: { label: '藍藥水', hex: '#3b82f6' },
@@ -1194,6 +1197,8 @@ function pickVariant(list, prevId, variantIndex) {
 }
 
 function getMinigameVariantCount(type) {
+  if (type === starChart.TYPE) return starChart.FLOORS.length;
+  if (type === sealBoundary.TYPE) return sealBoundary.FLOORS.length;
   if (type === 'curtain-call') return curtainCall.cases.length;
   if (type === 'potion-bench') return POTION_VARIANTS.length;
   if (type === 'blind-maze') return MAZE_VARIANTS.length;
@@ -1221,6 +1226,8 @@ function getMinigameVariantCount(type) {
 
 function getMinigameAnswerSummary(st) {
   if (!st) return '';
+  if (st.type === starChart.TYPE) return starChart.answerSummary(st);
+  if (st.type === sealBoundary.TYPE) return sealBoundary.answerSummary(st);
   if (st.type === 'curtain-call') return st.answer.map((actor) => curtainCall.cast[actor]).join(' → ');
   if (st.type === 'backpack-pack') {
     const variant = BACKPACK_VARIANTS.find(({ id }) => id === st.variantId);
@@ -1986,6 +1993,12 @@ function buildShadowFloorState(fIdx, prev) {
 
 
 function createMinigameState(type, prevState = null, options = {}) {
+  if (type === sealBoundary.TYPE || type === starChart.TYPE) {
+    const game = type === starChart.TYPE ? starChart : sealBoundary;
+    const index = Number.isInteger(options.variantIndex) ? options.variantIndex : 0;
+    const count = game.FLOORS.length;
+    return game.createState((index % count + count) % count, (prevState?.revision ?? -1) + 1);
+  }
   const defaults = getDefaultWrongConfig(type);
   const wrongPolicy = options.wrongPolicy || prevState?.wrongPolicy || defaults.wrongPolicy;
   const maxRetries =
@@ -2380,9 +2393,11 @@ function createMinigameState(type, prevState = null, options = {}) {
 
 // 只回傳給前端的安全狀態（絕不洩漏答案、陷阱或假幣編號）
 function getClientMinigameState(st) {
+  if (st?.type === starChart.TYPE) return starChart.clientState(st);
+  if (st?.type === sealBoundary.TYPE) return sealBoundary.clientState(st);
   if (!st) return null;
   if (st.type === 'curtain-call') {
-    return { type: st.type, variantId: st.variantId, scenes: st.scenes, cast: curtainCall.cast };
+    return { type: st.type, variantId: st.variantId, scenes: st.scenes, cast: curtainCall.cast, verifiedRoute: st.verifiedRoute };
   }
   const common = {
     wrongPolicy: st.wrongPolicy || 'immediate-reroll',
@@ -2798,15 +2813,19 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
 }
 
 function handleMinigameAction(st, action, payload = {}) {
+  if (st?.type === starChart.TYPE) return starChart.handleAction(st, action, payload);
+  if (st?.type === sealBoundary.TYPE) return sealBoundary.handleAction(st, action, payload);
   if (st?.type === 'curtain-call') {
     const route = payload?.route;
     if (action !== 'submit' || !Array.isArray(route) || route.length !== 3 ||
         !route.every((actor) => Number.isInteger(actor) && actor >= 0 && actor < curtainCall.cast.length)) {
       return { error: '請完成三幕指認。' };
     }
-    return st.answer.every((actor, act) => actor === route[act])
-      ? { solved: true, message: '三幕身分全部吻合，謝幕！' }
-      : { wrongSubmit: true, message: '這條路線與後台紀錄不符。' };
+    if (!st.answer.every((actor, act) => actor === route[act])) {
+      return { wrongSubmit: true, message: '這條路線與後台紀錄不符。' };
+    }
+    st.verifiedRoute = [...route];
+    return { solved: true, message: '三幕身分全部吻合，謝幕！' };
   }
   if (!st) return { error: '此任務沒有互動小遊戲狀態' };
 

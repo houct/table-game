@@ -74,10 +74,11 @@
   }
 
   // ===== 共用 Pointer Events 物理拖放 ＋ 輕點雙軌系統（含觸控防遮擋上移 44px） =====
-  function bindDragAndTap(el, { dropSelector, onTap, onDrop, disabled }) {
+  function bindDragAndTap(el, { dropSelector, onTap, onDrop, disabled, dropRoot = document, dragButton = false, dropSlop = 8 }) {
     if (!el || disabled) return;
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button, [data-chem-clear]')) return;
+      const button = e.target.closest('button, [data-chem-clear]');
+      if (button && (!dragButton || button !== el)) return;
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       e.preventDefault();
       const startX = e.clientX;
@@ -95,10 +96,10 @@
       };
 
       const findDropZone = (cx, cy) => {
-        const zones = document.querySelectorAll(dropSelector);
+        const zones = dropRoot.querySelectorAll(dropSelector);
         for (const z of zones) {
           const r = z.getBoundingClientRect();
-          if (cx >= r.left - 8 && cx <= r.right + 8 && cy >= r.top - 8 && cy <= r.bottom + 8) {
+          if (cx >= r.left - dropSlop && cx <= r.right + dropSlop && cy >= r.top - dropSlop && cy <= r.bottom + dropSlop) {
             return z;
           }
         }
@@ -371,219 +372,272 @@
     }
   }
 
-  // ===== 2. 墨綠絨布黃銅天平室（真拖放左盤 / 右盤 / 鑑定凹槽） =====
-  function renderPanCoinsSvg(nums, cx, cy) {
-    if (!nums.length) return '';
-    const spacing = nums.length > 4 ? 10.5 : 13.5;
-    const startX = cx - ((nums.length - 1) * spacing) / 2;
-    return nums
-      .map((n, i) => {
-        const x = startX + i * spacing;
-        return `<g transform="translate(${x}, ${cy})">
-          <circle r="6.2" fill="url(#coinGrad)" stroke="#78350f" stroke-width="1.3"/>
-          <text y="2.8" text-anchor="middle" font-size="7.5" font-weight="bold" fill="#451a03">${n}</text>
-        </g>`;
-      })
-      .join('');
+  // ===== 2. 黃銅提秤：橫桿、懸繩與水平秤盤分開運動 =====
+  const balanceNames = { left: '左盤', right: '右盤', tray: '錢盤', suspect: '鑑定槽' };
+  const balanceResults = { 'left-heavy': '左重', 'right-heavy': '右重', balanced: '平衡' };
+  const balanceAngles = { 'left-heavy': -9, 'right-heavy': 9, balanced: 0 };
+  const balanceLiftMs = 190;
+  const balanceSettleMs = 850;
+
+  function balanceCoin(n, place, disabled, selected, occupied = false) {
+    return `<button type="button" class="mg-velvet-coin ${occupied ? 'placed' : ''}" data-scale-coin="${n}" data-coin-place="${place}"
+      aria-label="${n} 號金幣，${balanceNames[place]}" aria-pressed="${selected === n && !occupied}" ${disabled || occupied ? 'disabled' : ''}>
+      <span class="mg-coin-metal">${n}</span></button>`;
+  }
+
+  function balancePan(side, coins, disabled, selected) {
+    return `<div class="mg-scale-pan" data-scale-pan="${side}" data-drop="${side}">
+      <button type="button" class="mg-scale-pan-target" data-scale-target="${side}"
+        aria-label="${balanceNames[side]}" ${disabled ? 'disabled' : ''}></button>
+      <div class="mg-scale-pan-coins">${coins.map(n => balanceCoin(n, side, disabled, selected)).join('')}</div>
+      <span class="mg-scale-pan-name" aria-hidden="true">${balanceNames[side]}</span>
+    </div>`;
+  }
+
+  function animateBalanceScale(root, lift, angle, lagAngle, sway, handAlpha) {
+    const pivotY = 72 - 21 * lift;
+    root.querySelector('[data-scale-beam]').setAttribute('transform', `translate(180 ${pivotY}) rotate(${angle})`);
+    const grip = root.querySelector('[data-scale-grip]');
+    grip.setAttribute('transform', `translate(180 ${pivotY})`);
+    grip.querySelector('[data-scale-hand]').setAttribute('opacity', handAlpha);
+    const beamAngle = angle * Math.PI / 180;
+    const panAngle = lagAngle * Math.PI / 180;
+    for (const [side, direction] of [['left', -1], ['right', 1]]) {
+      const endX = 180 + direction * 98 * Math.cos(beamAngle);
+      const endY = pivotY + direction * 98 * Math.sin(beamAngle);
+      const x = 180 + direction * 98 * Math.cos(panAngle) + direction * sway;
+      const y = pivotY + direction * 98 * Math.sin(panAngle) + 57;
+      root.querySelector(`[data-scale-chain="${side}"]`).setAttribute('d',
+        `M${endX} ${endY} L${x - 48} ${y} M${endX} ${endY} L${x + 48} ${y}`);
+      root.querySelector(`[data-scale-bowl="${side}"]`).setAttribute('transform', `translate(${x} ${y})`);
+      const pan = root.querySelector(`[data-scale-pan="${side}"]`);
+      pan.style.left = `${x / 3.6}%`;
+      pan.style.top = `${y / 1.78}%`;
+    }
   }
 
   function renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
-    const ui = getUiState(card.code, () => ({ left: [], right: [], guess: null, attempts: st.attempts || 0 }));
-    if (ui.attempts !== (st.attempts || 0)) {
-      ui.left = [];
-      ui.right = [];
-      ui.guess = null;
-      ui.attempts = st.attempts || 0;
+    const attempts = st.attempts || 0;
+    const ui = getUiState(card.code, () => ({ left: [], right: [], guess: null, selected: null, attempts }));
+    cancelAnimationFrame(ui.scaleFrame);
+    if (ui.attempts !== attempts) {
+      Object.assign(ui, { left: [], right: [], guess: null, selected: null, motion: null, attempts, wasSolved: false });
     }
 
-    const lastHist = st.history && st.history.length ? st.history[st.history.length - 1] : null;
-    const sameArrays = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-    const matchesLastWeigh =
-      lastHist && sameArrays(ui.left, lastHist.left || []) && sameArrays(ui.right, lastHist.right || []);
-    const tiltDeg = matchesLastWeigh
-      ? lastHist.result === 'left-heavy'
-        ? -12
-        : lastHist.result === 'right-heavy'
-          ? 12
-          : 0
-      : 0;
-    const remWeighs = Math.max(0, (st.maxWeighs || 2) - (st.weighsUsed || 0));
-
-    const trayCoins = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => {
-      const inLeft = ui.left.includes(n);
-      const inRight = ui.right.includes(n);
-      const isGuess = ui.guess === n;
-      const placed = inLeft || inRight || isGuess;
-      return `<div class="mg-velvet-coin ${placed ? 'placed' : ''}" data-coin="${n}">
-        <span class="mg-coin-metal">${n}</span>
+    const history = st.history || [];
+    const motion = ui.motion;
+    if (motion && history[motion.index] && !motion.result) {
+      motion.result = history[motion.index].result;
+      motion.settleAt = Math.max(motion.started + balanceLiftMs - 55, performance.now());
+    }
+    const busy = !!motion;
+    const maxWeighs = st.maxWeighs || 2;
+    const records = busy ? history.slice(0, motion.index) : history;
+    const last = records.at(-1);
+    const sameCoins = (a, b) => a.length === b.length && a.every(n => b.includes(n));
+    const perched = last && sameCoins(ui.left, last.left) && sameCoins(ui.right, last.right);
+    const remaining = Math.max(0, maxWeighs - records.length);
+    const disabled = !isOwner || isSolved || busy;
+    const showSeal = isSolved && !ui.wasSolved && feedback?.type === 'ok';
+    ui.wasSolved = isSolved;
+    const tray = Array.from({ length: 9 }, (_, i) => {
+      const n = i + 1;
+      return balanceCoin(n, 'tray', disabled, ui.selected, ui.left.includes(n) || ui.right.includes(n) || ui.guess === n);
+    }).join('');
+    const recordRows = Array.from({ length: maxWeighs }, (_, i) => {
+      const record = records[i];
+      return `<div class="mg-scale-record" data-scale-record="${i}" data-result="${record?.result || ''}">
+        <span>第 ${i + 1} 次</span>
+        <span>左 ${record ? record.left.join('、') : '—'}</span>
+        <span>右 ${record ? record.right.join('、') : '—'}</span>
+        <strong>${record ? balanceResults[record.result] : '待秤'}</strong>
       </div>`;
-    });
+    }).join('');
 
-    const leftChips = ui.left
-      .map((n) => `<button type="button" class="mg-pan-chip" data-remove-coin="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>${n}</button>`)
-      .join('');
-    const rightChips = ui.right
-      .map((n) => `<button type="button" class="mg-pan-chip" data-remove-coin="${n}" ${!isOwner || isSolved ? 'disabled' : ''}>${n}</button>`)
-      .join('');
-
-    const histIcons =
-      st.history && st.history.length
-        ? st.history
-            .map(
-              (h, i) =>
-                `<div class="mg-hist-mini"><em>第${i + 1}次</em><code>[${h.left.join(',')}]</code><b>${h.result === 'left-heavy' ? '◀左重' : h.result === 'right-heavy' ? '右重▶' : '═平衡'}</b><code>[${h.right.join(',')}]</code></div>`
-            )
-            .join('')
-        : '';
-
-    container.innerHTML = `
-      <div class="mg-apparatus mg-velvet-scale">
-        <div class="mg-top-bar">
-          <span class="mg-app-title">⚖️ 黃銅天平鑑定台</span>
-          <div class="mg-top-right">
-            <span class="mg-led-pill">剩餘秤重 ${remWeighs}/${st.maxWeighs || 2}</span>
-            ${tutBtnHtml()}
-          </div>
-        </div>
-
-        <div class="mg-scale-section">
-          ${histIcons ? `<div class="mg-scale-hist-row">${histIcons}</div>` : ''}
-          <svg viewBox="0 0 240 106" class="mg-scale-svg">
+    container.innerHTML = `<div class="mg-apparatus mg-velvet-scale ${showSeal ? 'mg-scale-celebrate' : ''}">
+      <div class="mg-top-bar">
+        <span class="mg-app-title">⚖️ 黃銅天平鑑定台</span>
+        <div class="mg-top-right"><span class="mg-led-pill">剩餘秤重 ${remaining}/${maxWeighs}</span>${tutBtnHtml()}</div>
+      </div>
+      <div class="mg-scale-section">
+        <div class="mg-scale-stage" aria-label="黃銅天平">
+          <svg viewBox="0 0 360 178" class="mg-scale-svg" aria-hidden="true">
             <defs>
-              <linearGradient id="brassBeam" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#fde68a"/>
-                <stop offset="100%" stop-color="#b45309"/>
+              <linearGradient id="balance-brass" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#ffe3a3"/><stop offset="45%" stop-color="#cb9050"/><stop offset="100%" stop-color="#79411e"/>
               </linearGradient>
-              <radialGradient id="coinGrad" cx="35%" cy="35%" r="65%">
-                <stop offset="0%" stop-color="#fef08a"/>
-                <stop offset="100%" stop-color="#d97706"/>
-              </radialGradient>
             </defs>
-            <rect x="86" y="90" width="68" height="10" rx="5" fill="#451a03" stroke="#d97706" stroke-width="1.5"/>
-            <rect x="116" y="28" width="8" height="64" rx="3" fill="url(#brassBeam)"/>
-            <g class="mg-scale-beam" style="transform: rotate(${tiltDeg}deg); transform-origin: 120px 30px;">
-              <rect x="34" y="27" width="172" height="6" rx="3" fill="url(#brassBeam)"/>
-              <line x1="46" y1="30" x2="34" y2="64" stroke="#d97706" stroke-width="1.6"/>
-              <line x1="46" y1="30" x2="58" y2="64" stroke="#d97706" stroke-width="1.6"/>
-              <path d="M18 64 Q46 78 74 64 Z" fill="url(#brassBeam)" stroke="#92400e" stroke-width="1.8"/>
-              ${renderPanCoinsSvg(ui.left, 46, 56)}
-              <line x1="194" y1="30" x2="182" y2="64" stroke="#d97706" stroke-width="1.6"/>
-              <line x1="194" y1="30" x2="206" y2="64" stroke="#d97706" stroke-width="1.6"/>
-              <path d="M166 64 Q194 78 222 64 Z" fill="url(#brassBeam)" stroke="#92400e" stroke-width="1.8"/>
-              ${renderPanCoinsSvg(ui.right, 194, 56)}
+            <ellipse cx="180" cy="151" rx="160" ry="16" fill="#101210" opacity=".5"/>
+            <path d="M156 142H204L211 149H149Z" fill="#553117" stroke="#b7834c" stroke-width="1.2"/>
+            <path d="M169 142L175 73H185L191 142Z" fill="url(#balance-brass)" stroke="#79512d"/>
+            <path d="M172 74Q180 80 188 74" fill="none" stroke="#efd2a0" stroke-width="2"/>
+            <path data-scale-chain="left" fill="none" stroke="#b98757" stroke-width="1.65"/>
+            <path data-scale-chain="right" fill="none" stroke="#b98757" stroke-width="1.65"/>
+            <g data-scale-beam>
+              <rect x="-104" y="-3.7" width="208" height="7.4" rx="3.7" fill="url(#balance-brass)" stroke="#a06e3e"/>
+              <circle cx="-98" r="3" fill="#f3c980"/><circle cx="98" r="3" fill="#f3c980"/>
             </g>
-            <circle cx="120" cy="30" r="6.5" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
+            <g data-scale-grip>
+              <path d="M0 0V-22" stroke="#c58f51" stroke-width="3"/>
+              <circle cy="-25" r="7.4" fill="none" stroke="url(#balance-brass)" stroke-width="2.8"/>
+              <circle r="6" fill="#cc975a" stroke="#683e23" stroke-width="1.7"/>
+              <path data-scale-hand d="M65 -48h-27q-6 0-11 3l-15 9q-4 3-9 3h-8q-3 0-3 3t3 3h14l11-2 8-2 11 3h26"
+                fill="#f0cfaa" stroke="#895e45" stroke-width="1.3" stroke-linejoin="round"/>
+            </g>
+            ${['left', 'right'].map(side => `<g data-scale-bowl="${side}">
+              <path d="M-55 0Q-40 15 0 16Q40 15 55 0Z" fill="url(#balance-brass)" stroke="#8f613b" stroke-width="1.4"/>
+              <path d="M-55 0Q0 7 55 0M-44 6Q0 15 44 6" fill="none" stroke="#edc285" stroke-width="1.2"/>
+            </g>`).join('')}
           </svg>
-
-          <div class="mg-pan-pair">
-            <div class="mg-pan-zone mg-drop-zone" data-drop="left">
-              <span class="mg-pan-caption">左盤</span>
-              <div class="mg-pan-chips">${leftChips || '<span class="mg-pan-empty">拖入</span>'}</div>
-            </div>
-            <div class="mg-pan-zone mg-drop-zone" data-drop="right">
-              <span class="mg-pan-caption">右盤</span>
-              <div class="mg-pan-chips">${rightChips || '<span class="mg-pan-empty">拖入</span>'}</div>
-            </div>
-          </div>
-
-          <div class="mg-scale-mid-actions">
-            <button type="button" class="mg-key-ghost" id="mg-scale-clear" ${!isOwner || isSolved || (ui.left.length === 0 && ui.right.length === 0) ? 'disabled' : ''}>🧹 清空雙盤</button>
-            ${
-              remWeighs > 0
-                ? `<button type="button" class="mg-key-brass" id="mg-scale-weigh" ${!isOwner || isSolved || ui.left.length === 0 || ui.right.length === 0 ? 'disabled' : ''}>⚖️ 開始秤重</button>`
-                : `<button type="button" class="mg-key-brass" id="mg-scale-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 用完次數，換一組重抽</button>`
-            }
-          </div>
+          ${balancePan('left', ui.left, disabled, ui.selected)}
+          ${balancePan('right', ui.right, disabled, ui.selected)}
         </div>
-
-        <div class="mg-velvet-tray">${trayCoins.join('')}</div>
-
-        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>拖金幣進左右盤秤重，確認後拖入下方鑑定槽指認</span></div>`}
-
-        <div class="mg-suspect-row">
-          <div class="mg-pan-zone suspect mg-drop-zone" data-drop="suspect">
-            <span class="mg-pan-caption">🔍 假幣鑑定槽</span>
-            <div class="mg-pan-chips">
-              ${ui.guess ? `<button type="button" class="mg-pan-chip gold" data-remove-coin="${ui.guess}" ${!isOwner || isSolved ? 'disabled' : ''}>${ui.guess}</button>` : '<span class="mg-pan-empty">拖入假幣</span>'}
-            </div>
-          </div>
-          <button type="button" class="mg-key-amber" id="mg-scale-submit">🔓 指認假幣</button>
+        <div class="mg-scale-mid-actions">
+          <button type="button" class="mg-key-ghost" id="mg-scale-clear" ${disabled || (!ui.left.length && !ui.right.length) ? 'disabled' : ''}>清空雙盤</button>
+          ${remaining > 0
+            ? `<button type="button" class="mg-key-brass" id="mg-scale-weigh" ${disabled || !ui.left.length || !ui.right.length ? 'disabled' : ''}>${busy ? '秤重中…' : '⚖️ 提秤'}</button>`
+            : `<button type="button" class="mg-key-brass" id="mg-scale-reset" ${disabled ? 'disabled' : ''}>換一組重抽</button>`}
         </div>
-      </div>`;
+      </div>
+      <div class="mg-scale-coins">
+        <div class="mg-scale-tray-header">
+          <span>錢盤</span>
+          <button type="button" class="mg-key-ghost" data-scale-target="tray" ${disabled || ui.selected == null || (!ui.left.includes(ui.selected) && !ui.right.includes(ui.selected) && ui.guess !== ui.selected) ? 'disabled' : ''}>放回錢盤</button>
+        </div>
+        <div class="mg-velvet-tray" data-drop="tray">${tray}</div>
+      </div>
+      <div class="mg-scale-history" aria-label="秤重紀錄">${recordRows}</div>
+      <div class="mg-msg-slot ${!busy && feedback?.type || 'whisper'}" role="status" data-scale-status>
+        <span>${esc(busy ? '天平晃動中，請等停穩。' : feedback?.text || (ui.selected != null ? `已選 ${ui.selected} 號，請點秤盤或鑑定槽。` : '拖曳金幣，或先點金幣再點秤盤。'))}</span>
+      </div>
+      <div class="mg-suspect-row">
+        <div class="mg-scale-suspect" data-drop="suspect">
+          <button type="button" class="mg-scale-suspect-target" data-scale-target="suspect" ${disabled ? 'disabled' : ''}>假幣鑑定槽</button>
+          ${ui.guess ? balanceCoin(ui.guess, 'suspect', disabled, ui.selected) : ''}
+        </div>
+        <button type="button" class="mg-key-amber" id="mg-scale-submit">🔓 指認假幣</button>
+      </div>
+    </div>`;
 
-    const placeCoin = (n, target) => {
-      if (!isOwner || isSolved) return;
-      ui.left = ui.left.filter((x) => x !== n);
-      ui.right = ui.right.filter((x) => x !== n);
-      if (ui.guess === n) ui.guess = null;
-      if (target === 'left') ui.left.push(n);
-      else if (target === 'right') ui.right.push(n);
-      else if (target === 'suspect') ui.guess = n;
-      playSfx('coin');
-      renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
+    function draw(now) {
+      if (!ui.view.isConnected) return;
+      if (!motion) {
+        const tilt = perched ? balanceAngles[last.result] : 0;
+        animateBalanceScale(ui.view, perched ? 1 : 0, tilt, tilt, 0, perched ? 1 : 0);
+        return;
+      }
+      const elapsed = now - motion.started;
+      const takingOff = Math.min(1, elapsed / balanceLiftMs);
+      const lift = takingOff * takingOff * (3 - 2 * takingOff);
+      const wobble = (ms) => 1.7 * Math.sin(ms / 54) * Math.exp(-Math.max(0, ms) / 310);
+      const settling = motion.result ? Math.max(0, now - motion.settleAt) / balanceSettleMs : 0;
+      const target = balanceAngles[motion.result];
+      const spring = (t) => {
+        if (!motion.result || t <= 0) return wobble(elapsed);
+        const initial = wobble(motion.settleAt - motion.started);
+        return target + ((initial - target) * Math.cos(t * 13) + 3.1 * Math.sin(t * 13)) * Math.exp(-5.1 * t);
+      };
+      if (settling >= 1 || (motion.result && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        animateBalanceScale(ui.view, 1, target, target, 0, 1);
+        ui.scaleFrame = requestAnimationFrame(() => {
+          if (ui.motion !== motion || !ui.view.isConnected) return;
+          ui.motion = null;
+          if (ui.view.getClientRects().length) playSfx('scale-settle');
+          renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback);
+        });
+        return;
+      }
+      if (settling > .13 && !motion.chimed) {
+        motion.chimed = true;
+        if (ui.view.getClientRects().length) playSfx('scale-swing');
+      }
+      animateBalanceScale(ui.view, lift, spring(settling), spring(settling - .045),
+        Math.sin(elapsed / 92) * Math.exp(-elapsed / 420) * 3.2 * lift, Math.min(1, takingOff * 3));
+      ui.scaleFrame = requestAnimationFrame(draw);
+    }
+
+    ui.view = container.firstElementChild;
+    draw(performance.now());
+
+    const redraw = () => renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
+    const placeCoin = (n, origin, target) => {
+      if (disabled || ui.motion) return;
+      ui.selected = null;
+      if (origin !== target) {
+        ui.left = ui.left.filter(x => x !== n);
+        ui.right = ui.right.filter(x => x !== n);
+        if (ui.guess === n) ui.guess = null;
+        if (target === 'left' || target === 'right') ui[target].push(n);
+        else if (target === 'suspect') ui.guess = n;
+        playSfx('coin');
+      }
+      redraw();
     };
-
-    container.querySelectorAll('.mg-velvet-coin').forEach((el) => {
-      const n = Number(el.dataset.coin);
-      const placed = ui.left.includes(n) || ui.right.includes(n) || ui.guess === n;
-      bindDragAndTap(el, {
-        dropSelector: '[data-drop="left"], [data-drop="right"], [data-drop="suspect"]',
-        disabled: !isOwner || isSolved || placed,
-        onTap: () => {
-          // 輕點自動補到人數較少的秤盤
-          placeCoin(n, ui.left.length <= ui.right.length ? 'left' : 'right');
-        },
-        onDrop: (zone) => placeCoin(n, zone.dataset.drop),
+    container.querySelectorAll('[data-scale-coin]:enabled').forEach(button => {
+      const n = Number(button.dataset.scaleCoin);
+      const origin = button.dataset.coinPlace;
+      const select = () => {
+        ui.selected = ui.selected === n ? null : n;
+        playSfx('pop');
+        redraw();
+        container.querySelector(`[data-scale-coin="${n}"]:enabled`)?.focus({ preventScroll: true });
+      };
+      bindDragAndTap(button, {
+        dropSelector: '[data-drop]',
+        dropRoot: ui.view,
+        dropSlop: 2,
+        dragButton: true,
+        onTap: select,
+        onDrop: zone => placeCoin(n, origin, zone.dataset.drop),
       });
+      button.onclick = event => { if (event.detail === 0) select(); };
     });
 
-    container.querySelectorAll('[data-remove-coin]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const n = Number(btn.dataset.removeCoin);
-        ui.left = ui.left.filter((x) => x !== n);
-        ui.right = ui.right.filter((x) => x !== n);
-        if (ui.guess === n) ui.guess = null;
-        playSfx('pop');
-        renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
-      });
+    container.querySelectorAll('[data-scale-target]:enabled').forEach(button => {
+      button.onclick = () => {
+        const n = ui.selected;
+        if (n == null) {
+          container.querySelector('[data-scale-status] span').textContent = '請先選一枚金幣。';
+          return;
+        }
+        const origin = ui.left.includes(n) ? 'left' : ui.right.includes(n) ? 'right' : ui.guess === n ? 'suspect' : 'tray';
+        placeCoin(n, origin, button.dataset.scaleTarget);
+      };
     });
 
     const weighBtn = container.querySelector('#mg-scale-weigh');
-    if (weighBtn) {
-      weighBtn.addEventListener('click', () => {
-        playSfx('weigh');
-        onAction('weigh', { left: [...ui.left], right: [...ui.right] });
-      });
-    }
+    if (weighBtn && !weighBtn.disabled) weighBtn.onclick = () => {
+      if (ui.motion) return;
+      const flight = { index: history.length, started: performance.now() };
+      ui.motion = flight;
+      ui.selected = null;
+      playSfx('scale-lift');
+      redraw();
+      onAction('weigh', { left: [...ui.left], right: [...ui.right] });
+      setTimeout(() => {
+        if (ui.motion !== flight || flight.result) return;
+        ui.motion = null;
+        if (container.firstElementChild === ui.view) {
+          renderBalanceScale(container, card, st, isOwner, isSolved, onAction, { type: 'err', text: '秤重尚未取得結果，請再確認。' });
+        }
+      }, 3500);
+    };
 
-    const clearScaleBtn = container.querySelector('#mg-scale-clear');
-    if (clearScaleBtn) {
-      clearScaleBtn.addEventListener('click', () => {
-        ui.left = [];
-        ui.right = [];
-        playSfx('pop');
-        renderBalanceScale(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    }
-
+    const clearBtn = container.querySelector('#mg-scale-clear');
+    clearBtn.onclick = () => {
+      ui.left = [];
+      ui.right = [];
+      ui.selected = null;
+      playSfx('pop');
+      redraw();
+    };
     const resetBtn = container.querySelector('#mg-scale-reset');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        ui.left = [];
-        ui.right = [];
-        ui.guess = null;
-        playSfx('pop');
-        onAction('reset', {});
-      });
-    }
+    if (resetBtn) resetBtn.onclick = () => onAction('reset', {});
 
     const submitBtn = container.querySelector('#mg-scale-submit');
-    const submitLabel = ui.guess ? `🔓 指認 ${ui.guess} 號` : '🔓 指認假幣';
-    bindCooldownButton(card.code, submitBtn, submitLabel, !isOwner || isSolved || !ui.guess);
-    if (submitBtn) {
-      submitBtn.addEventListener('click', () => onAction('submit', { coin: ui.guess }));
-    }
+    bindCooldownButton(card.code, submitBtn, ui.guess ? `🔓 指認 ${ui.guess} 號` : '🔓 指認假幣', disabled || !ui.guess);
+    submitBtn.onclick = () => onAction('submit', { coin: ui.guess });
   }
 
   // ===== 3. 古老石磚暗室迷宮（純淨棋盤＋質感十字鈕＋兼容滑動與點按） =====
@@ -912,127 +966,266 @@
     }
   }
 
-  // ===== 5. 五環河內塔（胡桃木黃銅三柱台座：提起懸浮＋放回原柱不計步＋拖放雙軌） =====
+  const hanoiViews = new WeakMap();
+  const HANOI_QUEUE_LIMIT = 3;
+
   function renderHanoiTower(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
-    const ui = getUiState(card.code, () => ({ liftedFrom: null, attempts: st.attempts || 0 }));
-    if (ui.attempts !== (st.attempts || 0)) {
-      ui.liftedFrom = null;
-      ui.attempts = st.attempts || 0;
+    let view = hanoiViews.get(container);
+    const isNewBoard = !view || !container.contains(view.stage) || view.cardCode !== card.code;
+    if (isNewBoard) {
+      view?.scene.dispose();
+      container.innerHTML = `
+        <div class="mg-apparatus mg-hanoi-wood">
+          <div class="mg-top-bar">
+            <span class="mg-app-title">🏛️ 五環河內塔</span>
+            <div class="mg-top-right">
+              <span class="mg-led-pill" data-hanoi-moves></span>
+              <button type="button" class="mg-tut-pill-btn" id="mg-hanoi-reset">↺ 重置</button>
+              ${tutBtnHtml()}
+            </div>
+          </div>
+          <div class="mg-hanoi-stage">
+            <div class="mg-hanoi-board">
+              <canvas aria-hidden="true"></canvas>
+              <div class="mg-hanoi-pegs">
+                ${['左柱', '中柱', '右柱'].map((name, i) => `<button type="button" class="mg-hanoi-peg" data-drop-peg="${i}" data-name="${name}"><span>${name}<small hidden aria-hidden="true"></small></span></button>`).join('')}
+              </div>
+            </div>
+          </div>
+          <div class="mg-msg-slot" data-hanoi-status role="status"><span></span></div>
+        </div>`;
+      const stage = container.querySelector('.mg-hanoi-stage');
+      const canvas = stage.querySelector('canvas');
+      view = {
+        cardCode: card.code,
+        stage,
+        canvas,
+        scene: window.HanoiScene.create(canvas),
+        pegs: [...stage.querySelectorAll('[data-drop-peg]')],
+        liftedFrom: null,
+        queue: [],
+        queuedSelection: null,
+      };
+      hanoiViews.set(container, view);
+    }
+    const { stage, pegs: controls, scene } = view;
+    const { centers, stackHeight, raisedHeight, travelHeight } = window.HanoiScene;
+    const pegs = st.pegs || [[], [], []];
+    const moves = st.moves || 0;
+    const moveLimit = st.minMoves || 31;
+    const playable = isOwner && !isSolved;
+    const advanced = moves === view.moves + 1;
+    const reset = moves < view.moves || moves > view.moves + 1 || st.startIdx !== view.startIdx;
+    const rejected = view.pending && feedback && !advanced && !reset;
+    const unexpectedMove = advanced && view.pending && pegs[view.pending.to].at(-1) !== view.pending.size;
+    if (advanced || reset || feedback || !playable) {
+      view.pending = null;
+      view.drag = null;
+    }
+    if (reset || rejected || unexpectedMove || !playable) clearQueue();
+    if (reset || !playable || (view.liftedFrom !== null && !pegs[view.liftedFrom].length)) view.liftedFrom = null;
+    if (reset) view.moving = false;
+    if (advanced) view.moving = true;
+    view.moves = moves;
+    view.startIdx = st.startIdx;
+
+    const meter = container.querySelector('[data-hanoi-moves]');
+    meter.textContent = `步數 ${moves}/${moveLimit}`;
+    meter.classList.toggle('warn', moves > moveLimit);
+    const status = container.querySelector('[data-hanoi-status]');
+    const message = feedback?.text || (isSolved ? '五環歸位' : '提起或拖曳頂端圓環，放回原柱不計步數。');
+    status.className = `mg-msg-slot ${rejected ? 'err' : feedback?.type || 'whisper'}`;
+    status.firstElementChild.textContent = message;
+
+    const topRing = (peg, board = pegs) => board[peg].at(-1);
+    const canLand = (size, from, to, board = pegs) => from !== to && (!topRing(to, board) || size < topRing(to, board));
+    const columnName = (peg) => controls[peg].dataset.name;
+
+    function clearQueue() {
+      view.queue.length = 0;
+      view.queuedSelection = null;
     }
 
-    const pegs = st.pegs || [[], [], []];
-    const pegNames = ['左柱', '中柱', '右柱'];
-    const liftedRing =
-      ui.liftedFrom !== null && pegs[ui.liftedFrom] && pegs[ui.liftedFrom].length > 0
-        ? pegs[ui.liftedFrom][pegs[ui.liftedFrom].length - 1]
-        : null;
-    if (liftedRing === null) ui.liftedFrom = null;
-
-    const pegsHtml = [0, 1, 2]
-      .map((pi) => {
-        const rings = pegs[pi] || [];
-        const topRing = rings.length > 0 ? rings[rings.length - 1] : null;
-        const isLiftedSrc = ui.liftedFrom === pi;
-        const canDropHere =
-          ui.liftedFrom !== null && ui.liftedFrom !== pi && (!topRing || (liftedRing && liftedRing < topRing));
-
-        const ringsHtml = rings
-          .map((sz, idx) => {
-            const isTop = idx === rings.length - 1;
-            const isLifted = isTop && isLiftedSrc;
-            return `<div class="mg-hanoi-ring r-${sz} ${isTop ? 'is-top' : ''} ${isLifted ? 'lifted' : ''}" data-ring-peg="${pi}">
-              <span>${sz}</span>
-            </div>`;
-          })
-          .join('');
-
-        return `<div class="mg-hanoi-peg mg-drop-zone ${isLiftedSrc ? 'src-active' : ''} ${canDropHere ? 'can-drop' : ''}" data-drop-peg="${pi}">
-          <div class="mg-peg-pole"></div>
-          <div class="mg-peg-rings">${ringsHtml}</div>
-          <div class="mg-peg-label">${pegNames[pi]}</div>
-        </div>`;
-      })
-      .join('');
-
-    const overLimit = (st.moves || 0) > (st.minMoves || 31);
-
-    container.innerHTML = `
-      <div class="mg-apparatus mg-hanoi-wood">
-        <div class="mg-top-bar">
-          <span class="mg-app-title">🏛️ 五環河內塔</span>
-          <div class="mg-top-right">
-            <span class="mg-led-pill ${overLimit ? 'warn' : ''}">步數 ${st.moves || 0}/${st.minMoves || 31}</span>
-            <button type="button" class="mg-tut-pill-btn" id="mg-hanoi-reset" ${!isOwner || isSolved ? 'disabled' : ''}>↺ 重置</button>
-            ${tutBtnHtml()}
-          </div>
-        </div>
-
-        <div class="mg-hanoi-stage ${feedback?.type === 'err' ? 'shake' : ''}">
-          <div class="mg-hanoi-pegs">${pegsHtml}</div>
-          <div class="mg-hanoi-base"></div>
-        </div>
-
-        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>提起或拖曳頂端圓環移動（放回原柱不計步數）</span></div>`}
-      </div>`;
-
-    const handlePegTap = (pi) => {
-      if (!isOwner || isSolved) return;
-      if (ui.liftedFrom === null) {
-        if ((pegs[pi] || []).length === 0) return;
-        ui.liftedFrom = pi;
-        playSfx('pop');
-        renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
-        return;
+    function projectedBoard() {
+      const board = pegs.map(stack => [...stack]);
+      const movesAhead = view.pending?.legal ? [view.pending, ...view.queue] : view.queue;
+      for (const { from, to, size } of movesAhead) {
+        if (topRing(from, board) !== size || !canLand(size, from, to, board)) break;
+        board[to].push(board[from].pop());
       }
-      if (ui.liftedFrom === pi) {
-        // 放回原柱：不計步數
-        ui.liftedFrom = null;
-        playSfx('pop');
-        renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
-        return;
-      }
-      const from = ui.liftedFrom;
-      ui.liftedFrom = null;
-      playSfx('step');
-      onAction('move', { from, to: pi });
-    };
+      return board;
+    }
 
-    container.querySelectorAll('.mg-hanoi-peg').forEach((pegEl) => {
-      const pi = Number(pegEl.dataset.dropPeg);
-      const topRingEl = pegEl.querySelector('.mg-hanoi-ring.is-top');
-      if (topRingEl && isOwner && !isSolved) {
-        bindDragAndTap(topRingEl, {
-          dropSelector: '[data-drop-peg]',
-          disabled: !isOwner || isSolved,
-          onTap: () => handlePegTap(pi),
-          onDrop: (zone) => {
-            const to = Number(zone.dataset.dropPeg);
-            ui.liftedFrom = null;
-            if (to === pi) {
-              playSfx('pop');
-              renderHanoiTower(container, card, st, isOwner, isSolved, onAction, null);
-              return;
-            }
-            playSfx('step');
-            onAction('move', { from: pi, to });
-          },
+    function updateBoard(options) {
+      const targets = [];
+      pegs.forEach((rings, peg) => {
+        rings.forEach((size, depth) => {
+          const selected = view.liftedFrom === peg && size === topRing(peg);
+          targets[size - 1] = { x: centers[peg], y: selected ? raisedHeight : .04 + depth * stackHeight };
         });
-      }
-      pegEl.addEventListener('click', (e) => {
-        if (e.target.closest('.mg-hanoi-ring.is-top')) return;
-        handlePegTap(pi);
       });
+      const drag = view.drag?.active ? view.drag : null;
+      const elevated = drag || view.pending;
+      if (elevated) targets[elevated.size - 1] = { x: elevated.x, y: travelHeight, follow: !!drag };
+      const selecting = view.queuedSelection;
+      const next = view.queue[0];
+      const source = drag?.from ?? selecting?.from ?? view.liftedFrom;
+      const forecast = next || selecting ? projectedBoard() : pegs;
+      controls.forEach((button, peg) => {
+        const ring = topRing(peg);
+        const projected = topRing(peg, forecast);
+        const hint = button.querySelector('small');
+        hint.hidden = projected === ring;
+        if (!hint.hidden) hint.textContent = `→ ${projected ?? '空'}`;
+        button.disabled = !playable;
+        const projectedLabel = hint.hidden ? '' : `，預存後${projected ? `頂環 ${projected}` : '空柱'}`;
+        button.setAttribute('aria-label', `${columnName(peg)}${ring ? `，頂環 ${ring}` : '，空柱'}${projectedLabel}`);
+        button.setAttribute('aria-pressed', String(source === peg));
+        button.classList.toggle('can-drop', source !== null && canLand(topRing(source, forecast), source, peg, forecast));
+        button.classList.toggle('is-drop-hover', drag?.to === peg && canLand(drag.size, drag.from, peg));
+        button.classList.toggle('is-next-destination', next?.to === peg);
+      });
+      const count = view.queue.length;
+      const nextMessage = selecting ? `預存 ${count}/${HANOI_QUEUE_LIMIT} · 已選${columnName(selecting.from)}`
+        : next ? `預存 ${count}/${HANOI_QUEUE_LIMIT} · 下一步 ${columnName(next.from)} → ${columnName(next.to)}` : message;
+      if (status.firstElementChild.textContent !== nextMessage) status.firstElementChild.textContent = nextMessage;
+      scene.set(targets, { ...options, queuedMoves: count });
+    }
+    updateBoard({
+      snap: isNewBoard || reset,
+      landed: advanced ? () => {
+        view.moving = false;
+        if (isOwner && view.canvas.clientWidth) playSfx('hanoi-wood');
+        if (isSolved) stage.classList.add('is-complete');
+        if (!view.queue.length && !view.queuedSelection) return;
+        if (playable && view.canvas.clientWidth) {
+          const next = view.queue.shift();
+          if (next && next.size === topRing(next.from) && canLand(next.size, next.from, next.to)) {
+            requestMove(next.from, next.to, centers[next.from]);
+            return;
+          }
+          const selecting = view.queuedSelection;
+          if (!next && selecting && selecting.size === topRing(selecting.from)) view.liftedFrom = selecting.from;
+        }
+        clearQueue();
+        updateBoard();
+      } : null,
+    });
+    if (!isSolved) stage.classList.remove('is-complete');
+
+    function requestMove(from, to, x) {
+      const size = topRing(from);
+      const pending = { from, to, size, x, legal: canLand(size, from, to) };
+      view.liftedFrom = null;
+      view.pending = pending;
+      updateBoard();
+      onAction('move', { from, to });
+      // Recover the control state even if the action never gets a response.
+      setTimeout(() => {
+        if (view.pending !== pending || !stage.isConnected) return;
+        view.pending = null;
+        clearQueue();
+        updateBoard();
+      }, 1800);
+    }
+
+    function queuePeg(peg) {
+      if (view.pending?.legal === false || view.queue.length >= HANOI_QUEUE_LIMIT) return;
+      const forecast = projectedBoard();
+      const selected = view.queuedSelection;
+      if (selected) {
+        if (selected.from === peg) view.queuedSelection = null;
+        else if (canLand(selected.size, selected.from, peg, forecast)) {
+          view.queue.push({ ...selected, to: peg });
+          view.queuedSelection = null;
+        } else {
+          status.firstElementChild.textContent = `預存 ${view.queue.length}/${HANOI_QUEUE_LIMIT} · 大環不能壓小環`;
+          return;
+        }
+      } else {
+        const size = topRing(peg, forecast);
+        if (!size) return;
+        view.queuedSelection = { from: peg, size };
+      }
+      updateBoard();
+    }
+
+    controls.forEach((button, peg) => {
+      button.onclick = (event) => {
+        if (!playable || view.drag?.active || (view.ignoreClick && event.detail !== 0)) return;
+        if (view.pending || view.moving) {
+          queuePeg(peg);
+          return;
+        }
+        if (view.liftedFrom === null && !topRing(peg)) return;
+        if (view.liftedFrom !== null && view.liftedFrom !== peg) {
+          requestMove(view.liftedFrom, peg, centers[view.liftedFrom]);
+          return;
+        }
+        view.liftedFrom = view.liftedFrom === peg ? null : peg;
+        playSfx('pop');
+        updateBoard();
+      };
     });
 
-    const resetBtn = container.querySelector('#mg-hanoi-reset');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        ui.liftedFrom = null;
+    stage.onpointerdown = (event) => {
+      view.ignoreClick = false;
+      if (!playable || view.pending || view.moving || !event.isPrimary || event.button !== 0) return;
+      const button = event.target.closest('[data-drop-peg]');
+      if (!button) return;
+      const from = Number(button.dataset.dropPeg);
+      const size = topRing(from);
+      if (!size || !scene.hitsRing(size, event.clientX, event.clientY)) return;
+      view.drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, from, to: from, size, x: centers[from] };
+    };
+    stage.onpointermove = (event) => {
+      const drag = view.drag;
+      if (!drag || drag.id !== event.pointerId) return;
+      if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return;
+      if (!drag.active) {
+        stage.setPointerCapture(drag.id);
+        drag.active = true;
+        view.liftedFrom = null;
+        view.ignoreClick = true;
         playSfx('pop');
-        onAction('reset', {});
-      });
-    }
+      }
+      const bounds = view.canvas.getBoundingClientRect();
+      const x = event.clientX - bounds.left;
+      const touchOffset = event.pointerType === 'touch' ? 44 : 0;
+      const y = event.clientY - bounds.top - touchOffset;
+      drag.to = x >= 0 && x < bounds.width && y >= -6 && y <= bounds.height ? Math.floor(x * 3 / bounds.width) : null;
+      drag.x = Math.max(centers[0], Math.min(centers[2], centers[drag.from] + scene.dragDistance(event.clientX - drag.startX)));
+      updateBoard();
+    };
+    const finishDrag = (event) => {
+      const drag = view.drag;
+      if (!drag || drag.id !== event.pointerId) return;
+      view.drag = null;
+      if (!drag.active) return;
+      if (event.type === 'pointerup' && drag.to !== null && drag.to !== drag.from) {
+        requestMove(drag.from, drag.to, drag.x);
+      } else {
+        updateBoard();
+      }
+    };
+    stage.onpointerup = finishDrag;
+    stage.onpointercancel = finishDrag;
+    stage.onlostpointercapture = (event) => {
+      if (event.target === stage) finishDrag(event);
+    };
+
+    const resetButton = container.querySelector('#mg-hanoi-reset');
+    resetButton.disabled = !playable;
+    resetButton.onclick = () => {
+      if (view.pending) return;
+      view.liftedFrom = null;
+      view.moving = false;
+      clearQueue();
+      playSfx('pop');
+      updateBoard({ snap: true });
+      onAction('reset', {});
+    };
   }
 
   // ===== 6. 三元聯立幾何密碼鎖（對齊奧茲時鐘物理慣性無限循環轉輪） =====
@@ -1078,12 +1271,16 @@
           </div>
         </div>
 
-        <div class="mg-lock-plaque ${feedback?.type === 'err' ? 'shake' : ''}">
-          <div class="mg-plaque-sub">保險箱銘文算式</div>
-          <div class="mg-plaque-eq">${esc(st.equation || '')}</div>
+        <div class="mg-lock-housing ${isSolved ? 'is-open' : ''} ${isSolved && feedback?.type === 'ok' ? 'is-unlocking' : ''} ${feedback?.type === 'err' ? 'shake' : ''}">
+          <span class="mg-dial-rivet tl"></span><span class="mg-dial-rivet tr"></span>
+          <span class="mg-dial-rivet bl"></span><span class="mg-dial-rivet br"></span>
+          <div class="mg-lock-plaque">
+            <div class="mg-plaque-sub">銘文算式</div>
+            <div class="mg-plaque-eq">${esc(st.equation || '')}</div>
+          </div>
+          <div class="tw-wheel-picker mg-lock-picker">${colsHtml}</div>
+          <div class="mg-lock-bolt" aria-hidden="true"><span></span></div>
         </div>
-
-        <div class="tw-wheel-picker mg-lock-picker">${colsHtml}</div>
 
         ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>甩動、滑輪或輕點轉輪上下緣調整密碼，問隊友線索</span></div>`}
 
@@ -1129,7 +1326,7 @@
         const activeIdx = Math.round(w / ITEM_H) % COUNT;
         if (activeIdx !== lastDigit) {
           lastDigit = activeIdx;
-          if (!silent) playSfx('pop');
+          if (!silent) playSfx('lock-tick');
         }
         ui.digits[idx] = activeIdx;
         const centerGlobalIdx = COUNT + activeIdx;
@@ -1277,6 +1474,7 @@
     if (submitBtn) {
       submitBtn.addEventListener('click', () => onAction('submit', { code: ui.digits.join('') }));
     }
+    if (isSolved && feedback?.type === 'ok') playSfx('gate-click');
   }
 
   // ===== 7. 盲眼雷射光學陣（純座標 6x6、空白格/寶石標記、SVG 雷射延伸動畫） =====
@@ -2005,8 +2203,8 @@
         {
           label: '操作方式',
           items: [
-            '拖曳或點選金幣放上左右秤盤，按「⚖️ 開始秤重」觀察傾斜。',
-            '確認目標後，放入底部「🔍 假幣鑑定槽」並按「🔓 指認假幣」。',
+            '直接拖幣上秤盤，或先點金幣再點左盤、右盤。按「提秤」，等天平停穩再看紀錄。',
+            '將選中的金幣放入底部鑑定槽，再按指認。',
           ],
         },
         {
@@ -2066,6 +2264,7 @@
           items: [
             '拖曳圓環，或依序點擊來源柱與目標柱進行搬移。',
             '每次只能移動柱子最上方的 1 個圓環。',
+            '圓環移動中，可依序預存最多三步。預存越多，搬移越快。',
           ],
         },
         {
@@ -2214,6 +2413,17 @@
         },
       ],
     },
+    'curtain-call': {
+      icon: '📷',
+      title: '百變怪的謝幕照',
+      subtitle: '在三幕劇照中指認百變怪',
+      sections: [
+        { label: '看照與指認', items: [
+          '左右滑動劇照或按箭頭換幕。點演員放大，核對隊友的後台紀錄後，在劇照上按「指認」。',
+          '下方三幕紀錄可直接跳回該幕，也能重新指認。三幕都記錄後再提交。',
+        ] },
+      ],
+    },
     'backpack-pack': {
       icon: '🎒',
       title: '探險家背包塞箱',
@@ -2256,7 +2466,8 @@
         {
           label: '操作方式',
           items: [
-            '讀取各測站波達時間與最大振幅，在地圖點選震央並選擇規模後送出。',
+            '在地圖旁切換甲、乙、丙測站，讀取波達時間和振幅，依隊友手冊調整各站震央距。',
+            '用地圖上的三條圓弧判斷震央座標，再選擇規模並發布速報。',
           ],
         },
       ],
@@ -2392,6 +2603,39 @@
         { name: '👻 耿鬼', desc: '點鄰格或十字鍵移動與推核' },
       ],
     },
+    'star-chart': {
+      icon: '✦',
+      title: '雙層星圖',
+      subtitle: '兩層星點重合，校準橫列與直欄',
+      footnote: '※ 所有數字線索與兩層星帶皆可共同查看。',
+      sections: [
+        { label: '看懂星圖', items: [
+          '同一格在兩層都有星點才會亮。盤邊的星群是連亮目標，橫列從左往右讀，直欄從上往下讀。達標後，整組空心星會亮成實心。',
+          '☆–☆☆ 表示先亮一格、隔至少一個暗格，再連亮兩格。',
+          '星帶移出邊緣會從另一邊回來，連亮段在邊緣分開計算。當所有線索都符合，兩人各按一次確認。',
+        ] },
+      ],
+      roles: [
+        { name: '↔ 橫向觀星員', desc: '選取橫列後用左右箭頭平移，也可在亮星圖上左右拖曳。' },
+        { name: '↕ 直向觀星員', desc: '選取直欄後用上下箭頭平移，也可在亮星圖上上下拖曳。' },
+      ],
+    },
+    'seal-boundary': {
+      icon: '🔏',
+      title: '雙印封界',
+      subtitle: '劃分石板，讓每座界碑得到所需的日月印',
+      sections: [
+        { label: '分區與封印', items: [
+          '每區需有一座界碑，並符合顯示的格數與印章數。盤面上的深色石縫是固定分界。',
+          '日、月印放入同形凹槽，雙形凹槽可放任一種印。改動分界時，印章留在原格。',
+          '兩人核對同一盤面並各自確認。封印成功後，擊掌開啟下一層。',
+        ] },
+      ],
+      roles: [
+        { name: '☀️ 刻界師', desc: '點擊或沿淺色刻槽拖曳，增減分界' },
+        { name: '🌙 掌印師', desc: '拖動印章，或先選印章再點凹槽' },
+      ],
+    },
     'prism-relay': {
       icon: '🔦',
       title: '雙室光纖陣',
@@ -2522,7 +2766,7 @@
           <div class="mg-guide-body">
             ${sectionsHtml}
             ${rolesHtml}
-            <div class="mg-guide-footnote">${esc(GUIDE_FOOTNOTE)}</div>
+            <div class="mg-guide-footnote">${esc(guide.footnote || GUIDE_FOOTNOTE)}</div>
           </div>
           ${dotsHtml}
           <div class="mg-guide-foot">
@@ -4446,38 +4690,51 @@
     clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({}));
     if (ui.variant !== st.variantId) Object.assign(ui, { variant: st.variantId, act: 0, spot: null, route: [-1, -1, -1] });
+    if (isSolved && st.verifiedRoute) ui.route = [...st.verifiedRoute];
     const acts = ['第一幕', '第二幕', '第三幕'];
     const locked = !isOwner || isSolved;
+    const celebrate = isSolved && feedback?.type === 'ok' && !ui.celebrated;
+    ui.celebrated = isSolved;
     container.innerHTML = `<div class="mg-apparatus curtain-game">
+      <div class="mg-top-bar"><span class="mg-app-title">百變怪的謝幕照</span>${tutBtnHtml()}</div>
       <div class="curtain-nav"><button type="button" data-prev aria-label="上一幕">‹</button>
         <strong data-caption aria-live="polite"></strong><button type="button" data-next aria-label="下一幕">›</button></div>
+      <div class="curtain-viewport ${celebrate ? 'is-celebrating' : ''}">
       <div class="curtain-reel" tabindex="0" aria-label="三幕劇照，可左右滑動">
         ${st.scenes.map((scene, act) => `<section class="curtain-photo" aria-label="${acts[act]}">
           <div class="curtain-shot"><svg class="curtain-group-art" viewBox="0 0 360 240" aria-hidden="true">
             ${[3, 0, 2, 1].map(spot => curtainPortrait(scene[spot], act, spot)).join('')}
           </svg><div class="curtain-cast">${scene.map((player, spot) => `<button type="button" data-spot="${spot}" aria-label="${acts[act]}第 ${spot+1} 位，${esc(st.cast[player.actor])}，${player.badge}徽章，${player.prop}"></button>`).join('')}</div></div></section>`).join('')}
       </div>
-      <button type="button" class="btn btn-ghost btn-xs" data-wide>看全景</button>
-      <div class="curtain-route">${acts.map((label, act) => `<div class="curtain-route-row" role="group" aria-label="${label}指認">
-        <span>${label}</span>${st.cast.map((name, actor) => `<button type="button" data-act="${act}" data-actor="${actor}" aria-label="${esc(name)}" aria-pressed="false" ${locked ? 'disabled' : ''}>
-          ${renderDormPokeSvg(curtainHeads[actor])}<span>${esc(name)}</span>
-        </button>`).join('')}
-      </div>`).join('')}</div>
-      <div class="mg-msg-slot ${feedback?.type || 'whisper'}" role="status">${esc(feedback?.text || '滑動換幕，點演員放大。依隊友紀錄指認三幕身分。')}</div>
+      <div class="curtain-photo-tools">
+        <button type="button" class="btn btn-ghost btn-xs" data-wide>看全景</button>
+        <button type="button" class="btn btn-primary btn-xs" data-record ${locked ? 'disabled' : ''}></button>
+      </div></div>
+      <div class="curtain-route" role="group" aria-label="三幕指認紀錄">${acts.map((label, act) => `<button type="button" data-act="${act}" aria-pressed="false">
+        <span>${label}</span><strong></strong>
+      </button>`).join('')}</div>
+      <div class="mg-msg-slot ${feedback?.type || 'whisper'}" role="status">${esc(feedback?.text || '點演員放大，核對後在劇照上記錄指認。')}</div>
       <button type="button" class="btn btn-primary" data-submit>提交三幕指認</button></div>`;
     const reel = container.querySelector('.curtain-reel');
     const prev = container.querySelector('[data-prev]');
     const next = container.querySelector('[data-next]');
     const wide = container.querySelector('[data-wide]');
+    const record = container.querySelector('[data-record]');
     const submit = container.querySelector('[data-submit]');
-    const choices = container.querySelectorAll('[data-actor]');
+    const choices = [...container.querySelectorAll('[data-act]')];
+    const viewport = container.querySelector('.curtain-viewport');
     function update() {
       container.querySelector('[data-caption]').textContent = acts[ui.act] + '　' + (ui.act + 1) + ' / 3';
       prev.disabled = ui.act === 0;
       next.disabled = ui.act === 2;
       wide.hidden = ui.spot === null;
+      record.hidden = ui.spot === null || locked;
+      if (ui.spot !== null) record.textContent = `指認 ${st.cast[st.scenes[ui.act][ui.spot].actor]}`;
       submit.disabled = locked || ui.route.includes(-1);
-      choices.forEach(button => button.setAttribute('aria-pressed', String(ui.route[Number(button.dataset.act)] === Number(button.dataset.actor))));
+      choices.forEach((button, act) => {
+        button.setAttribute('aria-pressed', String(ui.act === act));
+        button.querySelector('strong').textContent = st.cast[ui.route[act]] || '待指認';
+      });
     }
     function zoom(spot) {
       ui.spot = spot;
@@ -4490,6 +4747,7 @@
       update();
     }
     function go(act) {
+      if (act !== ui.act) zoom(null);
       ui.act = Math.max(0, Math.min(2, act));
       reel.scrollLeft = reel.clientWidth * ui.act;
       update();
@@ -4500,7 +4758,11 @@
     next.onclick = () => go(ui.act + 1);
     reel.onscroll = () => {
       if (!reel.clientWidth) return;
-      ui.act = Math.max(0, Math.min(2, Math.round(reel.scrollLeft / reel.clientWidth)));
+      const act = Math.max(0, Math.min(2, Math.round(reel.scrollLeft / reel.clientWidth)));
+      if (act !== ui.act) {
+        ui.act = act;
+        zoom(null);
+      }
       update();
     };
     reel.onkeydown = e => {
@@ -4513,13 +4775,19 @@
       if (button) zoom(ui.spot === null ? Number(button.dataset.spot) : null);
     };
     wide.onclick = () => zoom(null);
-    choices.forEach(button => {
-      button.onclick = () => {
-        ui.route[Number(button.dataset.act)] = Number(button.dataset.actor);
-        update();
-      };
-    });
+    record.onclick = () => {
+      if (ui.spot === null || locked) return;
+      ui.route[ui.act] = st.scenes[ui.act][ui.spot].actor;
+      playSfx('curtain-shutter');
+      viewport.classList.remove('is-recording');
+      void viewport.offsetWidth;
+      viewport.classList.add('is-recording');
+      zoom(null);
+      choices[ui.act].focus();
+    };
+    choices.forEach((button, act) => { button.onclick = () => go(act); });
     submit.onclick = () => onAction('submit', { route: [...ui.route] });
+    if (celebrate) playStageClearSfx();
   }
 
   function renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback) {
@@ -5398,9 +5666,10 @@
     clearMazeKeyboard();
     const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
     const MAGS = ['1.9', '2.2', '2.5', '2.8', '2.9', '3.2', '3.5', '3.8', '3.9', '4.2', '4.5', '4.8'];
-    const ui = getUiState(card.code, () => ({ radii: [0, 0, 0], epi: '', mag: '', attempts: st.attempts || 0 }));
+    const ui = getUiState(card.code, () => ({ radii: [0, 0, 0], station: 0, epi: '', mag: '', attempts: st.attempts || 0 }));
     if (ui.attempts !== (st.attempts || 0)) {
       ui.radii = [0, 0, 0];
+      ui.station = 0;
       ui.epi = '';
       ui.mag = '';
       ui.attempts = st.attempts || 0;
@@ -5410,7 +5679,7 @@
     const stations = st.stations || [];
 
     const seisHtml = stations
-      .map((s) => {
+      .map((s, idx) => {
         const coord = `${COLS[s.c]}${s.r + 1}`;
         const pX = 24;
         const sX = Math.min(188, pX + s.dt * 14);
@@ -5423,7 +5692,8 @@
           const decay = Math.max(0.25, 1 - (x - sX) / 130);
           pts += `${x},${(16 + (Math.floor(x / 4) % 2 === 0 ? -1 : 1) * sAmp * decay).toFixed(1)} `;
         }
-        return `<div class="mg-seis-row">
+        return `<div class="mg-seis-station" data-station-panel="${idx}" style="--station-color:${s.color}" ${ui.station === idx ? '' : 'hidden'}>
+          <div class="mg-seis-row">
           <div class="mg-seis-info">
             <span class="mg-seis-head-l"><i class="mg-seis-dot" style="background:${s.color};"></i><b>${s.id}(${coord})</b></span>
             <span class="mg-seis-geo">${s.geo}</span>
@@ -5434,7 +5704,11 @@
             <line x1="${pX}" y1="0" x2="${pX}" y2="32" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2"/>
             <line x1="${sX}" y1="0" x2="${sX}" y2="32" stroke="#f43f5e" stroke-width="1" stroke-dasharray="2 2"/>
             <polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="1.8" stroke-linejoin="round"/>
-          </svg>
+          </svg></div>
+          <label class="mg-seis-radius">
+            <span>震央距 <strong id="mg-seis-rval-${idx}">${ui.radii[idx] || 0} km</strong></span>
+            <input type="range" min="0" max="56" step="8" value="${ui.radii[idx] || 0}" data-seis-range="${idx}" aria-label="${s.id}站震央距" ${disabled ? 'disabled' : ''}/>
+          </label>
         </div>`;
       })
       .join('');
@@ -5445,7 +5719,7 @@
         const coord = `${COLS[c]}${r + 1}`;
         const stAt = stations.find((s) => s.r === r && s.c === c);
         const isSel = ui.epi === coord;
-        cellsHtml += `<button type="button" class="mg-seis-cell ${isSel ? 'selected' : ''}" data-seis-cell="${coord}" ${disabled ? 'disabled' : ''}>
+        cellsHtml += `<button type="button" class="mg-seis-cell ${isSel ? 'selected' : ''}" data-seis-cell="${coord}" aria-label="${coord}${stAt ? ` ${stAt.id}站` : ''}" ${disabled ? 'disabled' : ''}>
           ${stAt ? `<span class="mg-seis-pin" style="border-color:${stAt.color};background:${stAt.color}33;">${stAt.id}</span>` : ''}
         </button>`;
       }
@@ -5459,7 +5733,8 @@
           if (rKm <= 0) return '';
           const cx = s.c * 40 + 20;
           const cy = s.r * 40 + 20;
-          return `<circle cx="${cx}" cy="${cy}" r="${rKm * PX_PER_KM}" fill="${s.color}" fill-opacity="0.08" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 3"/>`;
+          const active = idx === ui.station;
+          return `<circle cx="${cx}" cy="${cy}" r="${rKm * PX_PER_KM}" fill="${s.color}" fill-opacity="${active ? 0.12 : 0.04}" stroke="${s.color}" stroke-width="${active ? 2.5 : 1.5}" stroke-dasharray="${active ? 'none' : '5 3'}"/>`;
         })
         .join('');
       let pin = '';
@@ -5475,18 +5750,9 @@
       return circles + pin;
     };
 
-    const slidersHtml = stations
-      .map((s, idx) => {
-        const coord = `${COLS[s.c]}${s.r + 1}`;
-        return `<div class="mg-seis-slider-item">
-          <div class="mg-seis-sl-head">
-            <span><i class="mg-seis-dot" style="background:${s.color};"></i>${s.id}(${coord})</span>
-            <strong id="mg-seis-rval-${idx}">${ui.radii[idx] || 0} km</strong>
-          </div>
-          <input type="range" min="0" max="56" step="8" value="${ui.radii[idx] || 0}" data-seis-range="${idx}" ${disabled ? 'disabled' : ''}/>
-        </div>`;
-      })
-      .join('');
+    const stationButtons = stations.map((s, idx) => `<button type="button" data-seis-station="${idx}" aria-pressed="${ui.station === idx}" style="--station-color:${s.color}">
+      <i class="mg-seis-dot"></i> ${s.id}站 <span data-station-distance>${ui.radii[idx] || 0} km</span>
+    </button>`).join('');
 
     const magOpts = MAGS.map(
       (m) => `<option value="${m}" ${ui.mag === m ? 'selected' : ''}>ML ${m}</option>`
@@ -5522,14 +5788,15 @@
               <span class="mg-led-pill warn">震源深度 h = ${st.depth} km</span>
             </div>
 
-            <div class="mg-seis-list ${feedback?.type === 'err' ? 'quake-alarm' : ''}">${seisHtml}</div>
-
-            <div class="mg-seis-sliders">${slidersHtml}</div>
+            <div class="mg-seis-instrument ${feedback?.type === 'err' ? 'quake-alarm' : ''}">
+              <div class="mg-seis-stations" role="group" aria-label="選擇測站">${stationButtons}</div>
+              ${seisHtml}
+            </div>
 
             ${
               feedback
                 ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-                : `<div class="mg-msg-slot whisper"><span>依手冊換算震央距與規模，點選座標發布速報</span></div>`
+                : `<div class="mg-msg-slot whisper"><span>選測站，依手冊調整震央距，再到地圖點選震央。</span></div>`
             }
 
             <div class="mg-bottom-bar mg-seis-submit-bar">
@@ -5544,19 +5811,19 @@
         </div>
       </div>`;
 
+    const overlay = container.querySelector('#mg-seis-svg');
+    const stationTabs = [...container.querySelectorAll('[data-seis-station]')];
+    const panels = [...container.querySelectorAll('[data-station-panel]')];
+    stationTabs.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        ui.station = idx;
+        stationTabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === idx)));
+        panels.forEach((panel, i) => { panel.hidden = i !== idx; });
+        overlay.innerHTML = buildSvgOverlay();
+      });
+    });
     container.querySelectorAll('[data-seis-cell]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
         ui.epi = btn.dataset.seisCell;
         playSfx('step');
         container.querySelectorAll('.mg-seis-cell').forEach((el) => el.classList.toggle('selected', el === btn));
@@ -5565,8 +5832,7 @@
           pill.textContent = `震央 ${ui.epi}`;
           pill.classList.add('lit');
         }
-        const svg = container.querySelector('#mg-seis-svg');
-        if (svg) svg.innerHTML = buildSvgOverlay();
+        overlay.innerHTML = buildSvgOverlay();
       });
     });
 
@@ -5575,9 +5841,9 @@
         const idx = Number(inp.dataset.seisRange);
         ui.radii[idx] = Number(inp.value);
         const lbl = container.querySelector(`#mg-seis-rval-${idx}`);
-        if (lbl) lbl.textContent = `${ui.radii[idx]} km`;
-        const svg = container.querySelector('#mg-seis-svg');
-        if (svg) svg.innerHTML = buildSvgOverlay();
+        lbl.textContent = `${ui.radii[idx]} km`;
+        stationTabs[idx].querySelector('[data-station-distance]').textContent = lbl.textContent;
+        overlay.innerHTML = buildSvgOverlay();
       });
     });
 
@@ -8639,8 +8905,521 @@
     }
   }
 
+  function sealGlyph(kind) {
+    const glyph = kind === 'sun'
+      ? '<circle cx="16" cy="16" r="5"/><path d="M16 4v4m0 16v4M4 16h4m16 0h4M7.5 7.5l3 3m11 11 3 3m0-17-3 3m-11 11-3 3"/>'
+      : '<path d="M25 22A11 11 0 1 1 14 5a9 9 0 0 0 11 17Z"/>';
+    return `<svg viewBox="0 0 32 32" class="mg-seal-glyph seal-${kind}" aria-hidden="true">${glyph}</svg>`;
+  }
+
+  function renderSealBoundary(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({}));
+    if (ui.floorIdx !== st.floorIdx || (ui.revision > st.revision)) {
+      ui.floorIdx = st.floorIdx;
+      ui.selected = null;
+    }
+    const failure = !!st.lastFailure && ui.revision !== st.revision;
+    const stage = st.stageClear;
+    const celebrate = (!!stage && ui.stageAt !== stage.at) || (isSolved && ui.wasSolved === false);
+    ui.revision = st.revision;
+    ui.stageAt = stage?.at;
+    ui.wasSolved = isSolved;
+
+    const role = isPreview ? ui.previewRole || card.twinRole : card.twinRole;
+    const roleName = role === 'B' ? '掌印師' : '刻界師';
+    const { floor } = st;
+    const editable = isOwner && !isSolved && !stage;
+    const etching = editable && role === 'A';
+    const stamping = editable && role === 'B';
+    const confirmed = st.confirmed.includes(role);
+    const coordAt = (i) => `${'ABCDEF'[i % floor.size]}${Math.floor(i / floor.size) + 1}`;
+    const apply = (action, params = {}) => onAction(action, { role, floorIdx: st.floorIdx, revision: st.revision, ...params });
+    const nameOf = (kind) => kind === 'sun' ? '日印' : '月印';
+    const slots = { sun: '日形槽', moon: '月形槽', both: '雙形槽' };
+    const wall = (edge, fixed) => {
+      const [a, b] = edge.split('-');
+      const vertical = a[1] === b[1];
+      const x = 'ABCDEF'.indexOf(a[0]) + (vertical ? 1 : 0.5);
+      const y = Number(a[1]) - (vertical ? 0.5 : 0);
+      const drawn = st.walls.includes(edge);
+      const cls = `mg-seal-edge ${vertical ? 'vertical' : 'horizontal'} ${fixed ? 'fixed' : drawn ? 'drawn' : 'open'}`;
+      const pos = `style="--x:${x};--y:${y}"`;
+      if (!fixed && etching) {
+        return `<button type="button" data-edge="${edge}" class="${cls}" ${pos} aria-label="刻槽 ${edge}" aria-pressed="${drawn}"></button>`;
+      }
+      return `<span class="${cls}" ${pos} aria-hidden="true"></span>`;
+    };
+
+    container.innerHTML = `<div class="mg-apparatus mg-seal ${failure ? 'mg-seal-failed' : ''} ${celebrate ? 'mg-seal-celebrate' : ''}">
+      <div class="mg-top-bar">
+        <strong>${esc(st.floorTitle)}</strong>
+        <div class="mg-top-right">
+          ${isPreview && isOwner ? `<button type="button" class="mg-tut-pill-btn" data-seal-role>⇄ ${roleName}</button>` : `<span>${roleName}</span>`}
+          ${tutBtnHtml()}
+        </div>
+      </div>
+      <div class="mg-seal-table">
+        <div class="mg-seal-board" style="--n:${floor.size}" aria-label="共享封印石板">
+          ${st.visited.map((regionIndex, i) => {
+            const coord = coordAt(i);
+            const region = st.regions[regionIndex];
+            const anchor = floor.anchors.indexOf(coord);
+            const socket = floor.sockets[coord];
+            const stamp = st.stamps.find((item) => item.coord === coord);
+            const tone = region.anchors.length === 1 ? region.anchors[0] + 1 : 0;
+            const marked = floor.pair?.includes(anchor);
+            return `<div class="mg-seal-cell seal-region-${tone}">
+              <span class="mg-seal-coordinate">${coord}</span>
+              ${anchor < 0 ? '' : `<span class="mg-seal-anchor ${marked ? 'paired' : ''}" aria-label="${coord} 界碑，目標 ${floor.areas[anchor]} 格">${marked ? '✦' : '◆'} ${floor.areas[anchor]}</span>`}
+              ${!socket ? '' : `<button type="button" class="mg-seal-slot slot-${socket}" data-socket="${coord}"
+                ${stamp ? `data-stamp="${stamp.id}"` : ''} ${stamping ? '' : 'disabled'}
+                aria-label="${coord} ${slots[socket]}${stamp ? `，已放${nameOf(stamp.kind)}` : ''}">
+                ${stamp ? sealGlyph(stamp.kind) : socket === 'both' ? '◐' : sealGlyph(socket)}
+              </button>`}
+            </div>`;
+          }).join('')}
+          ${floor.fixed.map((edge) => wall(edge, true)).join('')}
+          ${floor.movable.map((edge) => wall(edge, false)).join('')}
+        </div>
+        <div class="mg-seal-wall-tools">
+          <span>刻線 ${st.walls.length} / ${floor.limit}</span>
+          <button type="button" class="mg-tut-pill-btn" data-clear-walls ${etching && st.walls.length ? '' : 'disabled'}>磨去刻線</button>
+        </div>
+      </div>
+      <div class="mg-seal-areas" aria-label="界碑需求">
+        ${floor.anchors.map((coord, i) => {
+          const index = (Number(coord[1]) - 1) * floor.size + 'ABCDEF'.indexOf(coord[0]);
+          const area = st.regions[st.visited[index]];
+          return `<div class="seal-region-${i + 1}">
+            <strong>${floor.pair?.includes(i) ? '✦ ' : ''}${coord} 界碑</strong>
+            <span>格數 ${area.area}/${floor.areas[i]}</span>
+            <span>日印 ${area.sun}/1 · 月印 ${area.moon}/1</span>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="mg-seal-tray" aria-label="印章">
+        ${st.stamps.map((stamp) => `<button type="button" class="mg-seal-piece" data-stamp="${stamp.id}"
+          aria-label="${nameOf(stamp.kind)} ${stamp.coord || '待放'}" aria-pressed="${stamp.id === ui.selected}" ${stamping ? '' : 'disabled'}>
+          ${sealGlyph(stamp.kind)}<small>${stamp.coord || '待放'}</small></button>`).join('')}
+      </div>
+      <div class="mg-seal-stamp-tools">
+        <button type="button" class="mg-tut-pill-btn" data-remove-stamp disabled>取回所選</button>
+        <button type="button" class="mg-tut-pill-btn" data-clear-stamps ${stamping && st.stamps.some(({ coord }) => coord) ? '' : 'disabled'}>取回全部</button>
+      </div>
+      <div class="mg-seal-rule">${floor.pair ? '✦ 標記區的兩枚日印須隔界共邊。' : st.floorIdx === 1 ? '雙形槽可留空、放日印或放月印。核對分區後一起決定。' : '每區恰有一座界碑，各放一日一月。'}</div>
+      <div class="mg-seal-message" role="status">${esc(st.lastFailure || feedback?.text || (stage ? stage.praise : isSolved ? '三層封印完成' : ''))}</div>
+      <div class="mg-seal-confirm">
+        ${stage && !isSolved ? renderCoopHighFiveBar(stage, role, false, !isOwner, 'mg-seal-highfive') : `
+          <span>封印確認 ${st.confirmed.length} / 2</span>
+          <button type="button" class="btn btn-primary" data-confirm ${editable && !confirmed ? '' : 'disabled'}>
+            ${confirmed && !isSolved ? '等待隊友' : '確認封印'}
+          </button>`}
+      </div>
+    </div>`;
+    const root = container.firstElementChild;
+    const grid = root.querySelector('.mg-seal-board');
+    const bind = (selector, action) => {
+      const el = root.querySelector(selector);
+      if (el && !el.disabled) el.onclick = action;
+    };
+    if (celebrate && isOwner) playStageClearSfx();
+    if (failure && isOwner && !feedback) playSfx('wrong');
+    bind('[data-seal-role]', () => {
+      ui.previewRole = role === 'A' ? 'B' : 'A';
+      renderIntoSlot(container, card, isOwner, isSolved, onAction, null, isPreview);
+    });
+    bind('[data-confirm]', () => apply('confirmSeal'));
+    bind('#mg-seal-highfive', () => apply('readyNext'));
+    bind('[data-clear-walls]', () => apply('clearWalls'));
+    bind('[data-clear-stamps]', () => apply('clearStamps'));
+
+    if (etching) {
+      const send = (edges, draw) => {
+        playSfx('gate-click');
+        apply('etch', { edges, draw });
+      };
+      grid.onclick = (event) => {
+        const edge = event.target.closest('[data-edge]')?.dataset.edge;
+        if (edge && event.detail === 0) send([edge], !st.walls.includes(edge));
+      };
+      grid.onpointerdown = (event) => {
+        const start = event.target.closest('[data-edge]');
+        if (!start || !event.isPrimary || event.button !== 0) return;
+        const draw = !st.walls.includes(start.dataset.edge);
+        const touched = new Set();
+        const add = (el) => {
+          if (!el || !grid.contains(el) || st.walls.includes(el.dataset.edge) === draw) return;
+          el.classList.add('sketch');
+          touched.add(el);
+        };
+        add(start);
+        grid.setPointerCapture(event.pointerId);
+        grid.onpointermove = (e) => {
+          if (e.pointerId !== event.pointerId) return;
+          const points = e.getCoalescedEvents?.();
+          for (const point of points?.length ? points : [e]) {
+            add(document.elementFromPoint(point.clientX, point.clientY)?.closest('[data-edge]'));
+          }
+        };
+        const finish = (e) => {
+          if (e.pointerId !== event.pointerId) return;
+          grid.onpointermove = grid.onpointerup = grid.onlostpointercapture = null;
+          for (const el of touched) el.classList.remove('sketch');
+          if (e.type === 'pointerup' && touched.size) send([...touched].map((el) => el.dataset.edge), draw);
+        };
+        grid.onpointerup = grid.onlostpointercapture = finish;
+      };
+    }
+    if (!stamping) return;
+
+    const remove = root.querySelector('[data-remove-stamp]');
+    const select = (id) => {
+      ui.selected = id;
+      const selectedStamp = st.stamps.find((stamp) => stamp.id === id);
+      root.querySelectorAll('[data-stamp]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.stamp === id)));
+      root.querySelectorAll('[data-socket]:not([data-stamp])').forEach((el) => {
+        const slot = floor.sockets[el.dataset.socket];
+        el.classList.toggle('seal-compatible', !!selectedStamp && (slot === 'both' || slot === selectedStamp.kind));
+      });
+      remove.disabled = !selectedStamp?.coord;
+    };
+    const place = (id, socket) => {
+      select(id);
+      playSfx('gate-click');
+      apply('placeStamp', { id, coord: socket });
+    };
+    root.querySelectorAll('[data-stamp]').forEach((el) => {
+      const id = el.dataset.stamp;
+      bindDragAndTap(el, {
+        dragButton: true,
+        dropRoot: root,
+        dropSelector: '[data-socket]',
+        dropSlop: 3,
+        onTap: () => select(id),
+        onDrop: (target) => place(id, target.dataset.socket),
+      });
+      el.onclick = (e) => { if (e.detail === 0) select(id); };
+    });
+    root.querySelectorAll('[data-socket]:not([data-stamp])').forEach((el) => {
+      el.onclick = () => {
+        if (ui.selected) place(ui.selected, el.dataset.socket);
+        else root.querySelector('.mg-seal-message').textContent = '請先選一枚日印或月印。';
+      };
+    });
+    remove.onclick = () => apply('placeStamp', { id: ui.selected, coord: null });
+    select(ui.selected);
+  }
+
+  const starChartGestures = new WeakMap();
+
+  function starBelt(axis, index, band, shift) {
+    const lane = index + 2;
+    const placement = axis === 'row'
+      ? `grid-area:${lane}/2/span 1/-1`
+      : `grid-area:2/${lane}/-1/span 1`;
+    const marks = band.at(-1) + band + band[0];
+    const direction = axis === 'row' ? 'horizontal' : 'vertical';
+    return `<span class="mg-star-belt ${axis}" data-belt="${axis}-${index}" data-shift="${shift}" style="${placement}" aria-hidden="true">
+      <span class="mg-star-strip">${Array.from(marks, (lit, i) => lit === '1'
+        ? `<i class="mg-star-mark ${direction}" style="--stop:${i - 1}"></i>` : '').join('')}</span>
+    </span>`;
+  }
+
+  function starBeltPitch(belt, size) {
+    const bounds = belt.getBoundingClientRect();
+    return ((belt.classList.contains('row') ? bounds.width : bounds.height) + 2) / size;
+  }
+
+  function starBeltTransform(belt, distance) {
+    return belt.classList.contains('row') ? `translateX(${distance}px)` : `translateY(${distance}px)`;
+  }
+
+  function showStarBeltMotion(board, belt, moving) {
+    if (belt.classList.contains('star-moving') === moving) return;
+    const [axis, index] = belt.dataset.belt.split('-');
+    belt.classList.toggle('star-moving', moving);
+    board.querySelectorAll(`[data-star-${axis}="${index}"]`).forEach((cell) => {
+      cell.classList.toggle(`star-${axis}-moving`, moving);
+    });
+  }
+
+  function renderStarChart(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+    clearMazeKeyboard();
+    const ui = getUiState(card.code, () => ({}));
+    const role = (isPreview ? ui.previewRole || card.twinRole : card.twinRole) || 'A';
+    const isRowRole = role === 'A';
+    const roleName = isRowRole ? '橫向觀星員' : '直向觀星員';
+    const size = st.stars.length;
+    const stage = st.stageClear;
+    const finished = isSolved || st.completed;
+    const canEdit = isOwner && !finished && !stage;
+    const matched = [...st.rowMatches, ...st.columnMatches].filter(Boolean).length;
+    const confirmed = st.confirmed.includes(role);
+    const movable = isRowRole ? st.movableRows : st.movableColumns;
+    const celebrate = (!!stage && ui.stageAt !== stage.at) || (finished && ui.wasSolved === false);
+    const focusedShift = container.contains(document.activeElement) ? document.activeElement.dataset.starShift : undefined;
+    ui.stageAt = stage?.at;
+    ui.wasSolved = finished;
+    if (ui.floorIdx !== st.floorIdx || ui.role !== role || !movable.includes(ui.selected)) {
+      Object.assign(ui, { floorIdx: st.floorIdx, role, selected: movable[0] });
+    }
+    const rowLabel = (i) => `第 ${i + 1} 列`;
+    const columnLabel = (i) => `${'ABCDE'[i]} 欄`;
+    const lineLabel = isRowRole ? rowLabel : columnLabel;
+    const arrows = isRowRole ? ['←', '→'] : ['↑', '↓'];
+    const shiftLabels = isRowRole ? ['向左移一格', '向右移一格'] : ['向上移一格', '向下移一格'];
+    const apply = (action, params = {}) => onAction(action, { role, floorIdx: st.floorIdx, revision: st.revision, ...params });
+
+    const ownAxis = isRowRole ? 'row' : 'column';
+    const layersOpen = ui.layersOpen ?? !window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches;
+    const clue = (axis, index, runs, match, unlocked) => {
+      const label = axis === 'row' ? rowLabel(index) : columnLabel(index);
+      const direction = axis === 'row' ? '由左往右' : '由上往下';
+      const target = runs.length ? `${direction}依序連亮 ${runs.join('、')} 格` : '全暗';
+      const title = `${label}，目標${target}，${match ? '已達標' : '待校準'}，${unlocked ? '可移動' : '固定'}`;
+      const style = `mg-star-clue ${axis} ${match ? 'is-match' : ''} ${unlocked ? 'is-movable' : 'is-fixed'} ${axis === ownAxis ? 'is-own-axis' : ''}`;
+      const star = match ? '★' : '☆';
+      const groups = runs.map((count) => `<span class="mg-star-clue-group">${star.repeat(count)}</span>`)
+        .join('<span class="mg-star-clue-gap"></span>') || '0';
+      const content = `<small aria-hidden="true">${axis === 'row' ? index + 1 : 'ABCDE'[index]}</small><strong aria-hidden="true">${groups}</strong>`;
+      if (canEdit && unlocked && axis === ownAxis) {
+        return `<button type="button" class="${style}" data-star-select="${index}" aria-label="${title}" aria-pressed="false">${content}</button>`;
+      }
+      return `<span class="${style}" role="img" aria-label="${title}">${content}</span>`;
+    };
+
+    const layer = (title, cells, axis, movableLines) => `<figure class="mg-star-layer ${axis === ownAxis ? 'is-own-axis' : ''}">
+      <figcaption>${title}</figcaption>
+      <div class="mg-star-layer-grid" role="img" aria-label="${title}。各列星點排列 ${cells.map((row) =>
+        row.map((lit) => lit ? '有' : '空').join('')).join('、')}">
+        ${cells.map((row, r) => row.map((lit, c) => `<span class="${movableLines.includes(axis === 'row' ? r : c) ? '' : 'is-fixed'}"
+          aria-hidden="true">${lit ? `<i class="mg-star-mark ${axis === 'row' ? 'horizontal' : 'vertical'}"></i>` : ''}</span>`).join('')).join('')}
+      </div>
+    </figure>`;
+    const rows = st.horizontal.map((band) => Array.from(band, (cell) => cell === '1'));
+    const columns = st.vertical.map((_, row) => st.vertical.map((band) => band[row] === '1'));
+    const previousBoard = container.querySelector('.mg-star-board');
+    const previousCells = previousBoard && Number(previousBoard.dataset.floor) === st.floorIdx &&
+      Number(previousBoard.dataset.revision) < st.revision
+      ? [...previousBoard.querySelectorAll('.mg-star-cell')]
+      : [];
+    const previousBelts = previousCells.length
+      ? new Map([...previousBoard.querySelectorAll('[data-belt]')].map((belt) => [belt.dataset.belt, belt.dataset]))
+      : new Map();
+
+    container.innerHTML = `<div class="mg-apparatus mg-star ${celebrate ? 'mg-star-celebrate' : ''}" style="--n:${size}">
+      <div class="mg-top-bar">
+        <strong>${esc(st.floorTitle)}</strong>
+        <div class="mg-top-right">
+          ${isPreview && isOwner
+            ? `<button type="button" class="mg-tut-pill-btn" data-star-role aria-label="⇄ ${roleName}">⇄ ${isRowRole ? '橫向' : '直向'}<span class="mg-star-role-suffix">觀星員</span></button>`
+            : `<span aria-label="${roleName}">${isRowRole ? '橫向' : '直向'}<span class="mg-star-role-suffix">觀星員</span></span>`}
+          ${tutBtnHtml()}
+        </div>
+      </div>
+      <div class="mg-star-stage">
+        <div class="mg-star-legend" aria-label="星點圖例">
+          <span><i class="mg-star-mark horizontal" aria-hidden="true"></i> 橫層星點</span>
+          <span><i class="mg-star-mark vertical" aria-hidden="true"></i> 直層星點</span>
+          <span><i class="mg-star-overlap" aria-hidden="true">+</i> 重合亮星</span>
+          <span><i class="mg-star-fixed-key" aria-hidden="true"></i> 固定星帶</span>
+        </div>
+        <div class="mg-star-board ${isRowRole ? 'star-rows' : 'star-columns'}" data-floor="${st.floorIdx}" data-revision="${st.revision}" aria-label="亮星圖">
+          <span class="mg-star-corner">亮星圖</span>
+          ${st.columnClues.map((runs, i) => clue('column', i, runs, st.columnMatches[i], st.movableColumns.includes(i))).join('')}
+          ${st.stars.map((row, r) => clue('row', r, st.rowClues[r], st.rowMatches[r], st.movableRows.includes(r)) +
+            row.map((lit, c) => {
+              const index = isRowRole ? r : c;
+              const operable = canEdit && movable.includes(index);
+              const hasHorizontal = rows[r][c];
+              const hasVertical = columns[r][c];
+              const previous = previousCells[r * size + c];
+              const changed = previous && previous.classList.contains('is-lit') !== lit;
+              const label = lit ? '兩層重合亮星' : hasHorizontal ? '只有橫層星點' : hasVertical ? '只有直層星點' : '空格';
+              return `<span class="mg-star-cell ${lit ? 'is-lit' : ''} ${changed ? 'has-light-change' : ''}"
+                data-star-row="${r}" data-star-column="${c}" data-star-line="${index}" ${operable ? 'data-star-drag' : ''}
+                role="img" aria-label="${'ABCDE'[c]}${r + 1} ${label}">
+                ${lit ? '<span class="mg-star-spark" aria-hidden="true"></span>' : ''}
+              </span>`;
+            }).join('')).join('')}
+          ${st.horizontal.map((band, i) => starBelt('row', i, band, st.rowShifts[i])).join('')}
+          ${st.vertical.map((band, i) => starBelt('column', i, band, st.columnShifts[i])).join('')}
+        </div>
+        <div class="mg-star-shifts">
+          <button type="button" class="mg-tut-pill-btn" data-star-shift="-1" aria-label="${shiftLabels[0]}" ${canEdit ? '' : 'disabled'}>${arrows[0]}</button>
+          <span data-star-current>${lineLabel(ui.selected)}</span>
+          <button type="button" class="mg-tut-pill-btn" data-star-shift="1" aria-label="${shiftLabels[1]}" ${canEdit ? '' : 'disabled'}>${arrows[1]}</button>
+        </div>
+      </div>
+      <details class="mg-star-layer-details" ${layersOpen ? 'open' : ''}>
+        <summary>查看星層</summary>
+        <div class="mg-star-layers">
+          ${layer('↔ 橫向星層', rows, 'row', st.movableRows)}
+          ${layer('↕ 直向星層', columns, 'column', st.movableColumns)}
+        </div>
+      </details>
+      <div class="mg-star-status" role="status">${esc(feedback?.text || (finished ? '三層星圖校準完成' : stage?.praise || (confirmed ? '已確認，等待隊友。' : '')))}</div>
+      <div class="mg-star-confirm">
+        ${stage && !finished ? renderCoopHighFiveBar(stage, role, false, !isOwner, 'mg-star-highfive') : `
+          <span>線索符合 ${matched} / ${size * 2} · 確認 ${st.confirmed.length} / 2</span>
+          <button type="button" class="btn btn-primary" data-star-confirm ${canEdit && !confirmed && matched === size * 2 ? '' : 'disabled'}>確認星圖</button>
+        `}
+      </div>
+    </div>`;
+
+    const root = container.firstElementChild;
+    const board = root.querySelector('.mg-star-board');
+    const referenceLayers = root.querySelector('.mg-star-layer-details');
+    referenceLayers.querySelector('summary').onclick = () => { ui.layersOpen = !referenceLayers.open; };
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionTime = 210;
+    let awaitingShift = false;
+    const busy = () => awaitingShift || starChartGestures.has(container);
+    if (!reduceMotion) {
+      board.querySelectorAll('[data-belt]').forEach((belt) => {
+        const previous = previousBelts.get(belt.dataset.belt);
+        const delta = (Number(belt.dataset.shift) - Number(previous?.shift) + size) % size;
+        if (delta !== 1 && delta !== size - 1) return;
+        const direction = delta === 1 ? 1 : -1;
+        if (Number(previous.arrived) === direction) return;
+        showStarBeltMotion(board, belt, true);
+        const animation = belt.firstElementChild.animate([
+          { transform: starBeltTransform(belt, -direction * starBeltPitch(belt, size)) },
+          { transform: starBeltTransform(belt, 0) },
+        ], { duration: motionTime, easing: 'ease-out' });
+        animation.onfinish = () => showStarBeltMotion(board, belt, false);
+      });
+    }
+    const bind = (selector, callback) => {
+      const control = root.querySelector(selector);
+      if (control && !control.disabled) control.onclick = () => {
+        if (!busy()) callback();
+      };
+    };
+    if (celebrate && isOwner) playStageClearSfx();
+    bind('[data-star-role]', () => {
+      ui.previewRole = isRowRole ? 'B' : 'A';
+      renderIntoSlot(container, card, isOwner, isSolved, onAction, null, isPreview);
+    });
+    bind('#mg-star-highfive', () => apply('readyNext'));
+    bind('[data-star-confirm]', () => apply('confirmChart'));
+
+    if (!canEdit) return;
+    const clueButtons = [...board.querySelectorAll('[data-star-select]')];
+    const select = (index) => {
+      ui.selected = index;
+      root.querySelector('[data-star-current]').textContent = lineLabel(index);
+      clueButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.starSelect) === index)));
+      board.querySelectorAll('[data-star-line]').forEach((el) => el.classList.toggle('is-selected', Number(el.dataset.starLine) === index));
+    };
+    clueButtons.forEach((button) => {
+      button.onclick = () => {
+        if (!busy()) select(Number(button.dataset.starSelect));
+      };
+    });
+
+    const beginMove = (index) => {
+      const belt = board.querySelector(`[data-belt="${isRowRole ? 'row' : 'column'}-${index}"]`);
+      const gesture = { cardCode: card.code, board, floorIdx: st.floorIdx };
+      const strip = belt.firstElementChild;
+      const pitch = starBeltPitch(belt, size);
+      let offset = 0;
+      strip.getAnimations().forEach((animation) => animation.cancel());
+      starChartGestures.set(container, gesture);
+      const clear = () => {
+        strip.style.transform = '';
+        showStarBeltMotion(board, belt, false);
+        delete belt.dataset.arrived;
+      };
+      const move = (distance) => {
+        offset = Math.max(-pitch, Math.min(pitch, distance));
+        showStarBeltMotion(board, belt, offset !== 0);
+        strip.style.transform = starBeltTransform(belt, offset);
+      };
+      const settle = (direction) => {
+        const commit = () => {
+          if (starChartGestures.get(container) !== gesture) return;
+          starChartGestures.delete(container);
+          if (direction && board.isConnected) {
+            awaitingShift = true;
+            belt.dataset.arrived = direction;
+            playSfx('gate-click');
+            apply('shiftBand', { index, direction });
+            // Release the visual offset if the server rejects the move.
+            setTimeout(() => {
+              if (!board.isConnected) return;
+              awaitingShift = false;
+              clear();
+              gesture.refresh?.();
+            }, 1100);
+          } else {
+            clear();
+            gesture.refresh?.();
+          }
+        };
+        const target = direction * pitch;
+        if (reduceMotion || target === offset) {
+          move(target);
+          commit();
+          return;
+        }
+        const animation = strip.animate([
+          { transform: starBeltTransform(belt, offset) },
+          { transform: starBeltTransform(belt, target) },
+        ], { duration: motionTime, easing: 'cubic-bezier(.2,.8,.25,1)' });
+        showStarBeltMotion(board, belt, true);
+        animation.onfinish = () => { move(target); commit(); };
+      };
+      return { move, settle };
+    };
+    select(ui.selected);
+    bind('[data-star-shift="-1"]', () => beginMove(ui.selected).settle(-1));
+    bind('[data-star-shift="1"]', () => beginMove(ui.selected).settle(1));
+    if (focusedShift) root.querySelector(`[data-star-shift="${focusedShift}"]`)?.focus({ preventScroll: true });
+
+    board.onpointerdown = (event) => {
+      const cell = event.target.closest('[data-star-drag]');
+      if (!cell || !event.isPrimary || event.button !== 0 || busy()) return;
+      const index = Number(cell.dataset.starLine);
+      select(index);
+      const drag = beginMove(index);
+      const { clientX, clientY, pointerId } = event;
+      board.setPointerCapture(pointerId);
+      const displacement = (point) => {
+        const dx = point.clientX - clientX;
+        const dy = point.clientY - clientY;
+        const [along, across] = isRowRole ? [dx, dy] : [dy, dx];
+        return Math.abs(along) > Math.abs(across) ? along : 0;
+      };
+      board.onpointermove = (move) => {
+        if (move.pointerId === pointerId) drag.move(displacement(move));
+      };
+      const finish = (end) => {
+        if (end.pointerId !== pointerId) return;
+        board.onpointermove = board.onpointerup = board.onpointercancel = board.onlostpointercapture = null;
+        const distance = end.type === 'pointerup' ? displacement(end) : 0;
+        drag.settle(Math.abs(distance) >= 8 ? Math.sign(distance) : 0);
+      };
+      board.onpointerup = board.onpointercancel = board.onlostpointercapture = finish;
+    };
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
+    if (st?.type !== 'hanoi-tower' && hanoiViews.has(container)) {
+      hanoiViews.get(container).scene.dispose();
+      hanoiViews.delete(container);
+    }
+    const starGesture = starChartGestures.get(container);
+    if (starGesture) {
+      if (st?.type === 'star-chart' && starGesture.board.isConnected && starGesture.cardCode === card.code &&
+          st.floorIdx === starGesture.floorIdx && !st.stageClear && !st.completed && isOwner && !isSolved) {
+        starGesture.refresh = () => renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback, isPreview);
+        return;
+      }
+      starChartGestures.delete(container);
+    }
     if (!st) {
       container.classList.add('hidden');
       container.innerHTML = '';
@@ -8671,6 +9450,8 @@
     else if (st.type === 'phase-bridge') renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'gear-vault') renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'prism-relay') renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'seal-boundary') renderSealBoundary(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'star-chart') renderStarChart(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else {
       container.innerHTML = '';
       return;

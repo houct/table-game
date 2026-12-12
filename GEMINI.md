@@ -52,7 +52,9 @@
 - 全場玩家介面隱藏 `MG01` 等內部 ID 代號，改顯示隨機配對的寶可夢名稱與特色（包含 `🔑 給 XXX`、手牌膠囊、總覽盤與系統訊息）。
 - 維持卡片底部清爽（不放底部狀態條與按鈕，已破關直接由 `.fairytale-card.solved` 綠底與 `✦ 任務達成 ✦` 緞帶標示）。
 - 牌組文案由 [寶可夢全明星_牌組總表.xlsx](file:///d:/GitHub/table-game/docs/寶可夢全明星_牌組總表.xlsx) 管理，支援 `npm run sync:export` / `npm run sync:import` 雙向同步。
-- **40 張總牌數上限原則**：`minigame-lab.json` 固定維持 **40 張**（現為 17 任務＋23 張 `clue-only` 純情報卡 `MG14`–`MG36`）。每次新增任務卡時，從純情報卡尾端遞減移除對應張數，保持既有任務編號穩定。
+- **正式排序與序號**：先排單卡任務（含文字題），再排雙卡任務，最後排 `clue-only` 純提示卡。各類按首次開發順序由早至晚，雙卡同組相鄰、A 在 B 前。每次增刪後重新產生 `01` 起的正式序號，GM 預覽、大廳選牌與牌組總表使用同一順序。既有 `MGxx` 是永久識別碼，線索引用與 Excel 匯入仍以它為準。新增卡時分配尚未用過的下一個 `MGxx`。如歷史識別碼與實際開發順序不同，可在該卡填入整數 `developmentOrder`。
+- **40 張正式牌上限**：正式任務優先。加入正式任務時，超出的純提示卡依順序從尾端移出正式牌池。保留在資料檔的提示卡可在移除任務後按原順序補回。開發中的牌不占正式名額。
+- **開發測試與發行**：新增到 `puzzles/minigame-lab.json` 的開發卡填 `"releaseStatus": "draft"`。雙卡共用 `linkedGroup`，任一張為草稿時整組排除於正式牌池，備齊兩張才能測試。使用 `npm run dev:cards` 啟動本機測試伺服器（預設 3222 埠），在 GM 頁「開發測試」選任務，再點「試玩機關」或「建立測試房」。測試房預選該任務與可用的線索載體，雙卡須兩位玩家加入。正式發行時，將整組的 `releaseStatus` 改成 `released` 或移除草稿欄位。用 `npm run sync:export` 同步總表。
 - **固定角色與固定提示歸屬**：
   - `server.js` 統一保留 `fixedRole` 與 `fixedCharacter`（不可重複配發給其他卡）；`fixedClues` 支援 `carrierCode`（雙卡互掛）與 `carrierRole`（角色載體，如 `MG10` 夢幻 → 4 隻伊布）。
   - **GM 預覽 vs 正式開局**：`/gm` 預覽時 `fixedClues` 顯示於該卡自身（不重複疊加 `requiredClues`）；正式開局時則依 `carrierCode` / `carrierRole` 掛載給其他卡。

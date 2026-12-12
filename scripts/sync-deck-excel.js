@@ -8,6 +8,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const { preparePokemonCards } = require('../pokemon-deck');
 
 const ROOT = path.resolve(__dirname, '..');
 const JSON_PATH = path.join(ROOT, 'puzzles', 'minigame-lab.json');
@@ -205,8 +206,11 @@ ${rowXmls.join('\n')}
     '所需提示 1',
     '所需提示 2',
     '主持人提示',
+    '正式序號（自動）',
+    '發行狀態（參考）',
   ];
-  const cardRows = (deck.cards || []).map((c) => {
+  const { official, development } = preparePokemonCards(deck.cards || []);
+  const cardRows = [...official, ...development.filter((c) => !c.cardNumber)].map((c) => {
     const policyDesc = `${c.wrongPolicy || 'immediate-reroll'} / 修正${c.maxRetries || 0}次 / CD ${c.wrongCooldownMs || 1800}ms`;
     const clues = Array.isArray(c.requiredClues) ? c.requiredClues : [];
     return [
@@ -219,9 +223,11 @@ ${rowXmls.join('\n')}
       clues[0] || '',
       clues[1] || '',
       c.hint || '',
+      c.cardNumber || '',
+      c.releaseStatus === 'draft' ? '開發中' : c.cardNumber ? '正式' : '候補',
     ];
   });
-  const sheet1Xml = buildSheetXml(cardHeaders, cardRows, [12, 22, 28, 18, 34, 48, 42, 42, 34], 3);
+  const sheet1Xml = buildSheetXml(cardHeaders, cardRows, [12, 22, 28, 18, 34, 48, 42, 42, 34, 18, 18], 3);
 
   // 分頁 2：寶可夢隨機候選池
   const roleHeaders = ['編號（勿改）', '寶可夢名稱', '角色特色'];

@@ -20,7 +20,11 @@ app.use(express.json());
 const server = http.createServer(app);
 const io = new Server(server);
 
-const PORT = process.env.PORT || 3000;
+const {
+  POKEMON_DECK_ID, DEVELOPMENT_DECK_ID, preparePokemonCards, getDevelopmentMissions, getDevelopmentSelection,
+} = require('./pokemon-deck');
+const developmentCardsEnabled = process.argv.includes('--dev-cards');
+const PORT = process.env.PORT || (developmentCardsEnabled ? 3222 : 3000);
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -137,7 +141,8 @@ function normalizeDeck(rawDeck) {
 }
 
 // 讀取 puzzles 資料夾內所有 JSON 劇本
-function loadDecks() {
+function loadDecks({ development = false } = {}) {
+  if (development && !developmentCardsEnabled) return [];
   if (!fs.existsSync(PUZZLES_DIR)) return [];
   const files = fs.readdirSync(PUZZLES_DIR).filter((f) => f.endsWith('.json'));
   const decks = [];
@@ -145,9 +150,18 @@ function loadDecks() {
     try {
       const raw = fs.readFileSync(path.join(PUZZLES_DIR, file), 'utf-8');
       const data = JSON.parse(raw);
-      if (data.deckId && Array.isArray(data.cards)) {
-        decks.push(normalizeDeck(data));
+      if (!data.deckId || !Array.isArray(data.cards) || data.deckId === DEVELOPMENT_DECK_ID) continue;
+      if (development && data.deckId !== POKEMON_DECK_ID) continue;
+      if (data.deckId === POKEMON_DECK_ID) {
+        const prepared = preparePokemonCards(data.cards);
+        data.cards = development ? prepared.development : prepared.official;
+        if (development) {
+          data.deckId = DEVELOPMENT_DECK_ID;
+          data.title += '｜開發測試';
+          data.isDevelopmentDeck = true;
+        }
       }
+      decks.push(normalizeDeck(data));
     } catch (err) {
       console.error(`讀取劇本失敗 (${file}):`, err.message);
     }
@@ -171,7 +185,7 @@ function getDeckSummaries() {
 }
 
 function getDeckById(deckId) {
-  return loadDecks().find((d) => d.deckId === deckId) || null;
+  return loadDecks({ development: deckId === DEVELOPMENT_DECK_ID }).find((d) => d.deckId === deckId) || null;
 }
 
 // 取得劇本清單 API（供大廳下拉選單使用）
@@ -214,7 +228,17 @@ app.get('/api/version', (req, res) => {
 app.get('/api/gm/deck/:deckId', (req, res) => {
   const deck = getDeckById(req.params.deckId);
   if (!deck) return res.status(404).json({ error: '找不到指定的劇本' });
+  if (deck.isDevelopmentDeck) {
+    const mission = getDevelopmentMissions(deck.cards).find((item) => item.code === req.query.cardCode);
+    if (!mission) return res.status(404).json({ error: '找不到可預覽的開發任務' });
+    return res.json({ ...deck, cards: deck.cards.filter((card) => mission.cardCodes.includes(card.code)) });
+  }
   res.json(deck);
+});
+
+app.get('/api/gm/development-cards', (req, res) => {
+  const deck = getDeckById(DEVELOPMENT_DECK_ID);
+  res.json({ enabled: !!deck, deckId: deck?.deckId || null, missions: deck ? getDevelopmentMissions(deck.cards) : [] });
 });
 
 // GM 專用：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
@@ -250,6 +274,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       entry.state = nextPreviewState;
       entry.variantIndex = (entry.variantIndex + 1) % count;
     }
+    if (type === 'seal-boundary' || type === 'star-chart') entry.variantIndex = entry.state.floorIdx;
     return res.json({
       ok: true,
       solved: !!result.solved,
@@ -819,6 +844,8 @@ function buildClientState(room, playerToken) {
   const deckCards = deck
     ? deck.cards.map((c) => ({
         code: c.code,
+        cardNumber: c.cardNumber || null,
+        releaseStatus: c.releaseStatus || null,
         title: isBadgeDeck ? `${c.character}${c.mission ? ` (${c.mission.code})` : ''}` : c.title || c.code,
         type: c.type || 'text',
         linkedGroup: c.linkedGroup || null,
@@ -854,6 +881,8 @@ function buildClientState(room, playerToken) {
       return {
         code: m.missionCode,
         cardCode: m.cardCode,
+        cardNumber: hostCard?.cardNumber || null,
+        releaseStatus: hostCard?.releaseStatus || null,
         title: m.title,
         type: m.type || 'text',
         verifyType: m.verifyType || 'text',
@@ -897,6 +926,7 @@ function buildClientState(room, playerToken) {
     gmMode: !!room.gmMode,
     gmPin: isGM ? room.gmPin : null,
     deckId: room.deckId,
+    isDevelopmentDeck: !!deck?.isDevelopmentDeck,
     deckMode: deck ? deck.deckMode || 'puzzle' : 'puzzle',
     deckTitle: deck ? deck.title : '',
     deckDescription: deck ? deck.description : '',
@@ -1130,13 +1160,20 @@ function getRoomAndPlayer(socket) {
 
 io.on('connection', (socket) => {
   // 建立房間（預設為 GM 主持人模式，不拿手牌）
-  socket.on('room:create', ({ playerName, deckId, gmMode = true }, callback) => {
+  socket.on('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode }, callback) => {
     const name = (playerName || '').trim().slice(0, 16);
     if (!name) return callback?.({ error: '請輸入暱稱' });
 
-    const decks = loadDecks();
-    const deck = decks.find((d) => d.deckId === deckId) || decks[0];
+    const deck = deckId === DEVELOPMENT_DECK_ID ? getDeckById(deckId) :
+      getDeckById(deckId) || loadDecks()[0];
     if (!deck) return callback?.({ error: '找不到可用的謎題劇本' });
+    let selectedCardCodes = deck.cards.map((c) => c.code);
+    if (deck.isDevelopmentDeck) {
+      const mission = getDevelopmentMissions(deck.cards).find((item) => item.code === developmentCardCode);
+      if (!mission) return callback?.({ error: '請選擇可測試的開發任務' });
+      if (!gmMode) return callback?.({ error: '請由主持人建立開發測試房' });
+      selectedCardCodes = getDevelopmentSelection(deck.cards, mission);
+    }
 
     const roomId = generateRoomId();
     const playerToken = generateToken();
@@ -1163,7 +1200,7 @@ io.on('connection', (socket) => {
       gmPin: generateGmPin(),
       deckId: deck.deckId,
       deck,
-      selectedCardCodes: deck.cards.map((c) => c.code),
+      selectedCardCodes,
       dealMode: 'random',
       manualAssignments: {},
       runtimeClues: {},
@@ -1356,6 +1393,9 @@ io.on('connection', (socket) => {
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以切換劇本' });
     if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法切換劇本' });
+    if (room.deck.isDevelopmentDeck || deckId === DEVELOPMENT_DECK_ID) {
+      return callback?.({ error: '請從「開發測試」入口另開測試房' });
+    }
 
     const deck = getDeckById(deckId);
     if (!deck) return callback?.({ error: '找不到指定的劇本' });
@@ -1468,6 +1508,18 @@ io.on('connection', (socket) => {
     if (activePlayers.length === 0) {
       return callback?.({ error: '目前尚無一般玩家加入（主持人不拿手牌），請至少邀請 1 位玩家進入房間！' });
     }
+    if (room.deck.isDevelopmentDeck) {
+      const groups = new Set(room.deck.cards.filter((c) => c.linkedGroup && selectedCodes.includes(c.code)).map((c) => c.linkedGroup));
+      for (const group of groups) {
+        const cards = room.deck.cards.filter((c) => c.linkedGroup === group);
+        if (cards.length !== 2 || !cards.every((c) => selectedCodes.includes(c.code))) {
+          return callback?.({ error: '請一併選入雙卡任務的兩張牌' });
+        }
+      }
+      if (groups.size && activePlayers.length < 2) {
+        return callback?.({ error: '雙卡測試需要兩位玩家加入' });
+      }
+    }
 
     // 允許在 start 時附帶最新 dealMode / manualAssignments
     const effectiveDealMode =
@@ -1480,6 +1532,19 @@ io.on('connection', (socket) => {
       payload && payload.manualAssignments && typeof payload.manualAssignments === 'object'
         ? payload.manualAssignments
         : room.manualAssignments || {};
+
+    if (room.deck.isDevelopmentDeck && effectiveDealMode === 'manual') {
+      const assignedGroups = new Map();
+      const activeIds = new Set(activePlayers.map((p) => p.id));
+      for (const card of room.deck.cards) {
+        const assigned = effectiveAssignments[card.code];
+        if (!card.linkedGroup || !selectedCodes.includes(card.code) || !activeIds.has(assigned)) continue;
+        if (assignedGroups.get(card.linkedGroup) === assigned) {
+          return callback?.({ error: '雙卡測試請將搭檔牌分給不同玩家' });
+        }
+        assignedGroups.set(card.linkedGroup, assigned);
+      }
+    }
 
     // 移除大廳中離線的幽靈成員
     room.players = onlineMembers;
@@ -1995,8 +2060,9 @@ io.on('connection', (socket) => {
     }
 
     const minigameState = room.minigameStates[mCode];
-    const prismRole = minigameState.type === 'prism-relay' ? cardDef?.twinRole : undefined;
-    if (prismRole) payload = { ...payload, role: prismRole, previewAll: false };
+    if (['prism-relay', 'seal-boundary', 'star-chart'].includes(minigameState.type)) {
+      payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
+    }
     const res = handleMinigameAction(minigameState, action, payload);
     if (res.error) return callback?.({ error: res.error });
 
@@ -2013,7 +2079,7 @@ io.on('connection', (socket) => {
           wrongAttempts: room.wrongAttempts,
         });
       }
-      const isPoke = room.deck && room.deck.deckId === 'minigame-lab';
+      const isPoke = room.deck && (room.deck.deckId === POKEMON_DECK_ID || room.deck.isDevelopmentDeck);
       const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
       const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
 
@@ -2078,7 +2144,7 @@ io.on('connection', (socket) => {
         }
       }
 
-      const isPoke = room.deck && room.deck.deckId === 'minigame-lab';
+      const isPoke = room.deck && (room.deck.deckId === POKEMON_DECK_ID || room.deck.isDevelopmentDeck);
       const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
       const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
 

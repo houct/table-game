@@ -1,7 +1,7 @@
 {
   "deckId": "minigame-lab",
   "title": "寶可夢・全明星",
-  "description": "共 40 張牌，包含 30 張互動與解謎任務卡及 10 張協力情報卡。收集隊友的線索，合力破解機關。",
+  "description": "包含單卡任務、雙卡協力任務與純提示卡。收集隊友的線索，合力破解機關。",
   "maxSharedSlots": 3,
   "candidateRoles": [
     {
@@ -465,92 +465,6 @@
       ]
     },
     {
-      "code": "MG14",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG15",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG16",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG17",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG18",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG19",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG20",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG21",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG22",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG23",
-      "title": "協力情報卡",
-      "type": "clue-only",
-      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
-      "requiredClues": []
-    },
-    {
-      "code": "MG57",
-      "title": "百變怪的謝幕照",
-      "fixedCharacter": "百變怪",
-      "type": "minigame",
-      "minigame": "curtain-call",
-      "puzzle": "左右滑動三幕劇照，找出百變怪每一幕冒充的演員。",
-      "detailRule": "左右滑動或按箭頭換幕，點演員放大該站位。依隊友的三份後台紀錄，提交完整的三幕身分。同一位演員可以連續被冒充。",
-      "answers": [],
-      "hint": "每幕有兩份紀錄可用。先排除一半的演員，再用第二份紀錄核對。",
-      "requiredClues": [
-        "舞台監督：第一幕的紫色腳印在左半邊，第三幕在右半邊。",
-        "服裝師：第一幕沾紫的是月形徽章，第二幕是月形徽章。",
-        "道具師：紫色指印在第二幕的信封或手杖上，第三幕則在手杖或鈴鼓上。"
-      ]
-    },
-    {
       "code": "MG56",
       "fixedCharacter": "路卡利歐",
       "title": "探險家背包塞箱",
@@ -567,6 +481,22 @@
         "水壺貼著背包的左邊，睡墊貼著對面的那條邊。",
         "營火爐要和水壺共邊，且不能和帳篷共邊。",
         "帳篷要和睡墊共邊。"
+      ]
+    },
+    {
+      "code": "MG57",
+      "title": "百變怪的謝幕照",
+      "fixedCharacter": "百變怪",
+      "type": "minigame",
+      "minigame": "curtain-call",
+      "puzzle": "左右滑動三幕劇照，找出百變怪每一幕冒充的演員。",
+      "detailRule": "左右滑動或按箭頭換幕，點演員放大該站位。依隊友的三份後台紀錄，提交完整的三幕身分。同一位演員可以連續被冒充。",
+      "answers": [],
+      "hint": "每幕有兩份紀錄可用。先排除一半的演員，再用第二份紀錄核對。",
+      "requiredClues": [
+        "舞台監督：第一幕的紫色腳印在左半邊，第三幕在右半邊。",
+        "服裝師：第一幕沾紫的是月形徽章，第二幕是月形徽章。",
+        "道具師：紫色指印在第二幕的信封或手杖上，第三幕則在手杖或鈴鼓上。"
       ]
     },
     {
@@ -833,6 +763,104 @@
           "text": "光束穿過寶石後仍會繼續前進。"
         }
       ],
+      "requiredClues": []
+    },
+    {
+      "code": "MG58",
+      "title": "雙印封界・刻界師",
+      "fixedCharacter": "太陽岩",
+      "type": "minigame",
+      "minigame": "seal-boundary",
+      "linkedGroup": "seal-boundary-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "劃分石板，與掌印師合力完成三層封印。",
+      "detailRule": "點擊或沿刻槽拖曳刻界。每區須恰有一座界碑，並符合界碑的格數與印章要求。兩人核對盤面後各按一次封印確認。",
+      "hint": "先找刻完後仍各有一座界碑的分區，再確認區內凹槽能裝下兩種印章。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG59",
+      "title": "雙印封界・掌印師",
+      "fixedCharacter": "月石",
+      "type": "minigame",
+      "minigame": "seal-boundary",
+      "linkedGroup": "seal-boundary-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "配置日月印，與刻界師合力封印石板。",
+      "detailRule": "把日印與月印拖入同形凹槽，也可先選印章再點凹槽。雙形凹槽可放任一種印章，每格只放一枚。兩人核對盤面後各按一次封印確認。",
+      "hint": "先看哪一區只有一個可用凹槽，再和隊友討論要把哪個共用凹槽劃進該區。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG60",
+      "title": "雙層星圖・橫向觀星員",
+      "fixedCharacter": "基拉祈",
+      "type": "minigame",
+      "minigame": "star-chart",
+      "linkedGroup": "star-chart-1",
+      "twinRole": "A",
+      "releaseStatus": "released",
+      "puzzle": "平移橫向星帶，與隊友校準三層星圖。",
+      "detailRule": "選取未鎖的橫列後用左右箭頭平移，或在亮星圖上左右拖曳。兩層都有星點的格子才亮，所有橫列與直欄都符合線索後，兩人各按一次確認。",
+      "hint": "先看固定星帶能排除哪些亮格，再利用連亮的長段推位置。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG61",
+      "title": "雙層星圖・直向觀星員",
+      "fixedCharacter": "科斯莫古",
+      "type": "minigame",
+      "minigame": "star-chart",
+      "linkedGroup": "star-chart-1",
+      "twinRole": "B",
+      "releaseStatus": "released",
+      "puzzle": "平移直向星帶，與隊友校準三層星圖。",
+      "detailRule": "選取未鎖的直欄後用上下箭頭平移，或在亮星圖上上下拖曳。星帶移出邊緣會從另一側回來，計算連亮段時從盤面邊緣分開。",
+      "hint": "如果一欄可能有兩種排法，核對換位會影響哪些橫列。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG14",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG15",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG16",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG17",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG18",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
+      "requiredClues": []
+    },
+    {
+      "code": "MG19",
+      "title": "協力情報卡",
+      "type": "clue-only",
+      "puzzle": "本卡無個人任務，請主動分享上方提示支援隊友！",
       "requiredClues": []
     }
   ]

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261211p" />
+  <link rel="stylesheet" href="/style.css?v=20261212c" />
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -68,6 +68,7 @@
           <button type="button" class="gm-ptab active" data-gm-ptab="create">🏠 開房</button>
           <button type="button" class="gm-ptab" data-gm-ptab="preview">👀 預覽牌庫</button>
           <button type="button" class="gm-ptab" data-gm-ptab="connect">📺 記分板</button>
+          <button type="button" id="btn-development-tab" class="gm-ptab hidden" data-gm-ptab="development">🧪 開發測試</button>
         </div>
 
         <!-- 子分頁 A：建立新房間（預設即為 GM 控場，降低新手困惑） -->
@@ -91,6 +92,18 @@
           <div class="preview-launch-actions">
             <button type="button" id="btn-launch-preview-missions" class="btn btn-primary btn-lg btn-full">👀 預覽任務卡（玩家視角）</button>
             <button type="button" id="btn-launch-preview-all" class="btn btn-secondary btn-full">🃏 預覽全部牌卡（含線索卡）</button>
+          </div>
+        </div>
+
+        <div id="gm-ptab-development" class="gm-ptab-pane hidden">
+          <div class="form-group">
+            <label for="select-development-mission">開發中的任務</label>
+            <select id="select-development-mission"></select>
+          </div>
+          <p id="development-mission-message" class="muted-text"></p>
+          <div class="preview-launch-actions">
+            <button type="button" id="btn-development-preview" class="btn btn-primary btn-full" disabled>👀 試玩機關</button>
+            <button type="button" id="btn-development-room" class="btn btn-secondary btn-full" disabled>🏠 建立測試房</button>
           </div>
         </div>
 
@@ -592,6 +605,15 @@
 
       <div id="pv-rule-footer" class="pv-rule-footer hidden"></div>
 
+      <section id="pv-stele" class="pv-stele hidden" aria-label="碑文檢視與作答">
+        <label class="pv-stele-angle">斜視角度 <input data-stele-angle type="range" min="-78" max="78" value="0" /></label>
+        <form class="dc-inline-answer" data-stele-form>
+          <input data-stele-answer type="text" aria-label="碑文文字" placeholder="輸入解讀出的文字…" autocomplete="off" required />
+          <button type="submit" class="btn btn-primary btn-sm">解鎖碑文</button>
+        </form>
+        <div class="pv-stele-feedback" data-stele-feedback role="status"></div>
+      </section>
+
       <!-- 虛擬道具舞台：費氏時鐘互動模擬器（整合於看圖頁籤中） -->
       <div id="pv-virtual-fib" class="pv-virtual-stage hidden">
         <div class="fib-body">
@@ -858,7 +880,8 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/minigames-ui.js?v=20261211p"></script>
-  <script src="/app.js?v=20261211r"></script>
+  <script src="/hanoi-scene.js?v=20261212c"></script>
+  <script src="/minigames-ui.js?v=20261212c"></script>
+  <script src="/app.js?v=20261212c"></script>
 </body>
 </html>

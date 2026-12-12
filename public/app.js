@@ -484,9 +484,26 @@ function playFxSound(type) {
       // 天平黃銅擺動聲
       tone(392, 0, 0.12, 'triangle', 0.12, 330);
       tone(523.25, 0.1, 0.18, 'sine', 0.09);
+    } else if (type === 'scale-lift') {
+      tone(665, 0, .07, 'triangle', .08, 520);
+      tone(934, .045, .12, 'sine', .057);
+    } else if (type === 'scale-swing') {
+      tone(710, 0, .10, 'triangle', .055, 610);
+      tone(615, .14, .09, 'sine', .033);
+      tone(540, .29, .08, 'sine', .018);
+    } else if (type === 'scale-settle') {
+      tone(526, 0, .16, 'sine', .066);
     } else if (type === 'step') {
       // 石板輕腳步聲
       tone(190, 0, 0.06, 'triangle', 0.1, 120);
+    } else if (type === 'hanoi-wood') {
+      tone(248, 0, 0.075, 'triangle', 0.11, 160);
+      tone(415, 0.014, 0.055, 'sine', 0.065, 290);
+    } else if (type === 'lock-tick') {
+      tone(580, 0, 0.038, 'triangle', 0.079, 430);
+    } else if (type === 'curtain-shutter') {
+      tone(730, 0, 0.036, 'triangle', 0.09, 440);
+      tone(390, 0.045, 0.057, 'triangle', 0.085, 275);
     } else if (type === 'key') {
       // 拾取鑰匙閃亮提示音
       tone(880, 0, 0.1, 'sine', 0.13);
@@ -812,6 +829,7 @@ async function init() {
   } catch {
     showToast('無法載入劇本清單，請確認伺服器是否運行中', 'error');
   }
+  if (IS_GM_PORTAL) refreshDevelopmentMissions();
 
   // 檢查網址是否帶有 ?room=XXXX（掃 QR Code 或點邀請連結進入）
   const params = new URLSearchParams(window.location.search);
@@ -895,7 +913,9 @@ function buildGmPreviewState(deck) {
   const isBadge = deck.deckMode === 'badge';
   const deckCards = deck.cards || [];
   // 預覽模式中，互動關卡牌組採逆向排序（最新關卡排在第一張方便測試）
-  const rawCards = isBadge ? deckCards : [...deckCards].reverse();
+  const rawCards = isBadge || deck.deckId === 'minigame-lab' || deck.isDevelopmentDeck
+    ? deckCards
+    : [...deckCards].reverse();
 
   const allRoles = Array.isArray(deck.candidateRoles) ? [...deck.candidateRoles] : [];
   const reservedPreviewNames = new Set(
@@ -946,6 +966,7 @@ function buildGmPreviewState(deck) {
     const previewClues = fixedClues.length ? fixedClues : (c.requiredClues || []);
     return {
       code: c.code,
+      cardNumber: c.cardNumber || null,
       isBadge: false,
       title: c.title || c.code,
       character: fixedName || (pickedRole ? pickedRole.name : c.character || ''),
@@ -987,6 +1008,7 @@ function buildGmPreviewState(deck) {
     roomId: `PREVIEW_${deck.deckId}`,
     status: 'playing',
     deckId: deck.deckId,
+    isDevelopmentDeck: !!deck.isDevelopmentDeck,
     deckMode: deck.deckMode || 'puzzle',
     deckTitle: deck.title,
     me: { id: 'gm-preview', name: 'GM 預覽', isGM: false, isHost: false },
@@ -1071,13 +1093,14 @@ function updateGmPreviewVariantBtn(card) {
   }
 }
 
-async function launchGmPlayerPreview(onlyMissions) {
+async function launchGmPlayerPreview(onlyMissions, development = null) {
   const sel = document.getElementById('select-preview-deck');
-  const deckId = sel?.value || el.selectDeck.value;
+  const deckId = development?.deckId || sel?.value || el.selectDeck.value;
   if (!deckId) return showToast('請先選擇劇本', 'error');
 
   try {
-    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}`);
+    const query = development ? '?' + new URLSearchParams({ cardCode: development.cardCode }) : '';
+    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}${query}`);
     if (!res.ok) throw new Error('讀取劇本失敗');
     const deck = await res.json();
     gmPreviewSessionSeed = Date.now().toString(36);
@@ -1138,6 +1161,41 @@ if (previewDeckSelect) {
 }
 document.getElementById('btn-launch-preview-missions')?.addEventListener('click', () => launchGmPlayerPreview(true));
 document.getElementById('btn-launch-preview-all')?.addEventListener('click', () => launchGmPlayerPreview(false));
+const developmentPicker = document.getElementById('select-development-mission');
+const developmentPreviewButton = document.getElementById('btn-development-preview');
+const developmentRoomButton = document.getElementById('btn-development-room');
+let developmentDeckId = '';
+
+async function refreshDevelopmentMissions() {
+  try {
+    const response = await fetch('/api/gm/development-cards');
+    if (!response.ok) return;
+    const { enabled, deckId, missions } = await response.json();
+    document.getElementById('btn-development-tab').classList.toggle('hidden', !enabled);
+    if (!enabled) return;
+    developmentDeckId = deckId;
+    const previous = developmentPicker.value;
+    developmentPicker.innerHTML = missions.map((mission) =>
+      `<option value="${escapeHtml(mission.code)}">${escapeHtml(mission.title)}${mission.linked ? '（雙卡）' : ''}</option>`).join('');
+    if (missions.some((mission) => mission.code === previous)) developmentPicker.value = previous;
+    developmentPicker.disabled = developmentPreviewButton.disabled = developmentRoomButton.disabled = missions.length === 0;
+    document.getElementById('development-mission-message').textContent = missions.length
+      ? '可先試玩機關，也可開測試房，讓玩家各拿一張卡。'
+      : '目前沒有可測試的開發卡。雙卡任務需備齊兩張。';
+  } catch {
+    // 正式開房不依賴開發測試入口。
+  }
+}
+
+developmentPreviewButton?.addEventListener('click', () => {
+  if (developmentDeckId && developmentPicker.value) {
+    launchGmPlayerPreview(true, { deckId: developmentDeckId, cardCode: developmentPicker.value });
+  }
+});
+developmentRoomButton?.addEventListener('click', () => {
+  if (developmentDeckId && developmentPicker.value) createHostedRoom(developmentDeckId, true, developmentPicker.value);
+});
+
 document.getElementById('btn-gm-preview-exit')?.addEventListener('click', exitGmPlayerPreview);
 document.getElementById('gm-preview-only-missions')?.addEventListener('change', (e) => {
   if (!isGmPreviewMode || !currentState?.isPreview) return;
@@ -1201,7 +1259,9 @@ document.querySelectorAll('.gm-ptab').forEach((btn) => {
     document.getElementById('gm-ptab-create').classList.toggle('hidden', target !== 'create');
     document.getElementById('gm-ptab-preview')?.classList.toggle('hidden', target !== 'preview');
     document.getElementById('gm-ptab-connect').classList.toggle('hidden', target !== 'connect');
+    document.getElementById('gm-ptab-development').classList.toggle('hidden', target !== 'development');
     if (target === 'preview') updatePreviewDeckDesc();
+    if (target === 'development') refreshDevelopmentMissions();
   });
 });
 
@@ -1290,21 +1350,23 @@ document.querySelectorAll('.gm-subtab').forEach((btn) => {
   });
 });
 
-el.btnCreateRoom.addEventListener('click', () => {
+function createHostedRoom(deckId, gmMode, developmentCardCode) {
   const playerName = el.inputName.value.trim();
   if (!playerName) {
     showToast('請先輸入你的暱稱！', 'error');
     el.inputName.focus();
     return;
   }
-  const deckId = el.selectDeck.value;
-  const gmMode = el.checkboxGmMode ? el.checkboxGmMode.checked : true;
-  socket.emit('room:create', { playerName, deckId, gmMode }, (res) => {
+  socket.emit('room:create', { playerName, deckId, gmMode, developmentCardCode }, (res) => {
     if (res.error) return showToast(res.error, 'error');
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName });
     victoryShownForRoom = false;
     showToast(`房間 ${res.roomId} 建立成功！`, 'success');
   });
+}
+
+el.btnCreateRoom.addEventListener('click', () => {
+  createHostedRoom(el.selectDeck.value, el.checkboxGmMode ? el.checkboxGmMode.checked : true);
 });
 
 el.btnJoinRoom.addEventListener('click', () => {
@@ -1669,6 +1731,7 @@ if (el.inputFilterCode) {
         }
         return (
           c.code.toUpperCase().includes(kw) ||
+          (c.cardNumber || '').includes(kw) ||
           (c.character || '').toUpperCase().includes(kw) ||
           (c.title || '').toUpperCase().includes(kw)
         );
@@ -1927,9 +1990,17 @@ const btnPvZoomIn = document.getElementById('btn-pv-zoom-in');
 const btnPvZoomOut = document.getElementById('btn-pv-zoom-out');
 const btnPvRotate = document.getElementById('btn-pv-rotate');
 const btnPvResetView = document.getElementById('btn-pv-reset-view');
+const stelePanel = document.getElementById('pv-stele');
+const steleAngle = stelePanel.querySelector('[data-stele-angle]');
+const steleForm = stelePanel.querySelector('[data-stele-form]');
+const steleViews = new Map();
+let activeSteleView = null;
 
 function applyPvTransform() {
-  el.pvCanvasWrap.style.transform = `translate(${pvState.tx}px, ${pvState.ty}px) scale(${pvState.scale}) rotate(${pvState.rotation}deg)`;
+  const { tx, ty, scale, rotation } = pvState;
+  const slant = activeSteleView ? ` perspective(850px) rotateX(${steleAngle.value}deg)` : '';
+  el.pvCanvasWrap.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})${slant} rotate(${rotation}deg)`;
+  if (activeSteleView) steleViews.set(activeSteleView, { tx, ty, scale, rotation, angle: steleAngle.value });
 }
 
 function resetPvTransform() {
@@ -1937,8 +2008,45 @@ function resetPvTransform() {
   pvState.rotation = 0;
   pvState.tx = 0;
   pvState.ty = 0;
+  if (activeSteleView) steleAngle.value = 0;
   applyPvTransform();
 }
+
+function setupSteleViewer(item) {
+  const stele = item?.stele;
+  activeSteleView = stele ? `${currentState.roomId}:${stele.code}` : null;
+  stelePanel.classList.toggle('hidden', !stele);
+  if (!stele) return;
+  const view = steleViews.get(activeSteleView);
+  steleAngle.value = view?.angle ?? 0;
+  if (view) {
+    const { tx, ty, scale, rotation } = view;
+    Object.assign(pvState, { tx, ty, scale, rotation });
+  }
+  applyPvTransform();
+  steleForm.reset();
+  steleForm.classList.toggle('hidden', !stele.canAnswer);
+  const feedback = stelePanel.querySelector('[data-stele-feedback]');
+  feedback.classList.remove('error');
+  feedback.textContent = stele.solved ? '碑文已解讀' : '';
+}
+
+steleAngle.addEventListener('input', applyPvTransform);
+steleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const item = pvState.items[pvState.activeIdx]?.stele;
+  if (!item?.canAnswer) return;
+  const input = steleForm.querySelector('[data-stele-answer]');
+  const feedback = stelePanel.querySelector('[data-stele-feedback]');
+  submitPokemonAnswer(item.code, input, feedback, () => {
+    item.canAnswer = false;
+    item.solved = true;
+    if (pvState.items[pvState.activeIdx]?.stele !== item) return;
+    steleForm.classList.add('hidden');
+    feedback.classList.remove('error');
+    feedback.textContent = '碑文已解讀';
+  });
+});
 
 function setPvMode(mode) {
   pvState.mode = mode;
@@ -2047,6 +2155,7 @@ function restoreVirtualToolsHome() {
 }
 
 function setupPvSlide() {
+  activeSteleView = null;
   restoreVirtualToolsHome();
   const hasItems = pvState.items.length > 0;
   const activeItem = hasItems ? pvState.items[pvState.activeIdx] : null;
@@ -2154,6 +2263,7 @@ function setupPvSlide() {
     }
   }
 
+  setupSteleViewer(activeItem);
   if (el.pvTabs) {
     el.pvTabs.classList.toggle('hidden', !!pvState.hideTabs);
     el.pvTabs.innerHTML = pvState.hideTabs
@@ -3568,6 +3678,15 @@ function renderBoardSpectate() {
         boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
         renderBoardSpectate();
       };
+    } else if (item.minigame === 'seal-boundary' || item.minigame === 'star-chart') {
+      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
+      roleBtn.classList.remove('hidden');
+      const roles = item.minigame === 'star-chart' ? ['橫向星帶', '直向星帶'] : ['☀️ 刻界師', '🌙 掌印師'];
+      roleBtn.textContent = `${roles[curRole === 'A' ? 0 : 1]}視角（點切換）`;
+      roleBtn.onclick = () => {
+        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
+        renderBoardSpectate();
+      };
     } else if (item.minigame === 'phase-bridge') {
       const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
       roleBtn.classList.remove('hidden');
@@ -3583,7 +3702,7 @@ function renderBoardSpectate() {
 
   if (!stageEl) return;
   if (item.type === 'minigame' && item.minigameState && window.MinigameUI) {
-    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge'].includes(item.minigame);
+    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge', 'seal-boundary', 'star-chart'].includes(item.minigame);
     const fakeCard = {
       code: item.cardCode || item.code,
       title: item.title,
@@ -3938,6 +4057,7 @@ function renderLobby(state) {
   }
 
   if (isHost) {
+    el.lobbySelectDeck.closest('.form-group')?.classList.toggle('hidden', !!state.isDevelopmentDeck);
     el.lobbySelectDeck.value = state.deckId;
     const modeLabel = state.dealMode === 'manual' ? '依指定發牌' : '隨機平均發牌';
     const readyCount = state.players.filter((p) => !p.isGM && p.online).length;
@@ -4026,8 +4146,9 @@ function renderLobbyCardPicker(state) {
       (c) => `
       <button type="button" class="picker-chip ${c.selected ? 'selected' : ''}" onclick="toggleLobbyCard('${escapeHtml(c.code)}')" title="${escapeHtml(c.puzzle || c.title)}">
         <span class="picker-check">${c.selected ? '☑' : '☐'}</span>
-        <span class="picker-code">${escapeHtml(c.code)}</span>
+        <span class="picker-code">${escapeHtml(c.cardNumber || c.code)}</span>
         <span class="picker-title">${escapeHtml(c.title)}</span>
+        ${c.releaseStatus === 'draft' ? '<span class="picker-twin-tag">開發中</span>' : ''}
         ${c.linkedGroup ? '<span class="picker-twin-tag">🧲雙子</span>' : ''}
       </button>`
     )
@@ -4204,11 +4325,13 @@ function renderPuzzleModal(state) {
   const isMinigameCard = !!(card && card.type === 'minigame' && card.minigame && window.MinigameUI);
   if (isMinigameCard) {
     const canOperate = !!myCard || !!(state && state.isPreview);
-    const runMinigameAction = (action, payload) => {
+    const runMinigameAction = async (action, payload) => {
       if (state && state.isPreview) {
-        const res = window.MinigameUI.handlePreviewAction(card, action, payload);
-        if (res.error) {
-          showToast(res.error, 'error');
+        const res = ['seal-boundary', 'star-chart'].includes(card.minigame)
+          ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
+          : window.MinigameUI.handlePreviewAction(card, action, payload);
+        if (!res || res.error) {
+          showToast(res?.error || '操作失敗', 'error');
           return;
         }
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
@@ -4424,6 +4547,7 @@ function renderGmCards(state) {
     const ansStr = (c.answers || []).join(' ').toUpperCase();
     return (
       c.code.toUpperCase().includes(keyword) ||
+      (c.cardNumber || '').includes(keyword) ||
       c.title.toUpperCase().includes(keyword) ||
       (c.ownerName || '').toUpperCase().includes(keyword) ||
       ansStr.includes(keyword)
@@ -4461,7 +4585,7 @@ function renderGmCards(state) {
         <article class="gm-card-item ${c.solved ? 'solved' : ''}">
           <div class="gm-card-top">
             <div class="card-code-wrap">
-              <span class="card-code">${escapeHtml(c.code)}</span>
+              <span class="card-code">${escapeHtml(c.cardNumber || c.code)}</span>
               <span class="card-title">${escapeHtml(c.title)}</span>
               <span class="gm-owner-tag ${c.ownerOnline ? '' : 'offline'}">持牌：${escapeHtml(c.ownerName)}</span>
             </div>
@@ -4651,7 +4775,7 @@ function renderSharedCards(state) {
 }
 
 function isPokemonDeck(state) {
-  return !!(state && state.deckId === 'minigame-lab');
+  return !!(state && (state.deckId === 'minigame-lab' || state.isDevelopmentDeck));
 }
 
 function getCardDisplayName(state, code) {
@@ -4715,6 +4839,7 @@ function renderMyCards(state, opts = {}) {
               (c.mission && c.mission.code.toUpperCase().includes(keyword)) ||
               (c.notes || []).some((n) => n.toUpperCase().includes(keyword))
             : c.code.toUpperCase().includes(keyword) ||
+              (c.cardNumber || '').includes(keyword) ||
               (c.character || '').toUpperCase().includes(keyword) ||
               c.title.toUpperCase().includes(keyword) ||
               c.clues.some(
@@ -4727,7 +4852,7 @@ function renderMyCards(state, opts = {}) {
         const label = c.isBadge
           ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
           : isPokemonDeck(state)
-            ? `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.character || c.title)}`
+            ? `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${state.isPreview && c.cardNumber ? `${escapeHtml(c.cardNumber)} ` : ''}${escapeHtml(c.character || c.title)}`
             : `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.code)}`;
         return `
           <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : isMissionCard ? 'is-mission' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
@@ -5034,13 +5159,13 @@ function renderMyCards(state, opts = {}) {
                   </button>`
                 : isPoke && card.propImages && card.propImages.length
                   ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">
-                      🖼️ 看碑文
+                      ${isSteleMission(card) ? '🗿 檢視碑文' : '🖼️ 看圖'}
                     </button>`
                   : ''
             }
           </div>
           ${
-            isPoke && !isMinigameCard && !card.solved && card.type !== 'clue-only'
+            isPoke && !isMinigameCard && !card.solved && card.type !== 'clue-only' && !isSteleMission(card)
               ? `<form class="dc-inline-answer" style="margin-top:8px;" onsubmit="submitInlineAnswer(event, '${escapeHtml(card.code)}')">
                   <input id="inline-ans-${escapeHtml(card.code)}" type="text" placeholder="輸入解讀出的文字..." autocomplete="off" required />
                   <button type="submit" class="btn btn-primary btn-sm">🔓 解鎖</button>
@@ -5564,12 +5689,27 @@ window.openCardPropImages = (cardCode) => {
     (currentState.sharedCards || []).find((c) => c.code === cardCode);
   if (!card || !card.propImages || card.propImages.length === 0) return;
   const label = card.character || card.title || card.code;
+  if (isPokemonDeck(currentState) && isSteleMission(card)) {
+    const image = card.propImages.find((item) => item.code === 'P_STELE');
+    const canAnswer = !card.solved && (currentState.isPreview || currentState.myCards.some((item) => item.code === cardCode));
+    openPropViewer({
+      title: `🗿 ${card.title}`,
+      items: [{ imageUrl: image.url, stele: { code: cardCode, canAnswer, solved: card.solved } }],
+      readOnly: true,
+      hideTabs: true,
+    });
+    return;
+  }
   openPropViewer({
     title: `🖼️ ${label}｜道具圖（可手繪劃記）`,
     items: card.propImages,
     activeIdx: 0,
   });
 };
+
+function isSteleMission(card) {
+  return card.propImages?.some((item) => item.code === 'P_STELE');
+}
 
 window.openCardScratchpad = (cardCode) => {
   if (!currentState) return;
@@ -5621,9 +5761,22 @@ window.submitInlineAnswer = (e, cardCode) => {
   e.preventDefault();
   const input = document.getElementById(`inline-ans-${cardCode}`);
   const fb = document.getElementById(`inline-fb-${cardCode}`);
+  submitPokemonAnswer(cardCode, input, fb);
+};
+
+function submitPokemonAnswer(cardCode, input, fb, onSolved) {
   if (!input) return;
   const answer = input.value.trim();
   if (!answer) return;
+  const showWrongAnswer = (message) => {
+    if (fb) {
+      fb.textContent = message;
+      fb.classList.add('error');
+      fb.classList.remove('hidden');
+    }
+    triggerAnim(input, 'anim-shake');
+    triggerPlayerWrongFx(message);
+  };
 
   if (currentState && currentState.isPreview) {
     const res = verifyPreviewAnswer(cardCode, answer);
@@ -5631,42 +5784,28 @@ window.submitInlineAnswer = (e, cardCode) => {
       triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
       input.value = '';
+      onSolved?.();
     } else {
-      if (fb) {
-        fb.textContent = res?.message || '答案不正確！';
-        fb.className = 'answer-feedback error';
-        fb.classList.remove('hidden');
-      }
-      triggerAnim(input, 'anim-shake');
-      triggerPlayerWrongFx(res?.message || '答案不正確！');
+      showWrongAnswer(res?.message || '答案不正確！');
     }
     return;
   }
 
   socket.emit('game:submitAnswer', { cardCode, answer }, (res) => {
     if (res.error) {
-      if (fb) {
-        fb.textContent = res.error;
-        fb.className = 'answer-feedback error';
-      }
-      triggerAnim(input, 'anim-shake');
-      triggerPlayerWrongFx(res.error);
+      showWrongAnswer(res.error);
       return;
     }
     if (res.correct) {
       triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
       input.value = '';
+      onSolved?.();
     } else {
-      if (fb) {
-        fb.textContent = res.message || '答案不正確，請再試試！';
-        fb.className = 'answer-feedback error';
-      }
-      triggerAnim(input, 'anim-shake');
-      triggerPlayerWrongFx(res.message || '答案不正確，請再試試！');
+      showWrongAnswer(res.message || '答案不正確，請再試試！');
     }
   });
-};
+}
 
 window.dismissClueUpdated = (targetCode) => {
   if (!currentState || !targetCode) return;

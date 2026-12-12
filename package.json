@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "dev:cards": "node server.js --dev-cards",
     "sync:export": "node scripts/sync-deck-excel.js export",
     "sync:import": "node scripts/sync-deck-excel.js import"
   },
