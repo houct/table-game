@@ -6932,8 +6932,29 @@ body {
   white-space: nowrap;
   pointer-events: none;
 }
-.mg-scale-mid-actions { display: flex; align-items: stretch; gap: 8px; }
-.mg-scale-mid-actions button { min-height: 38px; }
+/* Equal tracks keep the scale, coin tray and records still as controls change. */
+.pv-modal-content:has(.mg-velvet-scale) #btn-close-pv { min-width: 45px; min-height: 38px; }
+.mg-velvet-scale .mg-top-right { min-height: 34px; }
+.mg-scale-mid-actions, .mg-scale-reading {
+  display: flex;
+  min-height: 40px;
+  gap: 8px;
+}
+.mg-scale-mid-actions button { padding-block: 6px; }
+.mg-scale-reading {
+  align-items: center;
+  color: #ffe19b;
+  font-size: .93rem;
+  font-weight: 700;
+  gap: 14px;
+}
+.mg-scale-reading::before, .mg-scale-reading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e8ba638c);
+}
+.mg-scale-reading::after { transform: scaleX(-1); }
 
 .mg-key-brass {
   flex: 1;
@@ -6956,7 +6977,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 26px;
+  min-height: 30px;
   font-size: .78rem;
   color: #e8d1a8;
 }
@@ -6971,7 +6992,7 @@ body {
   justify-items: center;
   align-items: center;
   gap: 2px;
-  padding: 9px 4px;
+  padding: 6px 4px;
   border: 1px solid #9e805344;
   border-radius: 9px;
   background: #102b22;
@@ -7049,11 +7070,14 @@ body {
 .mg-scale-record strong { color: #efe1bc; text-align: right; }
 .mg-scale-record[data-result=""] strong { color: #a9ae9c; font-weight: 500; }
 
-.mg-suspect-row { display: flex; align-items: stretch; gap: 10px; }
+.mg-suspect-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.15fr);
+  gap: 10px;
+}
+.mg-suspect-row, .mg-scale-found { min-height: 48px; }
 .mg-scale-suspect {
   position: relative;
-  flex: 1;
-  min-height: 48px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -7079,13 +7103,16 @@ body {
 .mg-scale-suspect-target[aria-pressed="true"] { color: #ffda84; }
 .mg-scale-suspect:has(.mg-scale-suspect-target[aria-pressed="true"]) { border-color: #ffda84; border-style: solid; }
 .mg-scale-suspect .mg-velvet-coin { position: relative; }
-.mg-suspect-row .mg-key-amber { flex: 1.15; }
+.mg-suspect-row .mg-key-amber { padding-inline: 5px; }
+.mg-scale-sample { color: #ffeac5; font-size: .76rem; font-weight: 700; border-style: solid; }
+.mg-scale-sample [data-scale-sample] { --coin-size: clamp(24px,7.7vw,36px); }
+.mg-scale-sample [data-scale-sample]:empty { display: none; }
 .mg-scale-choosing .mg-scale-tray-header { color:#ffe29b; font-weight:700; font-size:.91rem; }
 .mg-scale-choosing .mg-scale-tray-header span { display:flex; gap:5px; align-items:center; }
 .mg-scale-choosing .mg-scale-tray-header svg { width:21px; }
 .mg-scale-choosing [data-scale-choice] { font-size:.82rem; color:#fae9c1; }
-.mg-scale-choosing .mg-velvet-tray { border-color:#e8ba638c; padding:10px 4px 6px; }
-.mg-scale-choosing .mg-velvet-tray .mg-velvet-coin { width:100%; height:max(44px,var(--coin-size)); display:grid; place-items:center; }
+.mg-scale-choosing .mg-velvet-tray { border-color:#e8ba638c; }
+.mg-velvet-tray .mg-velvet-coin { width:100%; height:44px; display:grid; place-items:center; }
 .mg-scale-choosing .mg-velvet-coin:enabled { touch-action:manipulation; cursor:pointer; }
 .mg-scale-choosing .mg-velvet-coin[aria-pressed=true] { outline:none; }
 .mg-scale-choosing .mg-velvet-coin[aria-pressed=true]:focus-visible { outline:2px solid #fff6b6; }
@@ -7093,7 +7120,6 @@ body {
   outline:2px solid #ffdf76; outline-offset:2px; filter:drop-shadow(0 0 6px #ffd566bd);
 }
 .mg-scale-choosing .mg-velvet-tray [aria-pressed=true] .mg-coin-metal { transform:translateY(-5px); }
-.mg-scale-choosing #mg-scale-submit { min-height:48px; }
 .mg-scale-choosing .mg-top-bar { position:relative; }
 #mg-scale-reset-panel:not([hidden]) {
   position:absolute; z-index:50; inset:calc(100% + 6px) 0 auto; display:grid; grid-template-columns:1fr 1fr;
@@ -7102,7 +7128,7 @@ body {
 }
 #mg-scale-reset-panel p { grid-column:1/-1; font-size:14px; margin:0; }
 .mg-scale-found {
-  --coin-size:clamp(40px,7svh,56px);
+  --coin-size:clamp(40px,7svh,48px);
   display:flex; justify-content:center; align-items:center; gap:14px; color:#ffda84; perspective:320px;
 }
 .mg-scale-found .mg-coin-metal { margin:0; }

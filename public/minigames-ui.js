@@ -535,7 +535,9 @@
           ${balancePan('left', left, disabled, selected, ui.target, choosing)}
           ${balancePan('right', right, disabled, selected, ui.target, choosing)}
         </div>
-        ${choosing ? '' : `<div class="mg-scale-mid-actions">
+        ${choosing ? `<div class="mg-scale-reading" role="status">
+          ${last ? ({'left-heavy':'左盤較重', 'right-heavy':'右盤較重', balanced:'兩盤平衡'})[last.result] : '鑑定完成'}
+        </div>` : `<div class="mg-scale-mid-actions">
           <button type="button" class="mg-key-ghost" id="mg-scale-clear" ${disabled || (!left.length && !right.length) ? 'disabled' : ''}>清空雙盤</button>
           <button type="button" class="mg-key-brass" id="mg-scale-weigh" ${disabled || !left.length || !right.length ? 'disabled' : ''}>${busy ? '秤重中…' : '⚖️ 提秤'}</button>
         </div>`}
@@ -552,7 +554,7 @@
       ${!busy && feedback?.type === 'err' ? `<div class="mg-msg-slot err" role="alert">${esc(feedback.text)}</div>` : ''}
       ${isSolved ? `<div class="mg-scale-found">${ui.guess ? coinFace(ui.guess) : ''}<b>找到假幣！</b></div>` :
         `<div class="mg-suspect-row">
-          ${choosing ? '' : `<div class="mg-scale-suspect" data-drop="suspect">
+          ${choosing ? `<div class="mg-scale-suspect mg-scale-sample">假幣鑑定槽<span data-scale-sample></span></div>` : `<div class="mg-scale-suspect" data-drop="suspect">
             <button type="button" class="mg-scale-suspect-target" data-scale-target="suspect" aria-pressed="${ui.target === 'suspect'}" ${disabled ? 'disabled' : ''}>假幣鑑定槽</button>
             ${ui.guess ? balanceCoin(ui.guess, 'suspect', disabled, selected) : ''}
           </div>`}
@@ -615,6 +617,8 @@
     function updateChoice() {
       if (choosing) {
         container.querySelector('[data-scale-choice]').textContent = ui.guess ? `已選 ${ui.guess} 號` : isSolved ? '' : '點選任一金幣';
+        const sample = container.querySelector('[data-scale-sample]');
+        if (sample) sample.innerHTML = ui.guess ? coinFace(ui.guess) : '';
         for (const coin of container.querySelectorAll('[data-scale-coin]')) {
           coin.setAttribute('aria-pressed', String(Number(coin.dataset.scaleCoin) === ui.guess));
         }
