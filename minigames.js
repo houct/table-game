@@ -1,8 +1,26 @@
+const mosaic = require('./parallel-mosaic');
+const timeEcho = require('./time-echo');
 // 4 款「操作在你這，規則在別人那」互動小遊戲引擎
 // 支援伺服器端狀態管理、防作弊驗證、猜錯重抽與動態線索即時更新
 
+const { randomUUID } = require('node:crypto');
 const sealBoundary = require('./seal-boundary');
 const starChart = require('./star-chart');
+const corridor = require('./time-corridor');
+const foldedRealm = require('./folded-realm');
+const moonCircus = require('./moon-circus');
+const floorGames = new Map([
+  sealBoundary, starChart, mosaic, timeEcho, corridor, foldedRealm, moonCircus,
+  require('./twin-cube'),
+  require('./deep-dive'),
+  require('./twin-water'),
+  require('./forbidden-alchemy'),
+  require('./energy-cores'),
+  require('./silent-symphony'),
+  require('./clockwork'),
+  require('./crystal-mine'),
+  require('./lost-gallery'),
+].map(g => [g.TYPE,g]));
 
 const POTION_COLORS = {
   red: { label: '紅藥水', hex: '#ef4444' },
@@ -62,85 +80,20 @@ const POTION_VARIANTS = [
 
 // 經程式驗證可解之 6 張暗室迷宮變體（座標 X:1~5 左→右，Y:1~5 下→上，支援禁連上 / 禁連右）
 const MAZE_VARIANTS = [
-  {
-    id: 'm1',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [4, 2],
-    traps: [[2, 2], [3, 4], [4, 3], [1, 3]],
-    forbiddenDir: 'up',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(2,2)、(3,4)、(4,3)、(1,3)；禁連上 2 步。',
-      '須先踩 (4,2) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-  {
-    id: 'm2',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [2, 4],
-    traps: [[3, 2], [3, 4], [4, 3], [1, 3]],
-    forbiddenDir: 'up',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(3,2)、(3,4)、(4,3)、(1,3)；禁連上 2 步。',
-      '須先踩 (2,4) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-  {
-    id: 'm3',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [5, 2],
-    traps: [[2, 3], [3, 2], [4, 4], [2, 5]],
-    forbiddenDir: 'up',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(2,3)、(3,2)、(4,4)、(2,5)；禁連上 2 步。',
-      '須先踩 (5,2) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-  {
-    id: 'm4',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [2, 4],
-    traps: [[2, 2], [4, 3], [3, 5], [3, 1]],
-    forbiddenDir: 'right',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(2,2)、(4,3)、(3,5)、(3,1)；禁連右 2 步。',
-      '須先踩 (2,4) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-  {
-    id: 'm5',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [4, 3],
-    traps: [[2, 3], [3, 1], [4, 4], [2, 5]],
-    forbiddenDir: 'right',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(2,3)、(3,1)、(4,4)、(2,5)；禁連右 2 步。',
-      '須先踩 (4,3) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-  {
-    id: 'm6',
-    start: [1, 1],
-    exit: [5, 5],
-    keyPos: [3, 5],
-    traps: [[3, 2], [2, 4], [4, 3], [5, 4]],
-    forbiddenDir: 'right',
-    maxConsecutiveDir: 1,
-    clues: [
-      '地刺：(3,2)、(2,4)、(4,3)、(5,4)；禁連右 2 步。',
-      '須先踩 (3,5) 取鑰匙，(5,5) 大門才會開！',
-    ],
-  },
-];
+  [[5,2],[[1,5],[2,2],[2,6],[6,1],[6,4],[6,5]],"up"],
+  [[2,5],[[1,2],[1,3],[1,6],[2,6],[5,3],[6,3],[6,4]],"up"],
+  [[4,4],[[2,3],[3,5],[4,2],[4,5],[5,2],[5,3],[6,4],[6,5]],"up"],
+  [[1,5],[[1,3],[1,4],[4,6],[5,6],[6,2],[6,4]],"right"],
+  [[5,3],[[1,2],[2,5],[3,2],[4,2],[4,3],[5,4],[6,1]],"right"],
+  [[3,6],[[1,2],[1,5],[1,6],[3,4],[3,5],[4,4],[6,2],[6,3]],"right"],
+].map(([keyPos, traps, forbiddenDir], i) => ({
+  id: 'm' + (i + 1), start: [1, 1], exit: [6, 6], keyPos, traps, forbiddenDir,
+  maxConsecutiveDir: 1,
+  clues: [
+    '地刺：' + traps.map(p => '(' + p + ')').join('、') + '；禁連' + (forbiddenDir === 'up' ? '上' : '右') + ' 2 步。',
+    '須先踩 (' + keyPos + ') 取鑰匙，(6,6) 大門才會開！',
+  ],
+}));
 
 // 經程式驗證 000~999 唯一解之 6 組三元聯立密碼鎖變體（每位數皆為 0~9 整數）
 const LOCK_VARIANTS = [
@@ -1161,6 +1114,8 @@ const MAGNET_FLOORS = [
   },
 ];
 
+const BALANCE_ANSWER_DELAY_MS = 30_000;
+
 function createCoinRound(prevFake) {
   const coins = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const fakeCandidates = coins.filter((c) => c !== prevFake);
@@ -1197,8 +1152,8 @@ function pickVariant(list, prevId, variantIndex) {
 }
 
 function getMinigameVariantCount(type) {
-  if (type === starChart.TYPE) return starChart.FLOORS.length;
-  if (type === sealBoundary.TYPE) return sealBoundary.FLOORS.length;
+  const game = floorGames.get(type);
+  if (game) return game.FLOORS.length;
   if (type === 'curtain-call') return curtainCall.cases.length;
   if (type === 'potion-bench') return POTION_VARIANTS.length;
   if (type === 'blind-maze') return MAZE_VARIANTS.length;
@@ -1226,8 +1181,8 @@ function getMinigameVariantCount(type) {
 
 function getMinigameAnswerSummary(st) {
   if (!st) return '';
-  if (st.type === starChart.TYPE) return starChart.answerSummary(st);
-  if (st.type === sealBoundary.TYPE) return sealBoundary.answerSummary(st);
+  const game = floorGames.get(st.type);
+  if (game) return game.answerSummary(st);
   if (st.type === 'curtain-call') return st.answer.map((actor) => curtainCall.cast[actor]).join(' → ');
   if (st.type === 'backpack-pack') {
     const variant = BACKPACK_VARIANTS.find(({ id }) => id === st.variantId);
@@ -1236,7 +1191,7 @@ function getMinigameAnswerSummary(st) {
   }
   if (st.type === 'potion-bench') return `魔藥順序：${(st.answerOrder || []).map((c) => POTION_COLORS[c]?.label || c).join(' → ')}`;
   if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeType === 'heavy' ? '較重' : '較輕'}）`;
-  if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos?.r},${st.keyPos?.c}) → 出口 (${st.exitPos?.r},${st.exitPos?.c})`;
+  if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos}) → 出口 (${st.exit})`;
   if (st.type === 'monster-diner') return `出餐順序：${(st.answerIds || []).join(' → ')}`;
   if (st.type === 'hanoi-tower') return `目標柱：${st.targetPeg === 1 ? '中柱' : '右柱'}`;
   if (st.type === 'symbol-lock') return `密碼：${st.answer || ''}`;
@@ -1841,7 +1796,7 @@ const PORTAL_BOX_FLOORS = [
       { id: 2, room: 'B', x: 1, y: 3, charged: false },
     ],
     needCharge: false,
-    answerTip: '雙重互鎖！① 凱西藍門朝右、超夢橘門朝上 ② 凱西寄 1 號讓超夢壓住 C2 開凱西 C3 門 ③ 超夢寄 2 號給凱西，凱西先停在 D3 紅壓板開超夢 D3 門（別急著推進 E3！）④ 超夢把 1 號推進 E3 後，凱西再推進 E3！',
+    answerTip: '雙重互鎖！① 凱西藍門朝右、超夢橘門朝上 ② 凱西寄 1 號讓超夢壓住 C2 開凱西 C3 門 ③ 超夢寄 2 號給凱西，凱西先停在 D3 藍壓板開超夢 D3 門（別急著推進 E3！）④ 超夢把 1 號推進 E3 後，凱西再推進 E3！',
   },
   {
     id: 'pb3',
@@ -1993,8 +1948,8 @@ function buildShadowFloorState(fIdx, prev) {
 
 
 function createMinigameState(type, prevState = null, options = {}) {
-  if (type === sealBoundary.TYPE || type === starChart.TYPE) {
-    const game = type === starChart.TYPE ? starChart : sealBoundary;
+  const game = floorGames.get(type);
+  if (game) {
     const index = Number.isInteger(options.variantIndex) ? options.variantIndex : 0;
     const count = game.FLOORS.length;
     return game.createState((index % count + count) % count, (prevState?.revision ?? -1) + 1);
@@ -2040,6 +1995,8 @@ function createMinigameState(type, prevState = null, options = {}) {
     return {
       type,
       ...round,
+      roundId: randomUUID(),
+      answerAvailableAt: prevState ? Date.now() + BALANCE_ANSWER_DELAY_MS : null,
       wrongPolicy,
       maxRetries,
       retriesUsed: 0,
@@ -2392,9 +2349,9 @@ function createMinigameState(type, prevState = null, options = {}) {
 }
 
 // 只回傳給前端的安全狀態（絕不洩漏答案、陷阱或假幣編號）
-function getClientMinigameState(st) {
-  if (st?.type === starChart.TYPE) return starChart.clientState(st);
-  if (st?.type === sealBoundary.TYPE) return sealBoundary.clientState(st);
+function getClientMinigameState(st,viewer) {
+  const game = floorGames.get(st?.type);
+  if (game) return game.clientState ? game.clientState(st,viewer) : structuredClone(st);
   if (!st) return null;
   if (st.type === 'curtain-call') {
     return { type: st.type, variantId: st.variantId, scenes: st.scenes, cast: curtainCall.cast, verifiedRoute: st.verifiedRoute };
@@ -2419,6 +2376,9 @@ function getClientMinigameState(st) {
       weighsUsed: st.weighsUsed,
       maxWeighs: st.maxWeighs,
       history: st.history,
+      roundId: st.roundId,
+      answerAvailableAt: st.answerAvailableAt ?? null,
+      answerWaitMs: st.answerAvailableAt == null ? null : Math.max(0, st.answerAvailableAt - Date.now()),
       ...common,
     };
   }
@@ -2584,6 +2544,10 @@ function getClientMinigameState(st) {
   }
   if (st.type === 'magnet-twins') {
     return {
+      revision: st.revision || 0,
+      completed: !!st.completed,
+      resetBy: st.resetBy || null,
+      lastEvent: st.lastEvent || null,
       type: st.type,
       variantId: st.variantId,
       floorIdx: st.floorIdx || 0,
@@ -2660,6 +2624,10 @@ function getClientMinigameState(st) {
   }
   if (st.type === 'portal-box') {
     return {
+      revision: st.revision || 0,
+      completed: !!st.completed,
+      resetBy: st.resetBy || null,
+      lastEvent: st.lastEvent || null,
       type: st.type,
       variantId: st.variantId,
       floorIdx: st.floorIdx || 0,
@@ -2812,9 +2780,49 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
   return updatedCarriers;
 }
 
+// The two live boards retain their movement rules. Only the server may
+// accept a reset, and both holders must vote on the same board.
+function handleLiveBoard(st, action, payload) {
+  const {role, floorIdx, revision} = payload || {};
+  if (!['A','B'].includes(role) || st.completed ||
+      (floorIdx !== undefined && floorIdx !== st.floorIdx)) return {error:'請確認目前的角色與樓層。'};
+  if (st.stageClear && action !== 'readyNext') return {error:'本層已完成，請與隊友擊掌。'};
+  if (action === 'pulse' && role !== 'A' || action === 'togglePolarity' && role !== 'B')
+    return {error:'只有持有該能力的角色能操作。'};
+  const next = (st.revision || 0) + 1;
+  const restart = action === 'restart' || action === 'reset';
+  if (restart) {
+    if (revision !== next - 1) return {error:'盤面已更新，請重新確認重置。'};
+    if (!st.resetBy || st.resetBy === role) {
+      st.resetBy = st.resetBy ? null : role;
+      st.revision = next;
+      st.lastEvent = null;
+      return {solved:false};
+    }
+  }
+  const op = restart ? 'reset' : action;
+  const from = st['pos'+role];
+  const pulses = st.pulsesLeft;
+  const result = applyMinigameAction(st,op,payload);
+  if (result.error) return result;
+  const blocked = (op === 'move' && st['pos'+role] === from) ||
+    (op === 'pulse' && st.pulsesLeft === pulses);
+  st.lastEvent = {role,op,blocked,reason:blocked ? result.message : ''};
+  st.resetBy = null;
+  st.revision = next;
+  st.completed = !!result.solved;
+  return result;
+}
+
 function handleMinigameAction(st, action, payload = {}) {
-  if (st?.type === starChart.TYPE) return starChart.handleAction(st, action, payload);
-  if (st?.type === sealBoundary.TYPE) return sealBoundary.handleAction(st, action, payload);
+  if (st?.type === 'magnet-twins' || st?.type === 'portal-box')
+    return handleLiveBoard(st,action,payload);
+  return applyMinigameAction(st, action, payload);
+}
+
+function applyMinigameAction(st, action, payload = {}) {
+  const game = floorGames.get(st?.type);
+  if (game) return game.handleAction(st, action, payload);
   if (st?.type === 'curtain-call') {
     const route = payload?.route;
     if (action !== 'submit' || !Array.isArray(route) || route.length !== 3 ||
@@ -2861,6 +2869,11 @@ function handleMinigameAction(st, action, payload = {}) {
   }
 
   if (st.type === 'balance-scale') {
+    if (action === 'start') {
+      st.answerAvailableAt ??= Date.now() + BALANCE_ANSWER_DELAY_MS;
+      return { solved: false };
+    }
+
     if (action === 'weigh') {
       if (st.weighsUsed >= st.maxWeighs) {
         return { error: `最多只能秤 ${st.maxWeighs} 次！請直接指認假幣或按重置。` };
@@ -2906,6 +2919,11 @@ function handleMinigameAction(st, action, payload = {}) {
     }
 
     if (action === 'submit') {
+      if (st.answerAvailableAt == null) return { error: '請先開啟天平任務開始計時。' };
+      const waitMs = st.answerAvailableAt - Date.now();
+      if (waitMs > 0) {
+        return { error: `請等 ${Math.ceil(waitMs / 1000)} 秒後再指認假幣。` };
+      }
       const guess = Number(payload.coin);
       if (!(guess >= 1 && guess <= 9)) return { error: '請先選擇要指認的假幣編號（1～9）！' };
       if (guess === st.fakeCoin) {
@@ -2949,7 +2967,7 @@ function handleMinigameAction(st, action, payload = {}) {
       else if (dir === 'right') x += 1;
       else return { error: '無效的方向' };
 
-      if (x < 1 || x > 5 || y < 1 || y > 5) {
+      if (x < 1 || x > st.exit[0] || y < 1 || y > st.exit[1]) {
         return { hitWall: true, message: '🧱 撞到邊界牆壁了，無法再往外走！' };
       }
 
@@ -4411,7 +4429,7 @@ function handleMinigameAction(st, action, payload = {}) {
 
   if (st.type === 'portal-box') {
     const dirNames = { up: '⬆️ 朝上', right: '➡️ 朝右', down: '⬇️ 朝下', left: '⬅️ 朝左' };
-    const cols = 'ABCDE';
+    const cols = 'ABCDEF';
     if (action === 'reset') {
       const fIdx = st.floorIdx || 0;
       const fresh = buildPortalBoxFloorState(fIdx, st);
@@ -4501,7 +4519,7 @@ function handleMinigameAction(st, action, payload = {}) {
           const tx = otherPortal[0] + odx;
           const ty = otherPortal[1] + ody;
           if (isBlocked(otherRoom, tx, ty)) {
-            return { solved: false, message: `⚠️ 隊友的${otherRoom === 'B' ? '🟠 橘門' : '🔵 藍門'}出口（${dirNames[otherDir]}）對著牆壁！請隊友先旋轉傳送門！` };
+            return { solved: false, message: `⚠️ 隊友的${otherRoom === 'B' ? '🟠 橘門' : '🔵 藍門'}出口（${dirNames[otherDir]}）被牆或閘門擋住，請先清出出口！` };
           }
           if (tx === otherPlayer[0] && ty === otherPlayer[1]) {
             return { solved: false, message: `⚠️ ${otherRoom === 'B' ? '超夢' : '凱西'}正站在傳送門出口格，請隊友先讓開一步！` };
@@ -5078,6 +5096,7 @@ function handleMinigameAction(st, action, payload = {}) {
 }
 
 module.exports = {
+  isFloorGame:type=>floorGames.has(type),
   createMinigameState,
   getClientMinigameState,
   getMinigameVariantCount,

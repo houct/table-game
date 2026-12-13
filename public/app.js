@@ -446,7 +446,12 @@ function playFxSound(type) {
       osc.stop(now + start + dur + 0.02);
     };
 
-    if (type === 'solve' || type === 'correct') {
+    if (/^chime-[0-4]-[1-3]$/.test(type)) {
+      const [,pitch,beats]=type.split('-');
+      const hz=[523.25,587.33,659.25,783.99,880][pitch];
+      tone(hz,0,.30*beats,'sine',.22);
+      tone(hz*2,0,.14,'triangle',.05);
+    } else if (type === 'solve' || type === 'correct') {
       // 清脆上升和弦琶音＋高頻閃亮尾音
       tone(523.25, 0, 0.16, 'triangle', 0.16);
       tone(659.25, 0.09, 0.18, 'triangle', 0.16);
@@ -484,6 +489,24 @@ function playFxSound(type) {
       // 天平黃銅擺動聲
       tone(392, 0, 0.12, 'triangle', 0.12, 330);
       tone(523.25, 0.1, 0.18, 'sine', 0.09);
+    } else if (type === 'maze-curse') {
+      tone(310, 0, .48, 'triangle', .12, 62);
+      tone(195, .08, .5, 'sine', .1, 48);
+    } else if (type === 'maze-spike') {
+      tone(1850, 0, .12, 'triangle', .08, 490);
+      tone(148, .06, .19, 'triangle', .15, 60);
+    } else if (type === 'maze-door') {
+      tone(112, 0, .55, 'triangle', .12, 50);
+      tone(880, .29, .36, 'sine', .07);
+    } else if (type === 'circus-start') {
+      for (let i=0;i<6;i++) tone(175+i*12,i*.085,.1,'triangle',.08,72);
+      tone(659,.54,.25,'sine',.07);
+    } else if (type === 'circus-beat') {
+      tone(784,0,.15,'triangle',.07);
+      tone(1175,.04,.20,'sine',.05);
+    } else if (type === 'circus-bravo') {
+      [523,659,784,1047].forEach((hz,i)=>tone(hz,i*.13,.34,'triangle',.075));
+      tone(1568,.48,.45,'sine',.04);
     } else if (type === 'scale-lift') {
       tone(665, 0, .07, 'triangle', .08, 520);
       tone(934, .045, .12, 'sine', .057);
@@ -493,6 +516,37 @@ function playFxSound(type) {
       tone(540, .29, .08, 'sine', .018);
     } else if (type === 'scale-settle') {
       tone(526, 0, .16, 'sine', .066);
+    } else if (type === 'map-fold' || type === 'map-unfold') {
+      const duration = .36;
+      const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate*duration), ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i=0;i<samples.length;i++) {
+        const t=i/samples.length;
+        samples[i]=(Math.random()*2-1)*Math.sin(Math.PI*t)*(.7+.3*Math.cos(t*32));
+      }
+      const paper=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), vol=ctx.createGain();
+      paper.buffer=buffer;
+      filter.type='bandpass';
+      filter.frequency.setValueAtTime(type==='map-fold'?4600:900,now);
+      filter.frequency.exponentialRampToValueAtTime(type==='map-fold'?900:4600,now+duration);
+      vol.gain.value=.085;
+      paper.connect(filter); filter.connect(vol); vol.connect(ctx.destination);
+      paper.start(now);
+      tone(225,.31,.09,'triangle',.06,115);
+    } else if (type === 'map-route') {
+      [392,494,587,784].forEach((hz,i)=>tone(hz,i*.16,.32,'sine',.075));
+    } else if (type === 'tc-rewind') {
+      tone(1120,0,.3,'sine',.07,240);
+      tone(330,.22,.28,'triangle',.05,660);
+    } else if (type === 'tc-tick' || type === 'tc-tock') {
+      tone(type === 'tc-tick' ? 780 : 525,0,.05,'triangle',.07,180);
+    } else if (type === 'echo-bridge') {
+      tone(330, 0, .18, 'triangle', .065, 494);
+      tone(660, .09, .32, 'sine', .065);
+      tone(988, .17, .34, 'sine', .034);
+    } else if (type === 'echo-call') {
+      tone(784, 0, .16, 'sine', .065);
+      tone(587, .14, .24, 'sine', .06);
     } else if (type === 'step') {
       // 石板輕腳步聲
       tone(190, 0, 0.06, 'triangle', 0.1, 120);
@@ -578,6 +632,26 @@ function playFxSound(type) {
       filter.connect(nGain);
       nGain.connect(ctx.destination);
       noise.start(now);
+    } else if (type === 'cb-flip') {
+      tone(280,0,.11,'triangle',.09,780);
+      tone(820,.09,.12,'sine',.08,510);
+    } else if (type === 'cb-lock') {
+      tone(156,.15,.08,'triangle',.14,70);
+      tone(748,.21,.15,'sine',.07,736);
+      tone(1104,.25,.23,'sine',.04);
+    } else if (type === 'cb-stop') {
+      tone(144,0,.18,'triangle',.13,64);
+      tone(104,.10,.19,'sine',.10,60);
+    } else if (type === 'cb-sonar') {
+      tone(1030,0,.48,'sine',.08,980);
+      tone(980,.24,.45,'sine',.035,970);
+    } else if (type === 'cb-dive') {
+      tone(125,0,.54,'sine',.12,60);
+      [270,420,369].forEach((hz,i)=>tone(hz,.11*i,.14,'sine',.06,hz*1.5));
+    } else if (type === 'cb-send' || type === 'cb-receive') {
+      const arrive=type==='cb-receive';
+      tone(arrive?140:650,arrive ? .18:0,.35,'sine',.11,arrive?860:155);
+      tone(arrive?1050:430,arrive ? .42:.11,.3,'triangle',.05,arrive?1260:90);
     } else if (type === 'mag-pull') {
       // 異極相吸：由低到高平滑電磁咻聲
       tone(220, 0, 0.18, 'sine', 0.14, 780);
@@ -978,6 +1052,7 @@ function buildGmPreviewState(deck) {
       linkedGroup: c.linkedGroup || null,
       twinRole: c.twinRole || null,
       puzzle: c.puzzle,
+      story: c.story || '',
       detailRule: c.detailRule || '',
       wrongPolicy: c.wrongPolicy || null,
       maxRetries: typeof c.maxRetries === 'number' ? c.maxRetries : undefined,
@@ -1991,16 +2066,17 @@ const btnPvZoomOut = document.getElementById('btn-pv-zoom-out');
 const btnPvRotate = document.getElementById('btn-pv-rotate');
 const btnPvResetView = document.getElementById('btn-pv-reset-view');
 const stelePanel = document.getElementById('pv-stele');
-const steleAngle = stelePanel.querySelector('[data-stele-angle]');
 const steleForm = stelePanel.querySelector('[data-stele-form]');
 const steleViews = new Map();
 let activeSteleView = null;
 
 function applyPvTransform() {
   const { tx, ty, scale, rotation } = pvState;
-  const slant = activeSteleView ? ` perspective(850px) rotateX(${steleAngle.value}deg)` : '';
-  el.pvCanvasWrap.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})${slant} rotate(${rotation}deg)`;
-  if (activeSteleView) steleViews.set(activeSteleView, { tx, ty, scale, rotation, angle: steleAngle.value });
+  el.pvCanvasWrap.style.transform = `translate(${tx}px, ${ty}px) scale(${scale}) rotate(${rotation}deg)`;
+  if (activeSteleView) {
+    steleViews.set(activeSteleView, { tx, ty, scale, rotation });
+    stelePanel.querySelector('[data-stele-angle]').textContent = `↻ ${(rotation%360+360)%360}°　${Math.round(scale*100)}%`;
+  }
 }
 
 function resetPvTransform() {
@@ -2008,7 +2084,6 @@ function resetPvTransform() {
   pvState.rotation = 0;
   pvState.tx = 0;
   pvState.ty = 0;
-  if (activeSteleView) steleAngle.value = 0;
   applyPvTransform();
 }
 
@@ -2017,8 +2092,8 @@ function setupSteleViewer(item) {
   activeSteleView = stele ? `${currentState.roomId}:${stele.code}` : null;
   stelePanel.classList.toggle('hidden', !stele);
   if (!stele) return;
+  stelePanel.querySelector('[data-stele-story]').textContent = stele.story || '';
   const view = steleViews.get(activeSteleView);
-  steleAngle.value = view?.angle ?? 0;
   if (view) {
     const { tx, ty, scale, rotation } = view;
     Object.assign(pvState, { tx, ty, scale, rotation });
@@ -2031,7 +2106,6 @@ function setupSteleViewer(item) {
   feedback.textContent = stele.solved ? '碑文已解讀' : '';
 }
 
-steleAngle.addEventListener('input', applyPvTransform);
 steleForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const item = pvState.items[pvState.activeIdx]?.stele;
@@ -2155,6 +2229,7 @@ function restoreVirtualToolsHome() {
 }
 
 function setupPvSlide() {
+  setHandReturn(el.btnClosePv, false);
   activeSteleView = null;
   restoreVirtualToolsHome();
   const hasItems = pvState.items.length > 0;
@@ -2521,14 +2596,30 @@ el.btnPvToggleInk.addEventListener('click', () => {
 
 let pendingLightboxCelebrate = null;
 
-function clearSolvedMinigameDecorations() {
-  if (!el.modalPropViewer) return;
-  el.modalPropViewer.querySelectorAll('.mg-solved-memorial-bar, .mg-solved-exit-bar').forEach((n) => n.remove());
+function handIcon() {
+  return `<svg class="mg-hand-icon" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+    <rect x="5" y="8" width="14" height="20" rx="2.3" transform="rotate(-20 12 18)" fill="var(--card-paper)"/>
+    <rect x="17" y="8" width="14" height="20" rx="2.3" transform="rotate(20 24 18)" fill="var(--card-paper)"/>
+    <rect x="10.5" y="3.5" width="15" height="22" rx="2.4" fill="var(--card-paper)"/>
+    <path d="m18 9-3.6 5.5L18 20l3.6-5.5Z" fill="currentColor" stroke="none"/>
+  </svg>`;
+}
+
+// Retain the viewer's original close handler and hit area when admiring a solved puzzle.
+function setHandReturn(button, solved) {
+  if (button.classList.contains('mg-hand-return') === !!solved) return;
+  button.classList.toggle('mg-hand-return', !!solved);
+  button.innerHTML = solved ? handIcon() : '✕';
+  button.setAttribute('aria-label', solved ? '返回手牌' : '關閉');
+  button.title = solved ? '返回手牌' : '關閉';
+  if (button === el.btnClosePv) {
+    el.pvTitle.textContent = el.pvTitle.textContent.replace(solved ? /^🕹️ /u : /^🏆 /u, solved ? '🏆 ' : '🕹️ ');
+  }
 }
 
 function closePropViewer() {
   clearMinigameVictoryOverlay();
-  clearSolvedMinigameDecorations();
+  setHandReturn(el.btnClosePv, false);
   if (el.modalPropViewer) el.modalPropViewer.classList.add('hidden');
   if (pendingLightboxCelebrate) {
     const celeb = pendingLightboxCelebrate;
@@ -3316,6 +3407,41 @@ function clearMinigameVictoryOverlay() {
   if (pvExisting) pvExisting.remove();
 }
 
+function completionDelay(card, fallback) {
+  const st=card?.minigameState;
+  if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
+  if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
+  if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
+    return [...st.plans.B.line].reduce((ms,n)=>ms+300*(Number(n)+1),320);
+  return fallback;
+}
+function mountVictoryCard(host, card, message, viewer) {
+  const ov = document.createElement('div');
+  ov.className = viewer ? 'mg-victory-overlay mg-victory-overlay-pv' : 'mg-victory-overlay';
+  const coin = card.minigame === 'balance-scale' && host.querySelector('.mg-scale-found .mg-coin-metal');
+  ov.innerHTML = `
+    <div class="mg-victory-card" role="dialog" aria-label="任務達成">
+      <div class="mg-victory-ribbon">✦ 任務達成 ✦</div>
+      <h4 class="mg-victory-title">${coin ? '找到假幣！' : escapeHtml(card.title || '機關破解')}</h4>
+      <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
+      <div class="mg-victory-actions">
+        <button type="button" class="btn btn-primary mg-victory-back">${handIcon()}返回手牌</button>
+        <button type="button" class="mg-victory-stay">欣賞機關</button>
+      </div>
+    </div>`;
+  if (coin) ov.querySelector('.mg-victory-title').before(coin.cloneNode(true));
+  const back = ov.querySelector('.mg-victory-back');
+  back.onclick = viewer ? closePropViewer : closePuzzleModal;
+  ov.querySelector('.mg-victory-stay').onclick = () => {
+    ov.remove();
+    const close = viewer ? el.btnClosePv : el.btnClosePuzzle;
+    setHandReturn(close, true);
+    close.focus({ preventScroll: true });
+  };
+  host.appendChild(ov);
+  back.focus({ preventScroll: true });
+}
+
 function showMinigameVictoryOverlay(card, message, delayMsOverride) {
   if (pvVictoryTimer) {
     clearTimeout(pvVictoryTimer);
@@ -3329,7 +3455,7 @@ function showMinigameVictoryOverlay(card, message, delayMsOverride) {
       ? delayMsOverride
       : card && card.minigame === 'river-crossing'
         ? 1200
-        : 950;
+        : completionDelay(card,950);
   pvVictoryTimer = setTimeout(() => {
     pvVictoryTimer = null;
     if (!targetCode || !el.modalPropViewer || el.modalPropViewer.classList.contains('hidden')) return;
@@ -3337,28 +3463,7 @@ function showMinigameVictoryOverlay(card, message, delayMsOverride) {
     if (!activePvItem || activePvItem.virtualTool !== 'minigame' || activePvItem.cardCode !== targetCode) return;
     const host = el.modalPropViewer.querySelector('.pv-modal-content') || el.modalPropViewer;
     if (!host) return;
-    const ov = document.createElement('div');
-    ov.className = 'mg-victory-overlay mg-victory-overlay-pv';
-    ov.innerHTML = `
-      <div class="mg-victory-card" role="dialog" aria-label="任務達成">
-        <div class="mg-victory-ribbon">✦ 任務達成 ✦</div>
-        <h4 class="mg-victory-title">${escapeHtml(card.title || '機關破解')}</h4>
-        <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
-        <div class="mg-victory-actions">
-          <button type="button" class="btn btn-primary btn-sm mg-victory-back">✨ 返回手牌</button>
-          <button type="button" class="btn btn-ghost btn-sm mg-victory-stay">🔍 欣賞機關</button>
-        </div>
-      </div>
-    `;
-    ov.querySelector('.mg-victory-back').addEventListener('click', () => {
-      closePropViewer();
-    });
-    ov.querySelector('.mg-victory-stay').addEventListener('click', () => {
-      ov.remove();
-      const virtualMgEl = document.getElementById('pv-virtual-minigame');
-      if (virtualMgEl) decorateSolvedMinigameContainer(virtualMgEl, card, !!(currentState && currentState.isPreview));
-    });
-    host.appendChild(ov);
+    mountVictoryCard(host, card, message, true);
   }, delayMs);
 }
 
@@ -3371,33 +3476,13 @@ function scheduleMinigameVictoryOverlay(card, message) {
     if (!el.modalPuzzle || el.modalPuzzle.classList.contains('hidden')) return;
     const host = el.puzzleMinigameSlot.querySelector('.mg-apparatus') || el.puzzleMinigameSlot;
     if (!host) return;
-    const ov = document.createElement('div');
-    ov.className = 'mg-victory-overlay';
-    ov.innerHTML = `
-      <div class="mg-victory-card" role="dialog" aria-label="任務達成">
-        <div class="mg-victory-ribbon">✦ 任務達成 ✦</div>
-        <h4 class="mg-victory-title">${escapeHtml(card.title || '機關破解')}</h4>
-        <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
-        <div class="mg-victory-actions">
-          <button type="button" class="btn btn-primary btn-sm mg-victory-back">✨ 返回手牌</button>
-          <button type="button" class="btn btn-ghost btn-sm mg-victory-stay">🔍 欣賞機關</button>
-        </div>
-      </div>
-    `;
-    ov.querySelector('.mg-victory-back').addEventListener('click', () => {
-      closePuzzleModal();
-    });
-    ov.querySelector('.mg-victory-stay').addEventListener('click', () => {
-      ov.remove();
-      const virtualMgEl = document.getElementById('pv-virtual-minigame');
-      if (virtualMgEl) decorateSolvedMinigameContainer(virtualMgEl, card, !!(currentState && currentState.isPreview));
-    });
-    host.appendChild(ov);
-  }, 800);
+    mountVictoryCard(host, card, message, false);
+  }, completionDelay(card,800));
 }
 
 // 全螢幕解謎視窗事件
 function closePuzzleModal() {
+  setHandReturn(el.btnClosePuzzle, false);
   clearMinigameVictoryOverlay();
   activePuzzleCode = null;
   el.modalPuzzle.classList.add('hidden');
@@ -3678,10 +3763,10 @@ function renderBoardSpectate() {
         boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
         renderBoardSpectate();
       };
-    } else if (item.minigame === 'seal-boundary' || item.minigame === 'star-chart') {
+    } else if (['seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo'].includes(item.minigame) || Object.hasOwn(window.DuoUI.names,item.minigame)) {
       const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
       roleBtn.classList.remove('hidden');
-      const roles = item.minigame === 'star-chart' ? ['橫向星帶', '直向星帶'] : ['☀️ 刻界師', '🌙 掌印師'];
+      const roles = window.DuoUI.names[item.minigame] || (item.minigame === 'time-echo' ? ['昨日','明日'] : item.minigame === 'parallel-mosaic' ? ['天空城', '海底城'] : item.minigame === 'star-chart' ? ['橫向星帶', '直向星帶'] : ['☀️ 刻界師', '🌙 掌印師']);
       roleBtn.textContent = `${roles[curRole === 'A' ? 0 : 1]}視角（點切換）`;
       roleBtn.onclick = () => {
         boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
@@ -3702,7 +3787,7 @@ function renderBoardSpectate() {
 
   if (!stageEl) return;
   if (item.type === 'minigame' && item.minigameState && window.MinigameUI) {
-    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge', 'seal-boundary', 'star-chart'].includes(item.minigame);
+    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo'].includes(item.minigame) || Object.hasOwn(window.DuoUI.names,item.minigame);
     const fakeCard = {
       code: item.cardCode || item.code,
       title: item.title,
@@ -4323,11 +4408,12 @@ function renderPuzzleModal(state) {
 
   // 互動小遊戲插槽
   const isMinigameCard = !!(card && card.type === 'minigame' && card.minigame && window.MinigameUI);
+  setHandReturn(el.btnClosePuzzle, isMinigameCard && solved);
   if (isMinigameCard) {
     const canOperate = !!myCard || !!(state && state.isPreview);
     const runMinigameAction = async (action, payload) => {
       if (state && state.isPreview) {
-        const res = ['seal-boundary', 'star-chart'].includes(card.minigame)
+        const res = ['phase-bridge', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'time-corridor', 'folded-realm', 'moon-circus', 'clockwork', 'crystal-mine', 'lost-gallery'].includes(card.minigame) || Object.hasOwn(window.DuoUI.names,card.minigame)
           ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
           : window.MinigameUI.handlePreviewAction(card, action, payload);
         if (!res || res.error) {
@@ -5467,32 +5553,6 @@ function buildTextCardSvgUrl(card) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function decorateSolvedMinigameContainer(containerEl, card, isPreview) {
-  if (!containerEl || !card || !card.solved) return;
-  const host = (el.modalPropViewer && el.modalPropViewer.querySelector('.pv-modal-content')) || containerEl;
-  if (!host) return;
-  clearSolvedMinigameDecorations();
-
-  const bar = document.createElement('div');
-  bar.className = 'mg-solved-memorial-bar';
-  const subText = isPreview
-    ? '預覽模式：可按上方「↺ 重置本卡」重試'
-    : '已解鎖！可返回查看手牌或支援隊友';
-  bar.innerHTML = `
-    <span class="mg-solved-memorial-head">🏆 任務已達成（唯讀檢視）</span>
-    <span class="mg-solved-memorial-sub">${subText}</span>
-  `;
-  host.appendChild(bar);
-
-  const exitBar = document.createElement('div');
-  exitBar.className = 'mg-solved-exit-bar';
-  exitBar.innerHTML = `<button type="button" class="btn btn-primary btn-sm mg-solved-exit-btn">← 返回手牌</button>`;
-  exitBar.querySelector('.mg-solved-exit-btn').addEventListener('click', () => {
-    closePropViewer();
-  });
-  host.appendChild(exitBar);
-}
-
 function renderMinigameIntoContainer(containerEl, cardCode) {
   if (!containerEl || !currentState) return;
   const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
@@ -5554,7 +5614,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.solved) {
         showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
       } else if (card.solved) {
-        decorateSolvedMinigameContainer(containerEl, card, true);
+        setHandReturn(el.btnClosePv, true);
       }
       return;
     }
@@ -5619,7 +5679,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       if (res.solved) {
         showMinigameVictoryOverlay(card, res.message || '🎉 任務達成！');
       } else {
-        if (card.solved) decorateSolvedMinigameContainer(containerEl, card, false);
+        if (card.solved) setHandReturn(el.btnClosePv, true);
         renderMyCards(currentState);
       }
     });
@@ -5641,9 +5701,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       : '無法取得這關的盤面。請重新整理頁面；若仍無法開啟，請由主持人在最新版伺服器重新開局。';
     return;
   }
-  if (card.solved) {
-    decorateSolvedMinigameContainer(containerEl, card, !!currentState.isPreview);
-  }
+  setHandReturn(el.btnClosePv, card.solved);
 }
 
 window.openMinigameLightbox = (cardCode) => {
@@ -5694,7 +5752,7 @@ window.openCardPropImages = (cardCode) => {
     const canAnswer = !card.solved && (currentState.isPreview || currentState.myCards.some((item) => item.code === cardCode));
     openPropViewer({
       title: `🗿 ${card.title}`,
-      items: [{ imageUrl: image.url, stele: { code: cardCode, canAnswer, solved: card.solved } }],
+      items: [{ imageUrl: image.url, stele: { code: cardCode, story: card.story, canAnswer, solved: card.solved } }],
       readOnly: true,
       hideTabs: true,
     });

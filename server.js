@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
 const {
+  isFloorGame,
   createMinigameState,
   getClientMinigameState,
   getMinigameVariantCount,
@@ -122,6 +123,7 @@ function normalizeDeck(rawDeck) {
       minigame: c.minigame || null,
       fixedRole: c.fixedRole || null,
       fixedClues: Array.isArray(c.fixedClues) ? c.fixedClues : null,
+      story: c.story || '',
       detailRule: c.detailRule || '',
       wrongPolicy: c.wrongPolicy || null,
       maxRetries: typeof c.maxRetries === 'number' ? c.maxRetries : undefined,
@@ -274,7 +276,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       entry.state = nextPreviewState;
       entry.variantIndex = (entry.variantIndex + 1) % count;
     }
-    if (type === 'seal-boundary' || type === 'star-chart') entry.variantIndex = entry.state.floorIdx;
+    if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge'].includes(type)) entry.variantIndex = entry.state.floorIdx;
     return res.json({
       ok: true,
       solved: !!result.solved,
@@ -720,8 +722,9 @@ function buildClientState(room, playerToken) {
         tool: c.tool || null,
         minigame: c.minigame || null,
         twinRole: c.twinRole || null,
-        minigameState: getClientMinigameState(dynamicMgState),
+        minigameState: getClientMinigameState(dynamicMgState,c.twinRole),
         puzzle: c.puzzle,
+        story: c.story || '',
         detailRule: c.detailRule || '',
         wrongPolicy: c.wrongPolicy || null,
         wrongCooldownMs: c.wrongCooldownMs || 1800,
@@ -791,8 +794,9 @@ function buildClientState(room, playerToken) {
         tool: c.tool || null,
         minigame: c.minigame || null,
         twinRole: c.twinRole || null,
-        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code]),
+        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code],c.twinRole),
         puzzle: c.puzzle,
+        story: c.story || '',
         detailRule: c.detailRule || '',
         wrongPolicy: c.wrongPolicy || null,
         wrongCooldownMs: c.wrongCooldownMs || 1800,
@@ -1065,7 +1069,7 @@ function buildBoardState(room) {
       shadowRole: m.shadowRole || null,
       desc: m.desc || '',
       propImages: Array.isArray(m.propImages) ? m.propImages : [],
-      minigameState: rawMg ? getClientMinigameState(rawMg) : null,
+      minigameState: rawMg ? getClientMinigameState(rawMg,'spectator') : null,
       mgFloor,
       ownerName: owner ? owner.name : '未分配',
       solved: !!progress.solved,
@@ -2060,7 +2064,7 @@ io.on('connection', (socket) => {
     }
 
     const minigameState = room.minigameStates[mCode];
-    if (['prism-relay', 'seal-boundary', 'star-chart'].includes(minigameState.type)) {
+    if (['magnet-twins', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
     const res = handleMinigameAction(minigameState, action, payload);
@@ -2101,7 +2105,7 @@ io.on('connection', (socket) => {
         wrongSubmit: action === 'submit',
         cooldownMs: action === 'submit' ? cdMs : 0,
         message: res.message,
-        clientState: getClientMinigameState(room.minigameStates[mCode]),
+        clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole),
       });
     }
 
@@ -2122,7 +2126,7 @@ io.on('connection', (socket) => {
         retriesLeft: res.retriesLeft,
         cooldownMs: cdMs,
         message: res.message,
-        clientState: getClientMinigameState(room.minigameStates[mCode]),
+        clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole),
       });
     }
 
@@ -2176,7 +2180,7 @@ io.on('connection', (socket) => {
         ok: true,
         solved: true,
         message: res.message,
-        clientState: getClientMinigameState(room.minigameStates[mCode]),
+        clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole),
       });
     }
 
@@ -2191,7 +2195,7 @@ io.on('connection', (socket) => {
       conflictSide: res.conflictSide || null,
       result: res.result || null,
       message: res.message,
-      clientState: getClientMinigameState(room.minigameStates[mCode]),
+      clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole),
     });
   });
 
