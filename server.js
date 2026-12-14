@@ -231,7 +231,13 @@ app.get('/api/gm/deck/:deckId', (req, res) => {
   const deck = getDeckById(req.params.deckId);
   if (!deck) return res.status(404).json({ error: '找不到指定的劇本' });
   if (deck.isDevelopmentDeck) {
-    const mission = getDevelopmentMissions(deck.cards).find((item) => item.code === req.query.cardCode);
+    const missions = getDevelopmentMissions(deck.cards);
+    if (req.query.all === '1') {
+      const byCode = new Map(deck.cards.map(card => [card.code, card]));
+      const cards = missions.flatMap(mission => mission.cardCodes.map(code => byCode.get(code)));
+      return res.json({ ...deck, cards });
+    }
+    const mission = missions.find(item => item.code === req.query.cardCode);
     if (!mission) return res.status(404).json({ error: '找不到可預覽的開發任務' });
     return res.json({ ...deck, cards: deck.cards.filter((card) => mission.cardCodes.includes(card.code)) });
   }
@@ -1253,7 +1259,7 @@ io.on('connection', (socket) => {
     if (!deck) return callback?.({ error: '找不到可用的謎題劇本' });
     let selectedCardCodes = deck.cards.map((c) => c.code);
     if (deck.isDevelopmentDeck) {
-      const mission = getDevelopmentMissions(deck.cards).find((item) => item.code === developmentCardCode);
+      const mission = getDevelopmentMissions(deck.cards).find((item) => item.cardCodes.includes(developmentCardCode));
       if (!mission) return callback?.({ error: '請選擇可測試的開發任務' });
       if (!gmMode) return callback?.({ error: '請由主持人建立開發測試房' });
       selectedCardCodes = getDevelopmentSelection(deck.cards, mission);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261214j" />
+  <link rel="stylesheet" href="/style.css?v=20261214k" />
   <link rel="stylesheet" href="/expeditions.css?v=20261213b">
   <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
   <link rel="stylesheet" href="/mission-kit.css?v=20261214h">
@@ -96,18 +96,6 @@
           <div class="preview-launch-actions">
             <button type="button" id="btn-launch-preview-missions" class="btn btn-primary btn-lg btn-full">👀 預覽任務卡（玩家視角）</button>
             <button type="button" id="btn-launch-preview-all" class="btn btn-secondary btn-full">🃏 預覽全部牌卡（含線索卡）</button>
-          </div>
-        </div>
-
-        <div id="gm-ptab-development" class="gm-ptab-pane hidden">
-          <div class="form-group">
-            <label for="select-development-mission">開發中的任務</label>
-            <select id="select-development-mission"></select>
-          </div>
-          <p id="development-mission-message" class="muted-text"></p>
-          <div class="preview-launch-actions">
-            <button type="button" id="btn-development-preview" class="btn btn-primary btn-full" disabled>👀 試玩機關</button>
-            <button type="button" id="btn-development-room" class="btn btn-secondary btn-full" disabled>🏠 建立測試房</button>
           </div>
         </div>
 
@@ -383,7 +371,8 @@
             </div>
             <!-- GM 免開房預覽模式專屬列 -->
             <div id="gm-preview-bar" class="debug-hand-bar hidden">
-              <span class="tag tag-host">👀 GM 預覽</span>
+              <span id="gm-preview-label" class="tag tag-host">👀 GM 預覽</span>
+              <button type="button" id="btn-development-room" class="btn btn-secondary btn-xs hidden" title="使用目前的任務建立測試房">🏠 開測試房</button>
               <label class="debug-chk">
                 <input id="gm-preview-only-missions" type="checkbox" />
                 <span>只看任務</span>
@@ -902,6 +891,6 @@
   <script src="/solo-ui.js?v=20261214j"></script>
   <script src="/moon-circus-ui.js?v=20261214j"></script>
   <script src="/minigames-ui.js?v=20261214j"></script>
-  <script src="/app.js?v=20261214j"></script>
+  <script src="/app.js?v=20261214k"></script>
 </body>
 </html>

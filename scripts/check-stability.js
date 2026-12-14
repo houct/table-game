@@ -59,6 +59,8 @@ async function previews(url) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
+  const hand = await get('deck/' + dev.deckId + '?all=1');
+  assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
   for (const m of dev.missions) {
     const test = await get('deck/' + dev.deckId + '?cardCode=' + m.code);
     cards.push(...test.cards.filter(c => c.minigame));
@@ -155,6 +157,16 @@ async function multiplayer(url, clients) {
   await until(() => restoredBoard.board?.status === 'playing', 'restoring scoreboard');
   await request(gm, 'game:returnLobby');
   await until(() => back.state.status === 'lobby' && restoredBoard.board.status === 'lobby', 'return lobby');
+  const dev = await (await fetch(url + '/api/gm/development-cards')).json();
+  const pair = dev.missions.find(m => m.linked);
+  if (pair) {
+    const host = client();
+    await request(host, 'room:create', { playerName: 'Dev GM', gmMode: true,
+      deckId: dev.deckId, developmentCardCode: pair.cardCodes[1] });
+    await until(() => host.state?.status === 'lobby', 'development room');
+    assert.deepEqual(host.state.deckCards.filter(c => c.selected && c.type === 'minigame')
+      .map(c => c.code).sort(), [...pair.cardCodes].sort());
+  }
   console.log('40 players + GM + board: deal, private fields, moves, reconnect, lobby OK');
 }
 

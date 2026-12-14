@@ -1255,18 +1255,19 @@ async function launchGmPlayerPreview(onlyMissions, development = null, saved = n
   const deckId = saved?.deckId || development?.deckId || sel?.value || el.selectDeck.value;
   if (!deckId) return showToast('請先選擇劇本', 'error');
   previewLoading = true;
-  const controls = document.querySelectorAll('#btn-launch-preview-all,#btn-launch-preview-missions,#btn-development-preview,#btn-resume-preview');
+  const controls = document.querySelectorAll('#btn-launch-preview-all,#btn-launch-preview-missions,#btn-development-tab,#btn-resume-preview');
   const enabled = [...controls].filter(button => !button.disabled);
   enabled.forEach(button => { button.disabled = true; });
 
   try {
-    const query = development ? '?' + new URLSearchParams({ cardCode: development.cardCode }) : '';
+    const query = development ? '?all=1' : '';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}${query}`, { signal: controller.signal })
       .finally(() => clearTimeout(timer));
     if (!res.ok) throw new Error('讀取劇本失敗');
     const deck = await res.json();
+    if (development && !deck.cards.length) return showToast('目前沒有可測試的開發卡。', 'info');
     const next = buildGmPreviewState(deck);
     gmPreviewSessionSeed = saved?.seed || newPreviewId();
     const pending = next.myCards.filter(c => c.type === 'minigame' && c.minigame);
@@ -1297,7 +1298,12 @@ async function launchGmPlayerPreview(onlyMissions, development = null, saved = n
       }
     }
     document.body.classList.add('is-gm-preview');
-    document.getElementById('gm-preview-bar').classList.remove('hidden');
+    const bar = document.getElementById('gm-preview-bar');
+    bar.classList.remove('hidden');
+    bar.classList.toggle('development-preview', !!development);
+    bar.querySelector('.debug-chk').classList.toggle('hidden', !!development);
+    document.getElementById('gm-preview-label').textContent = development ? '🧪 開發測試' : '👀 GM 預覽';
+    developmentRoomButton.classList.toggle('hidden', !development);
     document.getElementById('gm-preview-only-missions').checked = !!onlyMissions;
     setGmPreviewCardFilter(onlyMissions);
     if (saved) selectedHandIndex = Math.max(0, currentState.myCards.findIndex(c => c.code === saved.selected));
@@ -1305,6 +1311,7 @@ async function launchGmPlayerPreview(onlyMissions, development = null, saved = n
     switchView('game');
     renderMyCards(currentState);
     const message = expired ? '部分盤面已過期，已重新建立。' : saved ? '已接續上次預覽' :
+      development ? '左右滑動切換開發卡，也可以點上方卡名直接跳轉' :
       `已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`;
     showToast(message, expired ? 'info' : 'success');
   } catch (err) {
@@ -1361,8 +1368,7 @@ if (previewDeckSelect) {
 }
 document.getElementById('btn-launch-preview-missions')?.addEventListener('click', () => launchGmPlayerPreview(true));
 document.getElementById('btn-launch-preview-all')?.addEventListener('click', () => launchGmPlayerPreview(false));
-const developmentPicker = document.getElementById('select-development-mission');
-const developmentPreviewButton = document.getElementById('btn-development-preview');
+const developmentTab = document.getElementById('btn-development-tab');
 const developmentRoomButton = document.getElementById('btn-development-room');
 let developmentDeckId = '';
 
@@ -1370,30 +1376,18 @@ async function refreshDevelopmentMissions() {
   try {
     const response = await fetch('/api/gm/development-cards');
     if (!response.ok) return;
-    const { enabled, deckId, missions } = await response.json();
-    document.getElementById('btn-development-tab').classList.toggle('hidden', !enabled);
-    if (!enabled) return;
-    developmentDeckId = deckId;
-    const previous = developmentPicker.value;
-    developmentPicker.innerHTML = missions.map((mission) =>
-      `<option value="${escapeHtml(mission.code)}">${escapeHtml(mission.title)}${mission.linked ? '（雙卡）' : ''}</option>`).join('');
-    if (missions.some((mission) => mission.code === previous)) developmentPicker.value = previous;
-    developmentPicker.disabled = developmentPreviewButton.disabled = developmentRoomButton.disabled = missions.length === 0;
-    document.getElementById('development-mission-message').textContent = missions.length
-      ? '可先試玩機關，也可開測試房，讓玩家各拿一張卡。'
-      : '目前沒有可測試的開發卡。雙卡任務需備齊兩張。';
+    const { enabled, deckId } = await response.json();
+    developmentDeckId = enabled ? deckId : '';
+    developmentTab.classList.toggle('hidden', !enabled);
   } catch {
     // 正式開房不依賴開發測試入口。
   }
 }
 
-developmentPreviewButton?.addEventListener('click', () => {
-  if (developmentDeckId && developmentPicker.value) {
-    launchGmPlayerPreview(true, { deckId: developmentDeckId, cardCode: developmentPicker.value });
-  }
-});
-developmentRoomButton?.addEventListener('click', () => {
-  if (developmentDeckId && developmentPicker.value) createHostedRoom(developmentDeckId, true, developmentPicker.value);
+developmentRoomButton.addEventListener('click', () => {
+  const card = currentState?.myCards?.[selectedHandIndex];
+  if (!previewDevelopment || !card || !currentState.isPreview) return;
+  createHostedRoom(currentState.deckId, true, card.code);
 });
 
 document.getElementById('btn-gm-preview-exit')?.addEventListener('click', exitGmPlayerPreview);
@@ -1459,13 +1453,15 @@ document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () =
 document.querySelectorAll('.gm-ptab').forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.gmPtab;
+    if (target === 'development') {
+      if (developmentDeckId) launchGmPlayerPreview(true, { deckId: developmentDeckId });
+      return;
+    }
     document.querySelectorAll('.gm-ptab').forEach((b) => b.classList.toggle('active', b === btn));
     document.getElementById('gm-ptab-create').classList.toggle('hidden', target !== 'create');
     document.getElementById('gm-ptab-preview')?.classList.toggle('hidden', target !== 'preview');
     document.getElementById('gm-ptab-connect').classList.toggle('hidden', target !== 'connect');
-    document.getElementById('gm-ptab-development').classList.toggle('hidden', target !== 'development');
     if (target === 'preview') updatePreviewDeckDesc();
-    if (target === 'development') refreshDevelopmentMissions();
   });
 });
 
@@ -1559,14 +1555,19 @@ document.querySelectorAll('.gm-subtab').forEach((btn) => {
 
 function createHostedRoom(deckId, gmMode, developmentCardCode) {
   if (previewLoading) return showToast('預覽載入中，請稍候。', 'info');
-  const playerName = el.inputName.value.trim();
+  const playerName = el.inputName.value.trim() || (developmentCardCode ? '測試主持人' : '');
   if (!playerName) {
     showToast('請先輸入你的暱稱！', 'error');
     el.inputName.focus();
     return;
   }
-  socket.emit('room:create', { playerName, deckId, gmMode, developmentCardCode }, (res) => {
+  if (!socket.connected) return showToast('請等重新連線後再開房。', 'error');
+  if (developmentCardCode) developmentRoomButton.disabled = true;
+  socket.timeout(10000).emit('room:create', { playerName, deckId, gmMode, developmentCardCode }, (err, res) => {
+    if (developmentCardCode) developmentRoomButton.disabled = false;
+    if (err) return showToast('開房未收到回覆，請確認連線。', 'error');
     if (res.error) return showToast(res.error, 'error');
+    if (developmentCardCode && isGmPreviewMode) exitGmPlayerPreview();
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName });
     victoryShownForRoom = false;
     showToast(`房間 ${res.roomId} 建立成功！`, 'success');
@@ -2114,6 +2115,7 @@ function finishTouchDrag(e) {
   if (shouldCommit && list.length > 1) {
     const dir = dragPreviewDir;
     const adjEl = dragPreviewEl;
+    const previewAtStart = currentState.isPreview ? currentState : null;
     swipeAnimating = true;
 
     if (cardEl) {
@@ -2126,6 +2128,11 @@ function finishTouchDrag(e) {
     }
 
     setTimeout(() => {
+      if (!currentState || (previewAtStart && currentState !== previewAtStart)) {
+        swipeAnimating = false;
+        dragPreviewEl = dragPreviewDir = null;
+        return;
+      }
       selectedHandIndex =
         dir === 'next' ? (selectedHandIndex + 1) % list.length : (selectedHandIndex - 1 + list.length) % list.length;
       lastCardSwipeDir = null;
@@ -5123,7 +5130,9 @@ function renderMyCards(state, opts = {}) {
                   cl.text.toUpperCase().includes(keyword)
               ));
         const isMissionCard = c.isBadge ? !!c.mission : c.type !== 'clue-only';
-        const label = c.isBadge
+        const label = state.isPreview && state.isDevelopmentDeck
+          ? (c.solved ? '✅ ' : '') + escapeHtml(c.title)
+          : c.isBadge
           ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
           : isPokemonDeck(state)
             ? `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${state.isPreview && c.cardNumber ? `${escapeHtml(c.cardNumber)} ` : ''}${escapeHtml(c.character || c.title)}`

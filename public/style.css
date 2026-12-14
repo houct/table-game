@@ -4418,6 +4418,14 @@ body {
   scrollbar-width: none;
 }
 
+#gm-preview-bar.development-preview {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+#gm-preview-bar.development-preview .filter-input-mini {
+  max-width: 100%;
+}
+
 #gm-preview-bar::-webkit-scrollbar {
   display: none;
 }
