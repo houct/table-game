@@ -124,18 +124,8 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         return resolve({ error: 'socket 未連線' });
       }
       const t0 = Date.now();
-      let settled = false;
-      const timer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          resolve({ error: `事件 ${event} 逾時 (${timeoutMs}ms)` });
-        }
-      }, timeoutMs);
-
-      socket.emit(event, payload, (res) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
+      socket.timeout(timeoutMs).emit(event, payload, (err, res) => {
+        if (err) return resolve({ error: '事件 ' + event + ' 逾時或已斷線' });
         recordRtt(sim, Date.now() - t0);
         resolve(res || {});
       });
@@ -336,7 +326,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       bot.socket?.disconnect();
     } catch {}
 
-    setTimeout(async () => {
+    bot.reconnectTimer = setTimeout(async () => {
       if (!sim.running) return;
       try {
         const sock = createBotSocket();
@@ -348,7 +338,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         const res = await emitWithAck(sim, sock, 'room:join', {
           roomId: sim.roomId,
           playerName: bot.name,
-          playerToken: bot.playerToken,
+          playerToken: bot.playerToken, resumeOnly: true,
         });
         if (res.ok && res.reconnected) {
           sim.stats.reconnects += 1;
@@ -393,7 +383,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     const cfg = sim.config;
     const actionsPerTick = cfg.behaviorMode === 'stress' ? Math.min(4, activeBots.length) : 1;
 
-    for (let i = 0; i < actionsPerTick; i++) {
+    for (let i = 0; sim.running && i < actionsPerTick; i++) {
       const bot = pickRandom(activeBots);
       if (!bot) continue;
 
@@ -477,6 +467,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     }
 
     for (const bot of sim.bots) {
+      clearTimeout(bot.reconnectTimer);
       try {
         bot.socket?.disconnect();
       } catch {}
@@ -600,7 +591,12 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         sim.gmState = st;
         if (st && st.gmPin) sim.gmPin = st.gmPin;
       });
-      await waitConnect(gmSock);
+      try {
+        await waitConnect(gmSock);
+      } catch (err) {
+        stopSession(sim.id, '主持人連線失敗');
+        throw err;
+      }
       const createRes = await emitWithAck(sim, gmSock, 'room:create', {
         playerName: '模擬主持人GM',
         deckId: config.deckId,
@@ -646,10 +642,12 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
             });
             try {
               await waitConnect(sock);
+              if (!sim.running) return sock.disconnect();
               const joinRes = await emitWithAck(sim, sock, 'room:join', {
                 roomId: sim.roomId,
                 playerName: botName,
               });
+              if (!sim.running) return sock.disconnect();
               if (joinRes.ok) {
                 bot.playerToken = joinRes.playerToken;
                 sim.bots.push(bot);
@@ -692,10 +690,14 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         ? 3800
         : 2000;
 
+    if (!sim.running) throw new Error('模擬已停止');
+    let busy = false;
     sim.tickTimer = setInterval(() => {
+      if (busy) return;
+      busy = true;
       runSimulationTick(sim).catch((err) => {
         addLog(sim, 'err', `模擬迴圈錯誤：${err.message}`);
-      });
+      }).finally(() => { busy = false; });
     }, tickIntervalMs);
 
     return sim;

@@ -244,40 +244,87 @@ app.get('/api/gm/development-cards', (req, res) => {
 });
 
 // GM 專用：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
-const gmPreviewStore = new Map();
+const { PreviewStore, sweepEmptyRooms } = require('./runtime-store');
+const gmPreviewStore = new PreviewStore();
+
+function runMissionAction(state, action, payload) {
+  if (typeof action !== 'string' || (payload != null && typeof payload !== 'object')) {
+    return { error: '操作格式有誤，請重新操作。' };
+  }
+  try {
+    return handleMinigameAction(state, action, payload ?? {});
+  } catch (err) {
+    // Don't include answers, player input, room identifiers or session keys.
+    const operation = /^[a-zA-Z0-9_-]{1,40}$/.test(action) ? action : 'unknown';
+    console.error('[mission]', new Date().toISOString(), state.type, state.floorIdx ?? state.variantId,
+      operation, err.name, err.stack?.split('\n')[1]?.trim());
+    return { error: '這次操作未完成，請重新開啟關卡。' };
+  }
+}
+
 app.post('/api/gm/preview-minigame', (req, res) => {
   const { sessionKey, type, mode = 'init', variantIndex = 0, action, payload } = req.body || {};
-  if (!sessionKey || !type) return res.status(400).json({ error: '缺少必要參數' });
+  if (!sessionKey || typeof sessionKey !== 'string' || sessionKey.length > 160) {
+    return res.status(400).json({ error: '預覽代碼有誤' });
+  }
+  if (mode === 'release' && /^[a-f0-9]{32}$/.test(sessionKey)) {
+    gmPreviewStore.release(sessionKey);
+    return res.json({ ok: true });
+  }
+  if (!type || typeof type !== 'string') return res.status(400).json({ error: '缺少關卡類型' });
 
   const count = getMinigameVariantCount(type);
-  const normIdx = ((Number(variantIndex) || 0) % count + count) % count;
+  if (!count) return res.status(400).json({ error: '不支援的小遊戲類型' });
+  const index = Number.isSafeInteger(Number(variantIndex)) ? Number(variantIndex) : 0;
+  const normIdx = ((index % count) + count) % count;
 
-  let entry = gmPreviewStore.get(sessionKey);
-  if (mode === 'init' || mode === 'reset' || mode === 'switch' || !entry || entry.state.type !== type) {
-    const st = createMinigameState(type, null, { variantIndex: normIdx });
-    if (!st) return res.status(400).json({ error: '不支援的小遊戲類型' });
-    entry = { state: st, variantIndex: normIdx, variantCount: count };
-    gmPreviewStore.set(sessionKey, entry);
+  const group = sessionKey.split('_', 1)[0];
+  const initializing = ['init', 'reset', 'switch', 'resume'].includes(mode);
+  const cards = gmPreviewStore.open(group, initializing);
+  let entry = cards?.get(sessionKey);
+  if (entry && entry.state.type !== type) entry = null;
+  // A lost HTTP response must not cost a second shot. Only the most recent
+  // shot on the current board can be recovered, never replay the action.
+  if (mode === 'recover-shot' && type === 'laser-array') {
+    if (!entry?.lastShot || entry.lastShot.id !== req.body.shotId) {
+      return res.json({ ok: false, error: '未找到這次試射結果，請確認連線後再試。' });
+    }
+    return res.json(entry.lastShot.response);
+  }
+  if (initializing) {
+    const restored = mode === 'resume' && !!entry;
+    if (!restored) {
+      if (!cards.has(sessionKey) && cards.size >= gmPreviewStore.maxCards) {
+        return res.status(409).json({ error: '此預覽已達卡片上限，請重開預覽。' });
+      }
+      const st = createMinigameState(type, null, { variantIndex: normIdx });
+      if (!st) return res.status(400).json({ error: '不支援的小遊戲類型' });
+      entry = { state: st, variantIndex: normIdx, variantCount: count, solved: false };
+      cards.set(sessionKey, entry);
+    }
     return res.json({
-      ok: true,
-      clientState: getClientMinigameState(st),
-      clues: st.clues || [],
-      answerSummary: getMinigameAnswerSummary(st),
+      ok: true, restored, solved: entry.solved,
+      clientState: getClientMinigameState(entry.state),
+      clues: entry.state.clues || [],
+      answerSummary: getMinigameAnswerSummary(entry.state),
       variantIndex: entry.variantIndex,
       variantCount: entry.variantCount,
     });
   }
 
   if (mode === 'action') {
-    const result = handleMinigameAction(entry.state, action, payload, null, sessionKey);
+    if (!entry) return res.json({ ok: false, error: '預覽已過期，請點「重置本卡」重新開始。' });
+    if (entry.solved) return res.json({ ok: false, error: '本卡已過關，請先重置本卡。' });
+    const result = runMissionAction(entry.state, action, payload);
     if (result.error) return res.json({ ok: false, error: result.error });
+    entry.solved = !!result.solved;
     const nextPreviewState = (result.rerolled && result.nextState) ? result.nextState : result.replacedState;
     if (nextPreviewState) {
       entry.state = nextPreviewState;
       entry.variantIndex = (entry.variantIndex + 1) % count;
     }
     if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge'].includes(type)) entry.variantIndex = entry.state.floorIdx;
-    return res.json({
+    const response = {
       ok: true,
       solved: !!result.solved,
       floorCleared: !!result.floorCleared,
@@ -292,7 +339,11 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       answerSummary: getMinigameAnswerSummary(entry.state),
       variantIndex: entry.variantIndex,
       variantCount: entry.variantCount,
-    });
+    };
+    if (type === 'laser-array') {
+      entry.lastShot = action === 'fire' && req.body.shotId ? { id: req.body.shotId, response } : null;
+    }
+    return res.json(response);
   }
 
   res.status(400).json({ error: '不支援的預覽模式' });
@@ -300,6 +351,14 @@ app.post('/api/gm/preview-minigame', (req, res) => {
 
 // 房間狀態儲存（記憶體內）
 const rooms = new Map();
+setInterval(() => {
+  gmPreviewStore.sweep();
+  sweepEmptyRooms(rooms, io.sockets.adapter.rooms);
+}, 5 * 60 * 1000).unref();
+io.sockets.adapter.on('join-room', id => {
+  const room = rooms.get(id);
+  if (room) delete room.emptySince;
+});
 
 function generateRoomId() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -636,20 +695,16 @@ function mountCluesForActiveCards(room) {
 }
 
 // 組裝「該玩家專屬」的安全狀態（嚴格隔離手牌，絕對不外洩答案給一般玩家；僅 GM 可收到完整控場資料）
-function buildClientState(room, playerToken) {
+function buildClientState(room, playerToken, batch = {}) {
   const me = room.players.find((p) => p.token === playerToken);
   const isGM = !!(me && me.role === 'gm');
   const deck = room.deck;
   const isBadgeDeck = !!(deck && deck.deckMode === 'badge');
-  const activeCards = getActiveCards(room);
-  const activeMissions = getActiveMissions(room);
-
-  const cardMap = new Map();
-  if (deck) {
-    for (const c of deck.cards) {
-      cardMap.set(c.code, c);
-    }
-  }
+  const activeCards = batch.cards ??= getActiveCards(room);
+  const activeMissions = batch.missions ??= getActiveMissions(room);
+  const cardMap = batch.byCode ??= new Map((deck?.cards || []).map(c => [c.code, c]));
+  // Role-specific lists include private fields for the GM. Never reuse those for players.
+  const common = batch[isGM ? 'gm' : 'players'] ??= {};
 
   const getEffectiveHint = (hintText, progress) => {
     if (progress.customHint) return progress.customHint;
@@ -813,7 +868,7 @@ function buildClientState(room, playerToken) {
     .filter(Boolean);
 
   // 全場進度總覽盤（依本局任務清單：puzzle 為題卡；badge 為 A1~D5 任務）
-  const overview = activeMissions.map((m) => {
+  const overview = batch.overview ??= activeMissions.map((m) => {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
     const progress = room.cardProgress[m.missionCode] || {};
     const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
@@ -845,7 +900,7 @@ function buildClientState(room, playerToken) {
   const totalCount = overview.length;
 
   // 大廳選牌清單
-  const deckCards = deck
+  const deckCards = common.deckCards ??= deck
     ? deck.cards.map((c) => ({
         code: c.code,
         cardNumber: c.cardNumber || null,
@@ -957,7 +1012,7 @@ function buildClientState(room, playerToken) {
           isGM,
         }
       : null,
-    players: room.players.map((p) => ({
+    players: common.players ??= room.players.map((p) => ({
       id: p.id,
       name: p.name,
       role: p.role,
@@ -1123,6 +1178,7 @@ function buildBoardState(room) {
 
 // 針對房間內每位在線玩家（支援 GM 多裝置）與大螢幕記分板個別推播狀態
 function broadcastRoomState(room) {
+  const batch = {};
   for (const player of room.players) {
     if (!player.online) continue;
     const targets = player.socketIds && player.socketIds.size > 0
@@ -1131,7 +1187,7 @@ function broadcastRoomState(room) {
       ? [player.socketId]
       : [];
     if (targets.length === 0) continue;
-    const state = buildClientState(room, player.token);
+    const state = buildClientState(room, player.token, batch);
     for (const sid of targets) {
       const sock = io.sockets.sockets.get(sid);
       if (sock) {
@@ -1159,12 +1215,36 @@ function getRoomAndPlayer(socket) {
   const room = rooms.get(roomId);
   if (!room) return { room: null, player: null };
   const player = room.players.find((p) => p.token === playerToken);
+  if (player?.socketIds && !player.socketIds.has(socket.id)) return { room: null, player: null };
   return { room, player };
 }
 
 io.on('connection', (socket) => {
+  // Keep a single failed room command from taking down every other room.
+  function onRequest(event, handler) {
+    socket.on(event, (...args) => {
+      const reply = typeof args.at(-1) === 'function' ? args.pop() : null;
+      let sent = false;
+      const respond = data => {
+        if (sent || !reply) return;
+        sent = true;
+        reply(data);
+      };
+      const data = args.length ? args[0] : {};
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return respond({ error: '指令格式有誤，請重新操作。' });
+      }
+      try {
+        handler(data, respond);
+      } catch (err) {
+        console.error('[room]', new Date().toISOString(), event, err.name, err.stack?.split('\n')[1]?.trim());
+        respond({ error: '暫時無法完成這項操作，請重新確認房間狀態。' });
+      }
+    });
+  }
+
   // 建立房間（預設為 GM 主持人模式，不拿手牌）
-  socket.on('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode }, callback) => {
+  onRequest('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode }, callback) => {
     const name = (playerName || '').trim().slice(0, 16);
     if (!name) return callback?.({ error: '請輸入暱稱' });
 
@@ -1238,7 +1318,7 @@ io.on('connection', (socket) => {
   });
 
   // 加入房間（支援一般加入與斷線重連）
-  socket.on('room:join', ({ roomId, playerName, playerToken }, callback) => {
+  onRequest('room:join', ({ roomId, playerName, playerToken, resumeOnly }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
     if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
@@ -1263,6 +1343,8 @@ io.on('connection', (socket) => {
         return;
       }
     }
+
+    if (resumeOnly) return callback?.({ error: '找不到原本的玩家資料，請重新加入房間。' });
 
     // 2. 新玩家加入（一般玩家身分）
     const name = (playerName || '').trim().slice(0, 16);
@@ -1302,7 +1384,7 @@ io.on('connection', (socket) => {
   });
 
   // 唯讀大螢幕記分板連線（免密碼、不佔玩家名額、絕對不外洩答案）
-  socket.on('board:join', ({ roomId }, callback) => {
+  onRequest('board:join', ({ roomId }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
     if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
@@ -1316,8 +1398,16 @@ io.on('connection', (socket) => {
     socket.emit('board:state', buildBoardState(room));
   });
 
+  onRequest('board:leave', () => {
+    const id = socket.data.boardRoomId;
+    if (!id) return;
+    rooms.get(id)?.boardSockets.delete(socket.id);
+    if (id !== socket.data.roomId) socket.leave(id);
+    delete socket.data.boardRoomId;
+  });
+
   // 主持人雙裝置同步登入（用房號 + 4 碼 GM 同步碼讓手機與電腦同時控場）
-  socket.on('gm:syncJoin', ({ roomId, gmPin }, callback) => {
+  onRequest('gm:syncJoin', ({ roomId, gmPin }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
     if (!room) return callback?.({ error: '找不到此房間代碼' });
@@ -1342,7 +1432,7 @@ io.on('connection', (socket) => {
   });
 
   // 現場一鍵交出線索：將我手牌上的「給他人線索」自動抄錄到目標卡牌的「我的謎題提示」槽位
-  socket.on('game:deliverClue', ({ fromCardCode, clueId }, callback) => {
+  onRequest('game:deliverClue', ({ fromCardCode, clueId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
@@ -1392,7 +1482,7 @@ io.on('connection', (socket) => {
   });
 
   // 切換劇本（限大廳 & 房主）
-  socket.on('room:selectDeck', ({ deckId }, callback) => {
+  onRequest('room:selectDeck', ({ deckId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以切換劇本' });
@@ -1414,7 +1504,7 @@ io.on('connection', (socket) => {
   });
 
   // 大廳踢除玩家（限大廳 & 房主／主持人，防鬧場暱稱）
-  socket.on('room:kickPlayer', ({ targetPlayerId }, callback) => {
+  onRequest('room:kickPlayer', ({ targetPlayerId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以移除玩家' });
@@ -1438,7 +1528,7 @@ io.on('connection', (socket) => {
   });
 
   // 開場挑選牌卡（限大廳 & 房主／主持人）
-  socket.on('room:selectCards', ({ cardCodes }, callback) => {
+  onRequest('room:selectCards', ({ cardCodes }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以挑選牌卡' });
@@ -1462,7 +1552,7 @@ io.on('connection', (socket) => {
   });
 
   // 設定發牌模式與手動指派（限大廳 & 房主／主持人）
-  socket.on('room:setDealConfig', ({ dealMode, manualAssignments }, callback) => {
+  onRequest('room:setDealConfig', ({ dealMode, manualAssignments }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以設定發牌方式' });
@@ -1489,7 +1579,7 @@ io.on('connection', (socket) => {
   });
 
   // 開始遊戲：支援隨機平均發牌／手動指定發牌 + 動態防斷鏈掛載線索
-  socket.on('game:start', (payload, callback) => {
+  onRequest('game:start', (payload, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以開始遊戲' });
@@ -1613,7 +1703,7 @@ io.on('connection', (socket) => {
   });
 
   // 提交答案（一般玩家；支援 puzzle 題號與 badge 任務編號如 A1~D5）
-  socket.on('game:submitAnswer', ({ cardCode, answer }, callback) => {
+  onRequest('game:submitAnswer', ({ cardCode, answer }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
@@ -1687,6 +1777,7 @@ io.on('connection', (socket) => {
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
         cardCodes: groupCards.map((gc) => gc.code),
+        solverId: player.id,
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,
@@ -1958,7 +2049,7 @@ io.on('connection', (socket) => {
     return { ok: true };
   }
 
-  socket.on('game:submitShadowBlocks', ({ cardCode = 'B5', placements }, callback) => {
+  onRequest('game:submitShadowBlocks', ({ cardCode = 'B5', placements }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
@@ -2008,6 +2099,7 @@ io.on('connection', (socket) => {
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
         cardCodes: groupCards.map((gc) => gc.code),
+        solverId: player.id,
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,
@@ -2031,7 +2123,7 @@ io.on('connection', (socket) => {
   });
 
   // 互動小遊戲操作與驗證（支援魔藥調配台、天平秤重、暗室迷宮、怪獸點餐機）
-  socket.on('game:minigameAction', ({ cardCode, action, payload }, callback) => {
+  onRequest('game:minigameAction', ({ cardCode, action, payload }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
@@ -2067,7 +2159,7 @@ io.on('connection', (socket) => {
     if (['magnet-twins', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
-    const res = handleMinigameAction(minigameState, action, payload);
+    const res = runMissionAction(minigameState, action, payload);
     if (res.error) return callback?.({ error: res.error });
 
     const replacedNext = (res.rerolled && res.nextState) ? res.nextState : res.replacedState;
@@ -2168,6 +2260,7 @@ io.on('connection', (socket) => {
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
         cardCodes: groupCards.map((gc) => gc.code),
+        solverId: player.id,
         title: mission.title || mCode,
         solverName: player.name,
         solvedCount: totalSolved,
@@ -2200,12 +2293,12 @@ io.on('connection', (socket) => {
   });
 
   // 取消一般玩家幫全隊開提示功能（統一由主持人透過 gm:pushHint 或現場口頭給予提示）
-  socket.on('game:revealHint', (_, callback) => {
+  onRequest('game:revealHint', (_, callback) => {
     return callback?.({ error: '已取消玩家開啟提示功能，需要提示請直接詢問主持人（GM）！' });
   });
 
   // GM 專用：手動推送提示（可附帶自訂提示文字，或使用內建提示）
-  socket.on('gm:pushHint', ({ cardCode, customHint }, callback) => {
+  onRequest('gm:pushHint', ({ cardCode, customHint }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以執行此操作' });
@@ -2240,7 +2333,7 @@ io.on('connection', (socket) => {
   });
 
   // GM 專用：審核實體過關／強制過關
-  socket.on('gm:forceSolve', ({ cardCode }, callback) => {
+  onRequest('gm:forceSolve', ({ cardCode }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以執行此操作' });
@@ -2309,7 +2402,7 @@ io.on('connection', (socket) => {
   });
 
   // GM 專用：發送全場廣播公告
-  socket.on('gm:broadcast', ({ text }, callback) => {
+  onRequest('gm:broadcast', ({ text }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以發送全場廣播' });
@@ -2400,7 +2493,7 @@ io.on('connection', (socket) => {
   }
 
   // GM 專用：時間到提前結束本局（可選擇直接開啟大螢幕復盤）
-  socket.on('gm:finishGame', ({ enterDebrief = true } = {}, callback) => {
+  onRequest('gm:finishGame', ({ enterDebrief = true } = {}, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以結束本局' });
@@ -2424,7 +2517,7 @@ io.on('connection', (socket) => {
   });
 
   // GM 專用：手機簡報遙控器控制大螢幕復盤（上一題 / 下一題 / 揭曉答案 / 顯示學生筆跡 / 切道具）
-  socket.on('gm:debriefControl', (payload, callback) => {
+  onRequest('gm:debriefControl', (payload, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以遙控大螢幕復盤' });
@@ -2436,7 +2529,7 @@ io.on('connection', (socket) => {
   });
 
   // 大螢幕端直接操作復盤（僅限本局 status === 'finished' 後解鎖，方便老師在講台直接點或按方向鍵）
-  socket.on('board:debriefControl', (payload, callback) => {
+  onRequest('board:debriefControl', (payload, callback) => {
     const roomId = socket.data?.boardRoomId || socket.data?.roomId;
     const room = roomId ? rooms.get(roomId) : null;
     if (!room) return callback?.({ error: '未連線到房間' });
@@ -2448,7 +2541,7 @@ io.on('connection', (socket) => {
   });
 
   // 切換卡牌「放到桌面共享 / 從桌面收回」
-  socket.on('game:toggleShare', ({ cardCode }, callback) => {
+  onRequest('game:toggleShare', ({ cardCode }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.status !== 'playing') return callback?.({ error: '目前不在遊戲進行中' });
@@ -2483,7 +2576,7 @@ io.on('connection', (socket) => {
   });
 
   // 房主／主持人收回「離線玩家」的手牌並平均分配給在線一般玩家
-  socket.on('room:reclaimOfflineCards', ({ targetPlayerId }, callback) => {
+  onRequest('room:reclaimOfflineCards', ({ targetPlayerId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以執行此操作' });
@@ -2511,7 +2604,7 @@ io.on('connection', (socket) => {
   });
 
   // GM 專用：遊戲中將單張卡牌轉移給指定玩家
-  socket.on('gm:transferCard', ({ cardCode, targetPlayerId }, callback) => {
+  onRequest('gm:transferCard', ({ cardCode, targetPlayerId }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId && player.role !== 'gm') {
@@ -2545,7 +2638,7 @@ io.on('connection', (socket) => {
   });
 
   // 房主／主持人重新平均發牌給所有在線一般玩家（並重新防斷鏈掛載線索）
-  socket.on('room:redistributeAll', (_, callback) => {
+  onRequest('room:redistributeAll', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以重新發牌' });
@@ -2575,7 +2668,7 @@ io.on('connection', (socket) => {
   });
 
   // 若原房主離線，任一在線玩家可接管房主（僅限非主持人模式，避免外洩答案）
-  socket.on('room:claimHost', (_, callback) => {
+  onRequest('room:claimHost', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (room.gmMode) {
@@ -2594,7 +2687,7 @@ io.on('connection', (socket) => {
   });
 
   // 回到大廳重開一局
-  socket.on('game:returnLobby', (_, callback) => {
+  onRequest('game:returnLobby', (_, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以回到大廳' });
@@ -2621,7 +2714,7 @@ io.on('connection', (socket) => {
   });
 
   // 聊天室訊息
-  socket.on('chat:send', ({ text }) => {
+  onRequest('chat:send', ({ text }) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return;
     const clean = (text || '').trim().slice(0, 300);
@@ -2642,7 +2735,7 @@ io.on('connection', (socket) => {
   });
 
   // 全隊共享筆記本同步
-  socket.on('notes:update', ({ content }) => {
+  onRequest('notes:update', ({ content }) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return;
     room.sharedNotes = (content || '').slice(0, 5000);
@@ -2653,7 +2746,7 @@ io.on('connection', (socket) => {
   });
 
   // 玩家畫板筆跡同步給主持人（GM）檢視
-  socket.on('player:syncInk', ({ inkKey, label, imageUrl, strokes }) => {
+  onRequest('player:syncInk', ({ inkKey, label, imageUrl, strokes }) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player || player.role === 'gm') return;
     if (room.status !== 'playing' || !inkKey) return;

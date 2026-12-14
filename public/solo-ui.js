@@ -213,5 +213,5 @@ window.SoloUI=(()=>{
         });
       }};
   }
-  return {render};
+  return {render,dispose:container=>views.delete(container)};
 })();

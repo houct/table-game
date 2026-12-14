@@ -4,6 +4,12 @@ window.DuoUI=(()=>{
     'forbidden-alchemy':['金爐','銀爐'],'energy-cores':['甲室','乙室'],'silent-symphony':['音高師','節奏師']};
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const views=new WeakMap();
+  const observers=new WeakMap();
+  function dispose(container){
+    observers.get(container)?.disconnect();
+    observers.delete(container);
+    views.delete(container);
+  }
   function render(container,card,st,isOwner,isSolved,onAction,preview,helpers){
     const {playSfx,tutBtnHtml,renderCoopHighFiveBar,getUiState,refresh}=helpers;
     const ui=getUiState(card.code,()=>({}));
@@ -13,6 +19,7 @@ window.DuoUI=(()=>{
     const disabled=locked?'disabled':'';
     const send=(op,data={})=>onAction(op,{...data,role,floorIdx:st.floorIdx,revision:st.revision});
     const previous=views.get(container);
+    dispose(container);
     const changed=previous?.type===st.type && previous.floorIdx===st.floorIdx && previous.revision+1===st.revision;
     views.set(container,st);
     const sample=['magnet-twins','portal-box','deep-dive'].includes(st.type);
@@ -35,7 +42,7 @@ window.DuoUI=(()=>{
     root.querySelector('[data-duo-swap]')?.addEventListener('click',()=>{ui.previewRole=other;playSfx('pop');refresh();});
     root.querySelector('#duo-ready')?.addEventListener('click',()=>send('readyNext'));
     root.querySelector('[data-duo-reset]')?.addEventListener('click',()=>send('restart'));
-    board.bind(root);
+    board.bind(root, container);
     if(changed&&(st.stageClear||st.completed)&&!previous.stageClear){
       if(sample)root.classList.add('cb-solved');
       playSfx('floor-up');
@@ -61,7 +68,7 @@ window.DuoUI=(()=>{
         <div class="mk-cube-axes ${a?'horizontal':'vertical'}">
           ${turn(dirs[0])}<b>${a?'↔':'↕'}　${a?'橫軸':'縱軸'}</b>${turn(dirs[1])}</div>`,
       foot:`<span>${st.steps} 步　／　挑戰 ${st.par}</span><button class="ex-btn" data-undo ${st.undoRole===role?disabled:'disabled'}>退一步</button>`,
-      bind(root){
+      bind(root, container){
         const canvas=root.querySelector('canvas'),scene=CubeScene.create(canvas,st);
         const note=root.querySelector('[data-view]');
         const moving=changed && st.motion?.id===st.revision;
@@ -80,9 +87,11 @@ window.DuoUI=(()=>{
         }
         if(moving)playSfx('scale-swing');
         draw();
-        new ResizeObserver((entries,observer)=>{
+        const observer=new ResizeObserver((entries,observer)=>{
           if(!canvas.isConnected)observer.disconnect();else paint();
-        }).observe(canvas);
+        });
+        observers.set(container,observer);
+        observer.observe(canvas);
         root.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>send('turn',{dir:b.dataset.turn}));
         const undo=root.querySelector('[data-undo]');
         if(undo)undo.onclick=()=>send('undo');
@@ -316,5 +325,5 @@ window.DuoUI=(()=>{
       }
     });
   }
-  return {render,names};
+  return {render,names,dispose};
 })();

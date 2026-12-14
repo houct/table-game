@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=20261213j" />
+  <link rel="stylesheet" href="/style.css?v=20261214j" />
   <link rel="stylesheet" href="/expeditions.css?v=20261213b">
   <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
-  <link rel="stylesheet" href="/mission-kit.css?v=20261213h">
+  <link rel="stylesheet" href="/mission-kit.css?v=20261214h">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -67,6 +67,7 @@
 
       <!-- 主持人開房／預覽牌庫／雙機連線面板（/gm 顯示） -->
       <div id="panel-gm-create" class="panel-box hidden">
+        <button id="btn-resume-preview" type="button" class="btn btn-secondary btn-full hidden">繼續上次預覽</button>
         <div class="gm-portal-tabs gm-portal-tabs-3">
           <button type="button" class="gm-ptab active" data-gm-ptab="create">🏠 開房</button>
           <button type="button" class="gm-ptab" data-gm-ptab="preview">👀 預覽牌庫</button>
@@ -127,6 +128,12 @@
 
         <div id="gm-version-info" class="muted-text small center-text" style="margin-top: 10px; opacity: 0.78;"></div>
       </div>
+      <details id="game-health">
+        <summary>本分頁執行紀錄</summary>
+        <p>只在此分頁保留最近 30 筆操作與錯誤。關卡編號後的 # 表示題號或樓層。</p>
+        <pre></pre>
+        <button type="button" class="btn btn-ghost btn-sm">清除紀錄</button>
+      </details>
     </div>
   </section>
 
@@ -883,17 +890,18 @@
     </div>
   </div>
 
+  <script src="/stability.js?v=20261214j"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/hanoi-scene.js?v=20261212c"></script>
-  <script src="/folded-realm-ui.js?v=20261213f"></script>
+  <script src="/folded-realm-ui.js?v=20261214j"></script>
   <script src="/cube-geometry.js?v=20261213b"></script>
   <script src="/cube-scene.js?v=20261213b"></script>
   <script src="/coop-boards.js?v=20261213f"></script>
   <script src="/mission-kit.js?v=20261213h"></script>
-  <script src="/duo-ui.js?v=20261213f"></script>
-  <script src="/solo-ui.js?v=20261213f"></script>
-  <script src="/moon-circus-ui.js?v=20261213f"></script>
-  <script src="/minigames-ui.js?v=20261213i"></script>
-  <script src="/app.js?v=20261213h"></script>
+  <script src="/duo-ui.js?v=20261214j"></script>
+  <script src="/solo-ui.js?v=20261214j"></script>
+  <script src="/moon-circus-ui.js?v=20261214j"></script>
+  <script src="/minigames-ui.js?v=20261214j"></script>
+  <script src="/app.js?v=20261214j"></script>
 </body>
 </html>

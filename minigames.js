@@ -153,7 +153,7 @@ const LOCK_VARIANTS = [
   },
 ];
 
-// 經程式窮舉驗證之 6 張關卡三機制「盲眼雷射光學陣」（分光稜鏡一分二＋雙寶石單/混色，座標 A-F / 1-6）
+// 盲眼雷射光學陣，座標 A–F / 1–6
 const OPTICAL_COLS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const OPTICAL_DIRS = {
   UP: { dr: -1, dc: 0 },
@@ -190,140 +190,30 @@ function opticalColorMix(colorSet) {
   return null;
 }
 
+// 每題只看可見盤面時有多條雙命中路線；實際必須借助隱藏分光才能通關。
+function opticalPuzzle(id, sources, dir, mirrors, gems, wall, filter, prism, type, splitColor) {
+  const at = cell => ({ r: Number(cell[1]) - 1, c: OPTICAL_COLS.indexOf(cell[0]) });
+  const otherColor = splitColor === 'RED' ? 'GREEN' : 'RED';
+  const colorName = splitColor === 'RED' ? '紅' : '綠';
+  return {
+    id, maxRef: 4,
+    emitters: sources.split(' ').map((cell,i) => ({ ...at(cell), dir, color: i ? otherColor : splitColor })),
+    mirrors: mirrors.split(' ').map(at),
+    gems: gems.map((cell,i) => ({ ...at(cell), required: i ? 'YELLOW' : splitColor })),
+    walls: [at(wall)],
+    filters: [{ ...at(filter), allowColor: splitColor }],
+    splitters: [{ ...at(prism), type }],
+    clues: [
+      `${wall} 是吸光黑牆。${gems[0]} 只收純${colorName}光，${gems[1]} 需要黃光（紅＋綠）。`,
+      `${filter} 只透${colorName}光。${prism} 藏著 ${type === 1 ? '╲' : '╱'} 分光稜鏡，光束一半直行、一半反射。`,
+    ],
+  };
+}
 const OPTICAL_VARIANTS = [
-  // 1-2：黑牆 ＋ 分光稜鏡
-  {
-    id: 'opt1',
-    maxRef: 4,
-    emitters: [
-      { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
-      { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
-    ],
-    mirrors: [
-      { r: 1, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 4 }, { r: 3, c: 3 }, { r: 1, c: 4 },
-    ],
-    gems: [
-      { r: 5, c: 1, required: 'RED' },
-      { r: 3, c: 4, required: 'YELLOW' },
-    ],
-    walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
-    filters: [],
-    splitters: [{ r: 3, c: 1, type: 1 }],
-    clues: [
-      'F5 與 D3 為吸光黑牆；B6 寶石需純紅光。',
-      'B4 為 ╲ 分光稜鏡（半透半折）；E4 寶石需黃光（紅＋綠）。',
-    ],
-  },
-  {
-    id: 'opt2',
-    maxRef: 4,
-    emitters: [
-      { r: 1, c: 0, dir: 'RIGHT', color: 'RED' },
-      { r: 5, c: 5, dir: 'LEFT', color: 'BLUE' },
-    ],
-    mirrors: [
-      { r: 1, c: 1 }, { r: 1, c: 4 }, { r: 4, c: 2 }, { r: 5, c: 4 }, { r: 3, c: 2 },
-    ],
-    gems: [
-      { r: 1, c: 5, required: 'RED' },
-      { r: 4, c: 4, required: 'MAGENTA' },
-    ],
-    walls: [{ r: 2, c: 4 }, { r: 4, c: 0 }],
-    filters: [],
-    splitters: [{ r: 1, c: 2, type: 1 }],
-    clues: [
-      'E3 與 A5 為吸光黑牆；F2 寶石需純紅光。',
-      'C2 為 ╲ 分光稜鏡（半透半折）；E5 寶石需洋紅（紅＋藍）。',
-    ],
-  },
-  // 3-4：黑牆 ＋ 單色濾光片
-  {
-    id: 'opt3',
-    maxRef: 4,
-    emitters: [
-      { r: 1, c: 0, dir: 'RIGHT', color: 'RED' },
-      { r: 5, c: 2, dir: 'UP', color: 'BLUE' },
-    ],
-    mirrors: [
-      { r: 1, c: 1 }, { r: 1, c: 3 }, { r: 2, c: 2 }, { r: 2, c: 4 }, { r: 3, c: 1 }, { r: 4, c: 1 },
-    ],
-    gems: [
-      { r: 3, c: 4, required: 'MAGENTA' },
-    ],
-    walls: [{ r: 1, c: 2 }, { r: 1, c: 4 }, { r: 3, c: 0 }, { r: 4, c: 3 }],
-    filters: [{ r: 3, c: 3, allowColor: 'RED' }],
-    splitters: [],
-    clues: [
-      'C2、E2、A4、D5 為吸光黑牆；E4 寶石需洋紅（紅＋藍）。',
-      'D4 為紅光濾光片（僅過紅光）。',
-    ],
-  },
-  {
-    id: 'opt4',
-    maxRef: 4,
-    emitters: [
-      { r: 0, c: 0, dir: 'RIGHT', color: 'GREEN' },
-      { r: 5, c: 5, dir: 'LEFT', color: 'RED' },
-    ],
-    mirrors: [
-      { r: 0, c: 1 }, { r: 3, c: 1 }, { r: 5, c: 4 }, { r: 0, c: 4 }, { r: 5, c: 1 },
-    ],
-    gems: [
-      { r: 3, c: 4, required: 'YELLOW' },
-    ],
-    walls: [{ r: 0, c: 2 }, { r: 2, c: 4 }, { r: 4, c: 1 }],
-    filters: [{ r: 3, c: 3, allowColor: 'GREEN' }],
-    splitters: [],
-    clues: [
-      'C1、E3、B5 為吸光黑牆；E4 寶石需黃光（紅＋綠）。',
-      'D4 為綠光濾光片（僅過綠光）。',
-    ],
-  },
-  // 5-6：黑牆 ＋ 濾光片 ＋ 分光稜鏡（三者共存）
-  {
-    id: 'opt5',
-    maxRef: 4,
-    emitters: [
-      { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
-      { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
-    ],
-    mirrors: [
-      { r: 1, c: 1 }, { r: 4, c: 2 }, { r: 4, c: 4 }, { r: 1, c: 4 }, { r: 4, c: 1 },
-    ],
-    gems: [
-      { r: 5, c: 1, required: 'RED' },
-      { r: 3, c: 4, required: 'YELLOW' },
-    ],
-    walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
-    filters: [{ r: 3, c: 3, allowColor: 'RED' }],
-    splitters: [{ r: 3, c: 1, type: 1 }],
-    clues: [
-      'F5 與 D3 為吸光黑牆；B6 寶石需純紅光；D4 為紅光濾光片（僅過紅光）。',
-      'B4 為 ╲ 分光稜鏡（半透半折）；E4 寶石需黃光（紅＋綠）。',
-    ],
-  },
-  {
-    id: 'opt6',
-    maxRef: 4,
-    emitters: [
-      { r: 0, c: 4, dir: 'DOWN', color: 'BLUE' },
-      { r: 5, c: 0, dir: 'RIGHT', color: 'RED' },
-    ],
-    mirrors: [
-      { r: 1, c: 4 }, { r: 5, c: 3 }, { r: 1, c: 3 }, { r: 1, c: 1 }, { r: 2, c: 2 },
-    ],
-    gems: [
-      { r: 5, c: 4, required: 'BLUE' },
-      { r: 3, c: 1, required: 'MAGENTA' },
-    ],
-    walls: [{ r: 4, c: 1 }, { r: 0, c: 3 }],
-    filters: [{ r: 3, c: 2, allowColor: 'BLUE' }],
-    splitters: [{ r: 3, c: 4, type: 2 }],
-    clues: [
-      'B5 與 D1 為吸光黑牆；E6 寶石需純藍光；C4 為藍光濾光片（僅過藍光）。',
-      'E4 為 ╱ 分光稜鏡（半透半折）；B4 寶石需洋紅（紅＋藍）。',
-    ],
-  },
+  opticalPuzzle('opt1', 'A1 D1', 'DOWN', 'A2 C2 D2 F2 D3 F3 A5', ['C6','F5'], 'C4','E2','C5',1,'RED'),
+  opticalPuzzle('opt2', 'F1 C1', 'DOWN', 'F2 D2 C2 A2 C3 A3 F5 C5', ['D6','A5'], 'D4','B3','D5',2,'GREEN'),
+  opticalPuzzle('opt3', 'F1 F6', 'LEFT', 'E1 E3 E4 E6 C4 C6 B1 C1', ['A3','B4'], 'D3','E5','B3',2,'RED'),
+  opticalPuzzle('opt4', 'F6 A6', 'UP', 'F5 D5 C5 A5 C3 A3 F2 F3', ['D1','C2'], 'D4','B3','D2',1,'GREEN'),
 ];
 
 // 盲測溶液調配室變體（5 瓶無色試劑含 1 瓶干擾劑 ＋ 雙預混燒杯 ＋ 免費 pH 試紙 ＋ 安全禁忌）
@@ -1193,7 +1083,7 @@ function getMinigameAnswerSummary(st) {
   if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeType === 'heavy' ? '較重' : '較輕'}）`;
   if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos}) → 出口 (${st.exit})`;
   if (st.type === 'monster-diner') return `出餐順序：${(st.answerIds || []).join(' → ')}`;
-  if (st.type === 'hanoi-tower') return `目標柱：${st.targetPeg === 1 ? '中柱' : '右柱'}`;
+  if (st.type === 'hanoi-tower') return `目標柱：${['左柱', '中柱', '右柱'][st.targetIdx]}`;
   if (st.type === 'symbol-lock') return `密碼：${st.answer || ''}`;
   if (st.type === 'laser-array') {
     const walls = (st.walls || []).map((w) => `${OPTICAL_COLS[w.c]}${w.r + 1}`).join('、') || '無';
@@ -2412,7 +2302,6 @@ function getClientMinigameState(st,viewer) {
       startIdx: st.startIdx,
       pegs: st.pegs.map((p) => [...p]),
       moves: st.moves || 0,
-      minMoves: st.minMoves || 31,
       ...common,
     };
   }
@@ -3085,17 +2974,11 @@ function applyMinigameAction(st, action, payload = {}) {
         }
         return {
           hitTrap: true,
-          message: `⏳ 已移至目標柱，但用了 ${st.moves} 步（超過最少 ${st.minMoves} 步），請點「↺ 重置」再試！`,
+          message: `⏳ 已移至目標柱，但步數超出線索要求，請點「↺ 重置」再試！`,
         };
       }
 
-      if (st.moves > st.minMoves) {
-        return {
-          hitWall: true,
-          message: `⚠️ 已達 ${st.moves} 步（超過最少 ${st.minMoves} 步），建議點「↺ 重置」重來！`,
-        };
-      }
-      return { solved: false, message: `已移動第 ${st.moves} / ${st.minMoves} 步` };
+      return { solved: false, message: `已移動 ${st.moves} 步` };
     }
   }
 

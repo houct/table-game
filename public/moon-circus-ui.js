@@ -309,5 +309,5 @@ window.MoonCircusUI = (() => {
       }
     }
   }
-  return {render};
+  return {render,dispose:container=>views.delete(container)};
 })();

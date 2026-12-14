@@ -7742,20 +7742,10 @@ body {
   padding: 18px;
   border-radius: inherit;
   background: rgba(2, 6, 23, 0.42);
-  backdrop-filter: blur(2px);
-  animation: mgVictoryFadeIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mgVictoryFadeIn .18s ease-out both;
 }
 
-@keyframes mgVictoryFadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
+@keyframes mgVictoryFadeIn { from { opacity:0; } to { opacity:1; } }
 
 .mg-victory-card {
   width: 100%;
@@ -7846,7 +7836,7 @@ body {
   inset: 0;
   z-index: 10025;
   background: rgba(2, 6, 23, 0.52);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
 }
 
 /* 統一機台答錯震動 ＋ 紅框閃光 ＋ 命條熄燈提示 */
@@ -8643,10 +8633,8 @@ body {
 .mg-hanoi-peg:disabled { cursor: default; }
 .mg-hanoi-peg:focus-visible { outline: 2px solid #f6d78a; outline-offset: -2px; border-radius: 10px; }
 .mg-hanoi-peg span { padding: 1px 9px; border-radius: 6px; display: inline-flex; align-items: baseline; gap: 4px; }
-.mg-hanoi-peg small { font-size: .77em; font-weight: 600; }
 .mg-hanoi-peg[aria-pressed="true"] span { color: #ffe3ab; background: #6b441c; }
 .mg-hanoi-peg.can-drop span { color: #ffe3ab; box-shadow: 0 0 0 1px #b79055; }
-.mg-hanoi-peg.is-next-destination span { color: #31220b; background: #edc981; }
 .mg-hanoi-peg.is-drop-hover span { color: #372212; background: #f2ce8f; }
 .mg-hanoi-stage.is-complete canvas { animation: hanoiComplete .42s ease-out; }
 @keyframes hanoiComplete {
@@ -8749,11 +8737,6 @@ body {
   100% { stroke-dasharray: 120; stroke-dashoffset: 0; opacity: 1; }
 }
 
-@keyframes mgSparkPop {
-  0% { transform: scale(0); opacity: 0; }
-  50% { transform: scale(1.25); opacity: 0.95; }
-  100% { transform: scale(1); opacity: 0.78; }
-}
 
 .mg-laser-lab {
   background: radial-gradient(circle at 50% 12%, #0f172a 0%, #090d16 60%, #020617 100%);
@@ -8862,26 +8845,13 @@ body {
   grid-template-rows: repeat(6, 1fr);
 }
 
-.mg-opt-svg {
+.mg-opt-beams {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
   z-index: 3;
-}
-
-.mg-beam-anim {
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: mgBeamGrow 0.22s ease-out forwards;
-}
-
-.mg-spark-anim {
-  transform-box: fill-box;
-  transform-origin: center;
-  opacity: 0;
-  animation: mgSparkPop 0.25s ease-out forwards;
 }
 
 .mg-opt-cell {
@@ -8922,27 +8892,14 @@ body {
   background: rgba(56, 189, 248, 0.14);
 }
 
-.mg-opt-svg.stale {
+.mg-opt-beams.stale {
   opacity: 0.34;
 }
 
-.mg-beam-stale,
-.mg-spark-stale {
-  opacity: 1;
-}
 
 .mg-em-svg {
   width: 38px;
   height: 38px;
-}
-
-.mg-gem-svg {
-  width: 34px;
-  height: 34px;
-}
-
-.mg-gem-svg.lit {
-  filter: drop-shadow(0 0 8px var(--gc, #fde047));
 }
 
 .mg-opt-cell.gem.editing {
@@ -9019,10 +8976,6 @@ body {
 .mg-opt-cell.gem {
   cursor: pointer;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.06), transparent);
-}
-
-.mg-opt-cell.gem[style*="--gc"] {
-  box-shadow: inset 0 0 10px color-mix(in srgb, var(--gc) 45%, transparent);
 }
 
 .mg-gem-icon {
@@ -11369,8 +11322,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: 65;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(2, 6, 23, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -11386,6 +11338,7 @@ body {
 .mg-guide-card {
   width: min(440px, 92vw);
   height: min(540px, 84vh);
+  max-height: 100%;
   border-radius: 18px;
   background: #fdfbf5;
   color: #1e293b;
@@ -13710,25 +13663,7 @@ body {
   100% { transform: scale(1) rotate(0); }
 }
 
-/* MG07 盲眼雷射光學陣：流動能量光束、8 芒消散火花、雙寶石共鳴光暈 */
-.mg-beam-flow {
-  stroke-dasharray: 14 26;
-  opacity: 0.92;
-  animation: mgBeamFlow 0.75s linear infinite;
-}
-@keyframes mgBeamFlow {
-  from { stroke-dashoffset: 40; }
-  to { stroke-dashoffset: 0; }
-}
-.mg-spark-ring {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mgSparkRing 0.58s ease-out forwards;
-}
-@keyframes mgSparkRing {
-  0% { transform: scale(0.3); opacity: 0.95; }
-  100% { transform: scale(1.65); opacity: 0; }
-}
+.mg-victory-overlay.laser-victory { animation:none; }
 .mg-opt-grid-box.solved-glow {
   border-color: #34d399;
   box-shadow: 0 0 28px rgba(52, 211, 153, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.25);
@@ -15267,4 +15202,15 @@ button.mg-star-clue { cursor: pointer; }
   .mc-game .mg-top-bar { padding-bottom:3px; }
   .mc-scene { width:min(100%,50svh); }
   .mc-card .mc-actor { max-width:43px; }
+}
+
+#btn-resume-preview { margin-bottom:12px; }
+#game-health { margin-top:14px; color:var(--text-muted, #a6acb6); font-size:.8rem; text-align:left; }
+#game-health summary { text-align:center; cursor:pointer; }
+#game-health pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:12em; overflow:auto; line-height:1.6; }
+@media (prefers-reduced-motion: reduce) {
+  .mg-victory-overlay,.mg-apparatus,.mg-apparatus *,.mg-apparatus *::before,.mg-apparatus *::after {
+    animation-duration:1ms !important; animation-iteration-count:1 !important;
+    animation-delay:0s !important; transition-duration:0s !important;
+  }
 }

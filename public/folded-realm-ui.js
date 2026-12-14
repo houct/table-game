@@ -313,5 +313,5 @@ window.FoldedRealmUI = (() => {
       if (animate && !result.path.length) board.animate([{translate:'0'}, {translate:'-6px'}, {translate:'6px'}, {translate:'0'}],450);
     }
   }
-  return {render};
+  return {render,dispose:container=>views.delete(container)};
 })();

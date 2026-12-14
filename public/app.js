@@ -1,6 +1,7 @@
-const socket = io();
-
 const IS_GM_PORTAL = window.location.pathname.startsWith('/gm');
+// Keep local preview requests independent of the long-polling connection during startup.
+const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const socket = localGm ? io({ transports: ['websocket', 'polling'], tryAllTransports: true }) : io();
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
 
 // 同步實際可視高度給 CSS (--app-vh)，修正 LINE 內建瀏覽器對 100dvh 的高度誤判
@@ -43,6 +44,9 @@ let activeMobileTab = 'hand';
 let activePuzzleCode = null;
 let lastSeenChatCount = 0;
 let selectedHandIndex = 0;
+const HAND_BOOKMARK = STORAGE_KEY + '_hand';
+let lastHand = GameHealth.storage.read(HAND_BOOKMARK);
+let restoreHand = true;
 let lastCardSwipeDir = null;
 const openNoteCards = new Set();
 
@@ -345,7 +349,7 @@ function formatRichText(str) {
 
 // 使用 sessionStorage 讓同一瀏覽器的不同分頁／無痕視窗身分完全獨立，重整仍可斷線重連
 function saveSession(data) {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  GameHealth.storage.write(STORAGE_KEY, data);
 }
 
 function loadSession() {
@@ -357,7 +361,9 @@ function loadSession() {
 }
 
 function clearSession() {
-  sessionStorage.removeItem(STORAGE_KEY);
+  GameHealth.storage.write(STORAGE_KEY, null);
+  GameHealth.storage.write(HAND_BOOKMARK, null);
+  lastHand = null;
 }
 
 function getUsedClues(roomId) {
@@ -372,7 +378,7 @@ function toggleUsedClue(roomId, clueKey) {
   const set = getUsedClues(roomId);
   if (set.has(clueKey)) set.delete(clueKey);
   else set.add(clueKey);
-  localStorage.setItem(USED_CLUES_PREFIX + roomId, JSON.stringify([...set]));
+  try { localStorage.setItem(USED_CLUES_PREFIX + roomId, JSON.stringify([...set])); } catch { showToast('無法儲存線索標記，請檢查瀏覽器儲存空間。', 'error'); }
 }
 
 function getCardNote(roomId, cardCode) {
@@ -401,7 +407,7 @@ function toggleClueDot(roomId, cardCode, dotIdx) {
   const set = getClueDots(roomId, cardCode);
   if (set.has(dotIdx)) set.delete(dotIdx);
   else set.add(dotIdx);
-  localStorage.setItem(`${CLUE_DOTS_PREFIX}${roomId}_${cardCode}`, JSON.stringify([...set]));
+  try { localStorage.setItem(`${CLUE_DOTS_PREFIX}${roomId}_${cardCode}`, JSON.stringify([...set])); } catch { showToast('無法儲存線索標記，請檢查瀏覽器儲存空間。', 'error'); }
 }
 
 // ===== 免音檔 Web Audio 合成音效 ＋ 彩帶粒子 ＋ 閃爍暈光 ＋ 震動回饋 =====
@@ -746,13 +752,18 @@ let confettiRafId = null;
 
 function launchConfetti({ count = 70, waves = 1 } = {}) {
   const canvas = document.getElementById('fx-confetti-canvas');
-  if (!canvas) return;
+  if (!canvas || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
   const colors = ['#facc15', '#34c77b', '#f59e0b', '#38bdf8', '#f472b6', '#ffffff'];
 
   const spawnWave = (n) => {
-    const w = (canvas.width = window.innerWidth);
-    const h = (canvas.height = window.innerHeight);
+    if (document.hidden) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    n = Math.min(n, 160 - confettiParticles.length);
     const originX = w * (0.25 + Math.random() * 0.5);
     const originY = h * 0.38;
     for (let i = 0; i < n; i++) {
@@ -1101,39 +1112,102 @@ function setGmPreviewCardFilter(onlyMissions) {
     ? gmPreviewCards.filter((card) => card.isBadge ? !!card.mission : card.type !== 'clue-only')
     : gmPreviewCards;
   selectedHandIndex = 0;
-  activeHandCardCode = currentState.myCards[0]?.code || null;
 }
 
-let gmPreviewSessionSeed = Date.now().toString(36);
+const PREVIEW_BOOKMARK = 'gm-preview-v1';
+const resumeButton = document.getElementById('btn-resume-preview');
+const previewQueues = new WeakMap();
+let gmPreviewSessionSeed = null;
+let previewLoading = false;
+let previewDevelopment = null;
+
+function bookmarkPreview() {
+  if (!currentState?.isPreview || previewLoading || !gmPreviewSessionSeed) return;
+  const selected = currentState.myCards[selectedHandIndex];
+  if (!selected) return;
+  GameHealth.storage.write(PREVIEW_BOOKMARK, {
+    seed: gmPreviewSessionSeed, deckId: currentState.deckId, development: previewDevelopment,
+    onlyMissions: document.getElementById('gm-preview-only-missions').checked,
+    selected: selected.code, variants: Object.fromEntries(gmPreviewCards.map(c => [c.code, c.previewVariantIndex || 0])),
+    solvedText: gmPreviewCards.filter(c => !c.minigame && c.solved).map(c => c.code),
+  });
+}
+
+const bookmark = GameHealth.storage.read(PREVIEW_BOOKMARK);
+if (IS_GM_PORTAL && /^[a-f0-9]{32}$/.test(bookmark?.seed) && bookmark.deckId) {
+  resumeButton.classList.remove('hidden');
+  resumeButton.addEventListener('click', () =>
+    launchGmPlayerPreview(bookmark.onlyMissions, bookmark.development, bookmark));
+}
+
+function newPreviewId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 
 function refreshGmPreviewLightbox(cardCode) {
   const item = pvState.items[pvState.activeIdx];
   if (!el.modalPropViewer.classList.contains('hidden') && item?.virtualTool === 'minigame' && item.cardCode === cardCode) {
-    renderMinigameIntoContainer(document.getElementById('pv-virtual-minigame'), cardCode);
+    const slot = document.getElementById('pv-virtual-minigame');
+    clearMinigameVictoryOverlay();
+    pendingLightboxCelebrate = null;
+    disposeView(slot);
+    renderMinigameIntoContainer(slot, cardCode);
   }
 }
 
-async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, action = null, payload = null) {
+async function requestGmPreview(body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await fetch('/api/gm/preview-minigame', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Keep rapid changes to the same puzzle in input order, including reset and switch.
+function syncGmPreviewMinigame(card, ...args) {
+  const seed = gmPreviewSessionSeed;
+  const queued = previewQueues.get(card) || Promise.resolve();
+  const request = queued.then(() => {
+    if (!seed || seed !== gmPreviewSessionSeed) return null;
+    return sendGmPreviewMinigame(card, ...args);
+  });
+  previewQueues.set(card, request.catch(() => null));
+  return request;
+}
+
+async function sendGmPreviewMinigame(card, mode = 'init', variantIndex = 0, action = null, payload = null) {
   if (!card || card.type !== 'minigame' || !card.minigame) return null;
   const sessionKey = `${gmPreviewSessionSeed}_${card.code}`;
-  const res = await fetch('/api/gm/preview-minigame', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      sessionKey,
-      type: card.minigame,
-      mode,
-      variantIndex,
-      action,
-      payload,
-    }),
-  });
-  const data = await res.json();
+  const shotId = card.minigame === 'laser-array' && action === 'fire' ? newPreviewId() : undefined;
+  const body = { sessionKey, type: card.minigame, mode, variantIndex, action, payload, shotId };
+  let data = await requestGmPreview(body);
+  if (!data && shotId) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    data = await requestGmPreview({ sessionKey, type: card.minigame, mode: 'recover-shot', shotId });
+  }
+  if (!data) GameHealth.record('預覽請求失敗', card, action || mode);
+  if (!data) data = { ok: false, error: '暫時無法連上預覽伺服器，請確認連線後重試。' };
   if (!data || !data.ok) {
     if (!card.minigameState) card.previewLoadError = data?.error || '伺服器沒有提供關卡資料';
     return data;
   }
   delete card.previewLoadError;
+  if (data.solved || mode !== 'action') {
+    card.solved = !!data.solved;
+    card.solvedBy = card.solved ? '預覽試玩' : null;
+  }
   if (data.clientState) card.minigameState = data.clientState;
   card.previewVariantIndex = data.variantIndex;
   card.previewVariantCount = data.variantCount;
@@ -1153,7 +1227,14 @@ async function syncGmPreviewMinigame(card, mode = 'init', variantIndex = 0, acti
     });
     card.clues = ownClues;
   }
-  updateGmPreviewVariantBtn(card);
+  if ((mode === 'reset' || mode === 'switch') && gmPreviewCards.includes(card)) {
+    window.MinigameUI.resetCard(card);
+    GameHealth.record(mode === 'switch' ? '換題' : '重置', card);
+  }
+  if (currentState?.myCards?.[selectedHandIndex] === card) {
+    updateGmPreviewVariantBtn(card);
+    bookmarkPreview();
+  }
   return data;
 }
 
@@ -1168,41 +1249,84 @@ function updateGmPreviewVariantBtn(card) {
   }
 }
 
-async function launchGmPlayerPreview(onlyMissions, development = null) {
+async function launchGmPlayerPreview(onlyMissions, development = null, saved = null) {
+  if (previewLoading || isGmPreviewMode) return;
   const sel = document.getElementById('select-preview-deck');
-  const deckId = development?.deckId || sel?.value || el.selectDeck.value;
+  const deckId = saved?.deckId || development?.deckId || sel?.value || el.selectDeck.value;
   if (!deckId) return showToast('請先選擇劇本', 'error');
+  previewLoading = true;
+  const controls = document.querySelectorAll('#btn-launch-preview-all,#btn-launch-preview-missions,#btn-development-preview,#btn-resume-preview');
+  const enabled = [...controls].filter(button => !button.disabled);
+  enabled.forEach(button => { button.disabled = true; });
 
   try {
     const query = development ? '?' + new URLSearchParams({ cardCode: development.cardCode }) : '';
-    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}${query}`);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}${query}`, { signal: controller.signal })
+      .finally(() => clearTimeout(timer));
     if (!res.ok) throw new Error('讀取劇本失敗');
     const deck = await res.json();
-    gmPreviewSessionSeed = Date.now().toString(36);
+    const next = buildGmPreviewState(deck);
+    gmPreviewSessionSeed = saved?.seed || newPreviewId();
+    const pending = next.myCards.filter(c => c.type === 'minigame' && c.minigame);
+    let expired = false;
+    let failed = false;
+    // Limit parallel requests so the preview can't occupy every connection on the origin.
+    async function loadCards() {
+      while (pending.length && !failed) {
+        const card = pending.shift();
+        const result = await syncGmPreviewMinigame(card, saved ? 'resume' : 'init', saved?.variants?.[card.code] || 0);
+        if (!result?.ok) failed = true;
+        if (saved && !result?.restored) expired = true;
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, pending.length) }, loadCards));
+    if (failed) throw new Error('盤面載入失敗');
+    window.MinigameUI.resetSession();
     isGmPreviewMode = true;
+    previewDevelopment = development;
+    currentState = next;
+    gmPreviewCards = next.myCards;
+    if (saved) {
+      for (const card of gmPreviewCards) {
+        if (!card.minigame && saved.solvedText?.includes(card.code)) {
+          card.solved = true;
+          if (card.mission) card.mission.solved = true;
+        }
+      }
+    }
     document.body.classList.add('is-gm-preview');
-    document.getElementById('gm-preview-bar')?.classList.remove('hidden');
-    const chk = document.getElementById('gm-preview-only-missions');
-    if (chk) chk.checked = !!onlyMissions;
-
-    currentState = buildGmPreviewState(deck);
-    gmPreviewCards = currentState.myCards;
+    document.getElementById('gm-preview-bar').classList.remove('hidden');
+    document.getElementById('gm-preview-only-missions').checked = !!onlyMissions;
     setGmPreviewCardFilter(onlyMissions);
-    await Promise.all(
-      gmPreviewCards
-        .filter((c) => c.type === 'minigame' && c.minigame)
-        .map((c) => syncGmPreviewMinigame(c, 'init', 0))
-    );
+    if (saved) selectedHandIndex = Math.max(0, currentState.myCards.findIndex(c => c.code === saved.selected));
+    previewLoading = false;
     switchView('game');
     renderMyCards(currentState);
-    updateGmPreviewVariantBtn(currentState.myCards[0]);
-    showToast(`已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`, 'success');
-  } catch {
-    showToast('載入劇本失敗，請稍後再試', 'error');
+    const message = expired ? '部分盤面已過期，已重新建立。' : saved ? '已接續上次預覽' :
+      `已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`;
+    showToast(message, expired ? 'info' : 'success');
+  } catch (err) {
+    GameHealth.record('預覽載入失敗', null, err.name);
+    if (!saved && gmPreviewSessionSeed) requestGmPreview({ mode:'release', sessionKey:gmPreviewSessionSeed });
+    showToast('載入預覽失敗，請確認連線後再試。', 'error');
+  } finally {
+    previewLoading = false;
+    enabled.forEach(button => { button.disabled = false; });
   }
 }
 
 function exitGmPlayerPreview() {
+  const sessionKey = gmPreviewSessionSeed;
+  gmPreviewSessionSeed = null;
+  previewDevelopment = null;
+  resumeButton.classList.add('hidden');
+  GameHealth.storage.write(PREVIEW_BOOKMARK, null);
+  if (sessionKey) requestGmPreview({ mode:'release', sessionKey });
+  closePropViewer();
+  closePuzzleModal();
+  window.MinigameUI.resetSession();
   isGmPreviewMode = false;
   gmPreviewCards = [];
   currentState = null;
@@ -1221,6 +1345,7 @@ function verifyPreviewAnswer(cardCode, answer) {
   if (valid.includes(userNorm)) {
     target.solved = true;
     card.solved = true;
+    bookmarkPreview();
     renderMyCards(currentState);
     return { ok: true, correct: true };
   }
@@ -1282,14 +1407,16 @@ document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async
   const visible = getVisibleHandCards(currentState);
   const card = visible[selectedHandIndex] || visible[0];
   if (!card) return;
+  if (card.type === 'minigame' && card.minigame) {
+    const result = await syncGmPreviewMinigame(card, 'reset', card.previewVariantIndex || 0);
+    if (!currentState?.myCards?.includes(card)) return;
+    if (!result?.ok) return showToast(result?.error || '重置失敗', 'error');
+  }
   card.solved = false;
   card.solvedBy = null;
   if (card.mission) {
     card.mission.solved = false;
     card.mission.solvedBy = null;
-  }
-  if (card.type === 'minigame' && card.minigame) {
-    await syncGmPreviewMinigame(card, 'reset', card.previewVariantIndex || 0);
   }
   renderMyCards(currentState);
   refreshGmPreviewLightbox(card.code);
@@ -1302,9 +1429,11 @@ document.getElementById('btn-gm-preview-variant')?.addEventListener('click', asy
   const card = visible[selectedHandIndex] || visible[0];
   if (!card || card.type !== 'minigame' || !card.minigame) return;
   const nextIdx = ((card.previewVariantIndex || 0) + 1) % Math.max(1, card.previewVariantCount || 1);
+  const result = await syncGmPreviewMinigame(card, 'switch', nextIdx);
+  if (!currentState?.myCards?.includes(card)) return;
+  if (!result?.ok) return showToast(result?.error || '切換題庫失敗', 'error');
   card.solved = false;
   card.solvedBy = null;
-  await syncGmPreviewMinigame(card, 'switch', nextIdx);
   renderMyCards(currentState);
   refreshGmPreviewLightbox(card.code);
   showToast(`🔀 已切換至第 ${nextIdx + 1}/${card.previewVariantCount || 1} 組題庫（提示已同步更新）`, 'success');
@@ -1398,6 +1527,9 @@ if (el.btnLobbyPopoutBoard) el.btnLobbyPopoutBoard.addEventListener('click', ope
 if (el.btnGmPopoutBoard) el.btnGmPopoutBoard.addEventListener('click', openBoardPopoutWindow);
 el.btnBoardBackGm.addEventListener('click', () => {
   isBoardMode = false;
+  window.closeBoardSpectate();
+  clearInterval(boardTimerInterval);
+  if (socket.connected) socket.emit('board:leave', {});
   if (currentState) {
     switchView(currentState.status === 'lobby' ? 'lobby' : 'game');
   } else {
@@ -1426,6 +1558,7 @@ document.querySelectorAll('.gm-subtab').forEach((btn) => {
 });
 
 function createHostedRoom(deckId, gmMode, developmentCardCode) {
+  if (previewLoading) return showToast('預覽載入中，請稍候。', 'info');
   const playerName = el.inputName.value.trim();
   if (!playerName) {
     showToast('請先輸入你的暱稱！', 'error');
@@ -1474,7 +1607,7 @@ el.btnReconnect.addEventListener('click', () => {
   if (!session) return;
   socket.emit(
     'room:join',
-    { roomId: session.roomId, playerName: session.playerName, playerToken: session.playerToken },
+    { roomId: session.roomId, playerName: session.playerName, playerToken: session.playerToken, resumeOnly: true },
     (res) => {
       if (res.error) {
         showToast(`重連失敗：${res.error}`, 'error');
@@ -2248,6 +2381,7 @@ function setupPvSlide() {
   const virtualSbEl = document.getElementById('pv-virtual-shadow-blocks');
   const virtualMgEl = document.getElementById('pv-virtual-minigame');
 
+  disposeView(virtualMgEl);
   const hideToolbar = isVirtual || !!activeItem?.hideToolbar;
   if (toolbarEl) toolbarEl.classList.toggle('hidden', hideToolbar);
   if (ruleFooterEl) {
@@ -2618,6 +2752,7 @@ function setHandReturn(button, solved) {
 }
 
 function closePropViewer() {
+  disposeView(document.getElementById('pv-virtual-minigame'));
   clearMinigameVictoryOverlay();
   setHandReturn(el.btnClosePv, false);
   if (el.modalPropViewer) el.modalPropViewer.classList.add('hidden');
@@ -3409,6 +3544,7 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
   if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
   if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
@@ -3418,6 +3554,7 @@ function completionDelay(card, fallback) {
 function mountVictoryCard(host, card, message, viewer) {
   const ov = document.createElement('div');
   ov.className = viewer ? 'mg-victory-overlay mg-victory-overlay-pv' : 'mg-victory-overlay';
+  if (card.minigame === 'laser-array') ov.classList.add('laser-victory');
   const coin = card.minigame === 'balance-scale' && host.querySelector('.mg-scale-found .mg-coin-metal');
   ov.innerHTML = `
     <div class="mg-victory-card" role="dialog" aria-label="任務達成">
@@ -3482,6 +3619,7 @@ function scheduleMinigameVictoryOverlay(card, message) {
 
 // 全螢幕解謎視窗事件
 function closePuzzleModal() {
+  disposeView(el.puzzleMinigameSlot);
   setHandReturn(el.btnClosePuzzle, false);
   clearMinigameVictoryOverlay();
   activePuzzleCode = null;
@@ -3637,7 +3775,11 @@ function getPlayerArsStyle(seed) {
 
 // ===== Socket 接收最新房間狀態 =====
 socket.on('room:kicked', ({ reason }) => {
-  localStorage.removeItem('mystery_session');
+  clearSession();
+  pendingLightboxCelebrate = null;
+  closePropViewer();
+  closePuzzleModal();
+  window.MinigameUI?.resetSession();
   currentState = null;
   knownLobbyPlayerIds.clear();
   if (!isBoardMode) switchView('home');
@@ -3645,6 +3787,13 @@ socket.on('room:kicked', ({ reason }) => {
 });
 
 socket.on('room:state', (state) => {
+  if (isGmPreviewMode) return;
+  if (currentState && (state.roomId !== currentState.roomId || state.startedAt !== currentState.startedAt || (state.status === 'lobby' && currentState.status !== 'lobby'))) {
+    pendingLightboxCelebrate = null;
+    closePropViewer();
+    closePuzzleModal();
+    window.MinigameUI?.resetSession();
+  }
   currentState = state;
   if (state.status === 'lobby') {
     victoryShownForRoom = false;
@@ -3705,6 +3854,7 @@ window.openBoardSpectate = (code) => {
 };
 
 window.closeBoardSpectate = () => {
+  disposeView(document.getElementById('bs-stage'));
   boardSpectateCode = null;
   boardSpectateRoleOverride = null;
   const modal = document.getElementById('board-spectate-modal');
@@ -3797,8 +3947,12 @@ function renderBoardSpectate() {
       shadowRole: item.minigame === 'shadow-maze' ? (boardSpectateRoleOverride || item.shadowRole || 'sun') : item.shadowRole,
       minigameState: item.minigameState,
     };
-    window.MinigameUI.renderIntoSlot(stageEl, fakeCard, false, !!item.solved, () => {}, null, false);
+    fakeCard.solved = !!item.solved;
+    if (beginMissionView(stageEl, fakeCard, false)) {
+      window.MinigameUI.renderIntoSlot(stageEl, fakeCard, false, fakeCard.solved, () => {}, null, false);
+    }
   } else {
+    disposeView(stageEl);
     const imgsHtml = (item.propImages || [])
       .map((src) => `<img src="${escapeHtml(src)}" alt="道具圖卡" style="max-width:100%; max-height:46vh; border-radius:10px; border:1px solid rgba(148,163,184,0.3);" />`)
       .join('');
@@ -3812,7 +3966,9 @@ function renderBoardSpectate() {
 // 案件進度牆（原為大螢幕事件註解前）
 // 大螢幕記分板事件
 socket.on('board:state', (bState) => {
+  if (!isBoardMode) return;
   boardState = bState;
+  if (bState.status === 'lobby' && boardSpectateCode) window.closeBoardSpectate();
   renderBoard(bState);
 });
 
@@ -3820,13 +3976,13 @@ let boardWrongTimer = null;
 let boardBroadcastTimer = null;
 let lastSelfSolvedAt = 0;
 
-socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, isVictory }) => {
+socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId, isVictory }) => {
   const codes = Array.isArray(cardCodes) && cardCodes.length ? cardCodes : [cardCode];
   if (!isBoardMode) {
     // 雙卡協力隊友端同步慶祝與統一退出浮層（若剛才不是自己本地 callback 觸發）
     const handList = (currentState && (currentState.myCards || currentState.myHand)) || [];
     const holdsAny = Array.isArray(handList) && handList.some((c) => codes.includes(c.code));
-    if (holdsAny && Date.now() - lastSelfSolvedAt > 1500) {
+    if (holdsAny && (solverId ? solverId !== currentState.me?.id : Date.now() - lastSelfSolvedAt > 1500)) {
       const msg = `🎉 與 ${solverName || '隊友'} 協力破解「${title || cardCode}」！`;
       const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
       const inMatchingLightbox =
@@ -4049,16 +4205,31 @@ function renderBoard(bState) {
     .join('');
 }
 
+socket.on('disconnect', () => GameHealth.record('連線中斷'));
 // Socket 斷線後自動嘗試重連
 socket.on('connect', () => {
+  if (isGmPreviewMode) return;
   const session = loadSession();
+  const restoreBoard = () => {
+    if (!isBoardMode || !boardState?.roomId) return;
+    socket.timeout(10000).emit('board:join', { roomId: boardState.roomId }, (err, res) => {
+      if (err || !res?.ok) showToast(res?.error || '記分板重新連線失敗，請確認房間狀態。', 'error');
+      else GameHealth.record('記分板已重新連線');
+    });
+  };
   if (currentState && session && session.roomId && session.playerToken) {
-    socket.emit('room:join', {
+    socket.timeout(10000).emit('room:join', {
       roomId: session.roomId,
       playerName: session.playerName,
-      playerToken: session.playerToken,
+      playerToken: session.playerToken, resumeOnly: true,
+    }, (err, res) => {
+      if (err || !res?.ok) {
+        GameHealth.record('重新入房失敗');
+        showToast(res?.error || '暫時無法重新入房，請確認連線後再試。', 'error');
+      } else GameHealth.record('重新連線');
+      restoreBoard();
     });
-  }
+  } else restoreBoard();
 });
 
 // ===== 畫面渲染 =====
@@ -4411,15 +4582,21 @@ function renderPuzzleModal(state) {
   setHandReturn(el.btnClosePuzzle, isMinigameCard && solved);
   if (isMinigameCard) {
     const canOperate = !!myCard || !!(state && state.isPreview);
+    const active = beginMissionView(el.puzzleMinigameSlot, card, canOperate);
     const runMinigameAction = async (action, payload) => {
+      if (!active?.()) return;
+      GameHealth.record('操作', card, action);
       if (state && state.isPreview) {
-        const res = ['phase-bridge', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'time-corridor', 'folded-realm', 'moon-circus', 'clockwork', 'crystal-mine', 'lost-gallery'].includes(card.minigame) || Object.hasOwn(window.DuoUI.names,card.minigame)
+        const res = card.minigameState
           ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
           : window.MinigameUI.handlePreviewAction(card, action, payload);
+        if (!active()) return;
+        if (res?.solved) GameHealth.record('過關', card);
         if (!res || res.error) {
           showToast(res?.error || '操作失敗', 'error');
           return;
         }
+        if (renderLaserMiss(el.puzzleMinigameSlot, card, action, res, canOperate, runMinigameAction, true)) return;
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
           ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' }
@@ -4453,7 +4630,7 @@ function renderPuzzleModal(state) {
         return;
       }
 
-      socket.emit('game:minigameAction', { cardCode: card.code, action, payload }, (res) => {
+      sendMissionAction(card, action, payload, active, (res) => {
         if (!res || res.error) {
           showToast((res && res.error) || '操作失敗', 'error');
           return;
@@ -4461,6 +4638,7 @@ function renderPuzzleModal(state) {
         if (res.clientState) {
           card.minigameState = res.clientState;
         }
+        if (renderLaserMiss(el.puzzleMinigameSlot, card, action, res, canOperate, runMinigameAction, false)) return;
         if (res.solved) {
           lastSelfSolvedAt = Date.now();
           playFxSound('correct');
@@ -4496,7 +4674,7 @@ function renderPuzzleModal(state) {
       });
     };
 
-    window.MinigameUI.renderIntoSlot(
+    if (active) window.MinigameUI.renderIntoSlot(
       el.puzzleMinigameSlot,
       card,
       canOperate,
@@ -4507,7 +4685,7 @@ function renderPuzzleModal(state) {
     );
   } else {
     el.puzzleMinigameSlot.classList.add('hidden');
-    el.puzzleMinigameSlot.innerHTML = '';
+    disposeView(el.puzzleMinigameSlot);
   }
 
   // 顯示本卡附帶的線索（僅持有該牌或桌面共享時顯示）
@@ -4900,11 +5078,21 @@ function renderMyCards(state, opts = {}) {
       return;
     }
 
+    if (!state.isPreview && restoreHand) {
+      restoreHand = false;
+      if (lastHand?.roomId === state.roomId && lastHand.startedAt === state.startedAt) {
+        selectedHandIndex = Math.max(0, cards.findIndex(c => c.code === lastHand.code));
+      }
+    }
     if (selectedHandIndex < 0 || selectedHandIndex >= cards.length) {
       selectedHandIndex = 0;
     }
     if (state.isPreview) {
       updateGmPreviewVariantBtn(cards[selectedHandIndex] || cards[0]);
+      bookmarkPreview();
+    } else if (lastHand?.code !== cards[selectedHandIndex].code || lastHand?.startedAt !== state.startedAt || lastHand?.roomId !== state.roomId) {
+      lastHand = { roomId: state.roomId, startedAt: state.startedAt, code: cards[selectedHandIndex].code };
+      GameHealth.storage.write(HAND_BOOKMARK, lastHand);
     }
   } else if (cards.length === 0) {
     return;
@@ -5553,12 +5741,65 @@ function buildTextCardSvgUrl(card) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+// Both GM and player views wait for the last branch, never the looping light effect.
+function renderLaserMiss(container, card, action, result, canOperate, runAction, preview) {
+  if (card.minigame !== 'laser-array' || action !== 'fire' || !result.hitTrap) return false;
+  window.MinigameUI.renderIntoSlot(container, card, canOperate, false, runAction, {
+    type: 'laser-miss',
+    onArrival() {
+      playFxSound('wrong');
+      triggerHaptic([80, 40, 80]);
+      triggerScreenFlash('wrong');
+    },
+    message: result.message,
+  }, preview);
+  return true;
+}
+
+// A response can arrive after close, reset, transfer or even reopening the same card.
+const missionViews = new WeakMap();
+function disposeView(slot) {
+  missionViews.delete(slot);
+  window.MinigameUI?.disposeSlot(slot);
+}
+
+function beginMissionView(slot, card, canOperate) {
+  let view = missionViews.get(slot);
+  if (!view || view.code !== card.code || view.canOperate !== canOperate) {
+    if (view) disposeView(slot);
+    view = { code: card.code, canOperate };
+    missionViews.set(slot, view);
+  }
+  const active = () => missionViews.get(slot) === view;
+  const snapshot = JSON.stringify([card.solved, card.twinRole, card.shadowRole, card.minigameState]);
+  if (view.snapshot === snapshot && slot.childElementCount) return null;
+  view.snapshot = snapshot;
+  return active;
+}
+
+function sendMissionAction(card, action, payload, active, done) {
+  if (!socket.connected) return showToast('連線中斷，請等重新連線後再操作。', 'error');
+  socket.timeout(10000).emit('game:minigameAction', { cardCode: card.code, action, payload }, (err, res) => {
+    if (!active()) return;
+    if (err) {
+      GameHealth.record('操作逾時', card, action);
+      return showToast('尚未收到操作結果，請確認盤面後再試。', 'error');
+    }
+    if (res?.solved) GameHealth.record('過關', card);
+    done(res);
+  });
+}
+
 function renderMinigameIntoContainer(containerEl, cardCode) {
   if (!containerEl || !currentState) return;
   const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
   const sharedCard = (currentState.sharedCards || []).find((c) => c.code === cardCode);
   const card = myCard || sharedCard;
-  if (!card) return;
+  if (!card) {
+    disposeView(containerEl);
+    containerEl.textContent = '這張牌已不在手上或共享區。';
+    return;
+  }
   if (!window.MinigameUI) {
     containerEl.classList.remove('hidden');
     containerEl.textContent = '互動機關載入失敗，請重新整理頁面後再開啟。';
@@ -5566,12 +5807,22 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
   }
 
   const canOperate = !!myCard || !!currentState.isPreview;
+  const active = beginMissionView(containerEl, card, canOperate);
+  if (!active) return;
   const runAction = async (action, payload) => {
+    if (!active()) return;
+    GameHealth.record('操作', card, action);
     if (currentState.isPreview) {
       const res = card.minigameState
         ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
         : window.MinigameUI.handlePreviewAction(card, action, payload);
+      if (!active()) {
+        if (res?.solved && currentState?.myCards?.includes(card)) renderMyCards(currentState);
+        return;
+      }
+      if (res?.solved) GameHealth.record('過關', card);
       if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
+      if (renderLaserMiss(containerEl, card, action, res, canOperate, runAction, true)) return;
       const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
       const fb = res.message
         ? {
@@ -5588,6 +5839,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
         const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
         setTimeout(() => {
+          if (!active()) return;
           playFxSound('key');
           triggerScreenFlash('unlock');
         }, delayMs);
@@ -5619,7 +5871,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       return;
     }
 
-    socket.emit('game:minigameAction', { cardCode: card.code, action, payload }, (res) => {
+    sendMissionAction(card, action, payload, active, (res) => {
       if (!res || res.error) {
         if (res && res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
@@ -5628,6 +5880,10 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         return showToast((res && res.error) || '操作失敗', 'error');
       }
       if (res.clientState) card.minigameState = res.clientState;
+      if (renderLaserMiss(containerEl, card, action, res, canOperate, runAction, false)) {
+        renderMyCards(currentState);
+        return;
+      }
       const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
       if (res.solved) {
         lastSelfSolvedAt = Date.now();
@@ -5635,6 +5891,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         pendingLightboxCelebrate = { cardCode: card.code, message: res.message || '🎉 任務達成！' };
         const delayMs = card.minigame === 'river-crossing' ? 650 : 0;
         setTimeout(() => {
+          if (!active()) return;
           playFxSound('key');
           triggerScreenFlash('unlock');
         }, delayMs);

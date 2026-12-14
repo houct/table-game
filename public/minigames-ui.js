@@ -81,6 +81,26 @@
   }
 
   // ===== 共用 Pointer Events 物理拖放 ＋ 輕點雙軌系統（含觸控防遮擋上移 44px） =====
+  // Pointer capture can outlive the element if the viewer closes during a drag.
+  const activeDrags = new Map();
+  function cancelDrags(container) {
+    for (const [cancel, owner] of activeDrags) {
+      if (!container || owner === container) cancel();
+    }
+  }
+  window.addEventListener('blur', () => cancelDrags());
+
+  const slotTimers = new WeakMap();
+  function slotLater(container, fn, delay) {
+    let timers = slotTimers.get(container);
+    if (!timers) slotTimers.set(container, timers = new Set());
+    const id = setTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, delay);
+    timers.add(id);
+  }
+
   function bindDragAndTap(el, { dropSelector, onTap, onDrop, onHover, disabled, dropRoot = document, dragButton = false, dropSlop = 8 }) {
     if (!el || disabled) return;
     el.addEventListener('pointerdown', (e) => {
@@ -114,6 +134,7 @@
       };
 
       const onMove = (ev) => {
+        if (e.pointerId !== ev.pointerId) return;
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
         if (!dragging && Math.hypot(dx, dy) >= 8) {
@@ -147,6 +168,7 @@
       };
 
       const cleanup = () => {
+        activeDrags.delete(cleanup);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onCancel);
@@ -157,6 +179,7 @@
       };
 
       const onUp = (ev) => {
+        if (e.pointerId !== ev.pointerId) return;
         const offsetY = isTouch ? -44 : 0;
         const hit = dragging ? findDropZone(ev.clientX, ev.clientY + offsetY) : null;
         const wasDragging = dragging;
@@ -168,7 +191,8 @@
         }
       };
 
-      const onCancel = () => cleanup();
+      const onCancel = ev => { if (ev.pointerId === e.pointerId) cleanup(); };
+      activeDrags.set(cleanup, el.closest('[data-mission]'));
 
       window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', onUp);
@@ -563,7 +587,7 @@
     </div>`;
 
     function draw(now) {
-      if (!ui.view.isConnected) return;
+      if (!ui.view?.isConnected) return;
       if (!motion) {
         const tilt = perched ? balanceAngles[last.result] : 0;
         animateBalanceScale(ui.view, perched ? 1 : 0, tilt, tilt, 0, perched ? 1 : 0);
@@ -583,7 +607,7 @@
       if (settling >= 1 || (motion.result && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         animateBalanceScale(ui.view, 1, target, target, 0, 1);
         ui.scaleFrame = requestAnimationFrame(() => {
-          if (ui.motion !== motion || !ui.view.isConnected) return;
+          if (ui.motion !== motion || !ui.view?.isConnected) return;
           ui.motion = null;
           if (ui.view.getClientRects().length) playSfx('scale-settle');
           renderBalanceScale(container, card, st, isOwner, isSolved, onAction, feedback);
@@ -734,7 +758,7 @@
       playSfx('scale-lift');
       redraw();
       onAction('weigh', { left: [...ui.left], right: [...ui.right] });
-      setTimeout(() => {
+      slotLater(container, () => {
         if (ui.motion !== flight || flight.result) return;
         ui.motion = null;
         if (container.firstElementChild === ui.view) {
@@ -882,7 +906,7 @@
     ui.x = px;
     ui.y = py;
     if (isFreshTrap) {
-      setTimeout(() => {
+      slotLater(container, () => {
         const trapCell = container.querySelector('.mg-stone-cell.trap-burst');
         if (trapCell) {
           trapCell.classList.remove('trap-burst');
@@ -1121,7 +1145,7 @@
   }
 
   const hanoiViews = new WeakMap();
-  const HANOI_QUEUE_LIMIT = 3;
+  const HANOI_MAX_SPEED_DEPTH = 3;
 
   function renderHanoiTower(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
@@ -1143,11 +1167,10 @@
             <div class="mg-hanoi-board">
               <canvas aria-hidden="true"></canvas>
               <div class="mg-hanoi-pegs">
-                ${['左柱', '中柱', '右柱'].map((name, i) => `<button type="button" class="mg-hanoi-peg" data-drop-peg="${i}" data-name="${name}"><span>${name}<small hidden aria-hidden="true"></small></span></button>`).join('')}
+                ${['左柱', '中柱', '右柱'].map((name, i) => `<button type="button" class="mg-hanoi-peg" data-drop-peg="${i}" data-name="${name}"><span>${name}</span></button>`).join('')}
               </div>
             </div>
           </div>
-          <div class="mk-hanoi-orders" aria-label="預存搬移">${Array.from({length:HANOI_QUEUE_LIMIT}, () => '<span></span>').join('')}</div>
           <div class="mg-msg-slot" data-hanoi-status role="status"><span></span></div>
         </div>`;
       const stage = container.querySelector('.mg-hanoi-stage');
@@ -1158,9 +1181,8 @@
         canvas,
         scene: window.HanoiScene.create(canvas),
         pegs: [...stage.querySelectorAll('[data-drop-peg]')],
-        liftedFrom: null,
+        selection: null,
         queue: [],
-        queuedSelection: null,
       };
       hanoiViews.set(container, view);
     }
@@ -1168,7 +1190,6 @@
     const { centers, stackHeight, raisedHeight, travelHeight } = window.HanoiScene;
     const pegs = st.pegs || [[], [], []];
     const moves = st.moves || 0;
-    const moveLimit = st.minMoves || 31;
     const playable = isOwner && !isSolved;
     const advanced = moves === view.moves + 1;
     const reset = moves < view.moves || moves > view.moves + 1 || st.startIdx !== view.startIdx;
@@ -1179,15 +1200,13 @@
       view.drag = null;
     }
     if (reset || rejected || unexpectedMove || !playable) clearQueue();
-    if (reset || !playable || (view.liftedFrom !== null && !pegs[view.liftedFrom].length)) view.liftedFrom = null;
     if (reset) view.moving = false;
     if (advanced) view.moving = true;
     view.moves = moves;
     view.startIdx = st.startIdx;
 
     const meter = container.querySelector('[data-hanoi-moves]');
-    meter.textContent = `步數 ${moves}/${moveLimit}`;
-    meter.classList.toggle('warn', moves > moveLimit);
+    meter.textContent = `步數 ${moves}`;
     const status = container.querySelector('[data-hanoi-status]');
     const message = feedback?.text || (isSolved ? '五環歸位' : '提起或拖曳頂端圓環，放回原柱不計步數。');
     status.className = `mg-msg-slot ${rejected ? 'err' : feedback?.type || 'whisper'}`;
@@ -1199,7 +1218,7 @@
 
     function clearQueue() {
       view.queue.length = 0;
-      view.queuedSelection = null;
+      view.selection = null;
     }
 
     function projectedBoard() {
@@ -1216,42 +1235,24 @@
       const targets = [];
       pegs.forEach((rings, peg) => {
         rings.forEach((size, depth) => {
-          const selected = view.liftedFrom === peg && size === topRing(peg);
+          const selected = !view.moving && !view.pending && view.selection?.from === peg && size === view.selection.size;
           targets[size - 1] = { x: centers[peg], y: selected ? raisedHeight : .04 + depth * stackHeight };
         });
       });
       const drag = view.drag?.active ? view.drag : null;
       const elevated = drag || view.pending;
       if (elevated) targets[elevated.size - 1] = { x: elevated.x, y: travelHeight, follow: !!drag };
-      const selecting = view.queuedSelection;
-      const next = view.queue[0];
-      const source = drag?.from ?? selecting?.from ?? view.liftedFrom;
-      const forecast = next || selecting ? projectedBoard() : pegs;
+      const source = drag?.from ?? view.selection?.from;
+      const forecast = projectedBoard();
       controls.forEach((button, peg) => {
         const ring = topRing(peg);
-        const projected = topRing(peg, forecast);
-        const hint = button.querySelector('small');
-        hint.hidden = projected === ring;
-        if (!hint.hidden) hint.textContent = `→ ${projected ?? '空'}`;
         button.disabled = !playable;
-        const projectedLabel = hint.hidden ? '' : `，預存後${projected ? `頂環 ${projected}` : '空柱'}`;
-        button.setAttribute('aria-label', `${columnName(peg)}${ring ? `，頂環 ${ring}` : '，空柱'}${projectedLabel}`);
+        button.setAttribute('aria-label', `${columnName(peg)}${ring ? `，頂環 ${ring}` : '，空柱'}`);
         button.setAttribute('aria-pressed', String(source === peg));
-        button.classList.toggle('can-drop', source !== null && canLand(topRing(source, forecast), source, peg, forecast));
+        button.classList.toggle('can-drop', source != null && canLand(topRing(source, forecast), source, peg, forecast));
         button.classList.toggle('is-drop-hover', drag?.to === peg && canLand(drag.size, drag.from, peg));
-        button.classList.toggle('is-next-destination', next?.to === peg);
       });
-      const count = view.queue.length;
-      container.querySelectorAll('.mk-hanoi-orders span').forEach((slot, index) => {
-        const order = view.queue[index];
-        const col = peg => columnName(peg)[0];
-        slot.textContent = order ? `${col(order.from)} → ${col(order.to)}`
-          : index === count && selecting ? `${col(selecting.from)} → ?` : '';
-      });
-      const nextMessage = selecting ? `預存 ${count}/${HANOI_QUEUE_LIMIT} · 已選${columnName(selecting.from)}`
-        : next ? `預存 ${count}/${HANOI_QUEUE_LIMIT} · 下一步 ${columnName(next.from)} → ${columnName(next.to)}` : message;
-      if (status.firstElementChild.textContent !== nextMessage) status.firstElementChild.textContent = nextMessage;
-      scene.set(targets, { ...options, queuedMoves: count });
+      scene.set(targets, { ...options, queuedMoves: Math.min(view.queue.length, HANOI_MAX_SPEED_DEPTH) });
     }
     updateBoard({
       snap: isNewBoard || reset,
@@ -1259,17 +1260,15 @@
         view.moving = false;
         if (isOwner && view.canvas.clientWidth) playSfx('hanoi-wood');
         if (isSolved) stage.classList.add('is-complete');
-        if (!view.queue.length && !view.queuedSelection) return;
+        if (!view.queue.length && !view.selection) return;
         if (playable && view.canvas.clientWidth) {
           const next = view.queue.shift();
           if (next && next.size === topRing(next.from) && canLand(next.size, next.from, next.to)) {
             requestMove(next.from, next.to, centers[next.from]);
             return;
           }
-          const selecting = view.queuedSelection;
-          if (!next && selecting && selecting.size === topRing(selecting.from)) view.liftedFrom = selecting.from;
-        }
-        clearQueue();
+          if (next || (view.selection && view.selection.size !== topRing(view.selection.from))) clearQueue();
+        } else clearQueue();
         updateBoard();
       } : null,
     });
@@ -1278,12 +1277,12 @@
     function requestMove(from, to, x) {
       const size = topRing(from);
       const pending = { from, to, size, x, legal: canLand(size, from, to) };
-      view.liftedFrom = null;
+      // A later tap may already have selected the source for the next move.
       view.pending = pending;
       updateBoard();
       onAction('move', { from, to });
       // Recover the control state even if the action never gets a response.
-      setTimeout(() => {
+      slotLater(container, () => {
         if (view.pending !== pending || !stage.isConnected) return;
         view.pending = null;
         clearQueue();
@@ -1291,66 +1290,63 @@
       }, 1800);
     }
 
-    function queuePeg(peg) {
-      if (view.pending?.legal === false || view.queue.length >= HANOI_QUEUE_LIMIT) return;
+    // Keep one source across server replies and animation boundaries. Commit the
+    // second press before the destination ring can start its own drag.
+    function pressPeg(peg) {
+      if (!playable || view.drag?.active || view.pending?.legal === false) return;
       const forecast = projectedBoard();
-      const selected = view.queuedSelection;
-      if (selected) {
-        if (selected.from === peg) view.queuedSelection = null;
-        else if (canLand(selected.size, selected.from, peg, forecast)) {
-          view.queue.push({ ...selected, to: peg });
-          view.queuedSelection = null;
-        } else {
+      const selected = view.selection;
+      if (!selected) {
+        const size = topRing(peg, forecast);
+        if (!size) return;
+        view.selection = { from: peg, size };
+        playSfx('pop');
+      } else if (selected.from === peg) {
+        view.selection = null;
+      } else if (view.pending || view.moving) {
+        if (!canLand(selected.size, selected.from, peg, forecast)) {
           status.className = 'mg-msg-slot err';
           status.firstElementChild.textContent = '大環不能壓小環';
           return;
         }
+        view.queue.push({ ...selected, to: peg });
+        view.selection = null;
       } else {
-        const size = topRing(peg, forecast);
-        if (!size) return;
-        view.queuedSelection = { from: peg, size };
+        view.selection = null;
+        requestMove(selected.from, peg, centers[selected.from]);
+        return;
       }
       updateBoard();
     }
 
     controls.forEach((button, peg) => {
-      button.onclick = (event) => {
-        if (!playable || view.drag?.active || (view.ignoreClick && event.detail !== 0)) return;
-        if (view.pending || view.moving) {
-          queuePeg(peg);
-          return;
-        }
-        if (view.liftedFrom === null && !topRing(peg)) return;
-        if (view.liftedFrom !== null && view.liftedFrom !== peg) {
-          requestMove(view.liftedFrom, peg, centers[view.liftedFrom]);
-          return;
-        }
-        view.liftedFrom = view.liftedFrom === peg ? null : peg;
-        playSfx('pop');
-        updateBoard();
-      };
+      // Keyboard and assistive activation have no preceding pointerdown.
+      button.onclick = event => { if (event.detail === 0 && !event.pointerType) pressPeg(peg); };
     });
 
-    stage.onpointerdown = (event) => {
-      view.ignoreClick = false;
-      if (!playable || view.pending || view.moving || !event.isPrimary || event.button !== 0) return;
+    stage.onpointerdown = event => {
+      if (!playable || event.button !== 0 || view.drag?.active) return;
       const button = event.target.closest('[data-drop-peg]');
       if (!button) return;
       const from = Number(button.dataset.dropPeg);
-      const size = topRing(from);
-      if (!size || !scene.hitsRing(size, event.clientX, event.clientY)) return;
-      view.drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, from, to: from, size, x: centers[from] };
+      view.drag = null;
+      if ((!view.selection || view.selection.from === from) && !view.pending && !view.moving) {
+        const size = topRing(from);
+        if (size && scene.hitsRing(size, event.clientX, event.clientY)) {
+          view.drag = { id: event.pointerId, startX: event.clientX, from, to: from, size, x: centers[from] };
+        }
+      }
+      pressPeg(from);
     };
     stage.onpointermove = (event) => {
       const drag = view.drag;
       if (!drag || drag.id !== event.pointerId) return;
-      if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return;
+      // A quick tap can drift vertically. Only a deliberate lateral swipe starts dragging.
+      if (!drag.active && Math.abs(event.clientX - drag.startX) < (event.pointerType === 'touch' ? 18 : 8)) return;
       if (!drag.active) {
         stage.setPointerCapture(drag.id);
         drag.active = true;
-        view.liftedFrom = null;
-        view.ignoreClick = true;
-        playSfx('pop');
+        view.selection = null;
       }
       const bounds = view.canvas.getBoundingClientRect();
       const x = event.clientX - bounds.left;
@@ -1381,7 +1377,7 @@
     resetButton.disabled = !playable;
     resetButton.onclick = () => {
       if (view.pending) return;
-      view.liftedFrom = null;
+      view.drag = null;
       view.moving = false;
       clearQueue();
       playSfx('pop');
@@ -1491,7 +1487,7 @@
           if (!silent) playSfx('lock-tick');
         }
         ui.digits[idx] = activeIdx;
-        const centerGlobalIdx = COUNT + activeIdx;
+        const centerGlobalIdx = COUNT + Math.round(w / ITEM_H);
         items.forEach((it, i) => it.classList.toggle('active', i === centerGlobalIdx));
         syncSubmitText();
       };
@@ -1508,7 +1504,7 @@
         const nearest = Math.round(offset / ITEM_H) * ITEM_H;
         targetOffset = nearest;
         const stepSnap = () => {
-          if (targetOffset === null) return;
+          if (!vp.isConnected || targetOffset === null) return;
           const diff = targetOffset - offset;
           if (Math.abs(diff) < 0.4) {
             offset = wrapOffset(targetOffset);
@@ -1527,6 +1523,7 @@
       const startInertia = () => {
         let prevTs = performance.now();
         const tick = (ts) => {
+          if (!vp.isConnected) return;
           const dt = Math.min(32, Math.max(8, ts - prevTs));
           prevTs = ts;
           offset += velocity * dt;
@@ -1548,7 +1545,7 @@
         stopAnim();
         targetOffset = base + deltaSteps * ITEM_H;
         const stepSmooth = () => {
-          if (targetOffset === null) return;
+          if (!vp.isConnected || targetOffset === null) return;
           const diff = targetOffset - offset;
           if (Math.abs(diff) < 0.4) {
             offset = wrapOffset(targetOffset);
@@ -1696,14 +1693,71 @@
     </svg>`;
   }
 
-  function renderGemSvg(hex, isLit, hasMark) {
-    const stroke = hex || '#94a3b8';
-    const fill = isLit && hex ? hex : hasMark && hex ? `${hex}55` : 'rgba(148, 163, 184, 0.16)';
-    return `<svg viewBox="0 0 44 44" class="mg-gem-svg ${isLit ? 'lit' : ''}">
-      <polygon points="22,4 38,16 32,39 12,39 6,16" fill="${fill}" stroke="${stroke}" stroke-width="2.4" stroke-linejoin="round"/>
-      <polygon points="22,4 30,16 22,39 14,16" fill="rgba(255,255,255,0.18)"/>
-      <line x1="6" y1="16" x2="38" y2="16" stroke="${stroke}" stroke-width="1.4" opacity="0.7"/>
-    </svg>`;
+  const LASER_STEP_MS = 165;
+  const LASER_HOLD_MS = 1500;
+  const LASER_FADE_MS = 500;
+  const laserShots = new WeakMap();
+
+  function laserTravelMs(trace) {
+    if (!trace || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+    return trace.segments.reduce((ms, seg) => Math.max(ms, (seg.step + 1) * LASER_STEP_MS), 0);
+  }
+
+  // One drawing surface for both beams and all splits. No per-segment animation objects.
+  function drawLaserTrace(lab, trace, shot, onArrival) {
+    const canvas = lab.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    const gems = [...lab.querySelectorAll('[data-arrival]')];
+    const fadeMs = shot.travel ? LASER_FADE_MS : 0;
+    const travelEnd = shot.start + shot.travel;
+    const fadeAt = travelEnd + LASER_HOLD_MS;
+    const coord = n => n * 100 + 50;
+    let arrived = false;
+    function frame() {
+      if (!lab.isConnected) return;
+      const now = performance.now();
+      const elapsed = now - shot.start;
+      for (const gem of gems) {
+        if (elapsed >= Number(gem.dataset.arrival)) gem.classList.remove('receiving');
+      }
+      if (!arrived && now >= travelEnd) {
+        arrived = true;
+        if (trace.matched) lab.querySelector('.mg-opt-grid-box').classList.add('solved-glow');
+        onArrival();
+      }
+      ctx.clearRect(0, 0, 600, 600);
+      if (now >= fadeAt + fadeMs) return;
+      ctx.globalAlpha = now < fadeAt ? 1 : (fadeAt - now + fadeMs) / fadeMs;
+      ctx.lineCap = 'round';
+      for (const seg of trace.segments) {
+        const progress = shot.travel ? Math.min(1, elapsed / LASER_STEP_MS - seg.step) : 1;
+        if (progress <= 0) continue;
+        ctx.beginPath();
+        ctx.moveTo(coord(seg.c1), coord(seg.r1));
+        ctx.lineTo(coord(seg.c1 + progress * (seg.c2 - seg.c1)), coord(seg.r1 + progress * (seg.r2 - seg.r1)));
+        ctx.strokeStyle = LASER_COLORS[seg.color].hex;
+        ctx.lineWidth = 13;
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffffcc';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      for (const spark of trace.sparks) {
+        if (shot.travel && elapsed < (spark.step + 1) * LASER_STEP_MS) continue;
+        const x = coord(spark.c), y = coord(spark.r);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI * i / 4;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + 31 * Math.cos(a), y + 31 * Math.sin(a));
+        }
+        ctx.strokeStyle = LASER_COLORS[spark.color].hex;
+        ctx.stroke();
+      }
+      if (now < travelEnd || now >= fadeAt) requestAnimationFrame(frame);
+      else setTimeout(frame, Math.ceil(fadeAt - now));
+    }
+    frame();
   }
 
   function renderLaserArray(container, card, st, isOwner, isSolved, onAction, feedback) {
@@ -1732,6 +1786,12 @@
     const gems = st.gems || [];
     const trace = st.lastTrace || null;
     const isStale = !!st.traceStale;
+    const shotId = [card.code, st.variantId, st.attempts, st.energyLeft, !!trace?.matched].join('-');
+    const currentLab = container.querySelector('.mg-laser-lab');
+    if (!feedback && !isStale && currentLab?.dataset.firing === shotId) return;
+    const previousShot = laserShots.get(container);
+    const fresh = trace && !isStale && (feedback?.type === 'laser-miss' || previousShot?.id !== shotId);
+    const shot = fresh ? { id: shotId, start: performance.now(), travel: laserTravelMs(trace) } : previousShot;
     const gemMixed = (!isStale && trace && trace.gemMixed) || {};
 
     let gridHtml = '';
@@ -1757,12 +1817,14 @@
         } else if (gm) {
           const hitCol = gemMixed[key];
           const markCol = ui.gemMarks[key] || null;
-          const showCol = hitCol || markCol;
-          const ci = showCol ? LASER_COLORS[showCol] : null;
+          const ci = LASER_COLORS[hitCol];
+          const arrival = ci && shot?.travel
+            ? Math.max(0, ...trace.segments.filter(seg => seg.r2 === r && seg.c2 === c).map(seg => seg.step + 1)) * LASER_STEP_MS
+            : 0;
           const isLit = !!(hitCol && trace?.matched);
           const isEditing = ui.editingGemKey === key;
-          gridHtml += `<button type="button" class="mg-opt-cell gem ${isLit ? 'lit' : ''} ${isEditing ? 'editing' : ''}" data-gem-key="${key}" ${!isOwner || isSolved ? 'disabled' : ''} style="${ci ? `--gc:${ci.hex};` : ''}" title="點擊標記寶石目標色">
-            ${renderGemSvg(ci ? ci.hex : null, isLit, !!markCol)}
+          gridHtml += `<button type="button" class="mg-opt-cell gem ${arrival ? 'receiving' : ''} ${isLit ? 'lit' : ''} ${isEditing ? 'editing' : ''}" data-gem-key="${key}" data-arrival="${arrival}" ${!isOwner || isSolved ? 'disabled' : ''} style="${ci ? `--gc:${ci.hex};` : ''}" title="點擊標記寶石目標色">
+            ${MissionKit.icon('gem')}
             ${markCol ? `<span class="mg-gem-tag" style="color:${LASER_COLORS[markCol].hex};">${LASER_COLORS[markCol].short}</span>` : ''}
           </button>`;
         } else {
@@ -1773,46 +1835,6 @@
           </button>`;
         }
       }
-    }
-
-    // SVG 雷射光束層（未調整鏡面時播放延伸動畫；調整鏡面後以半透明殘影保留參考）
-    let svgContent = '';
-    const beamCls = isStale ? 'mg-beam-stale' : 'mg-beam-anim';
-    const sparkCls = isStale ? 'mg-spark-stale' : 'mg-spark-anim';
-    if (trace && Array.isArray(trace.segments)) {
-      svgContent += trace.segments
-        .map((seg) => {
-          const x1 = seg.c1 * 100 + 50;
-          const y1 = seg.r1 * 100 + 50;
-          const x2 = seg.c2 * 100 + 50;
-          const y2 = seg.r2 * 100 + 50;
-          const col = (LASER_COLORS[seg.color] || LASER_COLORS.RED).hex;
-          const delay = isStale ? 0 : (seg.step || 0) * 95;
-          return `
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="14" stroke-linecap="round" opacity="0.48" class="${beamCls}" style="animation-delay:${delay}ms;"/>
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" class="${beamCls}" style="animation-delay:${delay}ms;"/>
-            ${!isStale ? `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="6.5" stroke-linecap="round" class="mg-beam-flow" style="animation-delay:${delay}ms;"/>` : ''}`;
-        })
-        .join('');
-    }
-    if (trace && Array.isArray(trace.sparks)) {
-      svgContent += trace.sparks
-        .map((sp) => {
-          const cx = sp.c * 100 + 50;
-          const cy = sp.r * 100 + 50;
-          const col = (LASER_COLORS[sp.color] || LASER_COLORS.RED).hex;
-          const delay = isStale ? 0 : ((sp.step || 0) + 1) * 95;
-          const rays = [0, 45, 90, 135, 180, 225, 270, 315]
-            .map((a) => {
-              const rad = (a * Math.PI) / 180;
-              return `<line x1="${cx + Math.cos(rad) * 14}" y1="${cy + Math.sin(rad) * 14}" x2="${cx + Math.cos(rad) * 34}" y2="${cy + Math.sin(rad) * 34}" stroke="${col}" stroke-width="4" stroke-linecap="round"/>`;
-            })
-            .join('');
-          return `
-            <circle cx="${cx}" cy="${cy}" r="28" fill="none" stroke="#c084fc" stroke-width="3.5" class="${isStale ? 'mg-spark-stale' : 'mg-spark-ring'}" style="animation-delay:${delay}ms;"/>
-            <g class="${sparkCls}" style="animation-delay:${delay}ms;">${rays}<circle cx="${cx}" cy="${cy}" r="16" fill="${col}" stroke="#ffffff" stroke-width="3"/></g>`;
-        })
-        .join('');
     }
 
     const energyLeft = typeof st.energyLeft === 'number' ? st.energyLeft : 3;
@@ -1848,7 +1870,7 @@
         <div class="mg-opt-legend">
           <span><em class="lg-em">▶</em>發射</span>
           <span><em class="lg-mir">╲</em>鏡座</span>
-          <span><em class="lg-gem">◆</em>寶石</span>
+          <span><em class="lg-gem">${MissionKit.icon('gem')}</em>寶石</span>
           <span>⬛黑牆</span>
           <span class="lg-svg">${renderFilterSvg('RED', true)}濾光</span>
           <span class="lg-svg">${renderSplitterSvg(1, true)}分光</span>
@@ -1858,30 +1880,53 @@
           <div class="mg-opt-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
           <div class="mg-opt-body">
             <div class="mg-opt-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-            <div class="mg-opt-grid-box ${trace?.matched || isSolved ? 'solved-glow' : ''}">
+            <div class="mg-opt-grid-box">
               <div class="mg-opt-grid">${gridHtml}</div>
-              <svg viewBox="0 0 600 600" class="mg-opt-svg ${isStale ? 'stale' : ''}">${svgContent}</svg>
+              <canvas width="600" height="600" class="mg-opt-beams ${isStale ? 'stale' : ''}" aria-hidden="true"></canvas>
             </div>
           </div>
         </div>
 
-        ${
-          paletteHtml
-            ? `<div class="mg-msg-slot">${paletteHtml}</div>`
-            : feedback
-              ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-              : `<div class="mg-msg-slot whisper"><span>點鏡座調角度、點空白格標記障礙、點寶石選目標色</span></div>`
-        }
+        <div class="mg-opt-tools">
+          ${paletteHtml || '<span>點空格標記障礙，點寶石選目標色</span>'}
+        </div>
+        ${!paletteHtml && feedback?.text ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : ''}
 
         <div class="mg-bottom-bar">
           <button type="button" class="mg-key-ghost" id="mg-laser-clear" ${!isOwner || isSolved ? 'disabled' : ''}>🧹 收起鏡面</button>
           ${
             energyLeft > 0
-              ? `<button type="button" class="mg-key-amber" id="mg-laser-fire">⚡ 啟動脈衝試射</button>`
-              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 能量耗盡，換圖重抽</button>`
+              ? `<button type="button" class="mg-key-amber" id="mg-laser-fire">⚡ 脈衝試射</button>`
+              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 換圖重抽</button>`
           }
         </div>
       </div>`;
+
+    const lab = container.querySelector('.mg-laser-lab');
+    if (!trace) {
+      laserShots.delete(container);
+    } else if (shot?.id === shotId) {
+      laserShots.set(container, shot);
+      const miss = feedback?.type === 'laser-miss';
+      if (miss) {
+        lab.dataset.firing = shotId;
+        lab.inert = true;
+      }
+      drawLaserTrace(lab, trace, shot, () => {
+        if (!miss) return;
+        lab.inert = false;
+        delete lab.dataset.firing;
+        if (!lab.isConnected || !lab.getClientRects().length) return;
+        lab.classList.add('mg-err-shake');
+        if (feedback.message) {
+          const message = document.createElement('div');
+          message.className = 'mg-msg-slot err';
+          message.textContent = feedback.message;
+          lab.append(message);
+        }
+        feedback.onArrival();
+      });
+    }
 
     container.querySelectorAll('[data-mir-r]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1960,7 +2005,7 @@
     }
 
     const fireBtn = container.querySelector('#mg-laser-fire');
-    bindCooldownButton(card.code, fireBtn, '⚡ 啟動脈衝試射', !isOwner || isSolved);
+    bindCooldownButton(card.code, fireBtn, '⚡ 脈衝試射', !isOwner || isSolved);
     if (fireBtn) {
       fireBtn.addEventListener('click', () => {
         ui.editingGemKey = null;
@@ -2387,9 +2432,9 @@
       ],
     },
     'hanoi-tower': {
-      icon:'🗼', title:'五環河內塔', subtitle:'依線索，把五環移到指定柱',
+      icon:'🗼', title:'五環河內塔', subtitle:'向隊友確認目標柱與步數，再移動五環',
       diagram:'rings 取頂環|hand 拖到另一柱|rings 小環疊上方',
-      footnote:'也可依序點兩柱。移動中最多預存三步。',
+      footnote:'先點來源柱，再點目標柱。再點一次來源柱可取消。',
     },
     'symbol-lock': {
       icon:'🔐', title:'幾何密碼鎖', subtitle:'推算三個圖形的數字，解開密碼',
@@ -2399,7 +2444,7 @@
     'laser-array': {
       icon:'🔦', title:'盲眼雷射光學陣', subtitle:'讓兩道色光同時點亮寶石',
       diagram:'mirror 點鏡轉向|beam 發射光束|gem 點亮寶石',
-      footnote:'點空格做記號。依隊友的光路情報避開暗障。',
+      footnote:'向兩位隊友確認黑牆、濾光與分光位置。點空格或寶石做記號，記號不會改變實際光路。',
     },
     'chemistry-lab': {
       icon:'⚗️', title:'盲測溶液調配室', subtitle:'避開禁忌，調出指定溶液',
@@ -2620,6 +2665,10 @@
     overlay.className = 'mg-guide-overlay';
     if(guide.diagram||container.querySelector('.expedition'))overlay.classList.add('ex-guide');
     host.appendChild(overlay);
+    // While the tutorial covers the viewer, only its controls are actionable.
+    const covered = host === document.body ? [] : Array.from(host.children)
+      .filter(node => node !== overlay && !node.inert);
+    covered.forEach(node => { node.inert = true; });
 
     let pageIdx = 0;
     const total = pages.length;
@@ -2686,7 +2735,7 @@
           : '';
 
       overlay.innerHTML = `
-        <div class="mg-guide-card" role="dialog" aria-label="${esc(guide.title)} 關卡說明">
+        <div class="mg-guide-card" role="dialog" aria-modal="true" aria-label="${esc(guide.title)} 關卡說明">
           <div class="mg-guide-head">
             <div class="mg-guide-head-main">
               <span class="mg-guide-emblem" aria-hidden="true">${guide.icon || '📖'}</span>
@@ -2712,6 +2761,7 @@
           </div>
         </div>`;
 
+      overlay.querySelector('[data-gnav]')?.focus({ preventScroll: true });
       overlay.querySelector('.mg-guide-close')?.addEventListener('click', (e) => {
         e.stopPropagation();
         playSfx('pop');
@@ -2770,6 +2820,7 @@
     });
 
     activeTutCleanup = () => {
+      covered.forEach(node => { node.inert = false; });
       overlay.removeEventListener('touchstart', onTouchStart);
       overlay.removeEventListener('touchend', onTouchEnd);
       if (overlay.parentElement) overlay.parentElement.removeChild(overlay);
@@ -2856,7 +2907,6 @@
         _targetIdx: 2,
         pegs: [[5, 4, 3, 2, 1], [], []],
         moves: 0,
-        minMoves: 31,
       };
     } else if (card.minigame === 'symbol-lock') {
       init = {
@@ -2873,21 +2923,16 @@
       init = {
         type: 'laser-array',
         variantId: 'preview-opt1',
-        maxRef: 3,
+        maxRef: 4,
         emitters: [
-          { r: 0, c: 1, dir: 'DOWN', color: 'RED' },
-          { r: 0, c: 2, dir: 'DOWN', color: 'GREEN' },
+          { r: 0, c: 0, dir: 'DOWN', color: 'RED' },
+          { r: 0, c: 3, dir: 'DOWN', color: 'GREEN' },
         ],
-        mirrors: [
-          { r: 1, c: 1, state: 0 }, { r: 4, c: 2, state: 0 }, { r: 4, c: 4, state: 0 },
-          { r: 3, c: 3, state: 0 }, { r: 1, c: 4, state: 0 },
-        ],
-        gems: [
-          { r: 5, c: 1, required: 'RED' },
-          { r: 3, c: 4, required: 'YELLOW' },
-        ],
-        _walls: [{ r: 4, c: 5 }, { r: 2, c: 3 }],
-        _splitters: [{ r: 3, c: 1, type: 1 }],
+        mirrors: [[1,0],[1,2],[1,3],[1,5],[2,3],[2,5],[4,0]].map(([r,c]) => ({ r, c, state: 0 })),
+        gems: [{ r: 5, c: 2, required: 'RED' }, { r: 4, c: 5, required: 'YELLOW' }],
+        _walls: [{ r: 3, c: 2 }],
+        _filters: [{ r: 1, c: 4, allowColor: 'RED' }],
+        _splitters: [{ r: 4, c: 2, type: 1 }],
         energyLeft: 3,
         maxEnergy: 3,
         lastTrace: null,
@@ -3198,9 +3243,9 @@
         if (st.pegs[st._targetIdx].length === 5) {
           return st.moves <= 31
             ? { solved: true, message: `🏛️（預覽試玩）${st.moves} 步移至右柱通關！` }
-            : { hitTrap: true, message: `⏳ 用了 ${st.moves} 步（超過 31 步），請點重置！` };
+            : { hitTrap: true, message: `⏳ 步數超出線索要求，請點重置！` };
         }
-        return { solved: false, message: `已移動第 ${st.moves} / 31 步（預覽目標為右柱）` };
+        return { solved: false, message: `已移動 ${st.moves} 步` };
       }
     }
     if (st.type === 'symbol-lock' && action === 'submit') {
@@ -3252,7 +3297,7 @@
             continue;
           }
           segments.push({ r1: b.r, c1: b.c, r2: nr, c2: nc, color: b.color, step: b.step });
-          if (st._walls.some((w) => w.r === nr && w.c === nc)) { sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
+          if (st._walls.some((w) => w.r === nr && w.c === nc) || st._filters.some(f => f.r === nr && f.c === nc && f.allowColor !== b.color)) { sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
           const gm = st.gems.find((g) => g.r === nr && g.c === nc);
           if (gm) { (gemHits[`${nr},${nc}`] = gemHits[`${nr},${nc}`] || new Set()).add(b.color); continue; }
           if (st.emitters.some((e) => e.r === nr && e.c === nc)) { sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
@@ -4145,7 +4190,7 @@
         ui.confirmRerollUntil = Date.now() + 3500;
         playSfx('pop');
         renderWaterJugs(container, card, st, isOwner, isSolved, onAction, null);
-        setTimeout(() => {
+        slotLater(container, () => {
           if (ui.confirmRerollUntil > 0 && Date.now() >= ui.confirmRerollUntil) {
             ui.confirmRerollUntil = 0;
             const liveBtn = container.querySelector('#mg-wj-reroll');
@@ -4448,7 +4493,7 @@
         ui.confirmRerollUntil = Date.now() + 3500;
         playSfx('pop');
         renderRuneFifteen(container, card, st, isOwner, isSolved, onAction, null);
-        setTimeout(() => {
+        slotLater(container, () => {
           if (ui.confirmRerollUntil > 0 && Date.now() >= ui.confirmRerollUntil) {
             ui.confirmRerollUntil = 0;
             const liveBtn = container.querySelector('#mg-rf-reroll');
@@ -5091,6 +5136,7 @@
         let activeRoomEl = null;
 
         const moveHandler = (ev) => {
+          if (ev.pointerId !== e.pointerId) return;
           const dx = ev.clientX - startX;
           const dy = ev.clientY - startY;
           if (!dragging && Math.hypot(dx, dy) >= 8) {
@@ -5115,12 +5161,15 @@
         };
 
         const upHandler = (ev) => {
+          if (ev && ev.pointerId !== e.pointerId) return;
+          activeDrags.delete(upHandler);
           window.removeEventListener('pointermove', moveHandler);
           window.removeEventListener('pointerup', upHandler);
           window.removeEventListener('pointercancel', upHandler);
           clearHover();
           tokEl.classList.remove('is-dragging');
           if (ghost) ghost.remove();
+          if (!ev || ev.type === 'pointercancel') return;
 
           if (dragging) {
             const dropRoomEl = getRoomAtPoint(ev.clientX, ev.clientY + (isTouch ? -24 : 0));
@@ -5163,6 +5212,7 @@
           renderDormAssign(container, card, st, isOwner, isSolved, onAction, null);
         };
 
+        activeDrags.set(upHandler, container);
         window.addEventListener('pointermove', moveHandler);
         window.addEventListener('pointerup', upHandler);
         window.addEventListener('pointercancel', upHandler);
@@ -5422,7 +5472,7 @@
         const r = Number(cell.dataset.bpR);
         const c = Number(cell.dataset.bpC);
         const onMove = (ev) => {
-          if (!dragging) return;
+          if (!dragging || ev.pointerId !== e.pointerId) return;
           const elAt = document.elementFromPoint(ev.clientX, ev.clientY);
           const overCell = elAt && elAt.closest('[data-bp-r]');
           if (!overCell) return;
@@ -5433,11 +5483,13 @@
             renderBridgePath(container, card, st, isOwner, isSolved, onAction, null);
           }
         };
-        const onUp = () => {
+        const onUp = ev => {
+          if (ev && ev.pointerId !== e.pointerId) return;
+          activeDrags.delete(onUp);
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
-          if (dragging && !moved) {
+          if (ev && ev.type !== 'pointercancel' && dragging && !moved) {
             const bDrop = cell.dataset.bpDrop;
             if (ui.selectedPiece && bDrop) {
               ui.marks[bDrop] = ui.selectedPiece;
@@ -5450,6 +5502,7 @@
           }
           dragging = false;
         };
+        activeDrags.set(onUp, container);
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
         window.addEventListener('pointercancel', onUp);
@@ -6663,7 +6716,7 @@
           playGaRollSfx(maxDist, hitBall, isDockedNow);
 
           if (hitBall && sparkEl) {
-            setTimeout(() => {
+            slotLater(container, () => {
               const mx = (st.posA[0] + st.posB[0]) / 2;
               const my = (st.posA[1] + st.posB[1]) / 2;
               sparkEl.classList.remove('burst');
@@ -6709,7 +6762,7 @@
           bindInteractions();
         };
         if (justEnteredClear) {
-          setTimeout(() => {
+          slotLater(container, () => {
             playStageClearSfx();
             applyClearVisual();
           }, 340);
@@ -6722,7 +6775,7 @@
       if (isSolved) {
         const orbAEl = container.querySelector('#mg-ga-orb-a');
         const orbBEl = container.querySelector('#mg-ga-orb-b');
-        setTimeout(() => {
+        slotLater(container, () => {
           existingBoard.classList.add('solved');
           if (orbAEl) orbAEl.classList.add('celebrate');
           if (orbBEl) orbBEl.classList.add('celebrate');
@@ -9103,7 +9156,7 @@
             playSfx('gate-click');
             apply('shiftBand', { index, direction });
             // Release the visual offset if the server rejects the move.
-            setTimeout(() => {
+            slotLater(container, () => {
               if (!board.isConnected) return;
               awaitingShift = false;
               clear();
@@ -9166,8 +9219,63 @@
   const expeditionViews=new WeakMap();
   // Several puzzles repaint controls locally between server updates.
   const guideTargets = new WeakMap();
+  function openGuide(event) {
+    const container = event.currentTarget;
+    const target = guideTargets.get(container);
+    if (!target || !event.target.closest('[data-mg-tut]')) return;
+    playSfx('pop');
+    startTutorial(container, target.type, true, target.card.story, target.card);
+  }
+
+  function resetCard(card) {
+    localSelections.delete(card.code);
+    cooldownUntilMap.delete(card.code);
+    previewStates.delete(card.linkedGroup || card.code);
+  }
+
+  function disposeSlot(container) {
+    if (!container) return;
+    const target = guideTargets.get(container);
+    if (!target && !container.dataset.mission) return;
+    cancelDrags(container);
+    clearMazeKeyboard();
+    closeTutorial();
+    for (const id of slotTimers.get(container) || []) clearTimeout(id);
+    slotTimers.delete(container);
+    const code = target?.card.code;
+    const ui = localSelections.get(code);
+    if (ui) {
+      cancelAnimationFrame(ui.scaleFrame);
+      clearTimeout(ui.tiltTimer);
+      clearTimeout(ui.fallTimer);
+      ui.view = ui.motion = ui.startRequest = ui.fallShow = ui.afterFall = null;
+      ui.confirmRerollUntil = 0;
+    }
+    clearInterval(cooldownTimers.get(code));
+    cooldownTimers.delete(code);
+    hanoiViews.get(container)?.scene.dispose();
+    hanoiViews.delete(container);
+    for (const map of [starChartGestures, laserShots, mosaicViews, guideTargets]) map.delete(container);
+    for (const renderer of [window.DuoUI, window.SoloUI, window.MoonCircusUI, window.FoldedRealmUI]) {
+      renderer?.dispose?.(container);
+    }
+    container.removeEventListener('click', openGuide);
+    container.replaceChildren();
+    delete container.dataset.mission;
+    if (target) window.GameHealth?.record('關閉', target.card);
+  }
+
+  function resetSession() {
+    cancelDrags();
+    for (const id of cooldownTimers.values()) clearInterval(id);
+    for (const map of [localSelections, previewStates, cooldownTimers, cooldownUntilMap]) map.clear();
+  }
+
   function renderIntoSlot(container, card, isOwner, isSolved, onAction, feedback = null, isPreview = false) {
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
+    const prev = guideTargets.get(container);
+    if (prev && (prev.card.code !== card.code || prev.type !== st?.type)) disposeSlot(container);
+    if (st && !guideTargets.has(container)) window.GameHealth?.record('開啟', card);
     container.dataset.mission=st?.type||'';
     if (st?.type !== 'hanoi-tower' && hanoiViews.has(container)) {
       hanoiViews.get(container).scene.dispose();
@@ -9274,14 +9382,7 @@
     }
 
     MissionKit.bindPad(container);
-    if (!guideTargets.has(container)) {
-      container.addEventListener('click', event => {
-        if (!event.target.closest('[data-mg-tut]')) return;
-        const {type,card} = guideTargets.get(container);
-        playSfx('pop');
-        startTutorial(container, type, true, card.story, card);
-      });
-    }
+    container.addEventListener('click', openGuide);
     guideTargets.set(container, {type:st.type,card});
     if (isOwner && !isSolved && !feedback) {
       startTutorial(container, st.type, false, card.story, card);
@@ -9289,7 +9390,23 @@
   }
 
   window.MinigameUI = {
-    renderIntoSlot,
+    disposeSlot,
+    resetCard,
+    resetSession,
+    laserTravelMs,
+    renderIntoSlot(container, card, ...args) {
+      try {
+        renderIntoSlot(container, card, ...args);
+      } catch (err) {
+        window.GameHealth?.record('盤面繪製失敗', card, err.name);
+        console.error('Mission render failed', card.code, err);
+        disposeSlot(container);
+        const message = document.createElement('p');
+        message.textContent = '盤面暫時無法顯示，請關閉後重新開啟。若問題持續，請查看首頁的本分頁執行紀錄。';
+        container.replaceChildren(message);
+        container.classList.remove('hidden');
+      }
+    },
     handlePreviewAction,
     setCooldown,
   };
