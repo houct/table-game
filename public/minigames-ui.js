@@ -77,7 +77,7 @@
     }
     const update = () => {
       const wait = getWaitSeconds?.() || 0;
-      if (getWaitSeconds) btn.style.setProperty('--remaining', Math.min(100, wait / 30 * 100) + '%');
+      if (getWaitSeconds) btn.style.setProperty('--remaining', Math.min(100, wait / 60 * 100) + '%');
       if (wait > 0) {
         btn.disabled = true;
         btn.textContent = `指認倒數 ${wait} 秒`;
@@ -437,7 +437,7 @@
   }
 
   // ===== 2. 黃銅提秤：橫桿、懸繩與水平秤盤分開運動 =====
-  const balanceNames = { left: '左盤', right: '右盤', tray: '錢盤', suspect: '鑑定槽' };
+  const balanceNames = { left: '左盤', right: '右盤', tray: '錢盤' };
   const balanceResults = { 'left-heavy': '左重', 'right-heavy': '右重', balanced: '平衡' };
   const balanceAngles = { 'left-heavy': -9, 'right-heavy': 9, balanced: 0 };
   const balanceLiftMs = 190;
@@ -494,7 +494,8 @@
     const attempts = st.attempts || 0;
     const ui = getUiState(card.code, () => ({}));
     cancelAnimationFrame(ui.scaleFrame);
-    if (ui.roundId !== st.roundId || ui.attempts !== attempts) {
+    const newRound = ui.roundId !== st.roundId || ui.attempts !== attempts;
+    if (newRound) {
       Object.assign(ui, {
         left: [], right: [], guess: null, selected: null, motion: null, target: null, nextPan: 'left',
         roundId: st.roundId, attempts, wasSolved: false, answerAvailableAt: null, answerDeadline: null, startRequest: null,
@@ -519,28 +520,32 @@
     const remaining = Math.max(0, maxWeighs - records.length);
     const choosing = !busy && (remaining === 0 || isSolved);
     const disabled = !isOwner || isSolved || busy;
+    if (st.verifiedCoin) ui.guess = st.verifiedCoin;
     // The last weighing is evidence. Choosing a suspect must never move its coins.
     const { left, right } = choosing && last ? last : ui;
     const sameCoins = (a, b) => a.length === b.length && a.every(n => b.includes(n));
     const perched = last && sameCoins(left, last.left) && sameCoins(right, last.right);
     const selected = choosing ? ui.guess : ui.selected;
+    const uneven = left.length !== right.length;
     const trayLabel = choosing ? (isSolved ? '鑑定完成' : '指認假幣')
-      : ui.target === 'suspect' ? '錢盤 · 選擇假幣'
       : ui.target ? `錢盤 · 固定${balanceNames[ui.target]}` : `錢盤 · 下枚入${balanceNames[ui.nextPan]}`;
-    const showSeal = isSolved && !ui.wasSolved && !!ui.guess;
+    const showSeal = isSolved && !ui.wasSolved && !!ui.guess && !!ui.view?.isConnected;
     ui.wasSolved = isSolved;
     const tray = Array.from({ length: 9 }, (_, i) => {
       const n = i + 1;
-      return balanceCoin(n, 'tray', disabled, selected, !choosing && (left.includes(n) || right.includes(n) || ui.guess === n));
+      return balanceCoin(n, 'tray', disabled, selected, !choosing && (left.includes(n) || right.includes(n)));
     }).join('');
     const recordRows = Array.from({ length: maxWeighs }, (_, i) => {
       const record = records[i];
-      return `<div class="mg-scale-record" data-scale-record="${i}" data-result="${record?.result || ''}">
+      const result = record ? balanceResults[record.result] : '待秤';
+      const angle = record ? balanceAngles[record.result] : 0;
+      const pan = side => `<span class="assay-pan">${record ? record[side].map(coinFace).join('') : '·'}</span>`;
+      return `<button type="button" class="mg-scale-record" data-scale-record="${i}" data-result="${record?.result || ''}"
+        ${!record || busy ? 'disabled' : ''} aria-label="第 ${i+1} 次${record ? `，左盤 ${record.left.join('、')}，右盤 ${record.right.join('、')}，${result}，點擊放大` : '待秤'}">
         <span>第 ${i + 1} 次</span>
-        <span>左 ${record ? record.left.join('、') : '—'}</span>
-        <span>右 ${record ? record.right.join('、') : '—'}</span>
-        <strong>${record ? balanceResults[record.result] : '待秤'}</strong>
-      </div>`;
+        <span class="assay-pair" style="--tilt:${angle}deg;--rise:${angle/3}px">${pan('left')}<i></i>${pan('right')}</span>
+        <strong>${result}${record ? ' ⤢' : ''}</strong>
+      </button>`;
     }).join('');
 
     container.innerHTML = `<div class="mg-apparatus mg-velvet-scale ${choosing ? 'mg-scale-choosing' : ''} ${showSeal ? 'mg-scale-celebrate' : ''}">
@@ -558,7 +563,7 @@
         </div>` : ''}
       </div>
       <div class="mg-scale-section">
-        <div class="mg-scale-stage" aria-label="黃銅天平">
+        <div class="mg-scale-stage ${uneven ? 'assay-uneven' : ''}" aria-label="黃銅天平">
           <svg viewBox="0 0 360 178" class="mg-scale-svg" aria-hidden="true">
             <defs>
               <linearGradient id="balance-brass" x1="0" y1="0" x2="0" y2="1">
@@ -579,8 +584,13 @@
               <path d="M0 0V-22" stroke="#c58f51" stroke-width="3"/>
               <circle cy="-25" r="7.4" fill="none" stroke="url(#balance-brass)" stroke-width="2.8"/>
               <circle r="6" fill="#cc975a" stroke="#683e23" stroke-width="1.7"/>
-              <path data-scale-hand d="M65 -48h-27q-6 0-11 3l-15 9q-4 3-9 3h-8q-3 0-3 3t3 3h14l11-2 8-2 11 3h26"
-                fill="#f0cfaa" stroke="#895e45" stroke-width="1.3" stroke-linejoin="round"/>
+              <g data-scale-hand stroke="#955134" stroke-linejoin="round" stroke-width="1.2">
+                <path fill="#cc8460" d="M-5-32Q-12-29-9-22Q-7-18-3-22L2-27L14-24Q30-23 28-42Z"/>
+                <path fill="#f9c598" d="M17-56L12-42L-4-36Q-10-33-7-28Q-5-26 1-28L13-32L9-25Q8-20 14-20Q17-16 21-18Q25-15 28-19Q37-20 37-34L44-54Z"/>
+                <path fill="none" d="M14-20L18-28M21-18L25-26M28-19L31-25M-3-33Q2-34 3-30"/>
+                <path fill="#214c49" d="M14-67L10-48L41-37L52-66Z"/>
+                <path fill="#dbad5d" d="M10-49L41-39L40-35L9-45Z"/>
+              </g>
             </g>
             ${['left', 'right'].map(side => `<g data-scale-bowl="${side}">
               <path d="M-55 0Q-40 15 0 16Q40 15 55 0Z" fill="url(#balance-brass)" stroke="#8f613b" stroke-width="1.4"/>
@@ -594,7 +604,7 @@
           ${last ? ({'left-heavy':'左盤較重', 'right-heavy':'右盤較重', balanced:'兩盤平衡'})[last.result] : '鑑定完成'}
         </div>` : `<div class="mg-scale-mid-actions">
           <button type="button" class="mg-key-ghost" id="mg-scale-clear" ${disabled || (!left.length && !right.length) ? 'disabled' : ''}>清空雙盤</button>
-          <button type="button" class="mg-key-brass" id="mg-scale-weigh" ${disabled || !left.length || !right.length ? 'disabled' : ''}>${busy ? '秤重中…' : '⚖️ 提秤'}</button>
+          <button type="button" class="mg-key-brass" id="mg-scale-weigh" ${disabled || !left.length || uneven ? 'disabled' : ''}>${busy ? '秤重中…' : uneven ? '兩盤需同枚數' : '⚖️ 提秤'}</button>
         </div>`}
       </div>
       <div class="mg-scale-coins">
@@ -606,13 +616,11 @@
         <div class="mg-velvet-tray" data-drop="tray">${tray}</div>
       </div>
       <div class="mg-scale-history" aria-label="秤重紀錄">${recordRows}</div>
-      ${!busy && feedback?.type === 'err' ? `<div class="mg-msg-slot err" role="alert">${esc(feedback.text)}</div>` : ''}
+      <button type="button" class="assay-review" aria-label="關閉秤重紀錄" hidden></button>
+      ${!busy && !newRound && feedback?.type === 'err' ? `<div class="mg-msg-slot err" role="alert">${esc(feedback.text)}</div>` : ''}
       ${isSolved ? `<div class="mg-scale-found">${ui.guess ? coinFace(ui.guess) : ''}<b>找到假幣！</b></div>` :
         `<div class="mg-suspect-row">
-          ${choosing ? `<div class="mg-scale-suspect mg-scale-sample">假幣鑑定槽<span data-scale-sample></span></div>` : `<div class="mg-scale-suspect" data-drop="suspect">
-            <button type="button" class="mg-scale-suspect-target" data-scale-target="suspect" aria-pressed="${ui.target === 'suspect'}" ${disabled ? 'disabled' : ''}>假幣鑑定槽</button>
-            ${ui.guess ? balanceCoin(ui.guess, 'suspect', disabled, selected) : ''}
-          </div>`}
+          <div class="mg-scale-suspect mg-scale-sample">${choosing ? '鑑定' : `秤重 ${records.length} / ${maxWeighs}`}<span data-scale-sample></span></div>
           <button type="button" class="mg-key-amber" id="mg-scale-submit" disabled>指認假幣</button>
         </div>`}
     </div>`;
@@ -656,6 +664,22 @@
 
     ui.view = container.firstElementChild;
     draw(performance.now());
+    const review = container.querySelector('.assay-review');
+    for (const row of container.querySelectorAll('[data-scale-record]:enabled')) {
+      row.onclick = () => {
+        review.innerHTML = `<span>第 ${+row.dataset.scaleRecord+1} 次 · ${balanceResults[row.dataset.result]}</span>
+          ${row.querySelector('.assay-pair').outerHTML}<small>點一下返回</small>`;
+        review.hidden = false;
+        review.focus({preventScroll:true});
+        review.onkeydown = event => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          review.click();
+        };
+        playSfx('pop');
+        review.onclick = () => { review.hidden = true; row.focus({preventScroll:true}); };
+      };
+    }
 
     if (isOwner && !isSolved && ui.answerDeadline == null && !ui.startRequest) {
       const request = {};
@@ -669,23 +693,39 @@
     }
 
     const submitBtn = container.querySelector('#mg-scale-submit');
+    const coins = [...container.querySelectorAll('[data-scale-coin]')];
+    const choice = container.querySelector('[data-scale-choice]');
+    function countdown() {
+      const seconds = waitSeconds();
+      if (choosing && !disabled) {
+        const locked = ui.answerDeadline == null || seconds > 0;
+        for (const coin of coins) coin.disabled = locked;
+        const text = locked ? '等待鑑定開放' : ui.guess ? `已選 ${ui.guess} 號` : '點選任一金幣';
+        if (choice.textContent !== text) choice.textContent = text;
+      }
+      return seconds;
+    }
     function updateChoice() {
+      if (!submitBtn) return;
       if (choosing) {
-        container.querySelector('[data-scale-choice]').textContent = ui.guess ? `已選 ${ui.guess} 號` : isSolved ? '' : '點選任一金幣';
         const sample = container.querySelector('[data-scale-sample]');
         if (sample) sample.innerHTML = ui.guess ? coinFace(ui.guess) : '';
         for (const coin of container.querySelectorAll('[data-scale-coin]')) {
           coin.setAttribute('aria-pressed', String(Number(coin.dataset.scaleCoin) === ui.guess));
         }
       }
-      const label = ui.guess ? `確認 ${ui.guess} 號為假幣` : '指認假幣';
-      bindCooldownButton(card.code, submitBtn, label, disabled || !ui.guess || ui.answerDeadline == null, waitSeconds);
+      const label = !choosing ? '請秤滿兩次' : ui.guess ? `確認 ${ui.guess} 號為假幣` : '指認假幣';
+      bindCooldownButton(card.code, submitBtn, label, disabled || !choosing || !ui.guess || ui.answerDeadline == null, countdown);
     }
     updateChoice();
     if (disabled) return;
     submitBtn.onclick = () => {
       if (container.querySelector('#mg-scale-reset-panel:not([hidden])')) return;
-      if (!submitBtn.disabled && ui.guess && !waitSeconds()) onAction('submit', { coin: ui.guess });
+      if (choosing && !submitBtn.disabled && ui.guess && !waitSeconds()) {
+        submitBtn.disabled = true;
+        onAction('submit', { coin: ui.guess });
+        slotLater(container, () => { if (submitBtn.isConnected) updateChoice(); }, 2000);
+      }
     };
 
     if (choosing) {
@@ -710,6 +750,7 @@
       };
       for (const coin of container.querySelectorAll('[data-scale-coin]')) {
         coin.onclick = () => {
+          if (waitSeconds() || ui.answerDeadline == null) return;
           if (!panel.hidden) toggleReset(false);
           ui.guess = Number(coin.dataset.scaleCoin);
           playSfx('coin');
@@ -723,14 +764,12 @@
     const placeCoin = (n, origin, target) => {
       if (disabled || ui.motion) return;
       ui.selected = null;
-      if (target === 'suspect' && ui.target === 'suspect') ui.target = null;
       if (origin !== target) {
         ui.left = ui.left.filter(x => x !== n);
         ui.right = ui.right.filter(x => x !== n);
-        if (ui.guess === n) ui.guess = null;
         if (target === 'left' || target === 'right') ui[target].push(n);
-        else if (target === 'suspect') ui.guess = n;
         playSfx('coin');
+        if (ui[target]?.length > 1) instrumentTone(1520, 1090, 120, 55, .04);
       }
       redraw();
       if (origin !== target && (target === 'left' || target === 'right')) {
@@ -741,8 +780,7 @@
       const n = Number(button.dataset.scaleCoin);
       const origin = button.dataset.coinPlace;
       const tapCoin = (keyboard = false) => {
-        if (ui.target === 'suspect') placeCoin(n, origin, 'suspect');
-        else if (origin === 'tray') {
+        if (origin === 'tray') {
           const target = ui.target || ui.nextPan;
           if (!ui.target) ui.nextPan = target === 'left' ? 'right' : 'left';
           placeCoin(n, origin, target);
@@ -775,7 +813,7 @@
           if (event.detail === 0) container.querySelector(`[data-scale-target="${target}"]`)?.focus({ preventScroll: true });
           return;
         }
-        const origin = ui.left.includes(n) ? 'left' : ui.right.includes(n) ? 'right' : ui.guess === n ? 'suspect' : 'tray';
+        const origin = ui.left.includes(n) ? 'left' : ui.right.includes(n) ? 'right' : 'tray';
         placeCoin(n, origin, target);
       };
     });
@@ -1192,7 +1230,7 @@
   }
 
   const hanoiViews = new WeakMap();
-  const HANOI_MAX_SPEED_DEPTH = 3;
+  const HANOI_QUEUE_LIMIT = 3;
 
   function renderHanoiTower(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
@@ -1202,8 +1240,26 @@
       view?.scene.dispose();
       container.innerHTML = `
         <div class="mg-apparatus mg-hanoi-wood">
+          <svg class="sky-temple" viewBox="0 0 360 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky-haze" x2="0" y2="1"><stop stop-color="#102133"/><stop offset=".44" stop-color="#386777"/><stop offset=".7" stop-color="#ffce91"/><stop offset="1" stop-color="#28454f"/></linearGradient>
+              <radialGradient id="sky-dawn"><stop stop-color="#fff9ca"/><stop offset=".18" stop-color="#f3dc97" stop-opacity=".7"/><stop offset="1" stop-color="#f7cd7f" stop-opacity="0"/></radialGradient>
+              <path id="sky-spire" d="M-28 114L-18 40H-24V32L-17 29V14L-23 12L-10 6L0-9L10 6L23 12L17 14V29L24 32V40H18L27 114Z"/>
+            </defs>
+            <rect width="360" height="420" fill="url(#sky-haze)"/>
+            <circle cx="180" cy="142" r="137" fill="url(#sky-dawn)"/>
+            <g fill="none" stroke="#ffe3a2" stroke-width="1.4" opacity=".66">
+              <circle cx="180" cy="142" r="46"/><circle cx="180" cy="142" r="52" stroke-dasharray="2 5"/>
+              <path d="M180 74L186 90L180 107L174 90ZM102 142H152M208 142H258M121 134L130 142L121 150L112 142ZM239 134L248 142L239 150L230 142Z"/>
+            </g>
+            <path d="M0 158L33 202L80 175L124 229L169 199L229 246L302 169L317 186L360 143V340H0Z" fill="#386270" opacity=".55"/>
+            <g fill="#244550" opacity=".78"><use href="#sky-spire" x="19" y="151"/><use href="#sky-spire" x="336" y="169"/></g>
+            <path fill="#f9e3ba" opacity=".72" d="M0 215Q23 191 54 215Q93 200 116 235Q149 223 183 246Q216 218 241 227Q268 191 300 210Q331 186 360 219V420H0Z"/>
+            <path class="sky-bank" fill="#b8d3cf" d="M-55 260Q9 215 48 251Q85 242 106 274Q130 268 165 289Q196 269 219 275Q252 248 281 254Q317 216 360 247V420H-55Z"/>
+            <path class="sky-bank" fill="#739da3" d="M0 285Q35 260 60 287Q109 260 151 299Q185 292 214 307Q249 267 290 282Q312 247 352 263Q381 245 415 279V420H0Z"/>
+          </svg>
           <div class="mg-top-bar">
-            <span class="mg-app-title">🏛️ 五環河內塔</span>
+            <span class="mg-app-title">天空之柱</span>
             <div class="mg-top-right">
               <span class="mg-led-pill" data-hanoi-moves></span>
               <button type="button" class="mg-tut-pill-btn" id="mg-hanoi-reset">↺ 重置</button>
@@ -1212,13 +1268,17 @@
           </div>
           <div class="mg-hanoi-stage">
             <div class="mg-hanoi-board">
+              <div class="sky-ray"></div>
               <canvas aria-hidden="true"></canvas>
               <div class="mg-hanoi-pegs">
                 ${['左柱', '中柱', '右柱'].map((name, i) => `<button type="button" class="mg-hanoi-peg" data-drop-peg="${i}" data-name="${name}"><span>${name}</span></button>`).join('')}
               </div>
             </div>
           </div>
-          <div class="mg-msg-slot" data-hanoi-status role="status"><span></span></div>
+          <div class="sky-ledger">
+            <div class="sky-queue"><span>預存</span>${Array.from({length:HANOI_QUEUE_LIMIT},(_,i)=>`<button type="button" disabled data-hanoi-undo="${i}">·</button>`).join('')}</div>
+            <div data-hanoi-status role="status"><span></span></div>
+          </div>
         </div>`;
       const stage = container.querySelector('.mg-hanoi-stage');
       const canvas = stage.querySelector('canvas');
@@ -1237,7 +1297,7 @@
     const { centers, stackHeight, raisedHeight, travelHeight } = window.HanoiScene;
     const pegs = st.pegs || [[], [], []];
     const moves = st.moves || 0;
-    const playable = isOwner && !isSolved;
+    const playable = isOwner && !isSolved && !st.exhausted;
     const advanced = moves === view.moves + 1;
     const reset = moves < view.moves || moves > view.moves + 1 || st.startIdx !== view.startIdx;
     const rejected = view.pending && feedback && !advanced && !reset;
@@ -1255,9 +1315,11 @@
     const meter = container.querySelector('[data-hanoi-moves]');
     meter.textContent = `步數 ${moves}`;
     const status = container.querySelector('[data-hanoi-status]');
-    const message = feedback?.text || (isSolved ? '五環歸位' : '提起或拖曳頂端圓環，放回原柱不計步數。');
-    status.className = `mg-msg-slot ${rejected ? 'err' : feedback?.type || 'whisper'}`;
-    status.firstElementChild.textContent = message;
+    const message = isSolved ? '五環歸位' : st.exhausted ? '步數用盡 · 請重置再試'
+      : rejected ? feedback.text : '點兩柱或拖動頂環';
+    const ledger = container.querySelector('.sky-queue');
+    const undo = [...ledger.querySelectorAll('button')];
+    container.firstElementChild.classList.toggle('sky-exhausted', !!st.exhausted);
 
     const topRing = (peg, board = pegs) => board[peg].at(-1);
     const canLand = (size, from, to, board = pegs) => from !== to && (!topRing(to, board) || size < topRing(to, board));
@@ -1279,6 +1341,25 @@
     }
 
     function updateBoard(options) {
+      const full = view.queue.length >= HANOI_QUEUE_LIMIT;
+      ledger.classList.toggle('at-limit', full);
+      status.firstElementChild.textContent = view.queue.length
+        ? (full ? '已存滿 · 點末筆撤回' : '點最後一筆撤回預存') : message;
+      undo.forEach((button, i) => {
+        const move = view.queue[i];
+        const last = !!move && i === view.queue.length-1;
+        button.disabled = !playable || !last;
+        button.textContent = move ? `${columnName(move.from)[0]}→${columnName(move.to)[0]}${last?' ↶':''}` : '·';
+        button.classList.toggle('queued', !!move);
+        button.setAttribute('aria-label', move ? `${last?'撤回':''}${columnName(move.from)}到${columnName(move.to)}` : '空位');
+        button.onclick = () => {
+          if (!last || move !== view.queue.at(-1)) return;
+          view.queue.pop();
+          view.selection = null;
+          playSfx('pop');
+          updateBoard();
+        };
+      });
       const targets = [];
       pegs.forEach((rings, peg) => {
         rings.forEach((size, depth) => {
@@ -1299,14 +1380,19 @@
         button.classList.toggle('can-drop', source != null && canLand(topRing(source, forecast), source, peg, forecast));
         button.classList.toggle('is-drop-hover', drag?.to === peg && canLand(drag.size, drag.from, peg));
       });
-      scene.set(targets, { ...options, queuedMoves: Math.min(view.queue.length, HANOI_MAX_SPEED_DEPTH) });
+      scene.set(targets, { ...options, queuedMoves:view.queue.length });
     }
     updateBoard({
       snap: isNewBoard || reset,
       landed: advanced ? () => {
         view.moving = false;
         if (isOwner && view.canvas.clientWidth) playSfx('hanoi-wood');
-        if (isSolved) stage.classList.add('is-complete');
+        if (isSolved) {
+          stage.style.setProperty('--pillar', ['19%','50%','81%'][pegs.findIndex(p => p.length === 5)]);
+          stage.classList.add('is-complete');
+          scene.celebrate();
+          if (isOwner) [392,494,587,784,988].forEach((hz,i) => instrumentTone(hz,hz,650,i*125,.063));
+        }
         if (!view.queue.length && !view.selection) return;
         if (playable && view.canvas.clientWidth) {
           const next = view.queue.shift();
@@ -1341,6 +1427,11 @@
     // second press before the destination ring can start its own drag.
     function pressPeg(peg) {
       if (!playable || view.drag?.active || view.pending?.legal === false) return;
+      if (view.queue.length >= HANOI_QUEUE_LIMIT) {
+        if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
+          ledger.animate([{opacity:.45},{opacity:1}],{duration:200});
+        return;
+      }
       const forecast = projectedBoard();
       const selected = view.selection;
       if (!selected) {
@@ -1352,7 +1443,6 @@
         view.selection = null;
       } else if (view.pending || view.moving) {
         if (!canLand(selected.size, selected.from, peg, forecast)) {
-          status.className = 'mg-msg-slot err';
           status.firstElementChild.textContent = '大環不能壓小環';
           return;
         }
@@ -1421,7 +1511,7 @@
     };
 
     const resetButton = container.querySelector('#mg-hanoi-reset');
-    resetButton.disabled = !playable;
+    resetButton.disabled = !isOwner || isSolved;
     resetButton.onclick = () => {
       if (view.pending) return;
       view.drag = null;
@@ -1655,10 +1745,12 @@
     MAGENTA: { hex: '#e879f9', label: '洋紅', short: '紫' },
     WHITE: { hex: '#f8fafc', label: '白', short: '白' },
   };
-  const LASER_DIR_SYM = { UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→' };
   const GEM_MARK_LIST = ['RED', 'GREEN', 'BLUE', 'YELLOW', 'CYAN', 'MAGENTA'];
   const FILTER_MARK_LIST = ['RED', 'GREEN', 'BLUE'];
-  const CELL_MARK_CYCLE = [null, 'wall', 'filter', 'splitter-b', 'splitter-f'];
+  const opticalSymbols = [
+    ['wall','黑牆'], ['RED','紅濾光'], ['GREEN','綠濾光'], ['BLUE','藍濾光'],
+    ['splitter-b','╲ 分光'], ['splitter-f','╱ 分光'], ['clear','清除'],
+  ];
 
   function renderFilterSvg(color, isMini) {
     const ci = LASER_COLORS[color] || LASER_COLORS.RED;
@@ -1686,7 +1778,7 @@
   }
 
   function renderCellMark(mark, filterColor) {
-    if (mark === 'wall') return `<span class="mg-mark-ic">⬛</span>`;
+    if (mark === 'wall') return '<span class="prism-wall"></span>';
     if (mark === 'filter') return renderFilterSvg(filterColor || 'RED', false);
     if (mark === 'splitter-b') return renderSplitterSvg(1, false);
     if (mark === 'splitter-f') return renderSplitterSvg(2, false);
@@ -1696,9 +1788,11 @@
   function renderEmitterSvg(dir, hex) {
     const rot = dir === 'RIGHT' ? 0 : dir === 'DOWN' ? 90 : dir === 'LEFT' ? 180 : -90;
     return `<svg viewBox="0 0 44 44" class="mg-em-svg" style="transform:rotate(${rot}deg);">
-      <rect x="6" y="13" width="18" height="18" rx="4" fill="#1e293b" stroke="${hex}" stroke-width="2.4"/>
-      <polygon points="24,10 39,22 24,34" fill="${hex}"/>
-      <circle cx="15" cy="22" r="4" fill="#fff" opacity="0.9"/>
+      <path d="M4 12L14 6L25 12V32L14 38L4 32Z" fill="#151b2b" stroke="#d3aa6e" stroke-width="1.6"/>
+      <path d="M9 14L17 10L39 22L17 34L9 30Z" fill="${hex}" stroke="#ffeac9" stroke-width="1.4"/>
+      <path d="M17 10L39 22L15 19L9 14Z" fill="#fff" opacity=".5"/>
+      <path d="M39 22L17 34L9 30L15 25Z" opacity=".4"/>
+      <path d="M14 22H27M22 17L27 22L22 27" stroke="white" stroke-width="2.5" fill="none"/>
     </svg>`;
   }
 
@@ -1720,6 +1814,15 @@
     const fadeMs = shot.travel ? LASER_FADE_MS : 0;
     const travelEnd = shot.start + shot.travel;
     const fadeAt = travelEnd + LASER_HOLD_MS;
+    const permanent = shot.replay || trace.matched;
+    const strikes = [];
+    for (const seg of trace.segments) {
+      const outgoing = trace.segments.filter(s=>s.r1===seg.r2 && s.c1===seg.c2 &&
+        s.color===seg.color && s.step===seg.step+1);
+      const split = outgoing.length > 1;
+      if (split || outgoing.some(s=>(s.r2===s.r1)!==(seg.r2===seg.r1)))
+        strikes.push({seg,split,at:(seg.step+1)*LASER_STEP_MS});
+    }
     const coord = n => n * 100 + 50;
     let arrived = false;
     function frame() {
@@ -1727,16 +1830,19 @@
       const now = performance.now();
       const elapsed = now - shot.start;
       for (const gem of gems) {
-        if (elapsed >= Number(gem.dataset.arrival)) gem.classList.remove('receiving');
+        if (elapsed >= Number(gem.dataset.arrival) && gem.classList.contains('receiving')) {
+          gem.classList.remove('receiving');
+          if (!shot.replay) instrumentTone(920,1240,270,0,.042);
+        }
       }
       if (!arrived && now >= travelEnd) {
         arrived = true;
-        if (trace.matched) lab.querySelector('.mg-opt-grid-box').classList.add('solved-glow');
+        if (trace.matched && shot.travel) lab.querySelector('.mg-opt-grid-box').classList.add('solved-glow');
         onArrival();
       }
       ctx.clearRect(0, 0, 600, 600);
-      if (now >= fadeAt + fadeMs) return;
-      ctx.globalAlpha = now < fadeAt ? 1 : (fadeAt - now + fadeMs) / fadeMs;
+      if (!permanent && now >= fadeAt + fadeMs) return;
+      ctx.globalAlpha = permanent || now < fadeAt ? 1 : (fadeAt - now + fadeMs) / fadeMs;
       ctx.lineCap = 'round';
       for (const seg of trace.segments) {
         const progress = shot.travel ? Math.min(1, elapsed / LASER_STEP_MS - seg.step) : 1;
@@ -1744,6 +1850,9 @@
         ctx.beginPath();
         ctx.moveTo(coord(seg.c1), coord(seg.r1));
         ctx.lineTo(coord(seg.c1 + progress * (seg.c2 - seg.c1)), coord(seg.r1 + progress * (seg.r2 - seg.r1)));
+        ctx.strokeStyle = LASER_COLORS[seg.color].hex+'42';
+        ctx.lineWidth = 24;
+        ctx.stroke();
         ctx.strokeStyle = LASER_COLORS[seg.color].hex;
         ctx.lineWidth = 13;
         ctx.stroke();
@@ -1751,9 +1860,41 @@
         ctx.lineWidth = 4;
         ctx.stroke();
       }
+      for (const hit of strikes) {
+        const age = elapsed-hit.at;
+        if (!shot.travel || age<0 || age>250) continue;
+        if (!shot.replay && !hit.sounded) {
+          instrumentTone(hit.split?1480:1180,hit.split?2070:960,123,0,.035);
+          hit.sounded = true;
+        }
+        const x=coord(hit.seg.c2), y=coord(hit.seg.r2);
+        const radius=(hit.split?53:36)*(1-age/250);
+        ctx.fillStyle='#fff4cd';
+        ctx.beginPath();
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4, r=i%2?radius*.27:radius;
+          ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);
+        }
+        ctx.fill();
+      }
       for (const spark of trace.sparks) {
         if (shot.travel && elapsed < (spark.step + 1) * LASER_STEP_MS) continue;
         const x = coord(spark.c), y = coord(spark.r);
+        if (spark.overload) {
+          const progress = shot.travel ? Math.min(1,(elapsed-(spark.step+1)*LASER_STEP_MS)/340) : 1;
+          ctx.fillStyle='#ffbe6d';
+          for(let i=0;i<10;i++){
+            const a=i*2.4, d=(12+i*3)*progress;
+            ctx.fillRect(x+d*Math.cos(a),y+d*Math.sin(a)+6*progress,7,7);
+          }
+          ctx.fillStyle='#471e14';
+          ctx.fillRect(x-24,y-17,48,34);
+          ctx.fillStyle='#ffe5ae';
+          ctx.font='bold 28px system-ui';
+          ctx.textAlign='center';
+          ctx.fillText('>4',x,y+10);
+          continue;
+        }
         ctx.beginPath();
         for (let i = 0; i < 8; i++) {
           const a = Math.PI * i / 4;
@@ -1763,275 +1904,235 @@
         ctx.strokeStyle = LASER_COLORS[spark.color].hex;
         ctx.stroke();
       }
-      if (now < travelEnd || now >= fadeAt) requestAnimationFrame(frame);
-      else setTimeout(frame, Math.ceil(fadeAt - now));
+      if ((shot.travel && now < travelEnd+350) || (!permanent && now >= fadeAt)) requestAnimationFrame(frame);
+      else if (!permanent) setTimeout(frame, Math.ceil(fadeAt - now));
     }
     frame();
   }
 
+  function opticalGem() {
+    return `<svg viewBox="0 0 44 44" class="prism-gem" aria-hidden="true">
+      <path d="M3 18L11 7H33L41 18L22 39Z" fill="currentColor" stroke="#f8d9a9" stroke-width="1.8"/>
+      <path d="M3 18H41L22 39Z" fill="#090e2d" opacity=".37"/>
+      <path d="M3 18L11 7L15 18L22 39ZM15 18L22 7L30 18Z" fill="white" opacity=".55"/>
+      <path d="M15 18L22 39L30 18L22 7Z" fill="currentColor" opacity=".74"/>
+      <path d="M4 18H40M11 7L22 39L33 7M15 18L22 7L30 18" fill="none" stroke="#fff" opacity=".65"/>
+    </svg>`;
+  }
+
   function renderLaserArray(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
-    const ui = getUiState(card.code, () => ({
-      cellMarks: {},
-      filterColors: {},
-      gemMarks: {},
-      editingGemKey: null,
-      editingFilterKey: null,
-      variantId: st.variantId,
-      attempts: st.attempts || 0,
-    }));
-    if (ui.variantId !== st.variantId || ui.attempts !== (st.attempts || 0)) {
-      ui.cellMarks = {};
-      ui.filterColors = {};
-      ui.gemMarks = {};
-      ui.editingGemKey = null;
-      ui.editingFilterKey = null;
-      ui.variantId = st.variantId;
-      ui.attempts = st.attempts || 0;
-    }
+    const ui = getUiState(card.code, () => ({}));
+    const round = `${st.variantId}:${st.attempts || 0}`;
+    if (ui.round !== round) Object.assign(ui, { round, turn:null, fired:null, marks:{}, gems:{}, cell:null, gem:null });
 
-    const emitters = st.emitters || [];
-    const mirrors = st.mirrors || [];
-    const gems = st.gems || [];
-    const trace = st.lastTrace || null;
-    const isStale = !!st.traceStale;
-    const shotId = [card.code, st.variantId, st.attempts, st.energyLeft, !!trace?.matched].join('-');
-    const currentLab = container.querySelector('.mg-laser-lab');
-    if (!feedback && !isStale && currentLab?.dataset.firing === shotId) return;
-    const previousShot = laserShots.get(container);
-    const fresh = trace && !isStale && (feedback?.type === 'laser-miss' || previousShot?.id !== shotId);
-    const shot = fresh ? { id: shotId, start: performance.now(), travel: laserTravelMs(trace) } : previousShot;
-    const gemMixed = (!isStale && trace && trace.gemMixed) || {};
-
+    // Only a fired trace has a snapshot. The notebook never simulates the beam.
+    const trace = st.lastTrace;
+    const replay = !!trace && feedback?.type === 'review';
+    const stale = st.traceStale && !replay;
+    const mirrors = replay ? st.mirrors.map((m,i)=>({...m,state:trace.mirrorStates?.[i] ?? m.state})) : st.mirrors;
+    const locked = replay || !isOwner || isSolved;
+    const shotId = [card.code, round, st.energyLeft, !!trace?.matched].join('-');
+    const previous = laserShots.get(container);
+    const current = container.querySelector('.mg-laser-lab');
+    if (!feedback && !stale && current?.dataset.firing === shotId) return;
+    const fresh = trace && !stale && (replay || feedback?.type === 'laser-miss' ||
+      (previous?.id !== shotId && ui.fired === round));
+    const shot = fresh || trace?.matched ? {
+      id:shotId, start:performance.now(), travel:fresh ? laserTravelMs(trace) : 0, replay,
+    } : null;
+    if (fresh) ui.fired = null;
+    const received = stale ? {} : trace?.gemMixed || {};
+    const label = (r,c) => 'ABCDEF'[c]+(r+1);
+    const disabled = locked ? 'disabled' : '';
     let gridHtml = '';
-    for (let r = 0; r < 6; r++) {
-      for (let c = 0; c < 6; c++) {
+    for (let r=0;r<6;r++) {
+      for (let c=0;c<6;c++) {
         const key = `${r},${c}`;
-        const em = emitters.find((e) => e.r === r && e.c === c);
-        const mir = mirrors.find((m) => m.r === r && m.c === c);
-        const gm = gems.find((g) => g.r === r && g.c === c);
-
+        const at = p => p.r === r && p.c === c;
+        const em = st.emitters.find(at);
+        const mir = mirrors.find(at);
+        const cell = label(r,c);
         if (em) {
-          const ci = LASER_COLORS[em.color] || LASER_COLORS.RED;
-          gridHtml += `<div class="mg-opt-cell emitter" style="--lc:${ci.hex};" title="${ci.label}光發射器">
-            ${renderEmitterSvg(em.dir, ci.hex)}
-          </div>`;
+          const ci = LASER_COLORS[em.color];
+          gridHtml += `<div class="mg-opt-cell emitter" style="--lc:${ci.hex}" aria-label="${cell} ${ci.label}光">
+            ${renderEmitterSvg(em.dir,ci.hex)}</div>`;
         } else if (mir) {
-          const ms = mir.state || 0;
-          const bar =
-            ms === 0
-              ? `<span class="mg-mir-idle"></span>`
-              : `<span class="mg-mir-bar ${ms === 1 ? 'slash-b' : 'slash-f'}"></span>`;
-          gridHtml += `<button type="button" class="mg-opt-cell mirror ${ms ? 'active' : ''}" data-mir-r="${r}" data-mir-c="${c}" ${!isOwner || isSolved ? 'disabled' : ''} title="點擊切換鏡面角度">${bar}</button>`;
-        } else if (gm) {
-          const hitCol = gemMixed[key];
-          const markCol = ui.gemMarks[key] || null;
-          const ci = LASER_COLORS[hitCol];
-          const arrival = ci && shot?.travel
-            ? Math.max(0, ...trace.segments.filter(seg => seg.r2 === r && seg.c2 === c).map(seg => seg.step + 1)) * LASER_STEP_MS
-            : 0;
-          const isLit = !!(hitCol && trace?.matched);
-          const isEditing = ui.editingGemKey === key;
-          gridHtml += `<button type="button" class="mg-opt-cell gem ${arrival ? 'receiving' : ''} ${isLit ? 'lit' : ''} ${isEditing ? 'editing' : ''}" data-gem-key="${key}" data-arrival="${arrival}" ${!isOwner || isSolved ? 'disabled' : ''} style="${ci ? `--gc:${ci.hex};` : ''}" title="點擊標記寶石目標色">
-            ${MissionKit.icon('gem')}
-            ${markCol ? `<span class="mg-gem-tag" style="color:${LASER_COLORS[markCol].hex};">${LASER_COLORS[markCol].short}</span>` : ''}
-          </button>`;
+          const state = mir.state || 0;
+          const face = ['收起','左上到右下','右上到左下'][state];
+          gridHtml += `<button type="button" class="mg-opt-cell mirror ${state?'active':''}" data-mir-r="${r}" data-mir-c="${c}"
+            data-face="${state}" aria-label="${cell} 鏡座，${face}" ${disabled}>
+            <span class="prism-rotor"><i></i></span></button>`;
+        } else if (st.gems.some(at)) {
+          const hit = LASER_COLORS[received[key]];
+          const note = LASER_COLORS[ui.gems[key]];
+          const arrival = hit && shot?.travel
+            ? Math.max(0,...trace.segments.filter(s=>s.r2===r && s.c2===c).map(s=>s.step+1))*LASER_STEP_MS : 0;
+          gridHtml += `<button type="button" class="mg-opt-cell gem ${arrival?'receiving':''} ${hit?'charged':''}
+            ${hit && trace.matched?'lit':''} ${ui.gem===key?'editing':''}" data-gem-key="${key}" data-arrival="${arrival}"
+            style="--gc:${hit?.hex || '#798b9d'}" aria-label="${cell} 寶石，記號${note?.label || '未填'}${hit?'，收到'+hit.label+'光':''}" ${disabled}>
+            ${opticalGem()}${note?`<span class="mg-gem-tag" style="color:${note.hex}">${note.short}</span>`:''}</button>`;
         } else {
-          const cm = ui.cellMarks[key] || null;
-          const isEditingFilter = ui.editingFilterKey === key;
-          gridHtml += `<button type="button" class="mg-opt-cell empty ${cm ? 'marked' : ''} ${isEditingFilter ? 'editing' : ''}" data-empty-key="${key}" ${!isOwner || isSolved ? 'disabled' : ''} title="點擊標記黑牆/濾光/分光">
-            ${renderCellMark(cm, ui.filterColors[key])}
-          </button>`;
+          const mark = ui.marks[key];
+          const filter = FILTER_MARK_LIST.includes(mark);
+          const name = opticalSymbols.find(([id])=>id===mark)?.[1] || '做記號';
+          gridHtml += `<button type="button" class="mg-opt-cell empty ${mark?'marked':''} ${ui.cell===key?'editing':''}"
+            data-empty-key="${key}" aria-label="${cell} ${name}" ${disabled}>
+            ${renderCellMark(filter?'filter':mark,mark)}
+            ${filter?`<small style="color:${LASER_COLORS[mark].hex}">${LASER_COLORS[mark].short}</small>`:''}</button>`;
         }
       }
     }
 
-    const energyLeft = typeof st.energyLeft === 'number' ? st.energyLeft : 3;
-    const maxEnergy = st.maxEnergy || 3;
-    const energyDots = Array.from({ length: maxEnergy })
-      .map((_, i) => `<span class="mg-energy-bar ${i < energyLeft ? 'on' : ''}"></span>`)
-      .join('');
-
-    const paletteHtml = ui.editingGemKey
-      ? `<div class="mg-gem-palette">
-          <span class="mg-pal-title">目標色：</span>
-          ${GEM_MARK_LIST.map((col) => `<button type="button" class="mg-pal-dot ${ui.gemMarks[ui.editingGemKey] === col ? 'active' : ''}" data-pick-gem-col="${col}" style="background:${LASER_COLORS[col].hex};" title="${LASER_COLORS[col].label}">${LASER_COLORS[col].short}</button>`).join('')}
-          <button type="button" class="mg-pal-clear" data-pick-gem-col="CLEAR">清除</button>
-        </div>`
-      : ui.editingFilterKey
-        ? `<div class="mg-gem-palette">
-            <span class="mg-pal-title">濾光只過：</span>
-            ${FILTER_MARK_LIST.map((col) => `<button type="button" class="mg-pal-dot ${(ui.filterColors[ui.editingFilterKey] || 'RED') === col ? 'active' : ''}" data-pick-filter-col="${col}" style="background:${LASER_COLORS[col].hex};" title="${LASER_COLORS[col].label}">${LASER_COLORS[col].short}</button>`).join('')}
-            <button type="button" class="mg-pal-clear" data-pick-filter-col="DONE">完成</button>
-          </div>`
-        : '';
-
+    const palette = ui.gem ? GEM_MARK_LIST.concat('clear').map(id=>{
+      const color = LASER_COLORS[id];
+      return `<button type="button" data-pick-gem-col="${id}" aria-pressed="${ui.gems[ui.gem]===id}"
+        style="--ink:${color?.hex || '#eee'}">${color ? opticalGem() : ''}${color?.short || '清除'}</button>`;
+    }) : ui.cell ? opticalSymbols.map(([id,name])=>{
+      const color = LASER_COLORS[id];
+      const icon = color ? renderFilterSvg(id,true) : renderCellMark(id);
+      return `<button type="button" data-mark="${id}" aria-pressed="${ui.marks[ui.cell]===id}" style="--ink:${color?.hex || '#e8ce98'}">
+        ${icon}${name}</button>`;
+    }) : null;
+    const energy = st.energyLeft;
+    const dots = Array.from({length:st.maxEnergy},(_,i)=>`<i class="${i<energy?'on':''}"></i>`).join('');
+    const failure = trace?.sparks.find(s=>s.overload) || trace?.sparks[0];
+    const outcome = trace?.matched ? '雙寶石共鳴'
+      : failure ? label(failure.r,failure.c)+(failure.overload?' · 反射超限':' · 光束受阻')
+      : ['光束未抵達寶石','僅一顆寶石受光','核對寶石受光顏色'][Object.keys(received).length];
+    const note = !trace || stale ? '點鏡座轉向 · 點空格或寶石做記號' : outcome;
     container.innerHTML = `
-      <div class="mg-apparatus mg-laser-lab">
+      <div class="mg-apparatus mg-laser-lab ${replay?'prism-review':''} ${shot?.travel?'prism-flight':''}">
         <div class="mg-top-bar">
-          <span class="mg-app-title">⚡ 雷射光陣</span>
-          <div class="mg-top-right">
-            <span class="mg-led-pill">能量 ${energyLeft}/${maxEnergy} ${energyDots}</span>
-            ${tutBtnHtml()}
-          </div>
+          <span class="mg-app-title">
+            <svg viewBox="0 0 32 38" aria-hidden="true"><path d="M4 36Q9 29 14 14Q18 28 28 3Q6-1 8 28Z" fill="#e49256"/>
+              <path d="M7 30L23 9M14 21L13 12M11 25L20 23" fill="none" stroke="#ffe299" stroke-width="2"/>
+              <path d="M21 7L25 3L25 9L20 13Z" fill="#8dede7"/></svg>光羽神殿</span>
+          <div class="mg-top-right"><span class="prism-energy" aria-label="剩餘試射 ${energy} 次">試射 ${energy}${dots}</span>
+            ${tutBtnHtml()}</div>
         </div>
-
-        <div class="mg-opt-legend">
-          <span><em class="lg-em">▶</em>發射</span>
-          <span><em class="lg-mir">╲</em>鏡座</span>
-          <span><em class="lg-gem">${MissionKit.icon('gem')}</em>寶石</span>
-          <span>⬛黑牆</span>
-          <span class="lg-svg">${renderFilterSvg('RED', true)}濾光</span>
-          <span class="lg-svg">${renderSplitterSvg(1, true)}分光</span>
+        <div class="mg-opt-legend"><span><i class="prism-rotor"></i>鏡座</span>
+          <span>${renderCellMark('wall')}黑牆</span><span>${renderFilterSvg('RED',true)}濾光</span>
+          <span>${renderSplitterSvg(1,true)}分光</span><span>反射 ≤ 4</span>
         </div>
-
         <div class="mg-opt-board-wrap">
-          <div class="mg-opt-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
+          <div class="mg-opt-col-axis"><span></span>${[...'ABCDEF'].map(n=>`<span>${n}</span>`).join('')}</div>
           <div class="mg-opt-body">
-            <div class="mg-opt-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+            <div class="mg-opt-row-axis">${[...'123456'].map(n=>`<span>${n}</span>`).join('')}</div>
             <div class="mg-opt-grid-box">
               <div class="mg-opt-grid">${gridHtml}</div>
-              <canvas width="600" height="600" class="mg-opt-beams ${isStale ? 'stale' : ''}" aria-hidden="true"></canvas>
+              <canvas width="600" height="600" class="mg-opt-beams" aria-hidden="true"></canvas>
             </div>
           </div>
         </div>
-
-        <div class="mg-opt-tools">
-          ${paletteHtml || '<span>點空格標記障礙，點寶石選目標色</span>'}
-        </div>
-        ${!paletteHtml && feedback?.text ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : ''}
-
+        <div class="mg-opt-tools" role="status">${palette && !locked ? `<div class="prism-palette">${palette.join('')}</div>`
+          : `<span>${shot ? (replay?'回看上一發 · 當時鏡向':'光束傳導中…') : note}</span>`}</div>
         <div class="mg-bottom-bar">
-          <button type="button" class="mg-key-ghost" id="mg-laser-clear" ${!isOwner || isSolved ? 'disabled' : ''}>🧹 收起鏡面</button>
-          ${
-            energyLeft > 0
-              ? `<button type="button" class="mg-key-amber" id="mg-laser-fire">⚡ 脈衝試射</button>`
-              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${!isOwner || isSolved ? 'disabled' : ''}>🔄 換圖重抽</button>`
-          }
+          ${replay ? '<button type="button" class="mg-key-brass" id="mg-laser-return">返回目前盤面</button>' : `
+            <button type="button" class="mg-key-ghost" id="mg-laser-clear" ${disabled}>收鏡</button>
+            <button type="button" class="mg-key-ghost" id="mg-laser-review" ${!trace || isSolved?'disabled':''}>↻ 回看</button>
+            ${energy>0 ? '<button type="button" class="mg-key-amber" id="mg-laser-fire">試射</button>'
+              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${disabled}>換圖重抽</button>`}`}
         </div>
       </div>`;
-
     const lab = container.querySelector('.mg-laser-lab');
-    if (!trace) {
-      laserShots.delete(container);
-    } else if (shot?.id === shotId) {
-      laserShots.set(container, shot);
-      const miss = feedback?.type === 'laser-miss';
-      if (miss) {
+    const redraw = type => renderLaserArray(container,card,st,isOwner,isSolved,onAction,type?{type}:null);
+    const clear = () => { ui.gem = ui.cell = null; };
+    if (shot) {
+      laserShots.set(container,shot);
+      if (fresh && !replay) {
         lab.dataset.firing = shotId;
         lab.inert = true;
       }
-      drawLaserTrace(lab, trace, shot, () => {
-        if (!miss) return;
+      drawLaserTrace(lab,trace,shot,()=>{
         lab.inert = false;
         delete lab.dataset.firing;
         if (!lab.isConnected || !lab.getClientRects().length) return;
-        lab.classList.add('mg-err-shake');
-        if (feedback.message) {
-          const message = document.createElement('div');
-          message.className = 'mg-msg-slot err';
-          message.textContent = feedback.message;
-          lab.append(message);
+        lab.querySelector('.mg-opt-tools').textContent = (replay?'上一發 · ':'') + outcome;
+        if (!replay && feedback?.type === 'laser-miss') {
+          lab.classList.add('mg-err-shake');
+          feedback.onArrival();
         }
-        feedback.onArrival();
       });
     }
-
-    container.querySelectorAll('[data-mir-r]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.editingGemKey = null;
-        ui.editingFilterKey = null;
-        playSfx('pop');
-        onAction('toggleMirror', { r: Number(btn.dataset.mirR), c: Number(btn.dataset.mirC) });
-      });
-    });
-
-    container.querySelectorAll('[data-empty-key]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.editingGemKey = null;
-        const key = btn.dataset.emptyKey;
-        const cur = ui.cellMarks[key] || null;
-        const next = CELL_MARK_CYCLE[(CELL_MARK_CYCLE.indexOf(cur) + 1) % CELL_MARK_CYCLE.length];
-        if (next) {
-          ui.cellMarks[key] = next;
-          if (next === 'filter') {
-            ui.filterColors[key] = ui.filterColors[key] || 'RED';
-            ui.editingFilterKey = key;
-          } else {
-            ui.editingFilterKey = null;
-          }
-        } else {
-          delete ui.cellMarks[key];
-          delete ui.filterColors[key];
-          ui.editingFilterKey = null;
+    if (replay) {
+      lab.querySelector('#mg-laser-return').onclick = () => redraw('return');
+      return;
+    }
+    const review = lab.querySelector('#mg-laser-review');
+    review.onclick = () => { clear(); redraw('review'); };
+    if (locked) {
+      const button = lab.querySelector('#mg-laser-fire');
+      if (button) button.disabled = true;
+      return;
+    }
+    for (const btn of lab.querySelectorAll('[data-mir-r]')) {
+      btn.onclick = () => {
+        clear();
+        const {mirR,mirC} = btn.dataset;
+        ui.turn = [mirR,mirC,Number(btn.dataset.face)];
+        instrumentTone(570,290,65,0,.06,'triangle');
+        instrumentTone(1160,990,95,65,.035);
+        onAction('toggleMirror',{r:+mirR,c:+mirC});
+      };
+    }
+    if (ui.turn) {
+      const [r,c,from] = ui.turn;
+      const btn = lab.querySelector(`[data-mir-r="${r}"][data-mir-c="${c}"]`);
+      if (btn && Number(btn.dataset.face)!==from) {
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const angles = [0,45,135,180];
+          btn.querySelector('.prism-rotor i').animate([
+            {transform:`rotate(${angles[from]}deg) scaleX(${from?1:.1})`,opacity:from?1:0},
+            {transform:`rotate(${angles[from+1]}deg) scaleX(${from===2 ? .1 : 1})`,opacity:from===2?0:1},
+          ],{duration:180,easing:'ease-out'});
         }
-        playSfx('pop');
-        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    });
-
-    container.querySelectorAll('[data-gem-key]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.dataset.gemKey;
-        ui.editingFilterKey = null;
-        ui.editingGemKey = ui.editingGemKey === key ? null : key;
-        playSfx('pop');
-        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    });
-
-    container.querySelectorAll('[data-pick-gem-col]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!ui.editingGemKey) return;
-        const col = btn.dataset.pickGemCol;
-        if (col === 'CLEAR') delete ui.gemMarks[ui.editingGemKey];
-        else ui.gemMarks[ui.editingGemKey] = col;
-        ui.editingGemKey = null;
-        playSfx('coin');
-        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    });
-
-    container.querySelectorAll('[data-pick-filter-col]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (!ui.editingFilterKey) return;
-        const col = btn.dataset.pickFilterCol;
-        if (col !== 'DONE') ui.filterColors[ui.editingFilterKey] = col;
-        ui.editingFilterKey = null;
-        playSfx('coin');
-        renderLaserArray(container, card, st, isOwner, isSolved, onAction, null);
-      });
-    });
-
-    const clearBtn = container.querySelector('#mg-laser-clear');
-    if (clearBtn) {
-      clearBtn.addEventListener('click', () => {
-        ui.editingGemKey = null;
-        ui.editingFilterKey = null;
-        playSfx('pop');
-        onAction('clearMirrors', {});
-      });
+        ui.turn = null;
+      }
     }
-
-    const fireBtn = container.querySelector('#mg-laser-fire');
-    bindCooldownButton(card.code, fireBtn, '⚡ 脈衝試射', !isOwner || isSolved);
-    if (fireBtn) {
-      fireBtn.addEventListener('click', () => {
-        ui.editingGemKey = null;
-        ui.editingFilterKey = null;
-        playSfx('weigh');
-        onAction('fire', {});
-      });
-    }
-
-    const resetBtn = container.querySelector('#mg-laser-reset');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        ui.editingGemKey = null;
-        ui.editingFilterKey = null;
+    lab.querySelectorAll('[data-empty-key],[data-gem-key]').forEach(btn=>{
+      btn.onclick = () => {
+        const kind = btn.dataset.gemKey ? 'gem':'cell';
+        const key = btn.dataset.gemKey || btn.dataset.emptyKey;
+        const selected = ui[kind] === key;
+        clear();
+        if (!selected) ui[kind] = key;
         playSfx('pop');
-        onAction('reset', {});
-      });
+        redraw();
+      };
+    });
+    lab.querySelectorAll('[data-mark],[data-pick-gem-col]').forEach(btn=>{
+      btn.onclick = () => {
+        const id = btn.dataset.mark || btn.dataset.pickGemCol;
+        const notes = ui.cell ? ui.marks : ui.gems;
+        const key = ui.cell || ui.gem;
+        if (id === 'clear') delete notes[key];
+        else notes[key] = id;
+        clear();
+        playSfx('coin');
+        redraw();
+      };
+    });
+    lab.querySelector('#mg-laser-clear').onclick = () => {
+      clear(); playSfx('pop'); onAction('clearMirrors',{});
+    };
+    const fire = lab.querySelector('#mg-laser-fire');
+    if (fire) {
+      bindCooldownButton(card.code,fire,'試射',false);
+      fire.onclick = () => {
+        clear();
+        ui.fired = round;
+        lab.inert = true;
+        instrumentTone(180,1350,290,0,.07);
+        onAction('fire',{});
+        slotLater(container,()=>{
+          if (!lab.isConnected) return;
+          ui.fired = null;
+          lab.inert = false;
+        },3500);
+      };
+    } else {
+      lab.querySelector('#mg-laser-reset').onclick = () => { clear(); onAction('reset',{}); };
     }
   }
 
@@ -2060,7 +2161,7 @@
     'balance-scale': {
       icon:'⚖️', title:'天平秤重找假幣', subtitle:'九枚裡找出唯一假幣',
       diagram:'coin 點幣上秤|scale 提秤兩次|target 選幣指認',
-      footnote:'點秤盤可固定放幣方向，再點恢復交替。秤完兩次直接點幣，開局 30 秒後可確認。',
+      footnote:'點秤盤可固定方向，再點恢復交替。兩盤放相同枚數。秤滿兩次且開啟任務滿 60 秒，才能點幣指認。',
     },
     'blind-maze': {
       icon:'🗺️', title:'暗室盲走迷宮', subtitle:'聽隊友導航，帶鑰匙走到右上角',
@@ -2089,7 +2190,7 @@
     'hanoi-tower': {
       icon:'🗼', title:'五環河內塔', subtitle:'向隊友確認目標柱與步數，再移動五環',
       diagram:'rings 取頂環|hand 拖到另一柱|rings 小環疊上方',
-      footnote:'先點來源柱，再點目標柱。再點一次來源柱可取消。',
+      footnote:'先點來源柱，再點落點。可預存三步，點最後一筆撤回。步數用盡可重置。',
     },
     'symbol-lock': {
       icon:'🔐', title:'幾何密碼鎖', subtitle:'推算三個圖形的數字，解開密碼',
@@ -2099,7 +2200,7 @@
     'laser-array': {
       icon:'🔦', title:'盲眼雷射光學陣', subtitle:'讓兩道色光同時點亮寶石',
       diagram:'mirror 點鏡轉向|beam 發射光束|gem 點亮寶石',
-      footnote:'向兩位隊友確認黑牆、濾光與分光位置。點空格或寶石做記號，記號不會改變實際光路。',
+      footnote:'聽隊友報位，點空格或寶石做筆記。每道光最多反射 4 次。共可試射 3 次，回看不耗能。',
     },
     'chemistry-lab': {
       icon:'⚗️', title:'盲測溶液調配室', subtitle:'避開禁忌，調出指定溶液',
@@ -2780,12 +2881,17 @@
     }
     if (st.type === 'balance-scale') {
       if (action === 'start') {
-        st.answerAvailableAt ??= Date.now() + 30_000;
+        st.answerAvailableAt ??= Date.now() + 60_000;
         return { solved: false };
       }
 
       if (action === 'weigh') {
         if (st.weighsUsed >= st.maxWeighs) return { error: '已達 2 次上限！' };
+        if (!Array.isArray(payload.left) || !Array.isArray(payload.right) || !payload.left.length ||
+            payload.left.length !== payload.right.length) return { error:'兩盤請放相同枚數的金幣。' };
+        const coins = [...payload.left,...payload.right];
+        if (coins.some(n=>!Number.isInteger(n) || n<1 || n>9) || new Set(coins).size !== coins.length)
+          return { error:'請使用不同的 1～9 號金幣。' };
         const w = (arr) => arr.reduce((s, n) => s + (n === st._fakeCoin ? 9 : 10), 0);
         const lw = w(payload.left);
         const rw = w(payload.right);
@@ -2799,18 +2905,19 @@
         st.weighsUsed = 0;
         st.history = [];
         st.attempts += 1;
-        st.answerAvailableAt = Date.now() + 30_000;
+        st.answerAvailableAt = Date.now() + 60_000;
         return { solved: false, message: '🔄 已重置天平' };
       }
       if (action === 'submit') {
         if (st.answerAvailableAt == null) return { error: '請先開啟天平任務開始計時。' };
+        if (st.weighsUsed < st.maxWeighs) return { error:'請先完成兩次秤重。' };
         const waiting = st.answerAvailableAt - Date.now();
         if (waiting > 0) return { error: `請等 ${Math.ceil(waiting / 1000)} 秒後再指認假幣。` };
         if (Number(payload.coin) === st._fakeCoin) return { solved: true, message: `✨（預覽試玩）答對了！${st._fakeCoin} 號就是假幣！` };
         st.weighsUsed = 0;
         st.history = [];
         st.attempts += 1;
-        st.answerAvailableAt = Date.now() + 30_000;
+        st.answerAvailableAt = Date.now() + 60_000;
         return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: `❌（預覽試玩）不是這枚（預覽預設 ${st._fakeCoin} 號為較輕假幣）` };
       }
     }
@@ -2884,6 +2991,7 @@
         st.pegs = [[], [], []];
         st.pegs[st.startIdx] = [5, 4, 3, 2, 1];
         st.moves = 0;
+        st.exhausted = false;
         return { solved: false, message: '🔄（預覽試玩）已重置回起點！' };
       }
       if (action === 'move') {
@@ -2895,11 +3003,10 @@
         st.pegs[from].pop();
         st.pegs[to].push(ring);
         st.moves += 1;
-        if (st.pegs[st._targetIdx].length === 5) {
-          return st.moves <= 31
-            ? { solved: true, message: `🏛️（預覽試玩）${st.moves} 步移至右柱通關！` }
-            : { hitTrap: true, message: `⏳ 步數超出線索要求，請點重置！` };
-        }
+        if (st.pegs[st._targetIdx].length === 5 && st.moves <= 31)
+          return { solved: true, message: `🏛️（預覽試玩）${st.moves} 步移至目標柱通關！` };
+        st.exhausted = st.moves >= 31;
+        if (st.exhausted) return { hitTrap:true, message:'步數用盡，請重置再試。' };
         return { solved: false, message: `已移動 ${st.moves} 步` };
       }
     }
@@ -2959,13 +3066,13 @@
           const sp = st._splitters.find((s) => s.r === nr && s.c === nc);
           if (sp) {
             q.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
-            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); }
+            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step, overload:true }); }
             else q.push({ r: nr, c: nc, dir: ref(b.dir, sp.type), color: b.color, ref: b.ref + 1, step: b.step + 1 });
             continue;
           }
           const mir = st.mirrors.find((m) => m.r === nr && m.c === nc);
           if (mir && (mir.state === 1 || mir.state === 2)) {
-            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step }); continue; }
+            if (b.ref + 1 > st.maxRef) { overload = true; sparks.push({ r: nr, c: nc, color: b.color, step: b.step, overload:true }); continue; }
             q.push({ r: nr, c: nc, dir: ref(b.dir, mir.state), color: b.color, ref: b.ref + 1, step: b.step + 1 });
             continue;
           }
@@ -2974,7 +3081,7 @@
         const gemMixed = {};
         for (const [k, set] of Object.entries(gemHits)) gemMixed[k] = mix(set);
         const ok = !overload && st.gems.every((g) => gemMixed[`${g.r},${g.c}`] === g.required);
-        st.lastTrace = { segments, sparks, gemMixed, matched: ok };
+        st.lastTrace = { segments, sparks, gemMixed, matched: ok, mirrorStates:st.mirrors.map(m=>m.state) };
         st.traceStale = false;
         if (ok) return { solved: true, message: '💎（預覽試玩）光學陣列充能完成！' };
         st.energyLeft -= 1;

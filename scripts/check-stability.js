@@ -191,6 +191,22 @@ async function multiplayer(url, clients, key) {
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
   const hands = () => players.flatMap(socket => socket.state.myCards);
+  const scaleOwner = players.find(s => s.state.myCards.some(c => c.minigame === 'balance-scale'));
+  const scale = () => scaleOwner.state.myCards.find(c => c.minigame === 'balance-scale').minigameState;
+  const weigh = (action,payload={}) => scaleOwner.timeout(5000).emitWithAck('game:minigameAction',{
+    cardCode:'MG02', action, payload,
+  });
+  const firstStart = (await weigh('start')).clientState;
+  assert(firstStart.answerWaitMs > 55000 && firstStart.answerWaitMs <= 60000);
+  assert((await weigh('weigh',{left:[1],right:[2,3]})).error);
+  assert((await weigh('weigh',{left:[1],right:[2]})).ok);
+  assert((await weigh('submit',{coin:1})).error);
+  assert((await weigh('weigh',{left:[3],right:[4]})).ok);
+  assert((await weigh('submit',{coin:1})).error);
+  await until(() => scale().weighsUsed === 2, 'both readings');
+  assert.equal(scale().answerAvailableAt,firstStart.answerAvailableAt);
+  assert.equal(scale().history.length,2);
+  console.log('Scale: server held the identification gate in the multiplayer room');
   const verses = hands().flatMap(c => c.clues.filter(cl => cl.emblemRole));
   assert.equal(verses.length, 4);
   assert.equal(new Set(verses.map(cl => cl.emblemRole)).size, 4);

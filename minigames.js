@@ -1003,7 +1003,7 @@ const MAGNET_FLOORS = [
   },
 ];
 
-const BALANCE_ANSWER_DELAY_MS = 30_000;
+const BALANCE_ANSWER_DELAY_MS = 60_000;
 
 function createCoinRound(prevFake) {
   const coins = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -1017,7 +1017,7 @@ function createCoinRound(prevFake) {
     maxWeighs: 2,
     history: [],
     clues: [
-      '9 枚金幣僅 1 枚假幣，其餘等重，限秤 2 次。',
+      '9 枚金幣僅 1 枚假幣，其餘等重。每次兩盤放相同枚數，必須秤滿 2 次。',
       `本局的假幣重量「${fakeDir === 'lighter' ? '比真幣輕' : '比真幣重'}」！`,
     ],
   };
@@ -1079,7 +1079,7 @@ function getMinigameAnswerSummary(st) {
       `${BACKPACK_ITEMS[index].label} ${'ABCDE'[c]}${r + 1}↻${turn * 90}°`).join('｜');
   }
   if (st.type === 'potion-bench') return `魔藥順序：${(st.answerOrder || []).map((c) => POTION_COLORS[c]?.label || c).join(' → ')}`;
-  if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeType === 'heavy' ? '較重' : '較輕'}）`;
+  if (st.type === 'balance-scale') return `假幣為「${st.fakeCoin} 號」（${st.fakeDir === 'heavier' ? '較重' : '較輕'}）`;
   if (st.type === 'blind-maze') return `鑰匙 (${st.keyPos}) → 出口 (${st.exit})`;
   if (st.type === 'monster-diner') return `出餐順序：${(st.answerIds || []).join(' → ')}`;
   if (st.type === 'hanoi-tower') return `目標柱：${['左柱', '中柱', '右柱'][st.targetIdx]}`;
@@ -2275,6 +2275,7 @@ function getClientMinigameState(st,viewer) {
       roundId: st.roundId,
       answerAvailableAt: st.answerAvailableAt ?? null,
       answerWaitMs: st.answerAvailableAt == null ? null : Math.max(0, st.answerAvailableAt - Date.now()),
+      verifiedCoin: st.verifiedCoin,
       ...common,
     };
   }
@@ -2308,6 +2309,7 @@ function getClientMinigameState(st,viewer) {
       startIdx: st.startIdx,
       pegs: st.pegs.map((p) => [...p]),
       moves: st.moves || 0,
+      exhausted: st.moves >= st.minMoves && st.pegs[st.targetIdx].length !== 5,
       ...common,
     };
   }
@@ -2774,14 +2776,13 @@ function applyMinigameAction(st, action, payload = {}) {
       if (st.weighsUsed >= st.maxWeighs) {
         return { error: `最多只能秤 ${st.maxWeighs} 次！請直接指認假幣或按重置。` };
       }
-      const left = Array.isArray(payload.left) ? [...new Set(payload.left.map(Number))].filter((n) => n >= 1 && n <= 9) : [];
-      const right = Array.isArray(payload.right) ? [...new Set(payload.right.map(Number))].filter((n) => n >= 1 && n <= 9) : [];
-      if (left.length === 0 || right.length === 0) {
-        return { error: '左右兩盤都至少要放 1 枚金幣！' };
-      }
-      if (left.some((n) => right.includes(n))) {
-        return { error: '同一枚金幣不能同時放在左右兩盤！' };
-      }
+      const { left, right } = payload || {};
+      if (!Array.isArray(left) || !Array.isArray(right) || !left.length || left.length !== right.length)
+        return { error: '兩盤請放相同枚數的金幣。' };
+      const coins = [...left, ...right];
+      if (!coins.every(n => Number.isInteger(n) && n >= 1 && n <= 9) || new Set(coins).size !== coins.length)
+        return { error: '請使用不同的 1～9 號金幣。' };
+      st.answerAvailableAt ??= Date.now() + BALANCE_ANSWER_DELAY_MS;
 
       const fakeWeight = st.fakeDir === 'heavier' ? 11 : 9;
       const weightOf = (arr) => arr.reduce((sum, c) => sum + (c === st.fakeCoin ? fakeWeight : 10), 0);
@@ -2790,7 +2791,7 @@ function applyMinigameAction(st, action, payload = {}) {
       const result = lw > rw ? 'left-heavy' : rw > lw ? 'right-heavy' : 'balanced';
 
       st.weighsUsed += 1;
-      st.history.push({ left, right, result });
+      st.history.push({ left:[...left], right:[...right], result });
       return {
         solved: false,
         rerolled: false,
@@ -2816,13 +2817,15 @@ function applyMinigameAction(st, action, payload = {}) {
 
     if (action === 'submit') {
       if (st.answerAvailableAt == null) return { error: '請先開啟天平任務開始計時。' };
+      if (st.weighsUsed < st.maxWeighs) return { error: '請先完成兩次秤重。' };
       const waitMs = st.answerAvailableAt - Date.now();
       if (waitMs > 0) {
         return { error: `請等 ${Math.ceil(waitMs / 1000)} 秒後再指認假幣。` };
       }
       const guess = Number(payload.coin);
-      if (!(guess >= 1 && guess <= 9)) return { error: '請先選擇要指認的假幣編號（1～9）！' };
+      if (!Number.isInteger(guess) || guess < 1 || guess > 9) return { error: '請先選擇要指認的假幣編號（1～9）！' };
       if (guess === st.fakeCoin) {
+        st.verifiedCoin = guess;
         return { solved: true, message: `✨ 賓果！${guess} 號就是較${st.fakeDir === 'heavier' ? '重' : '輕'}的假幣！` };
       }
       if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
@@ -2963,6 +2966,7 @@ function applyMinigameAction(st, action, payload = {}) {
       return { solved: false, message: '🔄 已重置五環回起點！' };
     }
     if (action === 'move') {
+      if (st.moves >= st.minMoves) return { error:'步數用盡，請重置再試。' };
       const from = Number(payload.from);
       const to = Number(payload.to);
       if (!(from >= 0 && from <= 2 && to >= 0 && to <= 2)) return { error: '無效的柱子編號' };
@@ -2979,15 +2983,10 @@ function applyMinigameAction(st, action, payload = {}) {
       st.pegs[to].push(ring);
       st.moves = (st.moves || 0) + 1;
 
-      if (st.pegs[st.targetIdx].length === 5) {
-        if (st.moves <= st.minMoves) {
-          return { solved: true, message: `🏛️ 完美通關！僅用 ${st.moves} 步將五環移至目標柱！` };
-        }
-        return {
-          hitTrap: true,
-          message: `⏳ 已移至目標柱，但步數超出線索要求，請點「↺ 重置」再試！`,
-        };
-      }
+      if (st.pegs[st.targetIdx].length === 5 && st.moves <= st.minMoves)
+        return { solved: true, message: `🏛️ 完美通關！僅用 ${st.moves} 步將五環移至目標柱！` };
+      if (st.moves >= st.minMoves)
+        return { hitTrap: true, message: '步數用盡，請重置再試。' };
 
       return { solved: false, message: `已移動 ${st.moves} 步` };
     }
@@ -3102,7 +3101,7 @@ function applyMinigameAction(st, action, payload = {}) {
           queue.push({ r: nr, c: nc, dir: b.dir, color: b.color, ref: b.ref, step: b.step + 1 });
           if (b.ref + 1 > st.maxRef) {
             overload = true;
-            sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+            sparks.push({ r: nr, c: nc, color: b.color, step: b.step, overload: true });
           } else {
             queue.push({ r: nr, c: nc, dir: opticalReflect(b.dir, sp.type), color: b.color, ref: b.ref + 1, step: b.step + 1 });
           }
@@ -3112,7 +3111,7 @@ function applyMinigameAction(st, action, payload = {}) {
         if (mir && (mir.state === 1 || mir.state === 2)) {
           if (b.ref + 1 > st.maxRef) {
             overload = true;
-            sparks.push({ r: nr, c: nc, color: b.color, step: b.step });
+            sparks.push({ r: nr, c: nc, color: b.color, step: b.step, overload: true });
             continue;
           }
           queue.push({ r: nr, c: nc, dir: opticalReflect(b.dir, mir.state), color: b.color, ref: b.ref + 1, step: b.step + 1 });
@@ -3126,7 +3125,8 @@ function applyMinigameAction(st, action, payload = {}) {
         gemMixed[k] = opticalColorMix(new Set(arr));
       }
       const allMatched = !overload && st.gems.every((g) => gemMixed[`${g.r},${g.c}`] === g.required);
-      st.lastTrace = { segments, sparks, gemMixed, matched: allMatched };
+      // Replaying after edits must show only the optical setup at the time of firing.
+      st.lastTrace = { segments, sparks, gemMixed, matched: allMatched, mirrorStates: st.mirrors.map(m => m.state) };
       st.traceStale = false;
 
       if (allMatched) {
@@ -3134,8 +3134,8 @@ function applyMinigameAction(st, action, payload = {}) {
       }
 
       st.energyLeft = Math.max(0, st.energyLeft - 1);
-      const sp0 = sparks[0];
-      const posHint = sp0 ? `光束於 ${OPTICAL_COLS[sp0.c]}${sp0.r + 1} 受阻消散` : '寶石尚未接收到正確光譜';
+      const sp0 = sparks.find(s => s.overload) || sparks[0];
+      const posHint = sp0 ? `${OPTICAL_COLS[sp0.c]}${sp0.r + 1} ${sp0.overload ? '超過四次反射' : '光束受阻'}` : '寶石尚未接收到正確光譜';
       return {
         solved: false,
         hitTrap: true,

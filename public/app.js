@@ -1756,7 +1756,7 @@ el.btnGmReturnLobby.addEventListener('click', () => el.btnReturnLobby.click());
 const clueUpdateMeta = new Map();
 
 // 高優先級「題目重抽／線索更新」警示彈窗（全任務統一，避免被普通訊息淹沒）
-function showRerollAlertModal({ role = 'task', title = '', message = '', targetLabel = '' } = {}) {
+function showRerollAlertModal({ role = 'task', title = '', message = '', targetLabel = '', failedAssay = false } = {}) {
   const existing = document.getElementById('mg-reroll-alert-overlay');
   if (existing) existing.remove();
 
@@ -1776,7 +1776,7 @@ function showRerollAlertModal({ role = 'task', title = '', message = '', targetL
   overlay.innerHTML = `
     <div class="mg-reroll-card">
       <div class="mg-reroll-badge">🔀 ${escapeHtml(badgeText)}</div>
-      <div class="mg-reroll-icon" aria-hidden="true">${isClue ? '📜' : '🔄'}</div>
+      ${failedAssay ? '<div class="assay-stamp">鑑定失敗</div>' : `<div class="mg-reroll-icon" aria-hidden="true">${isClue ? '📜' : '🔄'}</div>`}
       <h3 class="mg-reroll-title">${escapeHtml(heading)}</h3>
       ${targetLabel ? `<div class="mg-reroll-target">${escapeHtml(targetLabel)}</div>` : ''}
       <p class="mg-reroll-msg">${escapeHtml(bodyText)}</p>
@@ -3519,6 +3519,7 @@ function completionDelay(card, fallback) {
   if (card?.minigame === 'river-crossing') return 1250;
   if (card?.minigame === 'dial-lock' || card?.minigame === 'chemistry-lab') return 1550;
   if (card?.minigame === 'prism-relay') return 1550;
+  if (card?.minigame === 'hanoi-tower') return 1950;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
   if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
@@ -4611,6 +4612,7 @@ function renderPuzzleModal(state) {
         } else if (res.rerolled) {
           showRerollAlertModal({
             role: 'task',
+            failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
             title: '題目與線索已重新洗牌！',
             targetLabel: card.title || '',
             message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
@@ -4651,6 +4653,7 @@ function renderPuzzleModal(state) {
         } else if (res.rerolled) {
           showRerollAlertModal({
             role: 'task',
+            failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
             title: '題目與隊友線索已重新洗牌！',
             targetLabel: card.title || '',
             message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
@@ -5870,6 +5873,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       } else if (res.rerolled) {
         showRerollAlertModal({
           role: 'task',
+          failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
           title: '題目與線索已重新洗牌！',
           targetLabel: card.title || '',
           message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
@@ -5922,6 +5926,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       } else if (res.rerolled) {
         showRerollAlertModal({
           role: 'task',
+          failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
           title: '題目與隊友線索已重新洗牌！',
           targetLabel: card.title || '',
           message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
