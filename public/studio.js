@@ -76,6 +76,8 @@ window.TeacherStudio = (() => {
     if(!deck)return;
     const zone=el('catalog-cards'), phrase=search.value.trim().toLowerCase();
     const frag=document.createDocumentFragment();
+    // Snapshot the visible groups in reading order. A matched pair keeps both roles.
+    const results=[];
     let count=0;
     document.querySelectorAll('[data-filter]').forEach(btn=>{
       btn.setAttribute('aria-pressed',String(filter===btn.dataset.filter));
@@ -87,6 +89,7 @@ window.TeacherStudio = (() => {
       if(screen!=='library' && type==='clue')continue;
       if(filter==='favorite'?!stars.has(key):filter!=='all'&&filter!==type)continue;
       if(!cards.some(x=>[x.code,code(x),label(x),name(x),x.mission?.code].join(' ').toLowerCase().includes(phrase)))continue;
+      results.push(...cards);
       count++;
       const tile=document.createElement('article');
       tile.className='folio '+type;
@@ -106,7 +109,7 @@ window.TeacherStudio = (() => {
         const b=document.createElement('button');
         b.textContent=cards.length>1 ? (card.twinRole||'AB'[idx])+' · '+label(card) :
           label(card)===title ? (type==='clue'?'查看提示卡':'查看任務')+' →' : label(card)+' →';
-        b.onclick=()=>open(deck,cards,card.code);
+        b.onclick=()=>open(deck,screen==='library'?results:cards,card.code);
         tile.querySelector('.roles').append(b);
       }
       frag.append(tile);

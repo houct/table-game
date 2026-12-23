@@ -164,10 +164,7 @@
 .mg-vault-lock .mg-lock-col.sym-sqr { --sym:#69edaa; }
 .mg-vault-lock .mg-lock-col .tw-center-band { border-block:1px solid var(--sym); background:color-mix(in srgb,var(--sym) 18%,transparent); }
 .mg-vault-lock .mg-lock-col .tw-step-btn { height:clamp(29px,5svh,42px); color:var(--sym); }
-.mg-dial-app .mg-dial-gems { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-.mg-dial-app .mg-dial-gem { display:flex; justify-content:center; opacity:.9; padding:5px 0; border-top:2px solid var(--gc); }
-.mg-dial-app .mg-dial-cur { width:100%; text-align:center; background:#ffe9a84a; border-block:1px solid #7f4b1540; }
-.mg-dial-step:active,.tw-step-btn:active { filter:brightness(1.45); }
+.tw-step-btn:active { filter:brightness(1.45); }
 .mg-laser-lab .mg-opt-legend { display:flex; justify-content:space-around; font-size:clamp(10px,2.85vw,13px); padding:6px 2px; gap:2px; }
 .mg-laser-lab .mg-opt-board-wrap { width:min(100%,51svh); align-self:center; }
 .mg-laser-lab .mg-opt-cell.mirror,.mg-pr-board .mg-pr-mirror { background:radial-gradient(circle,#36678744,#040b1c); box-shadow:inset 0 0 0 1px #6993af80; }
@@ -193,13 +190,6 @@
 .mg-laser-lab .mg-gem-tag { position:absolute; bottom:1px; right:1px; border-radius:4px; background:#070b14; font-size:11px; padding:1px 2px; }
 .mg-laser-lab .mg-opt-grid-box { min-width:0; }
 .mg-laser-lab .mg-opt-row-axis { flex:none; }
-.mg-chem-lab .mg-chem-reagent { border-radius:9px; }
-.mg-chem-lab .mg-chem-reg-label { font-size:clamp(10px,3vw,14px); text-align:center; }
-.mg-chem-lab .mg-chem-reg-trait { line-height:1.3; font-size:clamp(10px,2.9vw,13px); }
-.mg-chem-lab .mg-chem-bench { padding:10px 0; }
-.mg-chem-lab[data-holding=reagent] .mg-chem-vessel,.mg-chem-lab:not([data-holding=""]):not([data-holding=reagent]) :is(.mg-chem-vessel.main,.mg-chem-ph-zone) {
-  outline:1px dashed #f6da8d; outline-offset:-2px; background:#edc86810; border-radius:10px;
-}
 .mg-bp-app .mg-bp-board-box { width:min(100%,45svh); margin:auto; }
 .mg-bp-count progress { height:7px; width:min(14vw,90px); vertical-align:middle; accent-color:#7de7fa; }
 .mg-bp-app .mg-bp-cell.head { box-shadow:inset 0 0 0 2px #ffe599,inset 0 0 17px #ffe59970; border-radius:50%; }
@@ -221,9 +211,6 @@
 .mg-seismic-lab .mg-seis-cell.selected { position:relative; }
 .mg-seis-cell.selected:after { content:""; position:absolute; inset:1px; border:1.5px solid #ffe0a3; pointer-events:none; border-radius:50%; animation:mk-ping .7s ease-out forwards; }
 @keyframes mk-ping { to { transform:scale(2.5); opacity:0; } }
-.mg-wj-bench .is-target-ready .mg-wj-plate { color:#d0fbff; background:linear-gradient(#326674,#163343); border-color:#85efff; }
-.mg-wj-bench .is-selected .mg-wj-plate { outline:2px solid #ffdf9c; }
-.mg-wj-bench .mg-wj-cap { font-weight:bold; }
 .mg-rf-temple .mg-rf-slot.is-empty { background:#e0b25212; border:2px dashed #e7c789; box-shadow:inset 0 0 12px #dfa63d29; }
 .mg-rf-temple .mg-rf-board-wrap { max-width:min(100%,52svh); }
 .mg-rf-temple .mg-rf-pedestal { padding:7px; }
@@ -249,7 +236,6 @@
   .mg-seismic-lab .mg-seis-col-map { width:min(100%,44svh); margin:auto; }
   .mg-seismic-lab .mg-msg-slot.whisper { display:none; }
   .pv-minigame-wrap .mg-apparatus.pm-game { padding:8px; gap:5px; }
-  .mg-dial-app .mg-dial-story { padding:8px; font-size:13px; line-height:1.45; }
   .mg-rf-temple .mg-rf-board-bar { margin-bottom:5px; }
   .mg-dm-lodge .mg-dm-token { padding:2px; }
 }

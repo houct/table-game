@@ -258,7 +258,7 @@ const CHEMISTRY_VARIANTS = [
     noFirstMsg: '【強酸濺射】編號最小試劑（CH-01）為濃縮酸，不可第一個倒入空容器！',
     noPair: ['B', 'C'],
     noPairMsg: '【隔離違規】奇數編號 CH-01 與 CH-05 純液不可直接同杯，會瞬間劇烈氣化！',
-    pair1: { ids: ['A', 'B'], state: 'RED', label: '猩紅酸性液', ph: 'ACID' },
+    pair1: { ids: ['A', 'B'], state: 'RED', label: '猩紅色溶液', ph: 'ACID' },
     pair2: { ids: ['C', 'D'], state: 'CYAN', label: '緩衝青藍液', ph: 'BASE' },
     finalOrder: 'ACID_FIRST',
     clues: [
@@ -779,8 +779,7 @@ function evaluateChemMix(v, items) {
 
   if (items.length === 1) {
     if (items[0] === v.noFirst) return { state: 'ERROR', reason: v.noFirstMsg };
-    const reg = v.reagents.find((r) => r.id === items[0]);
-    return { state: 'CLEAR', label: `單液 (${reg ? reg.label : items[0]})`, ph: null };
+    return { state: 'CLEAR', label: '無色單液', ph: null };
   }
 
   if (items.length === 2) {
@@ -1094,7 +1093,11 @@ function getMinigameAnswerSummary(st) {
   if (st.type === 'chemistry-lab') {
     const v = CHEMISTRY_VARIANTS.find((x) => x.id === st.variantId);
     if (!v) return '';
-    return `變體 ${v.id}｜${v.pair1.label}(${v.pair1.ids.join('+')}, ${v.pair1.ph}) ＋ ${v.pair2.label}(${v.pair2.ids.join('+')}, ${v.pair2.ph})｜順序：${v.finalOrder === 'ACID_FIRST' ? '先酸後鹼' : '先鹼後酸'}`;
+    const pair = p => {
+      const ids = p.ids[0] === v.noFirst ? [...p.ids].reverse() : p.ids;
+      return `${p.label}（${ids.map(id => st.reagents.find(r => r.id === id).label).join(' → ')}）`;
+    };
+    return `${pair(v.pair1)} ＋ ${pair(v.pair2)}｜${v.finalOrder === 'ACID_FIRST' ? '先酸後鹼' : '先鹼後酸'}`;
   }
   if (st.type === 'dial-lock') {
     return `密碼：${(st.answers || []).join(' / ')}`;
@@ -2334,9 +2337,9 @@ function getClientMinigameState(st,viewer) {
       variantId: st.variantId,
       targetStyle: st.targetStyle,
       targetName: st.targetName,
-      targetReqDesc: st.targetReqDesc,
       reagents: st.reagents,
-      vessels: st.vessels,
+      vessels: Object.fromEntries(Object.entries(st.vessels).map(([id, { items, state, label }]) =>
+        [id, { items, state, label }])),
       lastPhTest: st.lastPhTest,
       safetyLeft: st.safetyLeft,
       maxSafety: st.maxSafety,
@@ -2640,21 +2643,19 @@ function getClientMinigameState(st,viewer) {
 function syncRuntimeCluesForCard(room, targetCode, newClues) {
   if (!room.runtimeClues || !Array.isArray(newClues)) return [];
   const updatedCarriers = [];
-  let clueIdx = 0;
-
-  // 依序替換現有掛載在各玩家手牌上的該題線索
+  // 發牌與交付的順序都可能與題目不同。沿用發牌時的線索編號。
+  const byId = new Map(newClues.map((clue, i) => [`clue_${targetCode}_${i}`, clue]));
   for (const [carrierCode, list] of Object.entries(room.runtimeClues)) {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
-      if (item.targetCode === targetCode && clueIdx < newClues.length) {
-        const cl = newClues[clueIdx];
+      if (item.targetCode === targetCode && byId.has(item.id)) {
+        const cl = byId.get(item.id);
         if (typeof cl === 'string') {
           item.text = cl;
         } else if (cl && typeof cl === 'object') {
           item.text = cl.text || '';
           if (cl.imageUrl) item.imageUrl = cl.imageUrl;
         }
-        clueIdx += 1;
         updatedCarriers.push(carrierCode);
       }
     }
@@ -2662,8 +2663,9 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
 
   // 也同步更新已遞送的線索文字（若有使用 deliveredClues）
   if (room.deliveredClues && Array.isArray(room.deliveredClues[targetCode])) {
-    room.deliveredClues[targetCode].forEach((d, i) => {
-      if (i < newClues.length) d.text = newClues[i];
+    room.deliveredClues[targetCode].forEach(d => {
+      const clue = byId.get(d.id);
+      if (clue != null) d.text = typeof clue === 'string' ? clue : clue.text;
     });
   }
 
@@ -3147,23 +3149,23 @@ function applyMinigameAction(st, action, payload = {}) {
     if (action === 'reset') {
       if (st.safetyLeft > 0) return { error: '安全額度尚未耗盡，可先清空燒杯重調！' };
       const nextState = createMinigameState('chemistry-lab', st);
-      let updatedCarriers = [];
-      if (room && cardCode) updatedCarriers = syncRuntimeCluesForCard(room, cardCode, nextState.clues);
       return {
         solved: false,
-        replacedState: nextState,
-        updatedCarriers,
+        rerolled: true,
+        nextState,
+        variantIndex: CHEMISTRY_VARIANTS.findIndex(v => v.id === nextState.variantId),
         message: '🔄 已更換新的盲測配方與實驗題組，請與隊友重新核對情報！',
       };
     }
 
     if (st.safetyLeft <= 0) {
-      return { error: '安全額度已耗盡，請點擊「換題重抽」按鈕！' };
+      return { error: '安全額度已耗盡，請換一組配方！' };
     }
 
     if (action === 'clearVessel') {
       const vesselId = String(payload?.vesselId || '');
       if (!['beakerA', 'beakerB', 'finalFlask'].includes(vesselId)) return { error: '無效容器' };
+      if (st.lastPhTest?.vesselId === vesselId) st.lastPhTest = null;
       st.vessels[vesselId] = resetVessel(vesselId);
       return { solved: false, message: '🧹 已清空並潤洗該容器（不扣安全額度）。' };
     }
@@ -3185,6 +3187,7 @@ function applyMinigameAction(st, action, payload = {}) {
     }
 
     const applyMix = (vesselId, newItems) => {
+      if (st.lastPhTest?.vesselId === vesselId) st.lastPhTest = null;
       const vs = st.vessels[vesselId];
       const combined = [...vs.items, ...newItems];
       const res = evaluateChemMix(v, combined);
@@ -3197,7 +3200,7 @@ function applyMinigameAction(st, action, payload = {}) {
           message:
             st.safetyLeft > 0
               ? `${res.reason}（剩餘安全額度 ${st.safetyLeft}/${st.maxSafety}）`
-              : `💥 ${res.reason} 安全額度已耗盡，請換題重抽！`,
+              : `💥 ${res.reason} 安全額度已耗盡，請換一組配方！`,
         };
       }
       st.vessels[vesselId] = { items: combined, state: res.state, label: res.label, ph: res.ph || null };
@@ -3224,6 +3227,7 @@ function applyMinigameAction(st, action, payload = {}) {
       const fromVs = st.vessels[fromId];
       if (!fromVs || fromVs.items.length === 0) return { error: '預混燒杯是空的' };
       const itemsToTransfer = [...fromVs.items];
+      if (st.lastPhTest?.vesselId === fromId) st.lastPhTest = null;
       st.vessels[fromId] = resetVessel(fromId);
       return applyMix('finalFlask', itemsToTransfer);
     }
@@ -3428,6 +3432,7 @@ function applyMinigameAction(st, action, payload = {}) {
         solved: false,
         rerolled: true,
         nextState,
+        variantIndex: WATER_JUG_VARIANTS.findIndex(v => v.id === nextState.variantId),
         message: '🔄 已更換一組全新量杯題庫，隊友手上的線索也已即時更新！',
       };
     }

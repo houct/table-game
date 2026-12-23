@@ -1070,6 +1070,7 @@ function buildGmPreviewState(deck) {
         text: typeof clue === 'string' ? clue : clue?.text || '',
         ...(clue?.imageUrl ? { imageUrl: clue.imageUrl } : {}),
         hideTarget: !!clue?.hideTarget,
+        ...(c.minigame === 'dial-lock' ? { emblemRole: clue.carrierRole } : {}),
         delivered: false,
       })),
       solved: false,
@@ -1099,10 +1100,11 @@ function buildGmPreviewState(deck) {
 }
 
 function setGmPreviewCardFilter(onlyMissions) {
+  const active = currentState.myCards[selectedHandIndex];
   currentState.myCards = onlyMissions
     ? gmPreviewCards.filter((card) => card.isBadge ? !!card.mission : card.type !== 'clue-only')
     : gmPreviewCards;
-  selectedHandIndex = 0;
+  selectedHandIndex = Math.max(0, currentState.myCards.indexOf(active));
 }
 
 const PREVIEW_BOOKMARK = 'gm-preview-v1';
@@ -1120,7 +1122,7 @@ function bookmarkPreview() {
     seed: gmPreviewSessionSeed, deckId: currentState.deckId, development: previewDevelopment,
     onlyMissions: document.getElementById('gm-preview-only-missions').checked,
     focus:gmPreviewCards.map(c=>c.code),
-    selected: selected.code, variants: Object.fromEntries(gmPreviewCards.map(c => [c.code, c.previewVariantIndex || 0])),
+    selected: selected.code, variants: Object.fromEntries(gmPreviewCards.filter(c => c.minigameState).map(c => [c.code, c.previewVariantIndex || 0])),
     solvedText: gmPreviewCards.filter(c => !c.minigame && c.solved).map(c => c.code),
   });
 }
@@ -1235,13 +1237,37 @@ function updateGmPreviewVariantBtn(card) {
   }
 }
 
+function prepareTrialCard(state, card) {
+  const needsBoard = !!card.minigame && !card.minigameState;
+  const reset = document.getElementById('btn-gm-preview-reset');
+  reset.disabled = needsBoard && !card.previewLoadError;
+  reset.textContent = card.previewLoadError ? '重試' : '重置';
+  document.getElementById('btn-gm-preview-answer').disabled = needsBoard;
+  if (!needsBoard || previewQueues.has(card)) return;
+  syncGmPreviewMinigame(card, 'init').then(result => {
+    if (currentState !== state || state.myCards[selectedHandIndex] !== card) return;
+    if (!result?.ok) showToast('盤面載入失敗，請按重試。', 'error');
+    // Don't tear down the two cards under a finger during a swipe.
+    if (touchDraggingHoriz || swipeAnimating) {
+      refreshAfterSwipe = card;
+    } else {
+      renderMyCards(state);
+    }
+  });
+}
+
 async function launchGmPlayerPreview(onlyMissions, development, saved, deck, selected) {
   if (!IS_STUDIO || !deck || previewLoading || isGmPreviewMode) return;
   previewLoading = true;
   try {
     const next = buildGmPreviewState(deck);
     gmPreviewSessionSeed = saved?.seed || newPreviewId();
-    const pending = next.myCards.filter(c => c.type === 'minigame' && c.minigame);
+    // Opening a library card should not wait for every unrelated board in the deck.
+    const pending = next.myCards.filter(c => {
+      if (c.type !== 'minigame' || !c.minigame) return false;
+      if (saved) return c.code === saved.selected || Object.hasOwn(saved.variants || {}, c.code);
+      return !selected || deck.cards.length <= 2 || c.code === selected;
+    });
     let expired = false;
     let failed = false;
     // Limit parallel requests so the preview can't occupy every connection on the origin.
@@ -1273,20 +1299,22 @@ async function launchGmPlayerPreview(onlyMissions, development, saved, deck, sel
     bar.classList.remove('hidden');
     bar.classList.toggle('development-preview', !!development);
     const focused = deck.cards.length <= 2;
-    bar.querySelector('.debug-chk').classList.toggle('hidden', focused || !!development);
+    const clues = gmPreviewCards.filter(c => c.isBadge ? !c.mission : c.type === 'clue-only').length;
+    const showFilter = !focused && !development && clues > 0 && clues < gmPreviewCards.length;
+    document.querySelector('#trial-picker .debug-chk').classList.toggle('hidden', !showFilter);
     document.getElementById('btn-gm-preview-search').classList.toggle('hidden', focused);
     bar.classList.toggle('focused', focused);
     document.getElementById('gm-preview-label').textContent = development ? '開發' : '試玩';
     developmentRoomButton.classList.toggle('hidden', !development);
-    document.getElementById('gm-preview-only-missions').checked = !!onlyMissions;
-    setGmPreviewCardFilter(onlyMissions);
+    document.getElementById('gm-preview-only-missions').checked = showFilter && !!onlyMissions;
+    setGmPreviewCardFilter(showFilter && onlyMissions);
     selectedHandIndex = Math.max(0,currentState.myCards.findIndex(c=>c.code===(saved?.selected || selected)));
     previewLoading = false;
     switchView('game');
     renderMyCards(currentState);
     if (!saved && bookmark?.seed) requestGmPreview({ mode:'release', sessionKey:bookmark.seed });
     parent.TeacherStudio.ready();
-    if (expired || failed) showToast(expired ? '部分盤面已重新建立。' : '部分關卡載入失敗，請重試。','info');
+    if (expired) showToast('部分盤面已重新建立。','info');
   } catch (err) {
     GameHealth.record('預覽載入失敗', null, err.name);
     if (!saved && gmPreviewSessionSeed) requestGmPreview({ mode:'release', sessionKey:gmPreviewSessionSeed });
@@ -1345,6 +1373,7 @@ document.getElementById('gm-preview-only-missions')?.addEventListener('change', 
   if (!isGmPreviewMode || !currentState?.isPreview) return;
   setGmPreviewCardFilter(e.target.checked);
   renderMyCards(currentState);
+  drawTrialPicker();
 });
 document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async () => {
   if (!currentState || !currentState.isPreview) return;
@@ -1802,44 +1831,60 @@ el.btnLeaveLobby.addEventListener('click', () => {
 });
 
 // ===== 事件綁定：遊戲互動（一頁一張手牌翻頁與觸控滑動） =====
-if (el.inputFilterCode) {
-  el.inputFilterCode.addEventListener('input', () => {
-    if (!currentState) return;
-    const kw = el.inputFilterCode.value.trim().toUpperCase();
-    if (kw && currentState.myCards) {
-      const matchIdx = currentState.myCards.findIndex((c) => {
-        if (c.isBadge) {
-          return (
-            (c.character || '').toUpperCase().includes(kw) ||
-            (c.trait || '').toUpperCase().includes(kw) ||
-            (c.mission && (c.mission.code.toUpperCase().includes(kw) || c.mission.puzzle.toUpperCase().includes(kw))) ||
-            (c.props || []).some((pr) => pr.toUpperCase().includes(kw)) ||
-            (c.notes || []).some((n) => n.toUpperCase().includes(kw))
-          );
-        }
-        return (
-          c.code.toUpperCase().includes(kw) ||
-          (c.cardNumber || '').includes(kw) ||
-          (c.character || '').toUpperCase().includes(kw) ||
-          (c.title || '').toUpperCase().includes(kw)
-        );
-      });
-      if (matchIdx >= 0) selectedHandIndex = matchIdx;
-    }
-    renderMyCards(currentState);
+// Only the teacher's embedded hand has this dialog. Searching does not turn
+// the card until the teacher chooses a result.
+const trialPicker = document.getElementById('trial-picker');
+function drawTrialPicker() {
+  const list = document.getElementById('trial-picker-cards');
+  const kw = el.inputFilterCode.value.trim().toUpperCase();
+  const cards = currentState.myCards;
+  document.getElementById('trial-picker-position').textContent = `${selectedHandIndex + 1} / ${cards.length}`;
+  list.replaceChildren();
+  cards.forEach((c, index) => {
+    const number = c.cardNumber || c.mission?.code || c.code;
+    const title = c.mission?.title || c.title || c.character;
+    const fields = [number, c.code, c.character, title, c.trait, c.mission?.puzzle,
+      ...(c.props || []), ...(c.notes || []), ...c.clues.map(cl => cl.text)];
+    if (kw && !fields.join(' ').toUpperCase().includes(kw)) return;
+    const button = document.createElement('button');
+    const label = [c.twinRole, c.character !== title && c.character].filter(Boolean).join(' · ');
+    button.type = 'button';
+    button.setAttribute('aria-current', String(index === selectedHandIndex));
+    button.innerHTML = `<b>${escapeHtml(number)}</b><span>${escapeHtml(title)}${label ? `<small>${escapeHtml(label)}</small>` : ''}</span>`;
+    button.onclick = () => {
+      trialPicker.close();
+      window.selectHandCard(index);
+    };
+    list.append(button);
   });
+  if (!list.childElementCount) list.textContent = '沒有符合的卡牌';
+  list.scrollTop = 0;
 }
 
-document.getElementById('btn-gm-preview-search')?.addEventListener('click', () => {
-  if (!el.inputFilterCode) return;
-  const hidden = el.inputFilterCode.classList.toggle('hidden');
-  if (!hidden) {
-    el.inputFilterCode.focus();
-  } else if (el.inputFilterCode.value) {
-    el.inputFilterCode.value = '';
-    if (currentState) renderMyCards(currentState);
-  }
-});
+if (trialPicker) {
+  const input = el.inputFilterCode;
+  input.addEventListener('input', drawTrialPicker);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      trialPicker.querySelector('#trial-picker-cards button')?.click();
+    }
+  });
+  document.getElementById('btn-gm-preview-search').onclick = () => {
+    input.value = '';
+    drawTrialPicker();
+    trialPicker.showModal();
+    trialPicker.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'});
+  };
+  trialPicker.onclose = () => { input.value = ''; };
+  document.addEventListener('keydown', e => {
+    if (!currentState?.isPreview || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!['ArrowLeft','ArrowRight'].includes(e.key)) return;
+    if (e.target.closest('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open], .modal:not(.hidden)')) return;
+    e.preventDefault();
+    performCardSwipe(e.key === 'ArrowRight' ? 'next' : 'prev');
+  });
+}
 
 function performCardSwipe(dir) {
   if (!currentState) return;
@@ -1883,6 +1928,7 @@ let touchDraggingHoriz = false;
 let dragPreviewDir = null;
 let dragPreviewEl = null;
 let swipeAnimating = false;
+let refreshAfterSwipe = null;
 
 function cleanupDragPreview() {
   if (dragPreviewEl) {
@@ -1890,6 +1936,11 @@ function cleanupDragPreview() {
     dragPreviewEl = null;
   }
   dragPreviewDir = null;
+  if (refreshAfterSwipe && !touchDraggingHoriz && !swipeAnimating) {
+    const card = refreshAfterSwipe;
+    refreshAfterSwipe = null;
+    if (currentState?.myCards?.[selectedHandIndex] === card) renderMyCards(currentState);
+  }
 }
 
 function createAdjacentCardPreview(dir) {
@@ -2015,6 +2066,7 @@ function finishTouchDrag(e) {
       selectedHandIndex =
         dir === 'next' ? (selectedHandIndex + 1) % list.length : (selectedHandIndex - 1 + list.length) % list.length;
       lastCardSwipeDir = null;
+      refreshAfterSwipe = null;
       dragPreviewEl = null;
       dragPreviewDir = null;
       swipeAnimating = false;
@@ -2049,7 +2101,11 @@ el.myCardsContainer.addEventListener('touchcancel', finishTouchDrag, { passive: 
 function scrollActiveHandPillIntoView() {
   const activePill = el.handCardPills.querySelector('.hand-pill.active');
   if (activePill && typeof activePill.scrollIntoView === 'function') {
-    activePill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const rail = el.handCardPills.getBoundingClientRect();
+    const pill = activePill.getBoundingClientRect();
+    const jump = currentState?.isPreview && (pill.right < rail.left || pill.left > rail.right);
+    const instant = jump || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    activePill.scrollIntoView({ behavior: instant ? 'instant' : 'smooth', inline: 'center', block: 'nearest' });
   }
 }
 
@@ -3430,6 +3486,7 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'dial-lock' || card?.minigame === 'chemistry-lab') return 1550;
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
   if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
@@ -4615,7 +4672,7 @@ function renderPuzzleModal(state) {
         return `
           <div class="clue-item ${isUsed ? 'used' : ''}">
             <div class="clue-header">
-              <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(cl.targetCode)} 的線索`}</span>
+              <span class="clue-target">${cl.hideTarget ? (window.Workbench.clueBadge(cl.emblemRole) || '📜 隨身密語') : `🔑 給 ${escapeHtml(cl.targetCode)} 的線索`}</span>
               ${
                 myCard
                   ? `<label class="clue-used-toggle">
@@ -4935,7 +4992,7 @@ function renderSharedCards(state) {
                 (cl) => `
               <div class="clue-item">
                 <div class="clue-header">
-                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(getCardDisplayName(state, cl.targetCode))} 的線索`}</span>
+                  <span class="clue-target">${cl.hideTarget ? (window.Workbench.clueBadge(cl.emblemRole) || '📜 隨身密語') : `🔑 給 ${escapeHtml(getCardDisplayName(state, cl.targetCode))} 的線索`}</span>
                 </div>
                 <div>${escapeHtml(cl.text)}</div>
               </div>`
@@ -5009,6 +5066,7 @@ function renderMyCards(state, opts = {}) {
       selectedHandIndex = 0;
     }
     if (state.isPreview) {
+      prepareTrialCard(state, cards[selectedHandIndex]);
       updateGmPreviewVariantBtn(cards[selectedHandIndex] || cards[0]);
       bookmarkPreview();
     } else if (lastHand?.code !== cards[selectedHandIndex].code || lastHand?.startedAt !== state.startedAt || lastHand?.roomId !== state.roomId) {
@@ -5275,7 +5333,7 @@ function renderMyCards(state, opts = {}) {
             return `
               <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
                 <div class="clue-header">
-                  <span class="clue-target">${cl.hideTarget ? '📜 隨身密語' : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ` <button type="button" class="clue-updated-badge" onclick="dismissClueUpdated('${escapeHtml(cl.targetCode)}')" title="點擊標記已讀">${updatedBadgeText} ✕</button>` : ''}</span>
+                  <span class="clue-target">${cl.hideTarget ? (window.Workbench.clueBadge(cl.emblemRole) || '📜 隨身密語') : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ` <button type="button" class="clue-updated-badge" onclick="dismissClueUpdated('${escapeHtml(cl.targetCode)}')" title="點擊標記已讀">${updatedBadgeText} ✕</button>` : ''}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
                     已用畢
@@ -5352,8 +5410,8 @@ function renderMyCards(state, opts = {}) {
             </div>
             ${
               isMinigameCard
-                ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
-                    ${card.solved ? '🏆 查看成果' : '🕹️ 挑戰任務'}
+                ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')" ${state.isPreview && !card.minigameState ? 'disabled' : ''}>
+                    ${state.isPreview && !card.minigameState ? (card.previewLoadError ? '尚未載入' : '準備中…') : card.solved ? '🏆 查看成果' : '🕹️ 挑戰任務'}
                   </button>`
                 : isPoke && card.propImages && card.propImages.length
                   ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">

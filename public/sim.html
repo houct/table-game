@@ -520,21 +520,25 @@
     <div id="gm-preview-bar" class="debug-hand-bar hidden">
       <span id="gm-preview-label" class="tag tag-host">試玩</span>
       <button type="button" id="btn-development-room" class="btn btn-secondary btn-xs hidden" title="使用目前的任務建立測試房">開測試房</button>
-      <label class="debug-chk">
-        <input id="gm-preview-only-missions" type="checkbox" />
-        <span>只看任務</span>
-      </label>
-      <button type="button" id="btn-gm-preview-search" class="btn btn-secondary btn-xs gm-pv-search-btn" title="搜尋題號或名稱" aria-label="搜尋">🔍</button>
-      <input id="input-filter-code" type="text" class="filter-input filter-input-mini hidden" placeholder="搜題號／名稱..." autocomplete="off" />
+      <button type="button" id="btn-gm-preview-search" class="btn btn-secondary btn-xs" aria-haspopup="dialog" aria-controls="trial-picker">選牌 ▾</button>
       <button type="button" id="btn-gm-preview-reset" class="btn btn-ghost btn-xs">重置</button>
       <button type="button" id="btn-gm-preview-variant" class="btn btn-secondary btn-xs">🔀 換題庫</button>
       <button type="button" id="btn-gm-preview-answer" class="btn btn-secondary btn-xs">看答案</button>
       <button type="button" id="btn-gm-preview-exit" class="btn btn-danger btn-xs">返回</button>
     </div>
+    <dialog id="trial-picker" aria-labelledby="trial-picker-title">
+      <header>
+        <h3 id="trial-picker-title">快速選牌 <small id="trial-picker-position"></small></h3>
+        <label class="debug-chk"><input id="gm-preview-only-missions" type="checkbox" />只看任務</label>
+        <form method="dialog"><button aria-label="關閉選牌" autofocus>×</button></form>
+      </header>
+      <input id="input-filter-code" type="search" placeholder="搜尋卡號、角色、任務" aria-label="搜尋手牌" autocomplete="off" />
+      <div id="trial-picker-cards"></div>
+    </dialog>
   </template>
   <dialog id="play-shell"><div id="play-loading">正在準備牌面…</div><button id="close-studio-game" class="btn btn-ghost">返回工作室</button></dialog>
   <script src="/sound-desk.js?v=26a"></script>
-  <script src="/studio.js?v=26a"></script>
+  <script src="/studio.js?v=26b"></script>
   <script>
     const KEY_STORAGE = 'table_game_sim_key';
     const SIM_ID_STORAGE = 'table_game_sim_selected_id';

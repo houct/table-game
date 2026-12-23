@@ -258,7 +258,36 @@ body.is-gm-preview #gm-preview-bar {flex-wrap:wrap;gap:5px;align-items:center;ov
 body.is-gm-preview #gm-preview-bar .btn-xs {padding:6px 9px;min-height:32px;}
 body.is-gm-preview #btn-gm-preview-exit {order:-2;margin:0;color:#ffdf9f;background:#332817;border-color:#bc924d;}
 body.is-gm-preview #gm-preview-bar.focused .btn-xs {flex:1;}
-body.is-gm-preview #gm-preview-bar .filter-input-mini {max-width:100%;flex:1;min-width:110px;}
+body.is-gm-preview #btn-gm-preview-search {color:#ffe2a7;border-color:#b3884b;}
+#trial-picker {
+  margin:auto;padding:14px;border:1px solid #95733d;border-radius:18px;
+  width:min(430px,calc(100vw - 24px));max-height:86dvh;
+  background:linear-gradient(145deg,#2d251d,#151312);color:#ffdfa1;
+  box-shadow:0 20px 60px #0008;
+}
+#trial-picker[open] {display:flex;flex-direction:column;gap:10px;}
+#trial-picker::backdrop {background:#080807b8;}
+#trial-picker header {display:flex;align-items:center;gap:14px;}
+#trial-picker h3 {margin:0 auto 0 0;font-size:17px;}
+#trial-picker-position {display:inline-block;font:13px monospace;white-space:nowrap;color:#ddc9ad;}
+#trial-picker .debug-chk {min-height:36px;font-size:14px;}
+#trial-picker button {color:inherit;background:#ffffff08;border:1px solid #dbb77640;border-radius:10px;cursor:pointer;}
+#trial-picker form button {width:36px;height:36px;font-size:20px;}
+#trial-picker input[type=search] {
+  flex:none;width:100%;border-radius:10px;padding:10px 12px;
+  font-size:16px;background:#130f0c;color:#ffedd3;border:1px solid #dbb77655;
+}
+#trial-picker-cards {overflow:auto;overscroll-behavior:contain;display:grid;grid-auto-rows:max-content;gap:5px;min-height:44px;}
+#trial-picker-cards button {display:flex;align-items:center;gap:12px;text-align:left;font-size:15px;padding:9px;min-height:46px;}
+#trial-picker-cards button:is(:hover,:focus-visible) {border-color:#ebc885;}
+#trial-picker-cards button[aria-current=true] {background:#67481e;color:#fff5d6;border-color:#efc574;}
+#trial-picker-cards b {min-width:44px;text-align:center;font:700 14px monospace;color:#ffda83;}
+#trial-picker-cards small {display:block;font-size:13px;color:#d5c7ae;margin-top:2px;}
+@media(max-width:350px) {
+  #trial-picker header {gap:6px;}
+  #trial-picker h3 {font-size:15px;}
+  #trial-picker .debug-chk {font-size:13px;white-space:nowrap;}
+}
 @media(max-width:580px){
   body.is-gm-preview #gm-preview-bar .tag-host {display:none;}
   body.is-gm-preview #gm-preview-bar .btn-xs {font-size:12px; padding:6px;}

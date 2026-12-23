@@ -190,6 +190,38 @@ async function multiplayer(url, clients, key) {
   await request(gm, 'music:source', {mode:'leave'});
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
+  const hands = () => players.flatMap(socket => socket.state.myCards);
+  const verses = hands().flatMap(c => c.clues.filter(cl => cl.emblemRole));
+  assert.equal(verses.length, 4);
+  assert.equal(new Set(verses.map(cl => cl.emblemRole)).size, 4);
+  assert(verses.every(cl => cl.hideTarget));
+  for (const type of ['chemistry-lab', 'water-jugs']) {
+    const owner = players.find(s => s.state.myCards.some(c => c.minigame === type));
+    const {code, minigameState} = owner.state.myCards.find(c => c.minigame === type);
+    const carried = () => hands().flatMap(card => card.clues
+      .filter(cl => cl.targetCode === code).map(cl => ({...cl, carrier:card.code})));
+    const previous = carried();
+    assert.equal(previous.length, 2);
+    const last = previous.find(cl => cl.id.endsWith('_1'));
+    const holder = players.find(s => s.state.myCards.some(c => c.code === last.carrier));
+    await request(holder, 'game:deliverClue', {fromCardCode:last.carrier, clueId:last.id});
+    const move = (action, payload = {}) => request(owner, 'game:minigameAction', {cardCode:code, action, payload});
+    if (type === 'chemistry-lab') {
+      const reagentId = 'DBAC'[Number(minigameState.variantId.slice(-1)) - 1];
+      for (let i = 0; i < 3; i++) assert((await move('pourReagent', {reagentId, vesselId:'beakerA'})).hitTrap);
+    }
+    const result = await move(type === 'chemistry-lab' ? 'reset' : 'reroll');
+    assert(result.rerolled);
+    const id = result.clientState.variantId;
+    assert.notEqual(id, minigameState.variantId);
+    await until(() => hands().find(c => c.code === code).minigameState.variantId === id, 'new board');
+    const {createMinigameState} = require('../minigames');
+    const expected = createMinigameState(type, null, {variantIndex:Number(id.slice(-1)) - 1});
+    assert.equal(id, expected.variantId);
+    await until(() => carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]), 'new clues');
+    assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
+  }
+  console.log('Workbench: four verse stamps and synchronized replacement clues OK');
   // Pointing is private to the two cards and must not move either pawn.
   const shadow = s => s.state?.myCards.find(c => c.minigame === 'shadow-maze');
   const day = players.find(s => shadow(s)?.twinRole === 'A');

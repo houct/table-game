@@ -331,7 +331,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
     const nextPreviewState = (result.rerolled && result.nextState) ? result.nextState : result.replacedState;
     if (nextPreviewState) {
       entry.state = nextPreviewState;
-      entry.variantIndex = (entry.variantIndex + 1) % count;
+      entry.variantIndex = result.variantIndex ?? (entry.variantIndex + 1) % count;
     }
     if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge','prism-relay','shadow-maze'].includes(type)) entry.variantIndex = entry.state.floorIdx;
     const response = {
@@ -622,6 +622,7 @@ function mountCluesForActiveCards(room) {
           targetCode: card.code,
           text: fc.text,
           hideTarget: !!fc.hideTarget,
+          ...(card.minigame === 'dial-lock' ? { emblemRole: fc.carrierRole } : {}),
         });
       });
       continue;
