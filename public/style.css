@@ -8681,31 +8681,6 @@ body {
   background: linear-gradient(120deg, #775128, #33220f 42%, #63431e 75%, #30210f);
   box-shadow: inset 0 1px 0 #efd29c90, inset 0 -5px 0 #1c130c8a, 0 10px 24px #0008;
 }
-.mg-lock-bolt {
-  justify-self: center;
-  width: 85px;
-  height: 13px;
-  padding: 2px;
-  overflow: hidden;
-  border-radius: 6px;
-  background: #201408;
-  box-shadow: inset 0 1px 3px #000;
-}
-.mg-lock-bolt span {
-  display: block;
-  width: 72%;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(#e5bd71, #a37229 48%, #513511);
-}
-.mg-lock-housing.is-open .mg-lock-bolt span { transform: translateX(-82%); }
-.mg-lock-housing.is-unlocking .mg-lock-bolt span { animation: mgLockRelease .9s both; }
-@keyframes mgLockRelease {
-  0%, 20% { transform: translateX(0); }
-  42% { transform: translateX(6%); }
-  69%, 100% { transform: translateX(-82%); }
-}
-
 .mg-lock-plaque {
   background: linear-gradient(180deg, rgba(120, 53, 15, 0.42), rgba(69, 26, 3, 0.62));
   border: 1.5px solid rgba(251, 191, 36, 0.5);
@@ -12156,96 +12131,6 @@ body {
   font-size: 0.75rem;
 }
 /* 百變怪的謝幕照 */
-.pv-minigame-wrap .curtain-game, .curtain-game {
-  min-width: 0;
-  min-height: 0;
-  align-self: flex-start;
-  gap: 12px;
-  background: linear-gradient(145deg, #34222b, #17121c);
-  color: #fae9c6;
-}
-.curtain-nav { display: flex; align-items: center; gap: 8px; }
-.curtain-nav { justify-content: space-between; }
-.curtain-nav button {
-  width: 44px; height: 40px; border-radius: 10px; border: 1px solid var(--brass-dim);
-  font-size: 24px; background: var(--bg-panel); color: var(--brass-bright); cursor: pointer;
-}
-.curtain-nav button:disabled { opacity: .35; }
-.curtain-reel {
-  display: flex; width: 100%; overflow-x: auto; scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 12px;
-}
-.curtain-reel::-webkit-scrollbar { display: none; }
-.curtain-photo {
-  flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always;
-  border: 5px solid #e3cfad; border-bottom-width: 12px; border-radius: 12px;
-  overflow: hidden;
-  background: #302128;
-}
-.curtain-shot {
-  position: relative;
-  aspect-ratio: 3 / 2;
-  background: url('/images/curtain-stage.jpg') center / cover;
-  transform-origin: var(--shot-origin, 50%) 67%;
-}
-.curtain-photo:nth-child(2) .curtain-shot { filter: saturate(.89) brightness(.94); }
-.curtain-photo:nth-child(3) .curtain-shot { filter: sepia(.1) brightness(1.08); }
-.curtain-cast { position: absolute; inset: 27% 3% 9%; display: flex; }
-.curtain-cast button {
-  width: 25%; border: 0; padding: 0; background: transparent; cursor: zoom-in;
-}
-.curtain-group-art { display: block; width: 100%; pointer-events: none; }
-.curtain-group-art .mg-dm-poke-svg { width: 48px; height: 48px; filter: none; }
-.curtain-game [data-wide][hidden] { display: none; }
-.curtain-reel.zoomed .curtain-shot { transform: scale(2.4); }
-.curtain-reel.zoomed .curtain-cast button { cursor: zoom-out; }
-.curtain-viewport { position: relative; overflow: hidden; border-radius: 12px; }
-.curtain-photo-tools { position: absolute; inset: auto 10px 16px; display: flex; justify-content: space-between; pointer-events: none; }
-.curtain-photo-tools button { min-height: 36px; pointer-events: auto; }
-.curtain-photo-tools [data-wide] { background: #241727ed; color: #fff2ce; }
-.curtain-photo-tools [hidden] { display: none; }
-.curtain-route { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.curtain-route button {
-  min-height: 52px;
-  display: grid;
-  align-content: center;
-  border: 1px solid #806649;
-  border-radius: 7px;
-  font: inherit;
-  font-size: .72rem;
-  color: #fff3dc;
-  background: linear-gradient(#3215248a, #1c1225ed), url('/images/curtain-stage.jpg') center / cover;
-  cursor: pointer;
-}
-.curtain-route button[aria-pressed="true"] { border-color: #f6d78a; box-shadow: inset 0 0 0 1px #f6d78a; }
-.curtain-route strong { color: #ffd697; }
-.curtain-viewport::after { content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.curtain-viewport.is-recording::after { background: #fff1ce; animation: curtainFlash .28s ease-out; }
-.curtain-viewport.is-celebrating::before,
-.curtain-viewport.is-celebrating::after {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  inset-block: 0;
-  width: 50%;
-  opacity: 0;
-  background: repeating-linear-gradient(90deg, #3a1029, #701b3b 15%, #550f2e 25%);
-  animation: curtainClose .92s ease-in-out;
-  pointer-events: none;
-}
-.curtain-viewport.is-celebrating::before { left: 0; transform-origin: left; border-right: 2px solid #d9a766; }
-.curtain-viewport.is-celebrating::after { left: auto; right: 0; transform-origin: right; border-left: 2px solid #d9a766; }
-@keyframes curtainFlash { 0% { opacity: .8; } 100% { opacity: 0; } }
-@keyframes curtainClose {
-  0% { opacity: 1; transform: scaleX(0); }
-  65%, 83% { opacity: 1; transform: scaleX(1); }
-  100% { opacity: 0; transform: scaleX(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .curtain-viewport.is-recording::after, .curtain-viewport.is-celebrating::before,
-  .curtain-viewport.is-celebrating::after, .mg-lock-housing.is-unlocking .mg-lock-bolt span { animation: none; }
-}
-
 /* 探險家背包塞箱 */
 .mg-apparatus.mg-pack {
   width: 100%;
@@ -12804,15 +12689,6 @@ button.mg-star-clue { cursor: pointer; }
 }
 .mg-star-shifts button { min-width: 46px; min-height: 36px; }
 .mg-star-shifts span { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
-.mg-star-layer-details summary {
-  width: fit-content;
-  margin-inline: auto;
-  padding: 4px 6px;
-  color: #c4d5eb;
-  font-size: .8rem;
-  cursor: pointer;
-}
-.mg-star-layer-details[open] summary { margin-bottom: 6px; }
 .mg-star-layers {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -12848,16 +12724,6 @@ button.mg-star-clue { cursor: pointer; }
   background: repeating-linear-gradient(135deg, #354259 0 3px, #253147 3px 7px);
 }
 .mg-star-layer-grid .mg-star-mark { font-size: clamp(.65rem, 3vw, .95rem); }
-.mg-star-status { flex: none; height: 1.55em; overflow: auto; text-align: center; font-size: .83rem; color: #ffe0a1; }
-.mg-star-confirm {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  min-height: 48px;
-  font-size: .83rem;
-}
-.mg-star-confirm .mg-coop-ready-bar { width: 100%; margin: 0; }
 .mg-star-celebrate .mg-star-cell.is-lit { animation: mg-star-light .95s ease-out; }
 @keyframes mg-star-light {
   45% { color: #fff8d8; background: #425c75; text-shadow: 0 0 .8em #ffdb81; }
@@ -12880,10 +12746,6 @@ button.mg-star-clue { cursor: pointer; }
   .mg-star-legend { gap: 3px 8px; margin-bottom: 5px; }
   .mg-star-shifts { margin-top: 5px; }
   .mg-star-shifts button { min-height: 44px; }
-  .mg-star-layer-details { order: 1; }
-  .mg-star-layer-details summary { padding-block: 7px; }
-  .mg-star-status { font-size: .75rem; height: 1.35em; }
-  .mg-star-confirm { min-height: 44px; }
 }
 
 /* MG62–63 • parallel stained-glass windows */

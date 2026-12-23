@@ -1436,251 +1436,213 @@
   // ===== 6. 三元聯立幾何密碼鎖（對齊奧茲時鐘物理慣性無限循環轉輪） =====
   function renderSymbolLock(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
-    const ui = getUiState(card.code, () => ({ digits: [0, 0, 0], variantId: st.variantId }));
-    if (ui.variantId !== st.variantId) {
-      ui.digits = [0, 0, 0];
-      ui.variantId = st.variantId;
+    const disabled = !isOwner || isSolved;
+    const ui = getUiState(card.code, () => ({}));
+    const round = st.variantId + ':' + st.attempts;
+    if (ui.round !== round) Object.assign(ui, { digits:[0,0,0], round });
+    if (st.verifiedCode) ui.digits = [...st.verifiedCode].map(Number);
+    const last = boardFrames.get(container);
+    const unlock = isSolved && last && !last.solved;
+    const jammed = !isSolved && (feedback?.type === 'err' || last?.retry < st.retriesUsed);
+    const snapshot = JSON.stringify([round, isOwner, isSolved, st.retriesUsed]);
+    if (last?.snapshot === snapshot && last.root === container.firstElementChild) {
+      if (feedback?.type === 'err') last.cooldown();
+      return;
     }
-
-    const symbols = [
-      { sym: '▲', cls: 'sym-tri', label: '三角' },
-      { sym: '●', cls: 'sym-cir', label: '圓形' },
-      { sym: '■', cls: 'sym-sqr', label: '方塊' },
-    ];
-    const digitsArr = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-    const trackItemsHtml = [...digitsArr, ...digitsArr, ...digitsArr]
-      .map((d) => `<div class="tw-item">${d}</div>`)
-      .join('');
-
-    const colsHtml = symbols
-      .map(
-        (item, idx) => `<div class="tw-col-group mg-lock-col ${item.cls}">
-          <div class="mg-dial-sym ${item.cls}">${item.sym}</div>
-          <button type="button" class="tw-step-btn" data-lock-step="${idx}" data-delta="-1" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="${item.label}上一位">▲</button>
-          <div class="tw-viewport mg-lock-vp" data-lock-dial="${idx}">
-            <div class="tw-center-band"></div>
-            <div class="tw-track">${trackItemsHtml}</div>
-          </div>
-          <button type="button" class="tw-step-btn" data-lock-step="${idx}" data-delta="1" ${!isOwner || isSolved ? 'disabled' : ''} aria-label="${item.label}下一位">▼</button>
-        </div>`
-      )
-      .join('');
-
-    container.innerHTML = `
-      <div class="mg-apparatus mg-vault-lock">
-        <div class="mg-top-bar">
-          <span class="mg-app-title">🔐 幾何密碼鎖</span>
-          <div class="mg-top-right">
-            ${retryDotsHtml(st)}
-            ${tutBtnHtml()}
+    const symbols = ['▲','●','■'];
+    const names = ['三角','圓形','方塊'];
+    const classes = ['sym-tri','sym-cir','sym-sqr'];
+    const equation = esc(st.equation).replace(/[▲●■]/g, sign =>
+      `<span class="${classes[symbols.indexOf(sign)]}">${sign}</span>`);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const columns = symbols.map((sign,i) => `<div class="tw-col-group mg-lock-col ${classes[i]}">
+      <div class="mg-dial-sym">${sign}</div>
+      <button type="button" class="tw-step-btn" data-lock-step="${i}" data-delta="-1"
+        ${disabled ? 'disabled' : ''} aria-label="${names[i]}上一位">▲</button>
+      <div class="tw-viewport mg-lock-vp" data-lock-dial="${i}" tabindex="${disabled ? '-1' : '0'}"
+        role="spinbutton" aria-label="${names[i]}" aria-valuemin="0" aria-valuemax="9" aria-disabled="${disabled}">
+        <div class="tw-center-band"></div>
+        <div class="tw-track" aria-hidden="true">${Array.from({length:30}, (_,d) => `<div class="tw-item">${d%10}</div>`).join('')}</div>
+      </div>
+      <button type="button" class="tw-step-btn" data-lock-step="${i}" data-delta="1"
+        ${disabled ? 'disabled' : ''} aria-label="${names[i]}下一位">▼</button>
+    </div>`).join('');
+    container.innerHTML = `<div class="mg-apparatus mg-vault-lock">
+      <div class="mg-top-bar">
+        <span class="mg-app-title">🔐 幾何密碼鎖</span>
+        <div class="mg-top-right">${retryDotsHtml(st)}${tutBtnHtml()}</div>
+      </div>
+      <div class="vault-case ${isSolved ? 'open' : ''} ${unlock ? 'unlocking' : jammed ? 'jammed' : ''}">
+        <div class="vault-inside" aria-hidden="true"><span>✦</span></div>
+        <div class="mg-lock-housing">
+          <div class="vault-bolts" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="mg-lock-plaque"><div class="mg-plaque-eq">${equation}</div></div>
+          <div class="tw-wheel-picker mg-lock-picker">${columns}</div>
+          <div class="vault-handle">
+            <button type="button" id="mg-lock-submit" aria-label="扳動把手解鎖"></button>
           </div>
         </div>
-
-        <div class="mg-lock-housing ${isSolved ? 'is-open' : ''} ${isSolved && feedback?.type === 'ok' ? 'is-unlocking' : ''} ${feedback?.type === 'err' ? 'shake' : ''}">
-          <span class="mg-dial-rivet tl"></span><span class="mg-dial-rivet tr"></span>
-          <span class="mg-dial-rivet bl"></span><span class="mg-dial-rivet br"></span>
-          <div class="mg-lock-plaque">
-            <div class="mg-plaque-sub">銘文算式</div>
-            <div class="mg-plaque-eq">${esc(st.equation || '')}</div>
-          </div>
-          <div class="tw-wheel-picker mg-lock-picker">${colsHtml}</div>
-          <div class="mg-lock-bolt" aria-hidden="true"><span></span></div>
-        </div>
-
-        ${feedback ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>` : `<div class="mg-msg-slot whisper"><span>甩動、滑輪或輕點轉輪上下緣調整密碼，問隊友線索</span></div>`}
-
-        <div class="mg-bottom-bar">
-          <button type="button" class="mg-key-amber" id="mg-lock-submit">🔓 解鎖密碼</button>
-        </div>
-      </div>`;
-
-    const submitBtn = container.querySelector('#mg-lock-submit');
-    const syncSubmitText = () => {
-      if (!submitBtn) return;
-      if (getCooldownRemainingSec(card.code) > 0) return;
-      submitBtn.textContent = `🔓 解鎖密碼（${ui.digits.join('')}）`;
+      </div>
+      <div class="vault-status" role="status">${isSolved ? '保險箱已開啟' :
+        jammed ? (st.retriesUsed ? '密碼不符，還有一次機會' : '算式已更換') : '扳動把手解鎖'}</div>
+    </div>`;
+    const root = container.firstElementChild;
+    const submit = root.querySelector('#mg-lock-submit');
+    let sending = false;
+    const cooldown = () => {
+      root.classList.remove('testing');
+      sending = false;
+      bindCooldownButton(card.code, submit, '', disabled);
     };
-    bindCooldownButton(card.code, submitBtn, `🔓 解鎖密碼（${ui.digits.join('')}）`, !isOwner || isSolved);
+    boardFrames.set(container, { root, snapshot, solved:isSolved, retry:st.retriesUsed, cooldown });
+    cooldown();
+    if (unlock) {
+      [0,1,2].forEach(i => instrumentTone(530, 105, 155, 270 + i*145, .09, 'triangle'));
+      slotLater(container, () => { if (root.isConnected) playSfx('gate-click'); }, 740);
+    } else if (jammed) instrumentTone(167, 69, 220, 130, .09, 'triangle');
 
-    const ITEM_H = 40;
-    const COUNT = 10;
-    const CYCLE_H = COUNT * ITEM_H;
-    const controllers = {};
-
-    container.querySelectorAll('.mg-lock-vp').forEach((vp) => {
-      const idx = Number(vp.dataset.lockDial);
+    // Store the input destination independently of the interpolated wheel position.
+    // A handle press can then finish every queued step, even before the next frame.
+    const digit = v => ((Math.round(v) % 10) + 10) % 10;
+    const wheels = [...root.querySelectorAll('.mg-lock-vp')].map((vp,i) => {
       const track = vp.querySelector('.tw-track');
-      const items = [...track.querySelectorAll('.tw-item')];
-      let offset = (ui.digits[idx] || 0) * ITEM_H;
-      let velocity = 0;
-      let rafId = null;
-      let targetOffset = null;
-      let dragging = false;
-      let startY = 0;
-      let movedPx = 0;
-      let lastY = 0;
-      let lastTime = 0;
-      let lastDigit = ui.digits[idx] || 0;
-
-      const wrapOffset = (val) => ((val % CYCLE_H) + CYCLE_H) % CYCLE_H;
-
-      const renderTrack = (silent = false) => {
-        const w = wrapOffset(offset);
-        const translateY = ITEM_H - (w + CYCLE_H);
-        track.style.transform = `translate3d(0, ${translateY.toFixed(2)}px, 0)`;
-        const activeIdx = Math.round(w / ITEM_H) % COUNT;
-        if (activeIdx !== lastDigit) {
-          lastDigit = activeIdx;
+      const items = [...track.children];
+      const pitch = 40;
+      let position = ui.digits[i], destination = position, active = -1;
+      let frame, drag, speed = 0;
+      function paint(silent = false) {
+        const offset = (position % 10 + 10) % 10 + 10;
+        track.style.transform = `translate3d(0,${(1-offset)*pitch}px,0)`;
+        const center = Math.round(offset);
+        if (active !== center) {
+          items[active]?.classList.remove('active');
+          items[center].classList.add('active');
+          active = center;
           if (!silent) playSfx('lock-tick');
         }
-        ui.digits[idx] = activeIdx;
-        const centerGlobalIdx = COUNT + Math.round(w / ITEM_H);
-        items.forEach((it, i) => it.classList.toggle('active', i === centerGlobalIdx));
-        syncSubmitText();
-      };
-
-      const stopAnim = () => {
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
+        for (let k=center-2; k<=center+2; k++) {
+          const distance = k-offset;
+          items[k].style.transform = `perspective(180px) rotateX(${-distance*37}deg) scale(${1.07-Math.abs(distance)*.12})`;
         }
-        targetOffset = null;
-      };
-
-      const animateToNearest = () => {
-        const nearest = Math.round(offset / ITEM_H) * ITEM_H;
-        targetOffset = nearest;
-        const stepSnap = () => {
-          if (!vp.isConnected || targetOffset === null) return;
-          const diff = targetOffset - offset;
-          if (Math.abs(diff) < 0.4) {
-            offset = wrapOffset(targetOffset);
-            targetOffset = null;
-            rafId = null;
-            renderTrack();
-            return;
-          }
-          offset += diff * 0.24;
-          renderTrack();
-          rafId = requestAnimationFrame(stepSnap);
-        };
-        rafId = requestAnimationFrame(stepSnap);
-      };
-
-      const startInertia = () => {
-        let prevTs = performance.now();
-        const tick = (ts) => {
-          if (!vp.isConnected) return;
-          const dt = Math.min(32, Math.max(8, ts - prevTs));
-          prevTs = ts;
-          offset += velocity * dt;
-          velocity *= Math.pow(0.92, dt / 16);
-          renderTrack();
-          if (Math.abs(velocity) < 0.05) {
-            velocity = 0;
-            animateToNearest();
-            return;
-          }
-          rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
-      };
-
-      const stepBy = (deltaSteps) => {
-        if (!isOwner || isSolved) return;
-        const base = targetOffset !== null ? targetOffset : Math.round(offset / ITEM_H) * ITEM_H;
-        stopAnim();
-        targetOffset = base + deltaSteps * ITEM_H;
-        const stepSmooth = () => {
-          if (!vp.isConnected || targetOffset === null) return;
-          const diff = targetOffset - offset;
-          if (Math.abs(diff) < 0.4) {
-            offset = wrapOffset(targetOffset);
-            targetOffset = null;
-            rafId = null;
-            renderTrack();
-            return;
-          }
-          offset += diff * 0.28;
-          renderTrack();
-          rafId = requestAnimationFrame(stepSmooth);
-        };
-        rafId = requestAnimationFrame(stepSmooth);
-      };
-
-      if (isOwner && !isSolved) {
-        vp.addEventListener('pointerdown', (e) => {
-          vp.setPointerCapture(e.pointerId);
-          stopAnim();
-          dragging = true;
-          velocity = 0;
-          startY = e.clientY;
-          movedPx = 0;
-          lastY = e.clientY;
-          lastTime = performance.now();
-        });
-
-        vp.addEventListener('pointermove', (e) => {
-          if (!dragging) return;
-          const now = performance.now();
-          const dy = lastY - e.clientY;
-          movedPx = Math.max(movedPx, Math.abs(e.clientY - startY));
-          const dt = Math.max(1, now - lastTime);
-          offset += dy;
-          const instantV = dy / dt;
-          velocity = velocity * 0.55 + instantV * 0.45;
-          lastY = e.clientY;
-          lastTime = now;
-          renderTrack();
-        });
-
-        const endDrag = (e) => {
-          if (!dragging) return;
-          dragging = false;
-          if (movedPx < 5 && e && typeof e.clientY === 'number') {
-            const rect = vp.getBoundingClientRect();
-            const relY = e.clientY - rect.top;
-            if (relY < rect.height * 0.36) return stepBy(-1);
-            if (relY > rect.height * 0.64) return stepBy(1);
-          }
-          const idleMs = performance.now() - lastTime;
-          if (idleMs > 90 || Math.abs(velocity) < 0.08) {
-            velocity = 0;
-            animateToNearest();
-          } else {
-            velocity = Math.max(-2.6, Math.min(2.6, velocity));
-            startInertia();
-          }
-        };
-
-        vp.addEventListener('pointerup', endDrag);
-        vp.addEventListener('pointercancel', endDrag);
-        vp.addEventListener(
-          'wheel',
-          (e) => {
-            e.preventDefault();
-            stepBy(e.deltaY > 0 ? 1 : -1);
-          },
-          { passive: false }
-        );
+        vp.setAttribute('aria-valuenow', digit(position));
       }
-
-      controllers[idx] = { stepBy };
-      renderTrack(true);
+      function stop() {
+        cancelAnimationFrame(frame);
+        speed = 0;
+      }
+      function settle() {
+        stop();
+        position = destination = ui.digits[i] = digit(destination);
+        paint(true);
+      }
+      function spin() {
+        if (reduced) return settle();
+        let last = performance.now();
+        function tick(now) {
+          if (!root.isConnected) return;
+          const dt = Math.min(40, Math.max(5, now-last));
+          last = now;
+          if (speed) {
+            position += speed * dt;
+            speed *= Math.exp(-dt / 120);
+            destination = Math.round(position);
+            ui.digits[i] = digit(destination);
+            if (Math.abs(speed) < .0014) speed = 0;
+          } else {
+            position += (destination-position) * (1-Math.exp(-dt/46));
+            if (Math.abs(destination-position) < .012) return settle();
+          }
+          paint();
+          frame = requestAnimationFrame(tick);
+        }
+        frame = requestAnimationFrame(tick);
+      }
+      function step(delta) {
+        if (disabled || drag || sending) return;
+        stop();
+        destination += delta;
+        ui.digits[i] = digit(destination);
+        if (reduced) playSfx('lock-tick');
+        spin();
+      }
+      paint(true);
+      if (!disabled) {
+        vp.onpointerdown = e => {
+          if (drag || sending || e.button !== 0) return;
+          stop();
+          vp.setPointerCapture(e.pointerId);
+          drag = {id:e.pointerId, y:e.clientY, last:e.clientY, time:performance.now(), moved:false};
+        };
+        vp.onpointermove = e => {
+          if (drag?.id !== e.pointerId) return;
+          if (!drag.moved && Math.abs(e.clientY - drag.y) < 5) return;
+          drag.moved = true;
+          const now = performance.now(), dy = (drag.last - e.clientY) / pitch;
+          position += dy;
+          speed = speed*.48 + .52*dy/Math.max(5, now-drag.time);
+          drag.time = now;
+          drag.last = e.clientY;
+          destination = Math.round(position);
+          ui.digits[i] = digit(destination);
+          paint();
+        };
+        vp.onpointerup = vp.onpointercancel = vp.onlostpointercapture = e => {
+          if (drag?.id !== e.pointerId) return;
+          const {moved,time} = drag;
+          drag = null;
+          if (!moved && e.type === 'pointerup') {
+            const y = e.clientY - vp.getBoundingClientRect().top;
+            if (y < pitch || y > 2*pitch) return step(y < pitch ? -1 : 1);
+          }
+          if (!moved || e.type !== 'pointerup' || performance.now()-time > 90) speed = 0;
+          speed = Math.max(-.036, Math.min(.036, speed));
+          spin();
+        };
+        vp.onwheel = e => { e.preventDefault(); step(e.deltaY > 0 ? 1 : -1); };
+        vp.onkeydown = e => {
+          if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+          e.preventDefault();
+          step(e.key === 'ArrowUp' ? -1 : 1);
+        };
+      }
+      return { step, settle, held:() => !!drag };
     });
-
-    container.querySelectorAll('[data-lock-step]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.lockStep);
-        const delta = Number(btn.dataset.delta);
-        if (controllers[idx]) controllers[idx].stepBy(delta);
-      });
+    if (disabled) return;
+    root.querySelectorAll('[data-lock-step]').forEach(btn => {
+      btn.onclick = () => wheels[btn.dataset.lockStep].step(Number(btn.dataset.delta));
     });
-
-    if (submitBtn) {
-      submitBtn.addEventListener('click', () => onAction('submit', { code: ui.digits.join('') }));
+    function release() {
+      if (sending || submit.disabled || wheels.some(w => w.held())) return;
+      wheels.forEach(w => w.settle());
+      sending = submit.disabled = true;
+      root.classList.add('testing');
+      playSfx('gate-click');
+      onAction('submit', {code:ui.digits.join('')});
+      slotLater(container, () => {
+        if (root.isConnected && sending) cooldown();
+      }, 10000);
     }
-    if (isSolved && feedback?.type === 'ok') playSfx('gate-click');
+    let grip, suppressClick = false;
+    submit.onclick = e => { if (!suppressClick || !e.detail) release(); };
+    submit.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0 || submit.disabled) return;
+      submit.setPointerCapture(e.pointerId);
+      grip = {id:e.pointerId, y:e.clientY, x:e.clientX, travel:0};
+      suppressClick = false;
+    };
+    submit.onpointermove = e => {
+      if (grip?.id !== e.pointerId) return;
+      grip.travel = Math.min(42, Math.hypot(e.clientY-grip.y,e.clientX-grip.x));
+      submit.style.setProperty('--turn', grip.travel + 'deg');
+    };
+    submit.onpointerup = submit.onpointercancel = submit.onlostpointercapture = e => {
+      if (grip?.id !== e.pointerId) return;
+      suppressClick = grip.travel > 5;
+      const commit = e.type === 'pointerup' && grip.travel >= 19;
+      grip = null;
+      submit.style.removeProperty('--turn');
+      if (commit) release();
+    };
   }
 
   // ===== 7. 盲眼雷射光學陣（純座標 6x6、空白格/寶石標記、SVG 雷射延伸動畫） =====
@@ -2131,8 +2093,8 @@
     },
     'symbol-lock': {
       icon:'🔐', title:'幾何密碼鎖', subtitle:'推算三個圖形的數字，解開密碼',
-      diagram:'▲ 問線索|wheel 撥轉輪|lock 解鎖',
-      footnote:'轉輪可上下滑動，也可輕點箭頭。',
+      diagram:'▲ 問線索|wheel 撥轉輪|lock 扳把手',
+      footnote:'滑動或點箭頭調整數字，點按或拖動把手解鎖。',
     },
     'laser-array': {
       icon:'🔦', title:'盲眼雷射光學陣', subtitle:'讓兩道色光同時點亮寶石',
@@ -2172,7 +2134,7 @@
     'curtain-call': {
       icon:'📷', title:'百變怪的謝幕照', subtitle:'找出每一幕被百變怪冒充的演員',
       diagram:'↔ 換幕|search 點人放大|target 指認三幕',
-      footnote:'與隊友核對後台紀錄。提交前，點下方劇照可重新指認。',
+      footnote:'左右滑動換幕，放大後滑動換演員。點下方照片可重新指認。',
     },
     'backpack-pack': {
       icon:'🎒', title:'探險家背包塞箱', subtitle:'依三條線索，把六件裝備裝滿背包',
@@ -2310,7 +2272,7 @@
       icon:'✦', title:'雙層星圖', subtitle:'讓每一列、每一欄的星群都亮起',
       diagram:'＋ 兩層重合|↔ 循環移動|★ 整組達標',
       roles:[{name:'橫向觀星員',desc:'左右滑，從左讀'},{name:'直向觀星員',desc:'上下滑，從上讀'}],
-      footnote:'☆–☆☆ 表示一星、空至少一格、再連兩星。首尾分開計算，全部亮起後各按確認。',
+      footnote:'☆–☆☆ 表示一星、空至少一格、再連兩星。首尾分開計算，全亮後兩人擊掌。',
     },
     'seal-boundary': {
       icon:'🔏', title:'雙印封界', subtitle:'每區一座界碑，湊齊指定格數與印章',
@@ -3608,12 +3570,12 @@
     const fur = ['#f6cc44', '#bc8558', '#e9b747', '#efa5b4'][actor];
     const coat = ['#294d60', '#713c45', '#456454', '#5e4772'][actor];
     const facing = (spot < 2) !== (act === 1) ? 1 : -1;
-    const lean = [-7, 11, 18][act] + (actor % 2 ? 3 : -3);
+    const lean = [-4, 5, 6][act] + (actor % 2 ? 2 : -2);
     const stride = [6, -8, 1][act];
     const groupSpot = curtainGroupSpots[spot];
     const hand = act === 1 || (act === 2 && spot === 2) ? -groupSpot.hand : groupSpot.hand;
     const outer = spot === 0 || spot === 3;
-    const x = groupSpot.x + (act === 1 && outer ? (spot === 0 ? 11 : -11) : 0);
+    const x = groupSpot.x;
     const y = groupSpot.y - (act === 1 && outer ? 8 : act === 2 && spot === 1 ? 7 : 0);
     const bowArm = [6, 27, 12, 6][spot];
     const armByAct = [spot % 2 === 0 ? -10 : 8, outer ? -32 : -3, bowArm];
@@ -3629,9 +3591,12 @@
         </g>
         <g transform="rotate(${lean} 0 -8)">
           <path d="M-12 -43 Q-22 -37 -25 -22 Q-25 -17 -19 -18 L-8 -31" fill="${coat}" stroke="#3e3030"/>
-          <path d="M-13 -47 Q0 -54 14 -46 L22 -10 Q1 -3 -21 -10 Z" fill="${coat}" stroke="#34292c" stroke-width="2"/>
+          <path class="curtain-coat" d="M-13 -47 Q0 -54 14 -46 L22 -10 Q1 -3 -21 -10 Z" fill="${coat}" stroke="#34292c" stroke-width="2"/>
+          <path d="M-12 -43L-19 -12L-7 -10L-4 -28Z" fill="#ffe3a9" opacity=".13"/>
+          <path d="M12 -43L20 -11L10 -10L7 -30Z" fill="#210b27" opacity=".24"/>
+          <path d="M-19 -13Q0 -8 20 -13" stroke="#deb574" stroke-dasharray="1.3 1" fill="none"/>
           <path d="M-12 -46 L-2 -26 L3 -44 L11 -45 L2 -20 L0 -9" fill="none" stroke="#c5a16c" stroke-width="2"/>
-          <path class="curtain-pin" transform="translate(${act === 0 ? -9 : -9 * hand} -32)" d="${pin}" fill="#ffe9a3" stroke="#77532e" stroke-width=".8"/>
+          <path class="curtain-pin" transform="translate(${-10 * hand} -31) scale(1.16)" d="${pin}" fill="#ffe9a3" stroke="#77532e" stroke-width=".8"/>
           <g transform="translate(-34 -105) rotate(${[-4,-11,10][act]} 34 55) scale(1.4)">${renderDormPokeSvg(curtainHeads[actor]).replace('<svg ', '<svg width="48" height="48" ')}</g>
           <g transform="translate(${11 * hand} -39) scale(${hand} 1) rotate(${arm})">
             <path d="M-3 -2 Q5 -7 12 -2 L18 4 L13 11 Q4 9 -2 5 Z" fill="${coat}" stroke="#443035"/>
@@ -3644,106 +3609,232 @@
   function renderCurtainCall(container, card, st, isOwner, isSolved, onAction, feedback) {
     clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({}));
-    if (ui.variant !== st.variantId) Object.assign(ui, { variant: st.variantId, act: 0, spot: null, route: [-1, -1, -1] });
-    if (isSolved && st.verifiedRoute) ui.route = [...st.verifiedRoute];
-    const acts = ['第一幕', '第二幕', '第三幕'];
+    if (ui.variant !== st.variantId) Object.assign(ui, {variant:st.variantId, act:0, spot:null, route:[-1,-1,-1]});
+    if (isSolved && st.verifiedRoute) ui.route = st.verifiedRoute.slice();
     const locked = !isOwner || isSolved;
-    const celebrate = isSolved && feedback?.type === 'ok' && !ui.celebrated;
-    ui.celebrated = isSolved;
+    const last = boardFrames.get(container);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const newlySolved = isSolved && last && !last.solved;
+    const celebrate = newlySolved && !reduced;
+    const signature = JSON.stringify([st, isOwner, isSolved]);
+    if (last?.signature === signature && last.root === container.firstElementChild) {
+      if (feedback?.type === 'err') last.reject();
+      return;
+    }
+    const acts = ['第一幕','第二幕','第三幕'];
+    const selectedSpot = act => st.scenes[act].findIndex(p => p.actor === ui.route[act]);
+    const label = (person, spot) => `第 ${spot+1} 位，${st.cast[person.actor]}，${person.badge}徽章，${person.prop}`;
+    const photo = (act, spot, close = false) => {
+      const person = st.scenes[act][spot];
+      const {x, y, scale} = curtainGroupSpots[spot];
+      const width = close ? 112 : 105;
+      const height = close ? 145 : 174;
+      // The same artwork, framed independently for the stage, lens and prints.
+      const box = [x - scale * width / 2, y - scale * (height - 11), width * scale, height * scale];
+      return `<svg viewBox="${box.join(' ')}" class="cast-print" aria-hidden="true">${curtainPortrait(person,act,spot)}</svg>`;
+    };
     container.innerHTML = `<div class="mg-apparatus curtain-game">
-      <div class="mg-top-bar"><span class="mg-app-title">百變怪的謝幕照</span>${tutBtnHtml()}</div>
-      <div class="curtain-nav"><button type="button" data-prev aria-label="上一幕">‹</button>
-        <strong data-caption aria-live="polite"></strong><button type="button" data-next aria-label="下一幕">›</button></div>
-      <div class="curtain-viewport ${celebrate ? 'is-celebrating' : ''}">
-      <div class="curtain-reel" tabindex="0" aria-label="三幕劇照，可左右滑動">
-        ${st.scenes.map((scene, act) => `<section class="curtain-photo" aria-label="${acts[act]}">
-          <div class="curtain-shot"><svg class="curtain-group-art" viewBox="0 0 360 240" aria-hidden="true">
-            ${[3, 0, 2, 1].map(spot => curtainPortrait(scene[spot], act, spot)).join('')}
-          </svg><div class="curtain-cast">${scene.map((player, spot) => `<button type="button" data-spot="${spot}" aria-label="${acts[act]}第 ${spot+1} 位，${esc(st.cast[player.actor])}，${player.badge}徽章，${player.prop}"></button>`).join('')}</div></div></section>`).join('')}
+      <div class="mg-top-bar">
+        <span class="mg-app-title">✦ 劇團調查簿</span>${tutBtnHtml()}
+      </div>
+      <div class="curtain-nav">
+        <button type="button" data-prev>‹</button>
+        <strong data-caption aria-live="polite"></strong>
+        <button type="button" data-next>›</button>
+      </div>
+      <div class="curtain-viewport">
+        <div class="curtain-reel" tabindex="0" aria-label="滑動換幕，放大時滑動換演員">
+          <div class="curtain-shot"></div>
+          <div class="curtain-lens"></div>
+        </div>
+        <div class="curtain-drape" aria-hidden="true"></div>
       </div>
       <div class="curtain-photo-tools">
-        <button type="button" class="btn btn-ghost btn-xs" data-wide>看全景</button>
-        <button type="button" class="btn btn-primary btn-xs" data-record ${locked ? 'disabled' : ''}></button>
-      </div></div>
-      <div class="curtain-route" role="group" aria-label="三幕指認紀錄">${acts.map((label, act) => `<button type="button" data-act="${act}" aria-pressed="false">
-        <span>${label}</span><strong></strong>
-      </button>`).join('')}</div>
-      <div class="mg-msg-slot ${feedback?.type || 'whisper'}" role="status">${esc(feedback?.text || '點演員放大，核對後在劇照上記錄指認。')}</div>
-      <button type="button" class="btn btn-primary" data-submit>提交三幕指認</button></div>`;
-    const reel = container.querySelector('.curtain-reel');
-    const prev = container.querySelector('[data-prev]');
-    const next = container.querySelector('[data-next]');
-    const wide = container.querySelector('[data-wide]');
-    const record = container.querySelector('[data-record]');
-    const submit = container.querySelector('[data-submit]');
-    const choices = [...container.querySelectorAll('[data-act]')];
-    const viewport = container.querySelector('.curtain-viewport');
-    function update() {
-      container.querySelector('[data-caption]').textContent = acts[ui.act] + '　' + (ui.act + 1) + ' / 3';
-      prev.disabled = ui.act === 0;
-      next.disabled = ui.act === 2;
-      wide.hidden = ui.spot === null;
-      record.hidden = ui.spot === null || locked;
-      if (ui.spot !== null) record.textContent = `指認 ${st.cast[st.scenes[ui.act][ui.spot].actor]}`;
-      submit.disabled = locked || ui.route.includes(-1);
-      choices.forEach((button, act) => {
-        button.setAttribute('aria-pressed', String(ui.act === act));
-        button.classList.toggle('marked', ui.route[act] !== -1);
-        button.querySelector('strong').textContent = st.cast[ui.route[act]] || '待指認';
-      });
+        <button type="button" data-wide>看全景</button>
+        <button type="button" data-record></button>
+        <span role="status" data-note-text></span>
+      </div>
+      <div class="curtain-route" role="group" aria-label="三幕指認紀錄">
+        ${acts.map((name,i) => `<button type="button" data-act="${i}"></button>`).join('')}
+      </div>
+      <button type="button" class="btn btn-primary" data-submit></button>
+    </div>`;
+    const root = container.firstElementChild;
+    const find = selector => root.querySelector(selector);
+    const reel = find('.curtain-reel'), shot = find('.curtain-shot'), lens = find('.curtain-lens');
+    const prev = find('[data-prev]'), next = find('[data-next]');
+    const wide = find('[data-wide]'), record = find('[data-record]'), submit = find('[data-submit]');
+    const note = find('[data-note-text]');
+    const prints = [...root.querySelectorAll('[data-act]')];
+    let presenting = celebrate, pending = false, drag = null;
+    function reject() {
+      pending = false;
+      ui.spot = null;
+      show();
+      note.textContent = '指認與後台紀錄不符，點照片重新核對';
+      note.classList.add('is-miss');
+      if (!reduced) prints.forEach(b => b.animate([{rotate:'0deg'},{rotate:'-3deg'},{rotate:'2deg'},{rotate:'0deg'}],285));
     }
-    function zoom(spot) {
-      ui.spot = spot;
-      reel.classList.toggle('zoomed', spot !== null);
-      reel.querySelectorAll('[data-spot]').forEach(button => {
-        button.tabIndex = spot === null || Number(button.dataset.spot) === spot ? 0 : -1;
-      });
-      const center = curtainGroupSpots[spot ?? 0].x / 3.6;
-      reel.style.setProperty('--shot-origin', `${Math.max(0, Math.min(100, (2.4 * center - 50) / 1.4))}%`);
-      update();
-    }
-    function go(act) {
-      if (act !== ui.act) zoom(null);
-      ui.act = Math.max(0, Math.min(2, act));
-      reel.scrollLeft = reel.clientWidth * ui.act;
-      update();
-    }
-    zoom(ui.spot);
-    go(ui.act);
-    prev.onclick = () => go(ui.act - 1);
-    next.onclick = () => go(ui.act + 1);
-    reel.onscroll = () => {
-      if (!reel.clientWidth) return;
-      const act = Math.max(0, Math.min(2, Math.round(reel.scrollLeft / reel.clientWidth)));
-      if (act !== ui.act) {
-        ui.act = act;
-        zoom(null);
+    boardFrames.set(container, {root, signature, solved:isSolved, reject});
+    function show(motion = 0, printed = -1) {
+      const {act,spot} = ui, scene = st.scenes[act];
+      const zoom = spot !== null;
+      const pos = zoom ? spot : act;
+      const count = zoom ? scene.length : acts.length;
+      const group = zoom ? '位演員' : '幕';
+      prev.setAttribute('aria-label','上一' + group);
+      next.setAttribute('aria-label','下一' + group);
+      prev.disabled = presenting || pos === 0;
+      next.disabled = presenting || pos === count-1;
+      find('[data-caption]').textContent = acts[act] + (zoom ? `  ·  ${st.cast[scene[spot].actor]}  ${spot+1}/4` : `  ·  ${act+1}/3`);
+      if (shot.dataset.act !== String(act) || shot.dataset.choice !== String(ui.route[act])) {
+        shot.dataset.act = act;
+        shot.dataset.choice = ui.route[act];
+        shot.innerHTML = scene.map((person,i) => `<button type="button" data-spot="${i}"
+          aria-label="${label(person,i)}" aria-pressed="${person.actor === ui.route[act]}">
+          ${photo(act,i)}<small>${i+1}</small></button>`).join('');
       }
-      update();
+      shot.inert = zoom || presenting;
+      reel.classList.toggle('zoomed',zoom);
+      lens.hidden = !zoom;
+      if (zoom) {
+        const person = scene[spot];
+        lens.innerHTML = `<button type="button" data-closeup aria-label="${label(person,spot)}，返回全景">
+          ${photo(act,spot,true)}</button>
+          <div class="curtain-evidence" aria-hidden="true">
+            <span><b>${person.badge === '月形' ? '☾' : '★'}</b>${person.badge}</span>
+            <span><svg viewBox="-22 -35 46 72">${curtainProps[person.prop]}</svg>${person.prop}</span>
+          </div>`;
+        record.textContent = '指認 ' + st.cast[person.actor];
+      } else lens.replaceChildren();
+      if (motion && !reduced) {
+        const target = zoom ? lens : shot;
+        target.animate([{translate:(motion*28)+'%',opacity:.3},{translate:'0',opacity:1}],
+          {duration:205,easing:'cubic-bezier(.15,.78,.32,1)'});
+      }
+      wide.hidden = record.hidden = !zoom || presenting || locked;
+      note.hidden = !wide.hidden;
+      note.classList.remove('is-miss');
+      note.textContent = presenting ? '✦  偽裝揭曉  ✦' : isSolved ? '三幕指認正確' :
+        locked ? '查看劇照' : ui.route[act] < 0 ? '點演員查看徽章與道具' : '已拍下指認照，可換幕或重新指認';
+      prints.forEach((btn,i) => {
+        const choice = ui.route[i];
+        const printedSpot = selectedSpot(i);
+        btn.disabled = !!presenting;
+        btn.setAttribute('aria-pressed', String(i === act));
+        if (btn.dataset.saved === String(choice)) return;
+        btn.dataset.saved = choice;
+        btn.innerHTML = `<span>${printedSpot < 0 ? '<b>?</b>' : photo(i,printedSpot,true)}</span>
+          <small>${acts[i]}${choice < 0 ? '' : ' · ' + st.cast[choice]}</small>`;
+        if (i === printed && !reduced) btn.animate([{translate:'0 -24px',opacity:0,rotate:'-6deg'},
+          {translate:'0 3px',opacity:1},{translate:'0'}],350);
+      });
+      bindCooldownButton(card.code, submit, isSolved ? '謝幕完成' : '提交三幕指認', locked || pending || ui.route.includes(-1));
+    }
+
+    const go = i => {
+      if (presenting || pending || i < 0 || i > 2) return;
+      const delta = Math.sign(i-ui.act);
+      ui.act = i;
+      ui.spot = null;
+      show(delta);
+      if (delta) playSfx('curtain-reel');
     };
+    function focusSpot(i) {
+      if (presenting || pending || (i !== null && (i < 0 || i > 3))) return;
+      const delta = ui.spot === null || i === null ? 0 : Math.sign(i-ui.spot);
+      ui.spot = i;
+      show(delta);
+      playSfx(delta ? 'curtain-reel' : 'lock-tick');
+    }
+    const advance = dir => ui.spot === null ? go(ui.act + dir) : focusSpot(ui.spot + dir);
+    prev.onclick = () => advance(-1);
+    next.onclick = () => advance(1);
+    wide.onclick = () => focusSpot(null);
+    prints.forEach((btn,i) => { btn.onclick = () => go(i); });
     reel.onkeydown = e => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      if (e.key === 'Escape' && ui.spot !== null) {
+        e.stopPropagation();
+        focusSpot(null);
+      }
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
-      go(ui.act + (e.key === 'ArrowRight' ? 1 : -1));
+      advance(e.key === 'ArrowLeft' ? -1 : 1);
+    };
+    let swiped = false;
+    reel.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0 || presenting || pending) return;
+      swiped = false;
+      drag = {id:e.pointerId, x:e.clientX, y:e.clientY};
+      (e.target.closest('button') || reel).setPointerCapture(e.pointerId);
+    };
+    reel.onpointermove = e => {
+      if (drag?.id !== e.pointerId) return;
+      const distance = e.clientX - drag.x;
+      if (Math.abs(distance) < 7) return;
+      swiped = true;
+      if (!reduced) (ui.spot === null ? shot : lens).style.translate = Math.max(-48,Math.min(48,distance*.5)) + 'px';
+    };
+    reel.onpointerup = reel.onpointercancel = reel.onlostpointercapture = e => {
+      if (drag?.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      drag = null;
+      lens.style.translate = shot.style.translate = '';
+      if (e.type === 'pointerup' && Math.abs(dx) > Math.max(26,Math.abs(dy))) {
+        swiped = true;
+        advance(dx < 0 ? 1 : -1);
+      }
     };
     reel.onclick = e => {
-      const button = e.target.closest('[data-spot]');
-      if (button) zoom(ui.spot === null ? Number(button.dataset.spot) : null);
+      if (swiped && e.detail) return;
+      const target = e.target.closest('[data-spot]');
+      if (target) focusSpot(Number(target.dataset.spot));
+      else if (e.target.closest('[data-closeup]')) focusSpot(null);
     };
-    wide.onclick = () => zoom(null);
     record.onclick = () => {
-      if (ui.spot === null || locked) return;
+      if (ui.spot === null || locked || pending) return;
       ui.route[ui.act] = st.scenes[ui.act][ui.spot].actor;
       playSfx('curtain-shutter');
-      viewport.classList.remove('is-recording');
-      void viewport.offsetWidth;
-      viewport.classList.add('is-recording');
-      zoom(null);
-      choices[ui.act].focus();
+      if (!reduced) reel.animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],295);
+      ui.spot = null;
+      show(0,ui.act);
     };
-    choices.forEach((button, act) => { button.onclick = () => go(act); });
-    submit.onclick = () => onAction('submit', { route: [...ui.route] });
-    if (celebrate) playStageClearSfx();
+    submit.onclick = () => {
+      if (locked || pending || ui.route.includes(-1)) return;
+      submit.disabled = pending = true;
+      onAction('submit', {route:ui.route.slice()});
+      slotLater(container, () => {
+        if (pending && root.isConnected) { pending = false; show(); }
+      },10000);
+    };
+    if (!celebrate) {
+      if (newlySolved) playSfx('curtain-applause');
+      show();
+      return;
+    }
+    root.classList.add('curtain-reveal');
+    const reveal = i => {
+      if (!root.isConnected) return;
+      ui.act = i;
+      ui.spot = selectedSpot(i);
+      show();
+      instrumentTone([440,554,659][i], [554,659,880][i], 320);
+    };
+    reveal(0);
+    slotLater(container, () => reveal(1), 630);
+    slotLater(container, () => reveal(2), 1260);
+    slotLater(container, () => {
+      if (!root.isConnected) return;
+      root.classList.add('curtain-finale');
+      playSfx('curtain-applause');
+    }, 1930);
+    slotLater(container, () => {
+      if (!root.isConnected) return;
+      presenting = false;
+      root.classList.remove('curtain-reveal');
+      ui.spot = null;
+      show();
+    }, 3070);
   }
 
   const packViews = new WeakMap();
@@ -7351,11 +7442,11 @@
     const placement = axis === 'row'
       ? `grid-area:${lane}/2/span 1/-1`
       : `grid-area:2/${lane}/-1/span 1`;
-    const marks = band.at(-1) + band + band[0];
+    const marks = band.repeat(3);
     const direction = axis === 'row' ? 'horizontal' : 'vertical';
     return `<span class="mg-star-belt ${axis}" data-belt="${axis}-${index}" data-shift="${shift}" style="${placement}" aria-hidden="true">
       <span class="mg-star-strip">${Array.from(marks, (lit, i) => lit === '1'
-        ? `<i class="mg-star-mark ${direction}" style="--stop:${i - 1}"></i>` : '').join('')}</span>
+        ? `<i class="mg-star-mark ${direction}" style="--stop:${i - band.length}"></i>` : '').join('')}</span>
     </span>`;
   }
 
@@ -7377,7 +7468,7 @@
     });
   }
 
-  function renderStarChart(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
+  function renderStarChart(container, card, st, isOwner, isSolved, onAction, isPreview) {
     clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({}));
     const role = (isPreview ? ui.previewRole || card.twinRole : card.twinRole) || 'A';
@@ -7387,13 +7478,12 @@
     const stage = st.stageClear;
     const finished = isSolved || st.completed;
     const canEdit = isOwner && !finished && !stage;
-    const matched = [...st.rowMatches, ...st.columnMatches].filter(Boolean).length;
-    const confirmed = st.confirmed.includes(role);
+    const signature = JSON.stringify([st,role,isOwner,finished]);
+    const last = boardFrames.get(container);
+    if (last?.signature === signature && last.root === container.firstElementChild) return;
     const movable = isRowRole ? st.movableRows : st.movableColumns;
-    const celebrate = (!!stage && ui.stageAt !== stage.at) || (finished && ui.wasSolved === false);
+    const celebrate = stage && last && last.root === container.firstElementChild && !last.root.querySelector('#mg-star-highfive');
     const focusedShift = container.contains(document.activeElement) ? document.activeElement.dataset.starShift : undefined;
-    ui.stageAt = stage?.at;
-    ui.wasSolved = finished;
     if (ui.floorIdx !== st.floorIdx || ui.role !== role || !movable.includes(ui.selected)) {
       Object.assign(ui, { floorIdx: st.floorIdx, role, selected: movable[0] });
     }
@@ -7405,15 +7495,15 @@
     const apply = (action, params = {}) => onAction(action, { role, floorIdx: st.floorIdx, revision: st.revision, ...params });
 
     const ownAxis = isRowRole ? 'row' : 'column';
-    const layersOpen = ui.layersOpen ?? !window.matchMedia('(max-width: 600px) and (orientation: portrait)').matches;
+    const layersOpen = ui.layersOpen ?? matchMedia('(min-height: 720px)').matches;
     const clue = (axis, index, runs, match, unlocked) => {
       const label = axis === 'row' ? rowLabel(index) : columnLabel(index);
       const direction = axis === 'row' ? '由左往右' : '由上往下';
       const target = runs.length ? `${direction}依序連亮 ${runs.join('、')} 格` : '全暗';
       const title = `${label}，目標${target}，${match ? '已達標' : '待校準'}，${unlocked ? '可移動' : '固定'}`;
       const style = `mg-star-clue ${axis} ${match ? 'is-match' : ''} ${unlocked ? 'is-movable' : 'is-fixed'} ${axis === ownAxis ? 'is-own-axis' : ''}`;
-      const star = match ? '★' : '☆';
-      const groups = runs.map((count) => `<span class="mg-star-clue-group">${star.repeat(count)}</span>`)
+      const star = '<svg class="chart-point" viewBox="0 0 20 20"><path d="M10 1.6 12.5 7 18.5 7.6 14 12 15.2 18 10 15 4.8 18 6 12 1.5 7.6 7.5 7Z"/></svg>';
+      const groups = runs.map(count => `<span class="mg-star-clue-group">${star.repeat(count)}</span>`)
         .join('<span class="mg-star-clue-gap"></span>') || '0';
       const content = `<small aria-hidden="true">${axis === 'row' ? index + 1 : 'ABCDE'[index]}</small><strong aria-hidden="true">${groups}</strong>`;
       if (canEdit && unlocked && axis === ownAxis) {
@@ -7437,10 +7527,6 @@
       Number(previousBoard.dataset.revision) < st.revision
       ? [...previousBoard.querySelectorAll('.mg-star-cell')]
       : [];
-    const previousBelts = previousCells.length
-      ? new Map([...previousBoard.querySelectorAll('[data-belt]')].map((belt) => [belt.dataset.belt, belt.dataset]))
-      : new Map();
-
     container.innerHTML = `<div class="mg-apparatus mg-star ${celebrate ? 'mg-star-celebrate' : ''}" style="--n:${size}">
       <div class="mg-top-bar">
         <strong>${esc(st.floorTitle)}</strong>
@@ -7458,6 +7544,7 @@
           <span><i class="mg-star-overlap" aria-hidden="true">+</i> 重合亮星</span>
           <span><i class="mg-star-fixed-key" aria-hidden="true"></i> 固定星帶</span>
         </div>
+        <div class="chart-face">
         <div class="mg-star-board ${isRowRole ? 'star-rows' : 'star-columns'}" data-floor="${st.floorIdx}" data-revision="${st.revision}" aria-label="亮星圖">
           <span class="mg-star-corner">亮星圖</span>
           ${st.columnClues.map((runs, i) => clue('column', i, runs, st.columnMatches[i], st.movableColumns.includes(i))).join('')}
@@ -7479,49 +7566,49 @@
           ${st.horizontal.map((band, i) => starBelt('row', i, band, st.rowShifts[i])).join('')}
           ${st.vertical.map((band, i) => starBelt('column', i, band, st.columnShifts[i])).join('')}
         </div>
+        </div>
         <div class="mg-star-shifts">
-          <button type="button" class="mg-tut-pill-btn" data-star-shift="-1" aria-label="${shiftLabels[0]}" ${canEdit ? '' : 'disabled'}>${arrows[0]}</button>
-          <span data-star-current>${lineLabel(ui.selected)}</span>
-          <button type="button" class="mg-tut-pill-btn" data-star-shift="1" aria-label="${shiftLabels[1]}" ${canEdit ? '' : 'disabled'}>${arrows[1]}</button>
+          ${finished ? '<strong>✦ 三層星圖校準完成 ✦</strong>' : stage ?
+            `<button type="button" class="btn btn-primary" id="mg-star-highfive" ${!isOwner || stage['ready'+role] ? 'disabled' : ''}>
+              ${stage['ready'+role] ? '已擊掌，等隊友' : '✋ 擊掌' + (st.floorIdx + 1 === st.totalFloors ? '通關' : '前往 ' + (st.floorIdx+2) + 'F')}</button>` :
+            `<button type="button" class="mg-tut-pill-btn" data-star-shift="-1" aria-label="${shiftLabels[0]}" ${canEdit ? '' : 'disabled'}>${arrows[0]}</button>
+             <span data-star-current>${lineLabel(ui.selected)}</span>
+             <button type="button" class="mg-tut-pill-btn" data-star-shift="1" aria-label="${shiftLabels[1]}" ${canEdit ? '' : 'disabled'}>${arrows[1]}</button>`}
+          <button type="button" class="mg-tut-pill-btn" data-star-toggle aria-expanded="${layersOpen}">${layersOpen ? '收起星層' : '查看星層'}</button>
         </div>
       </div>
-      <details class="mg-star-layer-details" ${layersOpen ? 'open' : ''}>
-        <summary>查看星層</summary>
-        <div class="mg-star-layers">
-          ${layer('↔ 橫向星層', rows, 'row', st.movableRows)}
-          ${layer('↕ 直向星層', columns, 'column', st.movableColumns)}
-        </div>
-      </details>
-      <div class="mg-star-status" role="status">${esc(feedback?.text || (finished ? '三層星圖校準完成' : stage?.praise || (confirmed ? '已確認，等待隊友。' : '')))}</div>
-      <div class="mg-star-confirm">
-        ${stage && !finished ? renderCoopHighFiveBar(stage, role, false, !isOwner, 'mg-star-highfive') : `
-          <span class="mk-stars" aria-label="線索符合 ${matched} / ${size*2}">${Array.from({length:size*2},(_,i)=>i<matched?'★':'☆').join('')}</span>
-          <button type="button" class="btn btn-primary" data-star-confirm ${canEdit && !confirmed && matched === size * 2 ? '' : 'disabled'}>${confirmed?'等隊友確認':'確認星圖'}</button>
-        `}
+      <div class="mg-star-layers" ${layersOpen ? '' : 'hidden'}>
+        ${layer('↔ 橫向星層', rows, 'row', st.movableRows)}
+        ${layer('↕ 直向星層', columns, 'column', st.movableColumns)}
       </div>
     </div>`;
 
     const root = container.firstElementChild;
+    boardFrames.set(container, {root, signature});
     const board = root.querySelector('.mg-star-board');
-    const referenceLayers = root.querySelector('.mg-star-layer-details');
-    referenceLayers.querySelector('summary').onclick = () => { ui.layersOpen = !referenceLayers.open; };
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const motionTime = 210;
+    const motionTime = 155;
     let awaitingShift = false;
     const busy = () => awaitingShift || starChartGestures.has(container);
-    if (!reduceMotion) {
-      board.querySelectorAll('[data-belt]').forEach((belt) => {
-        const previous = previousBelts.get(belt.dataset.belt);
-        const delta = (Number(belt.dataset.shift) - Number(previous?.shift) + size) % size;
-        if (delta !== 1 && delta !== size - 1) return;
-        const direction = delta === 1 ? 1 : -1;
-        if (Number(previous.arrived) === direction) return;
-        showStarBeltMotion(board, belt, true);
-        const animation = belt.firstElementChild.animate([
-          { transform: starBeltTransform(belt, -direction * starBeltPitch(belt, size)) },
-          { transform: starBeltTransform(belt, 0) },
-        ], { duration: motionTime, easing: 'ease-out' });
-        animation.onfinish = () => showStarBeltMotion(board, belt, false);
+    const toggle = root.querySelector('[data-star-toggle]');
+    toggle.onclick = () => {
+      if (busy()) return;
+      const panels = root.querySelector('.mg-star-layers');
+      ui.layersOpen = panels.hidden;
+      panels.hidden = !ui.layersOpen;
+      toggle.textContent = ui.layersOpen ? '收起星層' : '查看星層';
+      toggle.setAttribute('aria-expanded', String(ui.layersOpen));
+      playSfx('step');
+    };
+    if (previousCells.length) {
+      const old = previousBoard.querySelectorAll('.mg-star-clue');
+      let n = 0;
+      board.querySelectorAll('.mg-star-clue').forEach((el,i) => {
+        if (!el.classList.contains('is-match') || old[i].classList.contains('is-match')) return;
+        instrumentTone(660 + 110*n, 880 + 110*n, 230, n++*64, .032);
+        if (!reduceMotion) el.querySelectorAll('.chart-point').forEach((star,j) => {
+          star.animate([{opacity:.3, scale:'.72'}, {scale:'1.3'}, {scale:'1'}], {duration:265, delay:60*j});
+        });
       });
     }
     const bind = (selector, callback) => {
@@ -7536,7 +7623,6 @@
       renderIntoSlot(container, card, isOwner, isSolved, onAction, null, isPreview);
     });
     bind('#mg-star-highfive', () => apply('readyNext'));
-    bind('[data-star-confirm]', () => apply('confirmChart'));
 
     if (!canEdit) return;
     const clueButtons = [...board.querySelectorAll('[data-star-select]')];
@@ -7557,16 +7643,21 @@
       const gesture = { cardCode: card.code, board, floorIdx: st.floorIdx };
       const strip = belt.firstElementChild;
       const pitch = starBeltPitch(belt, size);
-      let offset = 0;
+      let offset = 0, tick = 0;
+      const limit = (size-1) * pitch;
       strip.getAnimations().forEach((animation) => animation.cancel());
       starChartGestures.set(container, gesture);
       const clear = () => {
         strip.style.transform = '';
         showStarBeltMotion(board, belt, false);
-        delete belt.dataset.arrived;
       };
       const move = (distance) => {
-        offset = Math.max(-pitch, Math.min(pitch, distance));
+        offset = Math.max(-limit, Math.min(limit, distance));
+        const next = Math.sign(offset) * Math.round(Math.abs(offset) / pitch);
+        if (tick !== next) {
+          instrumentTone(isRowRole ? 480 : 605, 165, 58, 0, .05, 'triangle');
+          tick = next;
+        }
         showStarBeltMotion(board, belt, offset !== 0);
         strip.style.transform = starBeltTransform(belt, offset);
       };
@@ -7576,8 +7667,7 @@
           starChartGestures.delete(container);
           if (direction && board.isConnected) {
             awaitingShift = true;
-            belt.dataset.arrived = direction;
-            playSfx('gate-click');
+            instrumentTone(235, 118, 86, 0, .06, 'triangle');
             apply('shiftBand', { index, direction });
             // Release the visual offset if the server rejects the move.
             slotLater(container, () => {
@@ -7604,7 +7694,7 @@
         showStarBeltMotion(board, belt, true);
         animation.onfinish = () => { move(target); commit(); };
       };
-      return { move, settle };
+      return { move, settle, pitch };
     };
     select(ui.selected);
     bind('[data-star-shift="-1"]', () => beginMove(ui.selected).settle(-1));
@@ -7632,7 +7722,8 @@
         if (end.pointerId !== pointerId) return;
         board.onpointermove = board.onpointerup = board.onpointercancel = board.onlostpointercapture = null;
         const distance = end.type === 'pointerup' ? displacement(end) : 0;
-        drag.settle(Math.abs(distance) >= 8 ? Math.sign(distance) : 0);
+        const steps = Math.round(Math.abs(distance)/drag.pitch);
+        drag.settle(Math.sign(distance) * Math.min(size-1, steps));
       };
       board.onpointerup = board.onpointercancel = board.onlostpointercapture = finish;
     };
@@ -7800,13 +7891,13 @@
     else if (st.type === 'time-corridor') renderTimeCorridor(container, card, st, isOwner, isSolved, onAction, feedback);
     else if (st.type === 'time-echo') renderTimeEcho(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'parallel-mosaic') renderMosaic(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
-    else if (st.type === 'star-chart') renderStarChart(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
+    else if (st.type === 'star-chart') renderStarChart(container, card, st, isOwner, isSolved, onAction, isPreview);
     else {
       container.innerHTML = '';
       return;
     }
 
-    if (feedback && feedback.type === 'err' && !container.querySelector('.rs-table,.mg-rf-temple,.mg-pack,.mg-stone-maze')) {
+    if (feedback && feedback.type === 'err' && !container.querySelector('.rs-table,.mg-rf-temple,.mg-pack,.mg-stone-maze,.mg-vault-lock,.curtain-game')) {
       const appEl = container.querySelector('.mg-apparatus');
       if (appEl) {
         appEl.classList.remove('mg-err-shake');

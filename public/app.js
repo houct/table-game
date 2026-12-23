@@ -553,6 +553,29 @@ function playFxSound(type) {
     } else if (type === 'curtain-shutter') {
       tone(730, 0, 0.036, 'triangle', 0.09, 440);
       tone(390, 0.045, 0.057, 'triangle', 0.085, 275);
+    } else if (type === 'curtain-reel') {
+      for (let i=0; i<4; i++) tone(560+i*60, i*.035, .033, 'triangle', .045, 190);
+      tone(270, .15, .06, 'triangle', .08, 95);
+    } else if (type === 'curtain-applause') {
+      // Short, staggered noise bursts from different parts of the audience.
+      const bank = ctx.createBuffer(2, Math.ceil(ctx.sampleRate*1.3), ctx.sampleRate);
+      for (let c=0; c<2; c++) {
+        const data = bank.getChannelData(c);
+        for (let i=0; i<58; i++) {
+          const t = Math.random();
+          const start = Math.floor(t*1.18*ctx.sampleRate);
+          const amplitude = .11*Math.sin(Math.PI*Math.sqrt(t));
+          for (let j=0; j<ctx.sampleRate*.095; j++) {
+            data[start+j] += amplitude*(Math.random()*2-1)*Math.exp(-j/(ctx.sampleRate*.018));
+          }
+        }
+      }
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+      source.buffer = bank;
+      filter.type = 'bandpass';
+      filter.frequency.value = 1450;
+      source.connect(filter).connect(SoundDesk.effects);
+      source.start(now);
     } else if (type === 'key') {
       // 拾取鑰匙閃亮提示音
       tone(880, 0, 0.1, 'sine', 0.13);
@@ -3486,6 +3509,9 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'symbol-lock') return 1870;
+  if (card?.minigame === 'curtain-call') return 3200;
+  if (card?.minigame === 'star-chart') return 1150;
   if (card?.minigame === 'backpack-pack') return 1400;
   if (['blind-maze', 'rune-fifteen'].includes(card?.minigame)) return 1050;
   if (card?.minigame === 'bridge-path') return 2150;

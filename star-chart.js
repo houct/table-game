@@ -60,7 +60,7 @@ function createState(floorIdx = 0, revision = 0) {
   return {
     type: TYPE, floorIdx, floorTitle: floor.title, totalFloors: FLOORS.length,
     revision, rowShifts: Array(size).fill(0), columnShifts: Array(size).fill(0),
-    confirmed: [], stageClear: null, completed: false,
+    stageClear: null, completed: false,
   };
 }
 
@@ -87,46 +87,38 @@ function handleAction(state, action, payload) {
   if (floorIdx !== state.floorIdx) return { error: '星圖已換層，請確認目前盤面。' };
   if (state.completed) return { error: '三層星圖已校準。' };
 
+  // Alignment locks the current floor. Both players use the same gesture to
+  // accept it, including the final floor. A duplicate tap cannot fill both roles.
   if (state.stageClear) {
-    if (action !== 'readyNext') return { error: '本層已校準，請與隊友擊掌。' };
-    state.stageClear[`ready${role}`] = true;
-    if (!state.stageClear.readyA || !state.stageClear.readyB) return { solved: false, message: '已擊掌，等待隊友。' };
-    Object.assign(state, createState(state.floorIdx + 1, state.revision + 1));
-    return { solved: false, floorCleared: true, message: `雙人擊掌，開啟「${state.floorTitle}」！` };
+    if (action !== 'readyNext') return { error: '星帶已定位，請與隊友擊掌。' };
+    if (revision !== state.revision) return { error:'星圖已更新，請重新擊掌。' };
+    state.stageClear['ready' + role] = true;
+    if (!state.stageClear.readyA || !state.stageClear.readyB) return { solved:false };
+    const next = state.floorIdx + 1;
+    if (next === FLOORS.length) {
+      state.completed = true;
+      state.stageClear = null;
+      return { solved:true, message:'雙層星圖共鳴，三層星帶校準完成！' };
+    }
+    Object.assign(state, createState(next, state.revision + 1));
+    return { solved:false, floorCleared:true, message:`雙人擊掌，開啟「${state.floorTitle}」！` };
   }
 
+  if (action !== 'shiftBand') return { error: '請先校準星圖。' };
   const floor = FLOORS[state.floorIdx];
-  if (action === 'shiftBand') {
-    const movable = role === 'A' ? floor.movableRows : floor.movableColumns;
-    const shifts = role === 'A' ? state.rowShifts : state.columnShifts;
-    if (!movable.includes(index)) return { error: '這條星帶已鎖定。' };
-    if (direction !== -1 && direction !== 1) return { error: '每次只能平移一格。' };
-    shifts[index] = (shifts[index] + direction + shifts.length) % shifts.length;
-    state.revision += 1;
-    state.confirmed = [];
-    return { solved: false };
-  }
-  if (action !== 'confirmChart') return { error: '未知的星圖操作。' };
-  if (revision !== state.revision) return { error: '星圖已更新，請重新檢查後確認。' };
+  const movable = role === 'A' ? floor.movableRows : floor.movableColumns;
+  const shifts = role === 'A' ? state.rowShifts : state.columnShifts;
+  if (!movable.includes(index)) return { error:'這條星帶已鎖定。' };
+  if (!Number.isInteger(direction) || !direction || Math.abs(direction) >= shifts.length)
+    return { error:'請在星帶範圍內平移。' };
 
+  // A long drag is one move. Intermediate offsets must not trigger a win.
+  shifts[index] = (shifts[index] + direction + shifts.length) % shifts.length;
+  state.revision++;
   const { rowMatches, columnMatches } = observe(state);
-  if (![...rowMatches, ...columnMatches].every(Boolean)) return { error: '請先讓所有橫列與直欄都符合線索。' };
-  if (!state.confirmed.includes(role)) state.confirmed.push(role);
-  if (state.confirmed.length < 2) return { solved: false, message: '已確認星圖，等待隊友。' };
-  const nextFloorIdx = state.floorIdx + 1;
-  if (nextFloorIdx === FLOORS.length) {
-    state.completed = true;
-    return { solved: true, message: '雙層星圖共鳴，三層星帶校準完成！' };
-  }
-  state.stageClear = {
-    nextFloorIdx,
-    nextFloorTitle: FLOORS[nextFloorIdx].title,
-    praise: '橫列與直欄同時校準！',
-    at: Date.now(),
-    readyA: false,
-    readyB: false,
-  };
-  return { solved: false, stageCleared: true, message: '本層校準完成，與隊友擊掌開啟下一層。' };
+  if (![...rowMatches, ...columnMatches].every(Boolean)) return { solved:false };
+  state.stageClear = { at:Date.now(), readyA:false, readyB:false };
+  return { solved:false, stageCleared:true };
 }
 
 module.exports = { TYPE, FLOORS, createState, clientState, answerSummary, handleAction };

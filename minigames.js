@@ -2316,6 +2316,7 @@ function getClientMinigameState(st,viewer) {
       type: st.type,
       variantId: st.variantId,
       equation: st.equation,
+      verifiedCode: st.verifiedCode,
       ...common,
     };
   }
@@ -2996,6 +2997,7 @@ function applyMinigameAction(st, action, payload = {}) {
     const codeStr = String(payload.code || '').trim();
     if (!/^\d{3}$/.test(codeStr)) return { error: '請撥動 ▲●■ 三個轉輪設定三位數密碼！' };
     if (codeStr === st.answer) {
+      st.verifiedCode = codeStr;
       return { solved: true, message: `🔓 喀嚓！密碼 ${codeStr} 正確，保險箱已開啟！` };
     }
     if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
@@ -3011,6 +3013,7 @@ function applyMinigameAction(st, action, payload = {}) {
     }
     const nextState = createMinigameState('symbol-lock', st);
     return {
+      variantIndex: LOCK_VARIANTS.findIndex(v => v.id === nextState.variantId),
       solved: false,
       rerolled: true,
       wrongSubmit: true,

@@ -253,6 +253,27 @@ async function multiplayer(url, clients, key) {
   await request(packer, 'game:minigameAction', {cardCode:bag().code, action:'clear', payload:{}});
   await until(() => !bag().minigameState.placements.bottle, 'unpacked gear');
   console.log('Verse stamps, rapid slides, rotated gear and replacement clues OK');
+  const chart = player => player.state.myCards.find(c => c.minigame === 'star-chart');
+  const observers = ['A','B'].map(role => players.find(p => chart(p)?.twinRole === role));
+  assert(observers.every(Boolean) && observers[0] !== observers[1]);
+  const observe = (i, action, extra) => request(observers[i], 'game:minigameAction', {
+    cardCode:chart(observers[i]).code, action,
+    // Specify the opposite role to check the server uses the actual hand.
+    payload:{role:i ? 'A' : 'B', floorIdx:0, ...extra},
+  });
+  const align = (i, index) => observe(i, 'shiftBand', {index, direction:-1});
+  await Promise.all([align(0,0),align(1,1)]);
+  await Promise.all([align(0,2),align(1,3)]);
+  await until(() => observers.every(p => chart(p).minigameState.stageClear), 'star chart alignment');
+  const revision = chart(observers[0]).minigameState.revision;
+  await observe(0,'readyNext',{revision});
+  await observe(0,'readyNext',{revision});
+  assert.equal(chart(observers[0]).minigameState.floorIdx,0);
+  assert((await observe(1,'readyNext',{revision})).floorCleared);
+  await until(() => observers.every(p => chart(p).minigameState.floorIdx === 1), 'two high fives');
+  await observe(1,'shiftBand',{floorIdx:1,index:2,direction:-3});
+  await until(() => chart(observers[0]).minigameState.columnShifts[2] === 2,'long star drag');
+  console.log('Star chart: simultaneous roles, high fives and long drag OK');
   // Pointing is private to the two cards and must not move either pawn.
   const shadow = s => s.state?.myCards.find(c => c.minigame === 'shadow-maze');
   const day = players.find(s => shadow(s)?.twinRole === 'A');
