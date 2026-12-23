@@ -249,6 +249,65 @@ async function multiplayer(url, clients, key, traits) {
   const stele = () => reader.state.myCards.find(isStele);
   const sharedStele = () => witness.state.sharedCards.find(isStele);
   const {code:cardCode, answers} = gm.state.gmCards.find(isStele);
+  const direction = (action, args={}) => request(gm,'gm:live',{action,...args});
+  const screenA = client();
+  const {screenKey,screenNumber:number} = await request(screenA,'board:join',{roomId});
+  assert(number && screenKey);
+  for (const spectator of [board, reader, screenA]) {
+    for (const action of ['show','grant','stop','revoke']) {
+      const denied = await spectator.timeout(5000).emitWithAck('gm:live',{action,number,code:cardCode});
+      assert(denied.error);
+    }
+  }
+  assert((await gm.timeout(5000).emitWithAck('gm:live',{action:'show',code:'unknown'})).error);
+  await direction('grant',{number});
+  for (const player of players) player.on('live:focus',focus=>{player.onAir = focus;});
+  for (const card of hands().filter(c=>c.twinRole==='B')) {
+    await direction('show',{code:card.code});
+    await until(()=>screenA.board?.live?.[1]?.code===card.code, 'A and B on the same screen');
+    const views = screenA.board.live;
+    assert.deepEqual(views.map(v=>v.twinRole),['A','B']);
+    assert.equal(views[0].code,card.partnerCode);
+    await until(()=>players.every(p=>{
+      const code = p.state.myCards[0].code;
+      return views.some(v=>v.code===code) ? p.onAir?.code===code && !p.onAir.id : !p.onAir;
+    }), 'only both holders see the on-air lamp');
+    assert(views.every(v=>v.minigameState.type===card.minigame && !v.answers && !v.clues));
+    assert(!screenA.board.director);
+  }
+  assert(!board.board.authorized && !board.board.live);
+  assert(!board.board.overview.some(o=>o.minigameState || o.propImages || o.desc));
+  assert(!JSON.stringify(gm.state.liveDesk).includes(screenKey));
+  assert(!reader.state.liveDesk);
+  await direction('stop');
+  await until(()=>screenA.board.live===null,'remote stop');
+  let camera;
+  const updates = [], unauthorized = [];
+  reader.on('live:focus',focus=>{ camera=focus; });
+  screenA.on('live:motion',frame=>updates.push(frame));
+  board.on('live:motion',frame=>unauthorized.push(frame));
+  await direction('show',{code:cardCode});
+  await until(()=>screenA.board.live?.[0]?.image,'inscription on screen');
+  await until(()=>camera?.code===cardCode,'camera follows holder');
+  const values = [90,120,0,12];
+  const frame = {id:camera.id,values};
+  witness.emit('live:motion',{...frame,values:[0,100,0,0]});
+  reader.emit('live:motion',{...frame,values:['unsubmitted text']});
+  reader.emit('live:motion',{...frame,answer:'private'});
+  await until(()=>updates.length>0,'orientation on the authorized screen');
+  assert.deepEqual(updates,[{code:cardCode,values}]);
+  assert.deepEqual(unauthorized,[]);
+  assert(!JSON.stringify(screenA.board.live).includes(answers[0]));
+  screenA.disconnect();
+  await until(()=>gm.state.liveDesk.screens.some(s=>s.number===number && !s.online),'projector dropped');
+  const screenB = client();
+  await request(screenB,'board:join',{roomId,screenKey});
+  await until(()=>screenB.board?.live?.[0]?.code===cardCode,'signed-in projector reconnected');
+  assert.deepEqual(screenB.board.live[0].motion,values);
+  await direction('revoke',{number});
+  await until(()=>!screenB.board.authorized && !screenB.board.live,'screen permission removed');
+  await direction('grant',{number});
+  await until(()=>screenB.board.live?.length===1,'screen authorized again');
   const reading = {cardCode, answer:answers.at(-1)};
   await request(reader, 'game:toggleShare', {cardCode});
   await until(sharedStele, 'shared rubbing');
@@ -264,6 +323,12 @@ async function multiplayer(url, clients, key, traits) {
   const solved = await request(reader, 'game:submitAnswer', reading);
   assert.equal(solved.steleText, answers[0]);
   await until(() => stele().solved && sharedStele()?.solved, 'reading on both hands');
+  await until(()=>!screenB.board.live && !gm.state.liveDesk.codes.length,'automatic return to scores');
+  await until(()=>camera===null,'camera stopped after completion');
+  assert((await gm.timeout(5000).emitWithAck('gm:live',{action:'show',code:cardCode})).error);
+  screenB.disconnect();
+  await direction('revoke',{number});
+  console.log('Live relay: access, ten dual views, reconnect, revoke, stele and return OK');
   for (const card of [stele(), sharedStele()]) {
     assert.equal(card.steleText, answers[0]);
     assert(!('answers' in card));
@@ -345,8 +410,10 @@ async function multiplayer(url, clients, key, traits) {
     await until(() => hands().find(c => c.code === code).minigameState.variantId === id, 'new board');
     const expected = createMinigameState(type, null, {variantIndex:Number(id.slice(-1)) - 1});
     assert.equal(id, expected.variantId);
-    await until(() => carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]), 'new clues');
-    assert(carried().every(cl => cl.revision === 1));
+    // One clue can have the same text after a reroll. Wait for both
+    // independent sockets to receive the revision before comparing text.
+    await until(() => carried().length === 2 && carried().every(cl => cl.revision === 1), 'both clue revisions');
+    assert(carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]));
     assert.equal(hands().find(c=>c.code===code).clueRevision,1);
     assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
   }

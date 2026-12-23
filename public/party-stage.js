@@ -112,7 +112,6 @@ window.PartyStage = (() => {
     toggle.textContent=show?'進度牆':'全隊合照';
     toggle.onclick=()=>{
       wallKey=show ? session(state) : '';
-      if(!show)window.closeBoardSpectate();
       board(state,debrief);
     };
     if(show) album(encore,state);
@@ -127,7 +126,7 @@ window.PartyStage = (() => {
       const holders=state.overview.filter(o=>group.codes.includes(o.code));
       return {title:group.title, code:group.codes[0], owners:holders.map(o=>o.ownerName).join(' × ')};
     });
-    const signature=JSON.stringify(remaining);
+    const signature=JSON.stringify([state.director,remaining]);
     if(last.dataset.list===signature)return;
     last.dataset.list=signature;
     last.replaceChildren(make('strong',remaining.length===1?'最後一關':'還有 '+remaining.length+' 關'));
@@ -135,7 +134,8 @@ window.PartyStage = (() => {
       const link=make('button');
       link.type='button';
       link.append(make('b',entry.title),make('span',entry.owners));
-      link.onclick=()=>window.openBoardSpectate(entry.code);
+      if (state.director) link.onclick=()=>LiveCast.start(entry.code);
+      else link.disabled=true;
       last.append(link);
     }
   }

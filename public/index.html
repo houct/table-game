@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=26k" />
+  <link rel="stylesheet" href="/style.css?v=26l" />
   <link rel="stylesheet" href="/expeditions.css?v=20261213b">
   <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
   <link rel="stylesheet" href="/mission-kit.css?v=26i">
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/party-stage.css?v=1">
   <link rel="stylesheet" href="/atlas-hand.css?v=1">
   <link rel="stylesheet" href="/stele.css?v=26i">
+  <link rel="stylesheet" href="/live-relay.css?v=1">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -293,6 +294,16 @@
             </div>
           </div>
           <div id="host-brief" aria-live="polite"></div>
+          <section id="live-desk" class="hidden" aria-label="現場轉播遙控器">
+            <div class="live-bar">
+              <strong class="live-lamp">現場轉播</strong>
+              <span id="live-current" aria-live="polite"></span>
+              <button type="button" data-live="stop" class="live-stop">停止轉播</button>
+            </div>
+            <select id="live-selector" aria-label="選擇轉播任務"></select>
+            <div id="live-screens"></div>
+            <div id="live-picks"></div>
+          </section>
           <!-- 🎓 大螢幕復盤簡報遙控器（本局結束後顯示，手機一鍵遙控教室大螢幕） -->
           <div id="gm-debrief-remote" class="gm-debrief-remote hidden">
             <div class="gm-remote-head">
@@ -430,6 +441,7 @@
       <section class="board-wall-panel">
         <div class="board-panel-head">
           <h3>🗂️ 任務進度</h3>
+          <span id="live-access"></span>
           <div class="board-mini-qr-pill" id="board-mini-qr-btn" title="點擊放大 QR Code">📱 掃碼加入</div>
         </div>
         <div id="board-case-grid" class="board-case-grid"></div>
@@ -495,28 +507,19 @@
       </div>
     </main>
 
-    <!-- 大螢幕即時實況觀戰浮層（GM 點按個別任務開啟，唯讀同步、絕不外洩正解） -->
-    <div id="board-spectate-modal" class="bs-modal-backdrop hidden" onclick="if (event.target === this) closeBoardSpectate()">
-      <div class="bs-modal-card" role="dialog" aria-label="任務實況觀戰">
-        <div class="bs-modal-head">
-          <div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span class="bd-code-badge" id="bs-code">--</span>
-              <strong id="bs-title" style="font-size:18px; color:#f8fafc;">任務實況</strong>
-              <span id="bs-status" class="ov-stat-pill">進行中</span>
-            </div>
-            <div id="bs-owner" class="muted-text small" style="margin-top:4px;">持牌人：--</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" id="bs-role-toggle" class="btn btn-secondary btn-xs hidden"></button>
-            <button type="button" class="btn btn-ghost btn-sm" onclick="closeBoardSpectate()">✕ 關閉</button>
-          </div>
-        </div>
-        <div id="bs-stage" class="bs-stage"></div>
-      </div>
-    </div>
+    <section id="live-stage" class="hidden" aria-label="現場實況轉播">
+      <header class="live-mast">
+        <span class="live-lamp">現場轉播</span>
+        <h2 id="live-title"></h2>
+        <span id="live-floor"></span>
+        <button type="button" data-live="stop" class="live-stop">返回記分板</button>
+        <button type="button" id="live-leave">離開投影</button>
+      </header>
+      <div id="live-views"></div>
+      <footer><span id="live-note"></span><span id="live-score"></span></footer>
+    </section>
 
-    <!-- 破案全螢幕慶祝彈層 -->
+    <!-- 通關慶祝 -->
     <div id="board-celebrate-overlay" class="board-celebrate-overlay hidden">
       <div class="board-celebrate-card">
         <div class="board-celebrate-icon" id="board-cel-icon">🏆</div>
@@ -928,25 +931,26 @@
   <script src="/sound-desk.js?v=27b"></script>
   <script src="/hall.js?v=27a"></script>
   <script src="/party-photo.js?v=1"></script>
-  <script src="/party-stage.js?v=1"></script>
+  <script src="/party-stage.js?v=2"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/astrolabe-scene.js?v=20261214m"></script>
-  <script src="/hanoi-scene.js?v=26h"></script>
-  <script src="/folded-realm-ui.js?v=20261214j"></script>
-  <script src="/cube-geometry.js?v=20261213b"></script>
-  <script src="/cube-scene.js?v=20261213b"></script>
-  <script src="/coop-boards.js?v=20261213f"></script>
-  <script src="/mission-kit.js?v=20261213h"></script>
-  <script src="/duo-ui.js?v=20261214j"></script>
-  <script src="/solo-ui.js?v=20261214j"></script>
-  <script src="/moon-circus-ui.js?v=20261214j"></script>
-  <script src="/glassware.js?v=26d"></script>
-  <script src="/workbench.js?v=26d"></script>
-  <script src="/riverside.js?v=26e"></script>
-  <script src="/rune-board.js?v=26f"></script>
-  <script src="/minigames-ui.js?v=26h"></script>
+  <script data-camera src="/astrolabe-scene.js?v=20261214m"></script>
+  <script data-camera src="/hanoi-scene.js?v=26h"></script>
+  <script data-camera src="/folded-realm-ui.js?v=20261214j"></script>
+  <script data-camera src="/cube-geometry.js?v=20261213b"></script>
+  <script data-camera src="/cube-scene.js?v=20261213b"></script>
+  <script data-camera src="/coop-boards.js?v=20261213f"></script>
+  <script data-camera src="/mission-kit.js?v=20261213h"></script>
+  <script data-camera src="/duo-ui.js?v=20261214j"></script>
+  <script data-camera src="/solo-ui.js?v=20261214j"></script>
+  <script data-camera src="/moon-circus-ui.js?v=20261214j"></script>
+  <script data-camera src="/glassware.js?v=26d"></script>
+  <script data-camera src="/workbench.js?v=26d"></script>
+  <script data-camera src="/riverside.js?v=26f"></script>
+  <script data-camera src="/rune-board.js?v=26f"></script>
+  <script data-camera src="/minigames-ui.js?v=26i"></script>
   <script src="/stele.js?v=26i"></script>
   <script src="/atlas-hand.js?v=1"></script>
-  <script src="/app.js?v=27b"></script>
+  <script src="/live-relay.js?v=1"></script>
+  <script src="/app.js?v=27c"></script>
 </body>
 </html>

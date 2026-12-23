@@ -1,0 +1,126 @@
+/* Controls for the host and the projection wall */
+#live-desk {
+  margin:10px 0 14px; padding:12px; border:1px solid #3c5669; border-radius:14px;
+  color:#e8f1fd; background:linear-gradient(110deg,#192f41,#0c1a2a);
+}
+#live-desk.on-air { border-color:#5ee1bd; }
+.live-bar,#live-screens,#live-picks { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+#live-screens:not(:empty),#live-picks:not(:empty) { margin-top:9px; }
+#live-screens:empty,#live-picks:empty { display:none; }
+#live-selector {
+  width:100%; margin-top:9px; padding:9px; border-radius:8px; font:inherit;
+  background:#091925; color:#edf6ff; border:1px solid #4d768e; cursor:pointer;
+}
+.live-lamp { display:inline-flex; align-items:center; gap:.55em; font-weight:800; letter-spacing:.07em; white-space:nowrap; }
+.live-lamp::before { content:""; width:.58em; height:.58em; background:#91aec5; border-radius:50%; }
+.on-air .live-lamp::before,#live-stage .live-lamp::before { background:#ff7764; box-shadow:0 0 12px #fb776687; }
+#live-current,#live-screens { font-size:14px; color:#c3d8ed; }
+#live-desk button,.live-switch,#live-stage button {
+  color:#e2eff7; background:#1d364c; border:1px solid #587796; border-radius:9px;
+  padding:7px 12px; font:700 14px/1.45 system-ui; cursor:pointer;
+  min-height:36px;
+}
+#live-desk button:hover,.live-switch:hover,#live-stage button:hover { filter:brightness(1.3); }
+#live-desk .live-stop { margin-left:auto; }
+#live-screens [data-live="grant"],.live-switch {
+  background:#123f42; color:#9af2d9; border-color:#438b84;
+}
+#live-desk .live-stop,.live-switch.on,#live-stage .live-stop {
+  background:#532d32; color:#ffdbcf; border-color:#c97a6b;
+}
+#live-picks button { color:#ffe29c; border-color:#a87b47; background:#393026; }
+#live-picks button:disabled { opacity:.6; }
+#live-access { color:#94edd5; font:700 14px/1.4 system-ui; }
+#board-case-grid .board-case-tile:not([data-live]),#party-last button:disabled {cursor:default;}
+#board-case-grid [data-live]:focus-visible { outline:3px solid #73ead4; }
+#board-case-grid [data-live] .bct-icon { font-size:0; }
+#board-case-grid [data-live] .bct-icon::before { content:"▶"; font-size:15px; color:#72dfc4; }
+
+/* Dark control room with independent, equally sized camera feeds. */
+.live-open { overflow:hidden; }
+#live-stage {
+  position:fixed; inset:0; z-index:1100; display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  background:radial-gradient(ellipse at top,#1b3249,#071422 60%,#050e17);
+  color:#eff8ff; gap:clamp(8px,1.6vh,22px); padding:clamp(10px,2vh,28px) 2vw;
+}
+.live-mast,#live-stage footer,.live-pane header { display:flex; align-items:center; gap:clamp(8px,1.35vw,26px); }
+.live-mast { padding-bottom:1.3vh; border-bottom:1px solid #496176; }
+.live-mast h2 {
+  color:#ffdf9d; font-size:clamp(18px,2.35vw,48px); line-height:1.22;
+  font-family:"Noto Serif TC",serif; margin:0; letter-spacing:.04em;
+}
+.live-mast .live-lamp { font-size:clamp(13px,1.3vw,24px); }
+#live-stage button {font-size:clamp(13px,1.08vw,21px);}
+#live-floor { color:#c4daed; font-size:clamp(13px,1.28vw,25px); margin-right:auto; }
+#live-stage footer {justify-content:space-between; color:#a6c3dd; font-size:clamp(14px,1.3vw,26px); }
+#live-note { color:#8ae4d0; letter-spacing:.12em; }
+#live-views { display:grid; grid-template-rows:minmax(0,1fr); min-height:0; gap:1.6vw; }
+#live-views.dual { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.live-pane {
+  --accent:#7de3e0;
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:1vh;
+  min-width:0; min-height:0; border-radius:18px;
+  border:1px solid color-mix(in srgb,var(--accent) 36%,transparent);
+  background:radial-gradient(ellipse at top,color-mix(in srgb,var(--accent) 11%,transparent),transparent 60%),#060f19;
+  position:relative; overflow:hidden; padding:1.3vh .8vw;
+}
+.live-pane:nth-child(2) { --accent:#ffb780; }
+.live-pane header { justify-content:center; color:#c1d4e7; font-size:clamp(14px,1.35vw,32px); line-height:1.26; }
+.live-pane header strong { max-width:48%; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:#f3f8ff; font-size:1.18em; }
+.live-pane header b {color:var(--accent);}
+.live-meter {color:var(--accent); text-align:center; font-size:clamp(16px,1.5vw,32px); font-weight:700;}
+.live-meter:empty {display:none;}
+.live-body { position:relative; min-height:0; display:grid; place-items:center; overflow:hidden; }
+.live-body iframe {
+  width:476px; height:790px; position:absolute; left:50%; top:50%; opacity:0;
+  transform-origin:center top; border:0; pointer-events:none;
+}
+.live-body iframe.ready { opacity:1; }
+.live-body img { position:absolute; max-width:100%; max-height:100%; object-fit:contain; }
+#pv-title.on-camera::before {content:"● 轉播中"; font:700 12px system-ui; color:#ffb08a; margin-right:7px;}
+.live-body p { max-width:32em; font-size:clamp(21px,2.4vw,54px); white-space:pre-wrap; }
+@media (max-aspect-ratio: 9/10) {
+  #live-views.dual { grid-template-columns:1fr; grid-template-rows:repeat(2,minmax(0,1fr)); }
+  .live-mast { flex-wrap:wrap; }
+  .live-mast h2 { flex:1; }
+  #live-floor:not(:empty) {order:2; width:100%; text-align:center;}
+  #live-stage .live-mast button {padding:5px;}
+  .live-mast .live-lamp {font-size:0;}
+  .live-mast .live-lamp::before {width:9px;height:9px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .live-body img {transition:transform .1s linear;}
+  .live-pane { animation:take-camera .3s ease-out; }
+  .live-body iframe { transition:opacity .2s; }
+  @keyframes take-camera { from {opacity:.2; transform:translateY(10px);} }
+}
+
+/* Each camera has a stable portrait viewport. Keep board pieces (some are
+   buttons), readings and effects visible, hide input-only controls. */
+body.live-camera { background:transparent; min-height:0; margin:0; overflow:hidden; display:block; }
+.live-camera main.pv-minigame-wrap {
+  width:100%; margin:0; padding:2px; display:flow-root; overflow:visible; height:auto; min-height:0;
+}
+.live-camera main.pv-minigame-wrap .mg-apparatus { min-height:0; margin:auto; box-shadow:none; }
+.live-camera :is(.mg-tut-pill-btn,.mg-dpad-wrap,.mg-mt-actions,.mg-ga-controls,.mg-gv-controls,
+  .mg-phb-controls,.mg-pr-controls,.mg-pack-controls,.mg-key-amber,.mg-scale-mid-actions,
+  .cb-pad,.cb-action,.ex-foot,.ex-btn,.mg-inline-clear-btn,.mg-tut-btn,.mg-tutorial-btn,
+  .mg-top-bar button,.mg-top-bar:has([data-duo-reset]),[data-star-toggle],[data-star-shift],
+  .en-manual,.sy-scroll,.mg-reset-btn,.mg-inline-reset-btn) {display:none!important;}
+.live-camera :is(.cb-console,.rs-actions,.fm-actions,.mc-actions,.wb-clear,.wb-water-actions,
+  .mg-wj-reroll-ghost,.mg-bottom-bar,.mg-key-ghost,.mg-key-brass,.rs-plain,.tw-step-btn,
+  .wb-wheel button,.mg-laser-lab .mg-opt-tools,.sky-queue) {
+  display:none!important;
+}
+.live-camera .pv-minigame-wrap[data-mission="star-chart"] {height:724px;}
+.live-camera .pv-minigame-wrap[data-mission="backpack-pack"] {height:642px;}
+.live-camera .pv-minigame-wrap[data-mission="star-chart"] .mg-star {height:100%;}
+.live-camera :is(.sky-ledger,.fm-depth,[data-fm-peek],.curtain-nav button,
+  .curtain-photo-tools,.curtain-route,.curtain-game [data-submit],.wb-rotor,.tw-track) { display:none!important; }
+.live-camera .curtain-nav [data-caption] {grid-column:1/-1; text-align:center;}
+.live-camera :is(.mg-lock-vp,.mg-dial-drum)::after {
+  content:"◆"; position:absolute; inset:0; display:grid; place-items:center;
+  color:#ffdf96; font-size:32px; text-shadow:0 2px 8px #02050d; background:#262333;
+}
+.live-camera .mg-apparatus .mg-top-bar:empty {display:none;}
+.live-camera :disabled {cursor:default;}

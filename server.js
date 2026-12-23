@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
 const { partyRound } = require('./party-round');
+const relay = require('./live-relay');
 const {
   isFloorGame,
   createMinigameState,
@@ -730,6 +731,14 @@ function getPartyState(room, missions) {
 }
 
 // 組裝玩家專屬狀態，隔離手牌，完整控場資料只傳給 GM。
+function floorInfo(stage) {
+  if (!Number.isInteger(stage?.floorIdx)) return {mgFloor:null, finalFloor:false};
+  const total = stage.totalFloors || (isFloorGame(stage.type) && getMinigameVariantCount(stage.type));
+  if (!total) return {mgFloor:null, finalFloor:false};
+  const n = stage.floorIdx + 1;
+  return {mgFloor:`${stage.floorTitle || n+'F'} (${n}/${total})`, finalFloor:total > 1 && n === total};
+}
+
 function buildClientState(room, playerToken, batch = {}) {
   const me = room.players.find((p) => p.token === playerToken);
   const isGM = !!(me && me.role === 'gm');
@@ -916,9 +925,7 @@ function buildClientState(room, playerToken, batch = {}) {
     const progress = room.cardProgress[m.missionCode] || {};
     const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
     const rawMg = room.minigameStates && room.minigameStates[m.cardCode];
-    const mgFloor = rawMg && rawMg.totalFloors
-      ? `${rawMg.floorTitle || `${(rawMg.floorIdx || 0) + 1}F`} (${(rawMg.floorIdx || 0) + 1}/${rawMg.totalFloors})`
-      : null;
+    const {mgFloor} = floorInfo(rawMg);
     return {
       code: m.missionCode,
       cardCode: m.cardCode,
@@ -979,10 +986,13 @@ function buildClientState(room, playerToken, batch = {}) {
       const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
       const progress = room.cardProgress[m.missionCode] || {};
       const hostCard = cardMap.get(m.cardCode);
+      const stage = room.minigameStates?.[m.cardCode];
       return {
         code: m.missionCode,
         cardCode: m.cardCode,
         cardNumber: hostCard?.cardNumber || null,
+        linkedGroup: m.linkedGroup || null,
+        finalFloor: floorInfo(stage).finalFloor,
         releaseStatus: hostCard?.releaseStatus || null,
         title: m.title,
         type: m.type || 'text',
@@ -1075,6 +1085,7 @@ function buildClientState(room, playerToken, batch = {}) {
     gmCards,
     gmPropChecklist,
     gmPlayerInks: isGM ? Object.values(room.playerInks || {}) : null,
+    liveDesk: isGM ? relay.desk(room) : null,
     debrief: isGM ? getDebriefState(room) : null,
     sharedNotes: room.sharedNotes,
     chat: room.chat,
@@ -1156,22 +1167,13 @@ function buildBoardState(room, batch = {}) {
     const progress = room.cardProgress[m.missionCode] || {};
     const assignedRole = room.cardRoles && room.cardRoles[m.cardCode];
     const rawMg = room.minigameStates && room.minigameStates[m.cardCode];
-    const mgFloor = rawMg && rawMg.totalFloors
-      ? `${rawMg.floorTitle || `${(rawMg.floorIdx || 0) + 1}F`} (${(rawMg.floorIdx || 0) + 1}/${rawMg.totalFloors})`
-      : null;
     return {
       code: m.missionCode,
       cardCode: m.cardCode,
       title: m.title,
       character: assignedRole ? assignedRole.name : m.character || '',
       type: m.type || 'text',
-      minigame: m.minigame || null,
-      twinRole: m.twinRole || null,
-      shadowRole: m.shadowRole || null,
-      desc: m.desc || '',
-      propImages: Array.isArray(m.propImages) ? m.propImages : [],
-      minigameState: rawMg ? getClientMinigameState(rawMg,'spectator') : null,
-      mgFloor,
+      ...floorInfo(rawMg),
       ownerName: owner ? owner.name : '未分配',
       solved: !!progress.solved,
       solvedBy: progress.solvedBy || null,
@@ -1224,7 +1226,8 @@ function buildBoardState(room, batch = {}) {
 }
 
 // 針對房間內每位在線玩家（支援 GM 多裝置）與大螢幕記分板個別推播狀態
-function broadcastRoomState(room) {
+function broadcastRoomState(room, broadcastOnly = false) {
+  relay.settle(room);
   const batch = {};
   for (const player of room.players) {
     if (!player.online) continue;
@@ -1234,11 +1237,12 @@ function broadcastRoomState(room) {
       ? [player.socketId]
       : [];
     if (targets.length === 0) continue;
-    const state = buildClientState(room, player.token, batch);
+    const state = !broadcastOnly || player.role === 'gm' ? buildClientState(room, player.token, batch) : null;
     for (const sid of targets) {
       const sock = io.sockets.sockets.get(sid);
-      if (sock) {
-        sock.emit('room:state', state);
+      if (sock && sock.data.roomId === room.id && sock.data.playerToken === player.token) {
+        if (state) sock.emit('room:state', state);
+        relay.notify(room, player, sock);
       }
     }
   }
@@ -1247,13 +1251,18 @@ function broadcastRoomState(room) {
     const boardState = buildBoardState(room, batch);
     for (const sid of room.boardSockets) {
       const sock = io.sockets.sockets.get(sid);
-      if (sock) {
-        sock.emit('board:state', boardState);
+      if (sock?.data.boardRoomId === room.id) {
+        sock.emit('board:state', relay.forScreen(room,sock,isDirector(room,sock),boardState,batch));
       } else {
         room.boardSockets.delete(sid);
       }
     }
   }
+}
+
+function isDirector(room,socket) {
+  const identity = getRoomAndPlayer(socket);
+  return identity.room === room && identity.player?.role === 'gm';
 }
 
 function getRoomAndPlayer(socket) {
@@ -1466,28 +1475,57 @@ io.on('connection', (socket) => {
     callback({ ok: true, active });
   });
 
-  onRequest('board:join', ({ roomId }, callback) => {
+  onRequest('live:motion', payload => {
+    const {room, player} = getRoomAndPlayer(socket);
+    if (!room || !player) return;
+    const frame = relay.motion(room,player,payload);
+    if (!frame) return;
+    for (const sid of room.boardSockets) {
+      const target = io.sockets.sockets.get(sid);
+      if (target?.data.boardRoomId === room.id &&
+          (isDirector(room,target) || relay.projector(room,target)?.authorized)) {
+        target.emit('live:motion',frame);
+      }
+    }
+  });
+
+  onRequest('gm:live', (payload, callback) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!room || player?.role !== 'gm') return callback({error:'限本房主持人操作轉播'});
+    const error = relay.control(room, getActiveMissions(room), payload);
+    if (error) return callback({error});
+    callback({ok:true});
+    broadcastRoomState(room,true);
+  });
+
+  onRequest('board:join', ({ roomId, screenKey }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
     if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
 
+    if (socket.data.boardRoomId && socket.data.boardRoomId !== room.id) leaveBoard();
     if (!room.boardSockets) room.boardSockets = new Set();
     room.boardSockets.add(socket.id);
     socket.join(room.id);
     socket.data = { ...(socket.data || {}), boardRoomId: room.id };
 
-    callback?.({ ok: true, roomId: room.id });
-    socket.emit('board:state', buildBoardState(room));
+    const screen = relay.attach(room,socket,isDirector(room,socket),screenKey);
+    callback({ok:true,roomId:room.id,screenKey:screen?.key,screenNumber:screen?.number});
+    broadcastRoomState(room,true);
   });
 
-  onRequest('board:leave', () => {
+  function leaveBoard() {
     const id = socket.data.boardRoomId;
     if (!id) return;
-    releaseMusic(rooms.get(id));
-    rooms.get(id)?.boardSockets.delete(socket.id);
+    const room = rooms.get(id);
+    releaseMusic(room);
+    room?.boardSockets.delete(socket.id);
+    relay.detach(room,socket,false);
     if (id !== socket.data.roomId) socket.leave(id);
     delete socket.data.boardRoomId;
-  });
+    if (room) broadcastRoomState(room,true);
+  }
+  onRequest('board:leave', leaveBoard);
 
   // 主持人雙裝置同步登入（用房號 + 4 碼 GM 同步碼讓手機與電腦同時控場）
   onRequest('gm:syncJoin', ({ roomId, gmPin }, callback) => {
@@ -2928,6 +2966,8 @@ io.on('connection', (socket) => {
       const boardRoom = rooms.get(boardRoomId);
       if (boardRoom && boardRoom.boardSockets) {
         boardRoom.boardSockets.delete(socket.id);
+        relay.detach(boardRoom,socket,true);
+        broadcastRoomState(boardRoom,true);
       }
     }
 

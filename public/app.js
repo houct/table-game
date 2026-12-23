@@ -953,8 +953,9 @@ async function init() {
   if (urlBoard) {
     const targetRoomId = urlBoard.trim().toUpperCase();
     const joinBoardAuto = () => {
-      socket.emit('board:join', { roomId: targetRoomId }, (res) => {
+      socket.emit('board:join', LiveCast.request(targetRoomId), (res) => {
         if (res && res.error) return showToast(res.error, 'error');
+        LiveCast.connected(res);
         isBoardMode = true;
         el.btnBoardBackGm.textContent='返回入口';
         el.btnBoardBackGm.classList.remove('hidden');
@@ -1485,8 +1486,9 @@ el.btnJoinBoard.addEventListener('click', () => {
     el.inputGmRoomId.focus();
     return;
   }
-  Hall.submit(el.btnJoinBoard, 'board:join', {roomId}, res => {
+  Hall.submit(el.btnJoinBoard, 'board:join', LiveCast.request(roomId), res => {
     if (res.error) return showToast(res.error, 'error');
+    LiveCast.connected(res);
     isBoardMode = true;
     el.btnBoardBackGm.textContent='返回入口';
     el.btnBoardBackGm.classList.remove('hidden');
@@ -1526,6 +1528,7 @@ function openBoardPopoutWindow() {
   if (!currentState || !currentState.roomId) return;
   const url = `${window.location.origin}/gm?board=${encodeURIComponent(currentState.roomId)}`;
   const win = window.open(url, `board_${currentState.roomId}`, 'width=1280,height=800');
+  LiveCast.expect(win);
   if (!win) {
     showToast('瀏覽器攔截了彈出視窗，請允許彈窗後再試一次！', 'error');
   }
@@ -1538,7 +1541,7 @@ if (el.btnGmPopoutBoard) el.btnGmPopoutBoard.addEventListener('click', openBoard
 el.btnBoardBackGm.addEventListener('click', () => {
   PartyStage.stop();
   isBoardMode = false;
-  window.closeBoardSpectate();
+  LiveCast.clear();
   clearInterval(boardTimerInterval);
   boardState=null;
   if (socket.connected) socket.emit('board:leave', {});
@@ -3852,128 +3855,9 @@ socket.on('gm:inksUpdated', ({ inks }) => {
   }
 });
 
-let lastBoardState = null;
-let boardSpectateCode = null;
-let boardSpectateRoleOverride = null;
-
-window.openBoardSpectate = (code) => {
-  boardSpectateCode = code;
-  boardSpectateRoleOverride = null;
-  renderBoardSpectate();
-};
-
-window.closeBoardSpectate = () => {
-  disposeView(document.getElementById('bs-stage'));
-  boardSpectateCode = null;
-  boardSpectateRoleOverride = null;
-  const modal = document.getElementById('board-spectate-modal');
-  if (modal) modal.classList.add('hidden');
-};
-
-function renderBoardSpectate() {
-  const modal = document.getElementById('board-spectate-modal');
-  if (!modal || !boardSpectateCode || !lastBoardState || !Array.isArray(lastBoardState.overview)) return;
-  const item = lastBoardState.overview.find((o) => o.code === boardSpectateCode);
-  if (!item) return closeBoardSpectate();
-
-  modal.classList.remove('hidden');
-  const codeEl = document.getElementById('bs-code');
-  const titleEl = document.getElementById('bs-title');
-  const statusEl = document.getElementById('bs-status');
-  const ownerEl = document.getElementById('bs-owner');
-  const roleBtn = document.getElementById('bs-role-toggle');
-  const stageEl = document.getElementById('bs-stage');
-
-  if (codeEl) codeEl.textContent = item.character || item.code;
-  if (titleEl) titleEl.textContent = item.title || item.code;
-  if (statusEl) statusEl.textContent = item.solved ? '✅ 已破案' : item.mgFloor ? `🏢 ${item.mgFloor}` : '📺 實況觀戰';
-  if (ownerEl) ownerEl.textContent = item.solved ? `破案玩家：${item.solvedBy || '--'}` : `目前持牌人：${item.ownerName || '--'}`;
-
-  if (roleBtn) {
-    if (item.minigame === 'shadow-maze') {
-      const curRole = boardSpectateRoleOverride || item.shadowRole || 'sun';
-      roleBtn.classList.remove('hidden');
-      roleBtn.textContent = curRole === 'sun' ? '☀️ 太陽視角（點切換）' : '🌙 月亮視角（點切換）';
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'sun' ? 'moon' : 'sun';
-        renderBoardSpectate();
-      };
-    } else if (item.minigame === 'magnet-twins') {
-      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
-      roleBtn.classList.remove('hidden');
-      roleBtn.textContent = curRole === 'A' ? '⚡ 正電視角（點切換）' : '🔋 負電視角（點切換）';
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
-        renderBoardSpectate();
-      };
-    } else if (item.minigame === 'gravity-astrolabe') {
-      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
-      roleBtn.classList.remove('hidden');
-      roleBtn.textContent = curRole === 'A' ? '🔴 代歐視角（點切換）' : '🔵 巨金視角（點切換）';
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
-        renderBoardSpectate();
-      };
-    } else if (item.minigame === 'portal-box') {
-      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
-      roleBtn.classList.remove('hidden');
-      roleBtn.textContent = curRole === 'A' ? '🔵 凱西密室（點切換）' : '🟠 超夢密室（點切換）';
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
-        renderBoardSpectate();
-      };
-    } else if (['seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo'].includes(item.minigame) || Object.hasOwn(window.DuoUI.names,item.minigame)) {
-      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
-      roleBtn.classList.remove('hidden');
-      const roles = window.DuoUI.names[item.minigame] || (item.minigame === 'time-echo' ? ['昨日','明日'] : item.minigame === 'parallel-mosaic' ? ['天空城', '海底城'] : item.minigame === 'star-chart' ? ['橫向星帶', '直向星帶'] : ['☀️ 刻界師', '🌙 掌印師']);
-      roleBtn.textContent = `${roles[curRole === 'A' ? 0 : 1]}視角（點切換）`;
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
-        renderBoardSpectate();
-      };
-    } else if (item.minigame === 'phase-bridge') {
-      const curRole = boardSpectateRoleOverride || item.twinRole || 'A';
-      roleBtn.classList.remove('hidden');
-      roleBtn.textContent = curRole === 'A' ? '🔥 噴火龍視角（點切換）' : '💧 水箭龜視角（點切換）';
-      roleBtn.onclick = () => {
-        boardSpectateRoleOverride = curRole === 'A' ? 'B' : 'A';
-        renderBoardSpectate();
-      };
-    } else {
-      roleBtn.classList.add('hidden');
-    }
-  }
-
-  if (!stageEl) return;
-  if (item.type === 'minigame' && item.minigameState && window.MinigameUI) {
-    const isTwinRoleGame = ['magnet-twins', 'gravity-astrolabe', 'portal-box', 'phase-bridge', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo'].includes(item.minigame) || Object.hasOwn(window.DuoUI.names,item.minigame);
-    const fakeCard = {
-      code: item.cardCode || item.code,
-      title: item.title,
-      type: 'minigame',
-      minigame: item.minigame,
-      twinRole: isTwinRoleGame ? (boardSpectateRoleOverride || item.twinRole || 'A') : item.twinRole,
-      shadowRole: item.minigame === 'shadow-maze' ? (boardSpectateRoleOverride || item.shadowRole || 'sun') : item.shadowRole,
-      minigameState: item.minigameState,
-    };
-    fakeCard.solved = !!item.solved;
-    if (beginMissionView(stageEl, fakeCard, false)) {
-      window.MinigameUI.renderIntoSlot(stageEl, fakeCard, false, fakeCard.solved, () => {}, null, false);
-    }
-  } else {
-    disposeView(stageEl);
-    const imgsHtml = (item.propImages || [])
-      .map((src) => `<img src="${escapeHtml(src)}" alt="道具圖卡" style="max-width:100%; max-height:46vh; border-radius:10px; border:1px solid rgba(148,163,184,0.3);" />`)
-      .join('');
-    stageEl.innerHTML = `
-      ${item.desc ? `<div class="bs-desc-box">${escapeHtml(item.desc)}</div>` : ''}
-      ${imgsHtml}
-    `;
-  }
-}
-
-// 案件進度牆（原為大螢幕事件註解前）
 // 大螢幕記分板事件
+socket.on('live:focus', LiveCast.focus);
+socket.on('live:motion', LiveCast.motion);
 socket.on('board:state', (bState) => {
   if (!isBoardMode) return;
   SoundDesk.scene('board',bState);
@@ -3985,7 +3869,6 @@ socket.on('board:state', (bState) => {
   if (bState.status !== 'playing') {
     clearTimeout(boardCelebrateTimer);
     el.boardCelebrateOverlay.classList.add('hidden');
-    if(boardSpectateCode && (previousBoard?.status!==bState.status || bState.debrief?.active)) window.closeBoardSpectate();
     if (bState.party.clear && previousBoard?.status==='playing' && !PartyStage.still()) {
       launchConfetti({count:95,waves:3});
     }
@@ -4038,6 +3921,10 @@ socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId
     return;
   }
   if (isVictory) return; // The final state brings up the album and the closing score.
+  if (boardState?.live && !boardState.live.some(view=>codes.includes(view.code))) {
+    showToast((title || '任務') + ' 已完成','success');
+    return;
+  }
   if (!PartyStage.still()) {
     triggerScreenFlash('success');
     launchConfetti({count:55,waves:1});
@@ -4095,7 +3982,7 @@ socket.on('board:broadcast', ({ text, time }) => {
 });
 
 function renderBoard(bState) {
-  lastBoardState = bState;
+  LiveCast.render(bState);
   el.boardRoomId.textContent = bState.roomId;
   el.boardDeckTitle.textContent = bState.deckTitle ? Hall.title({title:bState.deckTitle}) : '全隊進度';
   const {solved,total}=bState.party;
@@ -4187,7 +4074,7 @@ function renderBoard(bState) {
   el.boardCaseGrid.innerHTML = bState.overview
     .map(
       (o) => `
-      <div class="board-case-tile ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" onclick="openBoardSpectate('${escapeHtml(o.code)}')" title="點擊開啟實況觀戰">
+      <div class="board-case-tile ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" ${LiveCast.tile(bState,o)}>
         <div class="bct-top">
           <span class="bct-code">${escapeHtml(o.character || o.code)}</span>
           ${
@@ -4202,10 +4089,6 @@ function renderBoard(bState) {
       </div>`
     )
     .join('');
-
-  if (boardSpectateCode) {
-    renderBoardSpectate();
-  }
 
   // MVP 排行榜
   el.boardLeaderboard.innerHTML = bState.leaderboard.length
@@ -4235,16 +4118,20 @@ function renderBoard(bState) {
     .join('');
 }
 
-socket.on('disconnect', () => GameHealth.record('連線中斷'));
+socket.on('disconnect', () => {
+  LiveCast.focus(null);
+  GameHealth.record('連線中斷');
+  if (isBoardMode) LiveCast.clear();
+});
 // Socket 斷線後自動嘗試重連
 socket.on('connect', () => {
   if (isGmPreviewMode) return;
   const session = loadSession();
   const restoreBoard = () => {
     if (!isBoardMode || !boardState?.roomId) return;
-    socket.timeout(10000).emit('board:join', { roomId: boardState.roomId }, (err, res) => {
+    socket.timeout(10000).emit('board:join', LiveCast.request(boardState.roomId), (err, res) => {
       if (err || !res?.ok) showToast(res?.error || '記分板重新連線失敗，請確認房間狀態。', 'error');
-      else { GameHealth.record('記分板已重新連線'); SoundDesk.reconnect(); }
+      else { LiveCast.connected(res); GameHealth.record('記分板已重新連線'); SoundDesk.reconnect(); }
     });
   };
   if (currentState && session && session.roomId && session.playerToken) {
@@ -4843,6 +4730,7 @@ function renderGmPlayersHands(state) {
 function renderGmCards(state) {
   const cards = state.gmCards || [];
   Hall.brief(state);
+  LiveCast.desk(state);
   el.gmCardsCount.textContent = `${cards.length} 題`;
 
   const keyword = el.inputGmFilter.value.trim().toUpperCase();
@@ -4926,6 +4814,7 @@ function renderGmCards(state) {
 
           <div class="gm-card-actions">
             <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              ${LiveCast.button(state,c)}
               ${
                 !c.solved
                   ? `<button class="btn btn-secondary btn-xs" onclick="gmPushHint('${escapeHtml(c.code)}')">💡 推提示</button>

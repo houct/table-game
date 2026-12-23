@@ -336,6 +336,7 @@ window.Riverside = (() => {
     const piers=[encode(st.b1Pos),encode(st.b2Pos)];
     ui.path ||= [first];
     ui.marks ||= {};
+    if (!v.owner && st.cameraValues) ui.path = [...st.cameraValues];
     if(st.verifiedPath) ui.path=st.verifiedPath.map(encode);
     const path=ui.path, marks=ui.marks;
     let selected=null, stroke;

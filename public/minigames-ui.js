@@ -58,6 +58,18 @@
     return localSelections.get(code);
   }
 
+  // Deliberately exclude inputs, selected answers and private pencil marks.
+  function cameraValues(code,type) {
+    const ui = localSelections.get(code);
+    if (!ui) return;
+    if (type === 'bridge-path') return ui.notes?.path;
+    if (type === 'curtain-call') return [ui.act];
+    if (type === 'seismic-locator') return [...ui.radii,ui.station];
+    if (type === 'balance-scale') {
+      return Array.from({length:9},(_,i)=>ui.left.includes(i+1)?1:ui.right.includes(i+1)?2:0);
+    }
+  }
+
   function getCooldownRemainingSec(code) {
     const until = cooldownUntilMap.get(code) || 0;
     const rem = until - Date.now();
@@ -508,6 +520,15 @@
     const waitSeconds = () => ui.answerDeadline == null ? 0 : Math.max(0, Math.ceil((ui.answerDeadline - performance.now()) / 1000));
 
     const history = st.history || [];
+    if (!isOwner && st.cameraValues) {
+      const coins = side => st.cameraValues.flatMap((v,i)=>v===side?[i+1]:[]);
+      ui.left = coins(1);
+      ui.right = coins(2);
+      if (ui.cameraWeighs < history.length && !ui.motion) {
+        ui.motion = {index:history.length-1,started:performance.now()};
+      }
+      ui.cameraWeighs = history.length;
+    }
     const motion = ui.motion;
     if (motion && history[motion.index] && !motion.result) {
       motion.result = history[motion.index].result;
@@ -3718,6 +3739,7 @@
     const ui = getUiState(card.code, () => ({}));
     if (ui.variant !== st.variantId) Object.assign(ui, {variant:st.variantId, act:0, spot:null, route:[-1,-1,-1]});
     if (isSolved && st.verifiedRoute) ui.route = st.verifiedRoute.slice();
+    if (!isOwner && st.cameraValues) ui.act = st.cameraValues[0];
     const locked = !isOwner || isSolved;
     const last = boardFrames.get(container);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4328,6 +4350,10 @@
       ui.attempts = st.attempts || 0;
     }
 
+    if (!isOwner && st.cameraValues) {
+      ui.radii = st.cameraValues.slice(0,3);
+      ui.station = st.cameraValues[3];
+    }
     const disabled = !isOwner || isSolved;
     const stations = st.stations || [];
 
@@ -8030,6 +8056,7 @@
   }
 
   window.MinigameUI = {
+    cameraValues,
     bindShadowPings,
     disposeSlot,
     resetCard,
