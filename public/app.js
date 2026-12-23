@@ -3486,6 +3486,9 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'bridge-path') return 2150;
+  if (card?.minigame === 'dorm-assign') return 1580;
+  if (card?.minigame === 'river-crossing') return 1250;
   if (card?.minigame === 'dial-lock' || card?.minigame === 'chemistry-lab') return 1550;
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
@@ -3534,9 +3537,7 @@ function showMinigameVictoryOverlay(card, message, delayMsOverride) {
   const delayMs =
     typeof delayMsOverride === 'number'
       ? delayMsOverride
-      : card && card.minigame === 'river-crossing'
-        ? 1200
-        : completionDelay(card,950);
+      : completionDelay(card,950);
   pvVictoryTimer = setTimeout(() => {
     pvVictoryTimer = null;
     if (!targetCode || !el.modalPropViewer || el.modalPropViewer.classList.contains('hidden')) return;
@@ -4572,7 +4573,7 @@ function renderPuzzleModal(state) {
         if (renderLaserMiss(el.puzzleMinigameSlot, card, action, res, canOperate, runMinigameAction, true)) return;
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, blocked: res.hitWall, type: res.solved ? 'ok' : isErr ? 'err' : '' }
+          ? { text: res.message, blocked: res.hitWall, conflictIds: res.conflictIds, conflictSide: res.conflictSide, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         if (res.solved) {
           card.solved = true;
@@ -4633,7 +4634,7 @@ function renderPuzzleModal(state) {
         }
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, blocked: res.hitWall, type: res.solved ? 'ok' : isErr ? 'err' : '' }
+          ? { text: res.message, blocked: res.hitWall, conflictIds: res.conflictIds, conflictSide: res.conflictSide, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         window.MinigameUI.renderIntoSlot(
           el.puzzleMinigameSlot,

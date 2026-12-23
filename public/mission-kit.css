@@ -148,7 +148,7 @@
 }
 
 /* Handheld instruments. Give state changes a place on the object being operated. */
-[data-mission] .mg-apparatus:is(.mg-velvet-scale,.mg-chem-lab,.mg-bp-app,.mg-laser-lab,.mg-dm-lodge,.mg-seismic-lab,.mg-rf-temple,.mg-rc-storybook,.mg-dial-app,.mg-vault-lock,.mg-wj-bench,.mg-pack,.curtain-game) {
+[data-mission] .mg-apparatus:is(.mg-velvet-scale,.mg-chem-lab,.mg-laser-lab,.mg-seismic-lab,.mg-rf-temple,.mg-dial-app,.mg-vault-lock,.mg-wj-bench,.mg-pack,.curtain-game) {
   padding:clamp(8px,1.6svh,16px); justify-content:space-evenly; gap:clamp(5px,1.35svh,15px);
 }
 .mg-velvet-scale .mg-scale-tray-header span { color:#f7d991; }
@@ -190,21 +190,6 @@
 .mg-laser-lab .mg-gem-tag { position:absolute; bottom:1px; right:1px; border-radius:4px; background:#070b14; font-size:11px; padding:1px 2px; }
 .mg-laser-lab .mg-opt-grid-box { min-width:0; }
 .mg-laser-lab .mg-opt-row-axis { flex:none; }
-.mg-bp-app .mg-bp-board-box { width:min(100%,45svh); margin:auto; }
-.mg-bp-count progress { height:7px; width:min(14vw,90px); vertical-align:middle; accent-color:#7de7fa; }
-.mg-bp-app .mg-bp-cell.head { box-shadow:inset 0 0 0 2px #ffe599,inset 0 0 17px #ffe59970; border-radius:50%; }
-.mg-bp-app .mg-bp-tray-wrap { padding:6px; }
-.mg-bp-app .mg-bp-tray { grid-template-columns:repeat(6,minmax(0,1fr)); gap:4px; }
-.mg-bp-app .mg-bp-piece { min-width:0; max-width:100%; }
-.mg-bp-app:has(.mg-bp-piece.selected) .mg-bp-cell.pier { outline:2px dashed #ffe599; outline-offset:-2px; }
-[data-mission] .mg-apparatus.mg-rc-storybook { background:linear-gradient(#182b36,#0d1b26)!important; color:#f7e1b3!important; border-color:#917547!important; }
-[data-mission] .mg-apparatus.mg-rc-storybook [data-mg-tut] { color:#ffdd8f!important; }
-.mg-rc-storybook .mg-rc-bank-ns { background:linear-gradient(#295457,#457964); }
-.mg-rc-storybook .mg-rc-bank-ns.docked { background:linear-gradient(#38715c,#60976b); box-shadow:inset 0 0 0 2px #ffd788; }
-.mg-rc-storybook .mg-rc-river-ns { background:linear-gradient(0deg,#183e5b,#227c91 55%,#154261); }
-.mg-rc-storybook .mg-rc-ferry-ns { background:#a5d6dc69; border-color:#f3dba8; }
-.mg-rc-storybook .mg-rc-sail-pill:enabled { background:linear-gradient(#ffe4a0,#d6973c); color:#341d09; border-color:#ffdd88; }
-.mk-boat-seat { display:grid; place-items:center; width:clamp(34px,11vw,49px); aspect-ratio:1; border-radius:50%; color:#ffdd97; border:2px dashed; font-size:21px; background:#03223499; pointer-events:none; }
 .mg-seismic-lab [data-seis-station][aria-pressed=true] { box-shadow:inset 0 -3px var(--station-color); }
 .mg-seismic-lab .mg-seis-radius input { accent-color:var(--station-color); min-height:29px; }
 .mg-seismic-lab .mg-seis-cell.selected { outline:1px solid #ffd878; outline-offset:-2px; border-radius:50%; }
@@ -214,15 +199,6 @@
 .mg-rf-temple .mg-rf-slot.is-empty { background:#e0b25212; border:2px dashed #e7c789; box-shadow:inset 0 0 12px #dfa63d29; }
 .mg-rf-temple .mg-rf-board-wrap { max-width:min(100%,52svh); }
 .mg-rf-temple .mg-rf-pedestal { padding:7px; }
-.mg-dm-lodge .mg-dm-house { flex:none; }
-.mg-dm-lodge .mg-dm-room { min-height:clamp(70px,11.4svh,100px); padding:3px 1px; }
-.mg-dm-lodge .mg-dm-room-body { min-height:0; }
-.mg-dm-lodge .mg-dm-poke-svg { width:clamp(26px,4.8svh,42px); height:auto; }
-.mg-dm-lodge .mg-dm-tray-wrap,.mg-dm-lodge .mg-dm-roof { padding:6px; }
-.mg-dm-lodge .mg-dm-tray-title { color:#ffe2a4; margin-bottom:5px; }
-.mg-dm-lodge .mg-dm-tray-grid { gap:4px; }
-.mg-dm-lodge:has(.mg-dm-tray-slot.selected,.mg-dm-room.selected) .mg-dm-room.empty { outline:2px dashed #a27124; outline-offset:-4px; }
-.mg-dm-lodge .mg-dm-tray-slot,.mg-dm-lodge .mg-dm-token { min-height:0; padding-block:2px; }
 .mk-bag-selection { font-size:12px; color:#ffdc8b; }
 .mg-pack .mg-pack-gear[data-packed=true]:not([aria-pressed=true]) { box-shadow:inset 0 -3px #8fdfbd; opacity:.65; }
 .mg-pack .mg-pack-gear[aria-pressed=true] { box-shadow:0 0 0 2px #ffde93; translate:0 -3px; }
@@ -232,12 +208,11 @@
 .curtain-game .curtain-route button.marked strong:before { content:"✓ "; }
 .curtain-game .curtain-cast button:focus-visible { outline-offset:-3px; }
 @media(max-height:720px){
-  [data-mission] .mg-apparatus:is(.mg-velvet-scale,.mg-bp-app,.mg-laser-lab,.mg-dm-lodge,.mg-seismic-lab,.mg-rf-temple,.mg-dial-app,.mg-vault-lock) { padding:8px; gap:5px; }
+  [data-mission] .mg-apparatus:is(.mg-velvet-scale,.mg-laser-lab,.mg-seismic-lab,.mg-rf-temple,.mg-dial-app,.mg-vault-lock) { padding:8px; gap:5px; }
   .mg-seismic-lab .mg-seis-col-map { width:min(100%,44svh); margin:auto; }
   .mg-seismic-lab .mg-msg-slot.whisper { display:none; }
   .pv-minigame-wrap .mg-apparatus.pm-game { padding:8px; gap:5px; }
   .mg-rf-temple .mg-rf-board-bar { margin-bottom:5px; }
-  .mg-dm-lodge .mg-dm-token { padding:2px; }
 }
 
 /* Fold history, stage balance and workshop tools */

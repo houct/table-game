@@ -367,11 +367,11 @@ const BRIDGE_VARIANTS = [
     start: [0, 5],
     end: [5, 0],
     obs: [[5, 5], [0, 3], [3, 4], [1, 1], [2, 4]],
-    b1: { pos: [1, 5], type: 'SW' },
-    b2: { pos: [4, 1], type: 'NW' },
+    b1: { pos: [2, 3], type: 'NW' },
+    b2: { pos: [4, 1], type: 'NS' },
     clues: [
-      `① 號神祕橋墩：${BRIDGE_RIDDLES.SW}`,
-      `② 號神祕橋墩：${BRIDGE_RIDDLES.NW}`,
+      `① 號神祕橋墩：${BRIDGE_RIDDLES.NW}`,
+      `② 號神祕橋墩：${BRIDGE_RIDDLES.NS}`,
     ],
   },
 ];
@@ -1108,7 +1108,9 @@ function getMinigameAnswerSummary(st) {
   }
   if (st.type === 'river-crossing') {
     const v = RIVER_VARIANTS.find((x) => x.id === st.variantId);
-    return v ? `變體 ${v.id}｜領航：${v.nav.join('/')}｜同船禁：${v.boat.join('/')}` : '';
+    if (!v) return '';
+    const names = ids => Array.from(ids, id => RIVER_SPIRITS[id].name).join('與');
+    return `變體 ${v.id}｜${names(v.nav)}領航｜無人看管時不可同岸的組合為${v.bank.map(names).join('、')}`;
   }
   if (st.type === 'water-jugs') {
     const v = WATER_JUG_VARIANTS.find((x) => x.id === st.variantId);
@@ -2362,6 +2364,7 @@ function getClientMinigameState(st,viewer) {
       obs: st.obs,
       b1Pos: st.b1Pos,
       b2Pos: st.b2Pos,
+      ...(st.verifiedPath ? { verifiedPath: st.verifiedPath } : {}),
       attempts: st.attempts || 0,
       ...common,
     };
@@ -3254,6 +3257,9 @@ function applyMinigameAction(st, action, payload = {}) {
     const obsSet = new Set(v.obs.map(([r, c]) => `${r},${c}`));
     const totalFree = 36 - obsSet.size;
     if (path.length < 2) return { error: '請先從起點連出一條路線！' };
+    if (path.length > totalFree || path.some(p => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isInteger))) {
+      return { error: '路線包含無效的河道格' };
+    }
 
     const seen = new Set();
     for (let i = 0; i < path.length; i++) {
@@ -3287,6 +3293,7 @@ function applyMinigameAction(st, action, payload = {}) {
     };
 
     if (checkBridge(v.b1) && checkBridge(v.b2)) {
+      st.verifiedPath = path.map(p => [...p]);
       return { solved: true, message: '✨ 完美渡橋！一筆畫走遍全圖並符合雙橋方向！' };
     }
 
@@ -3296,7 +3303,7 @@ function applyMinigameAction(st, action, payload = {}) {
         solved: false,
         wrongSubmit: true,
         retriesLeft: st.maxRetries - st.retriesUsed,
-        message: '🌉 雖然走完了，但其中一座橋的方向不對！還有 1 次修正機會！',
+        message: '再核對兩座橋的方向，還有一次機會。',
       };
     }
     const nextState = createMinigameState('bridge-path', st, {
@@ -3307,7 +3314,8 @@ function applyMinigameAction(st, action, payload = {}) {
       solved: false,
       rerolled: true,
       nextState,
-      message: '🌊 橋梁方向不符導致坍塌！河道已重新生成，請隊友確認新的渡橋密語！',
+      variantIndex: BRIDGE_VARIANTS.findIndex(v => v.id === nextState.variantId),
+      message: '🌊 河道已重新生成，請隊友確認新的渡橋密語！',
     };
   }
 
@@ -3320,6 +3328,7 @@ function applyMinigameAction(st, action, payload = {}) {
           solved: false,
           rerolled: true,
           nextState,
+          variantIndex: RIVER_VARIANTS.findIndex(v => v.id === nextState.variantId),
           message: '🔄 渡河規則已重新洗牌，請與隊友確認新的相剋與領航規則！',
         };
       }
@@ -3713,8 +3722,9 @@ function applyMinigameAction(st, action, payload = {}) {
         return {
           solved: false,
           rerolled: true,
-          replacedState: nextState,
-          message: '🔄 點名機會用盡！宿舍入住規則已重新洗牌，4 位隊友的線索也已即時更新！',
+          nextState,
+          variantIndex: DORM_ASSIGN_VARIANTS.findIndex(v => v.id === nextState.variantId),
+          message: '🔄 點名機會用盡！宿舍入住規則已重新洗牌，4 條線索也已即時更新！',
         };
       }
       const left = maxR - st.retriesUsed;

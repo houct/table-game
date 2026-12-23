@@ -195,7 +195,7 @@ async function multiplayer(url, clients, key) {
   assert.equal(verses.length, 4);
   assert.equal(new Set(verses.map(cl => cl.emblemRole)).size, 4);
   assert(verses.every(cl => cl.hideTarget));
-  for (const type of ['chemistry-lab', 'water-jugs']) {
+  for (const type of ['chemistry-lab', 'water-jugs', 'river-crossing']) {
     const owner = players.find(s => s.state.myCards.some(c => c.minigame === type));
     const {code, minigameState} = owner.state.myCards.find(c => c.minigame === type);
     const carried = () => hands().flatMap(card => card.clues
@@ -210,7 +210,16 @@ async function multiplayer(url, clients, key) {
       const reagentId = 'DBAC'[Number(minigameState.variantId.slice(-1)) - 1];
       for (let i = 0; i < 3; i++) assert((await move('pourReagent', {reagentId, vesselId:'beakerA'})).hitTrap);
     }
-    const result = await move(type === 'chemistry-lab' ? 'reset' : 'reroll');
+    if (type === 'river-crossing') {
+      await move('board', {spiritId:'E'});
+      for (let i=1; i>=0; i--) {
+        const blocked = await move('sail');
+        assert(blocked.hitTrap);
+        assert.equal(blocked.clientState.safetyLeft, i);
+        assert.equal(blocked.clientState.tripsLeft, 7);
+      }
+    }
+    const result = await move(type === 'water-jugs' ? 'reroll' : 'reset');
     assert(result.rerolled);
     const id = result.clientState.variantId;
     assert.notEqual(id, minigameState.variantId);
