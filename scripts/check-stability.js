@@ -6,6 +6,7 @@ const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { io } = require('socket.io-client');
 const { PreviewStore, sweepEmptyRooms } = require('../runtime-store');
+const { DEVELOPMENT_DECK_ID } = require('../pokemon-deck');
 
 function checkCleanup() {
   const store = new PreviewStore({ maxSessions: 2, ttl: 100 });
@@ -43,7 +44,7 @@ async function until(test, label) {
 
 async function previews(url, key) {
   const headers = { 'x-sim-key': key };
-  for (const endpoint of ['deck/minigame-lab', 'development-cards', 'preview-minigame']) {
+  for (const endpoint of ['deck/minigame-lab', 'deck/' + DEVELOPMENT_DECK_ID + '?all=1', 'development-cards', 'preview-minigame']) {
     const method = endpoint === 'preview-minigame' ? 'POST' : 'GET';
     for (const supplied of [{}, { 'x-sim-key': 'wrong' }]) {
       const res = await fetch(url + '/api/gm/' + endpoint, {method, headers:supplied});
@@ -68,8 +69,15 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
+  assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
+  const publicDecks = await (await fetch(url + '/api/decks')).json();
+  assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
+  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).cardCount, deck.cards.length);
   const hand = await get('deck/' + dev.deckId + '?all=1');
   assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
+  const released = new Set(deck.cards.map(c => c.code));
+  assert.ok(hand.cards.every(c => c.releaseStatus === 'draft' && !released.has(c.code)));
+  console.log('Default server:', dev.missions.length, 'teacher-only missions,', released.size, 'official cards');
   for (const m of dev.missions) {
     const test = await get('deck/' + dev.deckId + '?cardCode=' + m.code);
     cards.push(...test.cards.filter(c => c.minigame));
@@ -130,6 +138,8 @@ async function multiplayer(url, clients, key) {
   await until(()=>gm.state?.status==='lobby','GM lobby');
   assert.equal(gm.state.gmCards,null);
   assert.ok(gm.state.deckCards.length && gm.state.deckCards.every(c=>!('puzzle' in c) && !('answers' in c)));
+  assert.ok(gm.state.deckCards.every(c => c.releaseStatus === 'released'));
+  assert.ok((await gm.timeout(5000).emitWithAck('room:selectDeck', {deckId: DEVELOPMENT_DECK_ID})).error);
   const board = client();
   await request(board, 'board:join', { roomId });
   const players = Array.from({ length: 40 }, () => client());
@@ -228,11 +238,21 @@ async function multiplayer(url, clients, key) {
     const host = client();
     assert.ok((await host.timeout(5000).emitWithAck('room:create', {playerName:'Teacher',deckId:dev.deckId,
       developmentCardCode:pair.cardCodes[0]})).error);
-    await request(host, 'room:create', { playerName: 'Dev GM', gmMode: true, studioKey:key,
+    const testRoom = await request(host, 'room:create', { playerName: 'Dev GM', gmMode: true, studioKey:key,
       deckId: dev.deckId, developmentCardCode: pair.cardCodes[1] });
     await until(() => host.state?.status === 'lobby', 'development room');
     assert.deepEqual(host.state.deckCards.filter(c => c.selected && c.type === 'minigame')
       .map(c => c.code).sort(), [...pair.cardCodes].sort());
+    const testers = [client(), client()];
+    for (const [i, tester] of testers.entries()) {
+      await request(tester, 'room:join', {roomId: testRoom.roomId, playerName: 'Tester' + i});
+      if (i === 0) assert.ok((await host.timeout(5000).emitWithAck('game:start', {})).error);
+    }
+    await request(host, 'game:start');
+    await until(() => testers.every(t => t.state?.status === 'playing'), 'development deal');
+    const dealt = testers.map(t => t.state.myCards.find(c => pair.cardCodes.includes(c.code))?.code);
+    assert.deepEqual(dealt.sort(), [...pair.cardCodes].sort());
+    console.log('Development room: teacher access, two players and distinct roles OK');
   }
   console.log('40 players + GM + board: deal, private fields, moves, reconnect, lobby OK');
 }
@@ -269,7 +289,8 @@ async function main() {
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
   const key = require('node:crypto').randomUUID();
-  const app = spawn(process.execPath, ['server.js', '--dev-cards'], {
+  // Use the same startup command as Render so a local-only feature gate cannot hide regressions.
+  const app = spawn(process.execPath, ['server.js'], {
     cwd: require('node:path').join(__dirname, '..'), windowsHide: true,
     env: { ...process.env, PORT: String(port), SIM_KEY: key }, stdio: ['ignore', 'pipe', 'inherit'],
   });

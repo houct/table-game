@@ -24,8 +24,8 @@ const io = new Server(server);
 const {
   POKEMON_DECK_ID, DEVELOPMENT_DECK_ID, preparePokemonCards, getDevelopmentMissions, getDevelopmentSelection,
 } = require('./pokemon-deck');
-const developmentCardsEnabled = process.argv.includes('--dev-cards');
-const PORT = process.env.PORT || (developmentCardsEnabled ? 3222 : 3000);
+// --dev-cards 只保留本機測試站的預設埠。開發牌組由教師驗證控管。
+const PORT = process.env.PORT || (process.argv.includes('--dev-cards') ? 3222 : 3000);
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -145,7 +145,6 @@ function normalizeDeck(rawDeck) {
 
 // 讀取 puzzles 資料夾內所有 JSON 劇本
 function loadDecks({ development = false } = {}) {
-  if (development && !developmentCardsEnabled) return [];
   if (!fs.existsSync(PUZZLES_DIR)) return [];
   const files = fs.readdirSync(PUZZLES_DIR).filter((f) => f.endsWith('.json'));
   const decks = [];

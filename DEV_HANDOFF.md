@@ -20,13 +20,13 @@ node server.js
 - 本機玩家入口：`http://localhost:3000/`
 - 本機主持人／記分板：`http://localhost:3000/gm`
 - 本機教師工作室／牌庫與模擬測試：`http://localhost:3000/sim`
-- 執行 `npm run dev:cards` 後，在 [本機教師工作室 3222](http://localhost:3222/sim) 登入後選「開發測試」。可試玩、切換雙卡角色或建立雙人測試房。也可用 `PORT` 指定其他埠，以保留現有房間。
+- 登入[遠端教師工作室](https://table-game-12ua.onrender.com/sim)或[本機教師工作室](http://localhost:3000/sim)後選「開發測試」，可試玩、切換雙卡角色或建立測試房。需要獨立本機測試站時，執行 `npm run dev:cards` 啟動 [3222 教師工作室](http://localhost:3222/sim)。
 
 ### 玩家、主持人與教師入口
 
 - 玩家可掃碼進入 `/?room=房號`。主持人由 `/gm` 開局、投影或同步控場。按下配牌建議才更新選牌，保留已指派的牌、完整雙卡組與童話劇本的角色依賴。
 - `/sim` 登入後才可看牌庫、選角色試玩、換題、重置或模擬多人。試玩借用同源 `/sim/play` 呈現實際手牌。一般大廳只傳給房主選牌摘要，開局後 GM 才取得本局的驗收和救援資料。
-- 教師登入使用 `SIM_KEY`。完整牌庫與預覽 API 驗證 `x-sim-key`，請勿把密碼寫進網址、紀錄或文件。開發房另驗教師憑證，僅在 `--dev-cards` 模式提供。
+- 教師登入使用 `SIM_KEY`。完整牌庫與預覽 API 驗證 `x-sim-key`，請勿把密碼寫進網址、紀錄或文件。建立開發房時另驗教師憑證。Render 維持 `node server.js` 啟動，`--dev-cards` 只影響本機預設埠。一般房間無法切換到開發牌組。
 - `public/hall.js` 處理入口和控場，`public/studio.js` 處理牌庫與試玩，`public/sound-desk.js` 處理配樂與音效。記分板首次操作後可擔任音源，主持人可接手，離線時由候補裝置接續。
 
 ### 穩定性與故障排查

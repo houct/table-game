@@ -19,7 +19,7 @@
 ## 🧪 測試開發中的寶可夢任務
 
 1. 在 `puzzles/minigame-lab.json` 裡，替新卡填入 `"releaseStatus": "draft"`。雙卡兩張都填，並使用相同的 `linkedGroup`。
-2. 執行 `npm run dev:cards`，開啟 [本機教師工作室](http://localhost:3222/sim)，登入後點「開發測試」並選任務。
+2. 登入[遠端教師工作室](https://table-game-12ua.onrender.com/sim)或[本機教師工作室](http://localhost:3000/sim)，點「開發測試」並選任務。一般開房只會使用正式牌池。若想另外開一個本機測試站，可執行 `npm run dev:cards`，再到 [3222 教師工作室](http://localhost:3222/sim)。
 3. 點選任務或雙卡角色可進入試玩。要測實際發牌與同步，從試玩手牌點「開測試房」，用另外兩個瀏覽器分頁或玩家裝置加入同一房間。
 4. 準備發行時，將任務卡的 `releaseStatus` 改為 `released`。雙卡一起改，正式牌組會重新排序並從尾端補足或移出提示卡。需要更新牌組總表時執行 `npm run sync:export`。
 
