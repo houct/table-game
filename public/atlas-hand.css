@@ -1,0 +1,278 @@
+/* An enamel nameplate sits on a brass-edged field journal. The journal has
+   one scroll surface so long letters and enlarged text remain reachable. */
+.atlas-single .hand-single-row,
+.atlas-single .hand-compact-bar:not(:has(#gm-preview-bar)) { display:none; }
+@media (min-width:960px) {
+  .game-layout:has(.atlas-deck:not(.hidden)) {
+    grid-template-columns:minmax(0,560px);
+    justify-content:center;
+  }
+}
+@media (max-width:400px) {
+  #view-game:has(.atlas-deck:not(.hidden)) .top-bar {
+    grid-template-columns:auto 1fr auto; gap:3px; padding-inline:7px;
+  }
+  #view-game:has(.atlas-deck:not(.hidden)) .top-pill {
+    min-width:0; padding-inline:6px; gap:3px;
+  }
+}
+.atlas-deck .hand-pill {
+  color:#eddbb5; background:#291e16; border-color:#795737;
+  border-radius:8px; font-weight:700; letter-spacing:.03em;
+}
+.atlas-deck .hand-pill.active {
+  color:#34220e; border-color:#fff0ba; background:linear-gradient(#ffedb8,#dfb970);
+  box-shadow:inset 0 0 0 2px #75502b4a;
+}
+.atlas-deck .hand-pill.solved:not(.active) { color:#ffdf88; border-color:#c69e56; }
+.detective-card.atlas-card {
+  --gold:#eccc88;
+  --ink:#352317;
+  --rule:#ad8449;
+  --book:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --dark:color-mix(in srgb,var(--enamel) 66%,#0e0c0a);
+  --pad:clamp(12px,4vw,21px);
+  height:clamp(495px,calc(100dvh - 176px),734px);
+  max-width:520px; min-width:0; margin:auto;
+  padding:4px; gap:0; border-radius:16px; border:1px solid #66441e;
+  background:linear-gradient(125deg,#946535,#ffeebd 12%,#b58a49 24%,#77532e 45%,#f8dda0 66%,#9d6926 86%,#ffe7ab);
+  color:var(--ink); line-height:1.5;
+  box-shadow:inset 0 0 0 1px #ffe1a473,0 6px 12px #0005;
+  isolation:isolate;
+}
+.atlas-card.is-gilt,.atlas-card.is-cleared {
+  --gold:#ffdd84;
+  background:linear-gradient(118deg,#ffe88b,#fff9d5 18%,#c28625 30%,#ffde6e 48%,#fff6bd 65%,#d89626 85%,#fff9c6);
+  box-shadow:inset 0 0 0 1px #fff6b3,0 0 10px #ffc34c66;
+}
+.atlas-card button {
+  color:inherit; font:inherit; border:none; background:none; cursor:pointer; padding:0;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.atlas-card button:focus-visible { outline:3px solid #08759b; outline-offset:2px; }
+.atlas-card button:active { filter:brightness(.89); }
+.atlas-card button:disabled { opacity:.6; cursor:wait; }
+.atlas-card :is(h3,h4,h5,p,ol) { margin:0; padding:0; }
+.atlas-card button svg,.atlas-card h5 svg { width:21px; height:21px; flex:none; }
+.atlas-head {
+  flex:none; position:relative; isolation:isolate; overflow:hidden;
+  padding:15px var(--pad); display:flex; gap:11px; align-items:center;
+  border-radius:12px 12px 2px 2px; border:1px solid #3d2516;
+  color:var(--gold);
+  background:
+    repeating-radial-gradient(ellipse 160% 400% at 100% -120%,#fff5ce0e 0 1px,transparent 1.5px 5px),
+    radial-gradient(ellipse at left top,var(--enamel),transparent 74%),
+    linear-gradient(112deg,var(--dark),color-mix(in srgb,var(--dark) 58%,#100e10));
+  box-shadow:inset 0 0 20px #0005;
+}
+.atlas-head::before {
+  content:""; position:absolute; pointer-events:none; inset:5px; border-radius:8px 8px 0 0;
+  border:1px solid #ffdf914a; border-bottom:0;
+}
+.atlas-head::after {
+  content:""; position:absolute; inset:auto 0 0; height:3px;
+  background:linear-gradient(90deg,#83561c,#fce8af,#d4a047,#fff3bc,#926026);
+}
+.atlas-watermark { position:absolute; z-index:-1; width:112px; right:-8px; bottom:-28px; opacity:.1; transform:rotate(-15deg); }
+.atlas-medal {
+  position:relative; flex:none; width:76px; aspect-ratio:1; color:var(--gold);
+  border-radius:50%; background:radial-gradient(circle at 43% 32%,var(--enamel),var(--dark) 68%,#120f10);
+  box-shadow:0 3px 6px #0008,inset 0 0 0 2px #231703;
+}
+.atlas-medal svg { position:absolute; inset:0; width:100%; height:100%; }
+.atlas-medal .atlas-glyph {
+  inset:24%; width:52%; height:52%; color:var(--gem);
+  fill:color-mix(in srgb,var(--gem) 18%,transparent);
+  filter:drop-shadow(0 2px 1px #150a05) drop-shadow(0 0 4px color-mix(in srgb,var(--gem) 40%,transparent));
+}
+:is(.is-gilt,.is-cleared) .atlas-medal { box-shadow:0 0 12px #ffd17296,inset 0 0 0 4px #ffca596b; }
+:is(.is-gilt,.is-cleared) .atlas-head::before { border-color:#ffdd89a1; }
+.atlas-id { flex:1; min-width:0; text-align:left; }
+.atlas-name { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding-right:46px; }
+.atlas-name h3 {
+  font:900 clamp(23px,6vw,30px)/1.22 var(--book);
+  letter-spacing:.055em; color:#fff0c4; text-shadow:0 2px 3px #10080899;
+}
+.atlas-name span {
+  border:1px solid color-mix(in srgb,var(--gem) 62%,transparent);
+  border-radius:4px; color:var(--gem); font-size:12px; line-height:1.45;
+  padding:0 5px; font-weight:700; white-space:nowrap;
+}
+.atlas-id .fc-trait-sub { margin-top:6px; color:#ffefd6; font-size:15px; line-height:1.48; font-weight:500; text-wrap:pretty; }
+.atlas-edition {
+  position:absolute; top:12px; right:12px; font:700 14px/1.4 Georgia,var(--book); letter-spacing:.04em;
+  padding:1px 2px; border-block:1px solid #ffe49775; text-shadow:0 1px 2px #211609;
+}
+.atlas-page {
+  display:flex; flex-direction:column; flex:1; min-height:0;
+  border-radius:0 0 12px 12px; border:1px solid #7e562c; border-top:none;
+  overflow:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:thin;
+  scrollbar-color:#b9905c99 transparent; text-align:left; overflow-wrap:anywhere;
+  background:
+    repeating-linear-gradient(32deg,#94571704 0 1px,transparent 1px 4px),
+    radial-gradient(ellipse at 24% 9%,#fff9e6,transparent 75%),
+    linear-gradient(104deg,#f0dcac,#faebc9 58%,#f0d8a9);
+  box-shadow:inset 0 0 18px #81460836,inset 0 0 0 3px #ffeeb649,inset 0 0 0 4px #aa803943;
+}
+.atlas-page > * { flex-shrink:0; }
+.atlas-mission { padding:17px var(--pad) 13px; }
+.atlas-heading,.atlas-actions,.atlas-address,.atlas-letter,.atlas-tally,.atlas-card h5 { display:flex; align-items:center; gap:8px; }
+.atlas-heading { flex-wrap:wrap; gap:4px 8px; }
+.atlas-heading h4 { font:900 21px/1.4 var(--book); color:#3c2414; letter-spacing:.02em; }
+.atlas-kind {
+  padding:3px 6px; font:800 13px/1.25 var(--book); letter-spacing:.06em;
+  background:#78442b; color:#fff3cf; border-radius:3px;
+}
+.atlas-position { margin-left:auto; font-weight:700; font-size:14px; color:var(--dark); }
+.atlas-mission p,.atlas-letter p { font-size:16px; font-weight:500; line-height:1.55; white-space:pre-line; }
+.atlas-mission p { margin:7px 0 0; text-wrap:balance; }
+.atlas-mission aside { margin-top:9px; padding:6px 10px; color:#762e21; background:#eead6040; border-left:3px solid #994831; }
+.atlas-card .atlas-pair {
+  width:100%; min-height:47px; margin-top:10px; padding:4px 8px 4px 6px;
+  display:flex; align-items:center; gap:7px; line-height:1.3;
+  border-block:1px solid #96683380; background:linear-gradient(90deg,#91662918,#fff9e044);
+}
+.atlas-pair-seal {
+  display:grid; place-items:center; flex:none; width:34px; height:34px;
+  border:1px solid #6c451c; outline:1px solid #dcb770; border-radius:50%; color:#fff3c4;
+  background:linear-gradient(90deg,var(--left) 49%,#e5ce88 49% 51%,var(--right) 51%);
+  box-shadow:inset 0 0 0 2px #fff2b33b,0 2px 2px #66492033;
+}
+.atlas-card .atlas-pair-seal svg { width:25px; height:25px; }
+.atlas-pair-seal.side-a { box-shadow:inset 3px 0 0 #ffdf8f,inset -9px 0 8px #180f094d; }
+.atlas-pair-seal.side-b { box-shadow:inset -3px 0 0 #ffdf8f,inset 9px 0 8px #180f094d; }
+.atlas-pair-name { font-size:14px; font-weight:600; }
+.atlas-pair-name b { font:900 18px var(--book); margin-left:3px; }
+.atlas-lookup { display:flex; align-items:center; margin-left:auto; color:#754923; font-size:13px; font-weight:700; }
+.atlas-card .atlas-lookup svg,.atlas-card .atlas-recipient svg { width:15px; height:16px; }
+.atlas-actions { margin-top:12px; gap:14px; }
+.atlas-card .atlas-open {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
+  min-height:48px; padding:6px 10px; border:1px solid #472e15; border-radius:9px;
+  color:#fff3d2; font:800 18px/1.4 var(--book); letter-spacing:.09em;
+  background:linear-gradient(174deg,var(--enamel),var(--dark));
+  box-shadow:inset 0 0 0 2px #271a102e,inset 0 0 0 3px #ffe39a96,0 3px 0 #593a21,0 5px 5px #5b381e44;
+  text-shadow:0 1px 2px #190e09;
+}
+.atlas-open svg { color:var(--gold); }
+.atlas-open svg:first-child { width:25px; height:25px; }
+.atlas-open svg:last-child { width:16px; }
+.atlas-open:active { translate:0 2px; }
+.atlas-complete {
+  margin-left:3px; padding:5px 8px; transform:rotate(-5deg); font:900 19px/1.2 var(--book);
+  letter-spacing:.08em; color:#703e0c; border:3px double #8e550e; outline:1px solid #d19b38;
+  border-radius:5px; background:linear-gradient(115deg,#e5ba5b,#fff2b5,#edc678);
+}
+.atlas-card h5 { font:900 17px/1.3 var(--book); letter-spacing:.03em; color:#62401d; }
+.atlas-card h5 b { font:bold 16px Georgia,serif; letter-spacing:0; font-variant-numeric:tabular-nums; }
+.atlas-tally {
+  margin:0 var(--pad); padding:9px 0 5px; justify-content:space-between; flex-wrap:wrap;
+  border-top:1px solid #97683163; gap:2px;
+}
+.atlas-tally > div { display:flex; flex-wrap:wrap; }
+.atlas-card .atlas-check { width:40px; height:44px; display:grid; place-items:center; }
+.atlas-check span {
+  display:grid; place-items:center; width:32px; height:32px; border-radius:50%;
+  font:700 16px/1 Georgia,serif; color:#825729; background:#f5e0b0; border:1px solid #976a34;
+  box-shadow:inset 0 1px 4px #794b2257,inset 0 0 0 2px #fff1be,inset 0 0 0 3px #b79053;
+}
+.atlas-check[aria-pressed="true"] span {
+  color:#fff3be; background:#216352; box-shadow:inset 0 0 0 2px #174238,inset 0 0 0 3px #d7b477,0 2px 3px #7a501c4d;
+}
+.atlas-check svg { stroke-width:4px; }
+.atlas-letters { padding:8px var(--pad) 0; }
+.atlas-letters h5::after {
+  content:""; flex:1; height:5px; border-block:1px solid #af8139a6;
+}
+.atlas-letters h5 b { color:#ffefce; background:#873c28; border-radius:50%; padding:3px; min-width:24px; text-align:center; }
+.atlas-letters ol { list-style:none; }
+.atlas-letter {
+  flex-direction:column; align-items:stretch; gap:2px; margin-top:9px; padding:4px 11px 10px;
+  border:1px solid #bd9759; border-radius:5px; box-shadow:0 2px 3px #6f491421;
+  background:linear-gradient(165deg,#fff8debd,#fff5df70);
+}
+.atlas-letter.is-pending { border-left:4px solid #9a482d; padding-left:8px; }
+.atlas-letter.is-match { outline:2px solid #b65819; }
+.atlas-address { justify-content:space-between; gap:3px; }
+.atlas-address > div { display:flex; align-items:center; gap:4px; flex-wrap:wrap; color:#733e26; font-weight:700; }
+.atlas-address .wb-crest { padding:3px 8px; border-radius:6px; background:#30213b; }
+.atlas-card .atlas-recipient,.atlas-card .atlas-image {
+  min-height:40px; display:flex; align-items:center; gap:3px;
+  font:900 17px var(--book); color:#773320;
+}
+.atlas-card .atlas-image { align-self:flex-start; font-size:15px; color:#275664; text-decoration:underline; text-underline-offset:3px; }
+.atlas-card .atlas-update { padding:4px; font-size:12px; color:white; border-radius:5px; background:#93432c; }
+.atlas-card .atlas-seal { min-height:44px; flex:none; }
+.atlas-seal span {
+  display:inline-block; padding:5px 9px; border:1px solid #915032; border-radius:5px;
+  color:#7e3822; font:800 14px var(--book); background:#f7e4bc; box-shadow:0 2px 0 #b88c5e;
+}
+.atlas-seal[aria-pressed="true"] span {
+  transform:rotate(-4deg); color:#205644; border:3px double; padding:3px 7px; letter-spacing:.045em;
+  box-shadow:none; background:#deead04f;
+}
+.atlas-tail {
+  flex:1 0 16px; min-height:16px; margin:0 5px 5px;
+  background:url('/atlas-coast.svg') no-repeat center bottom/100% auto; opacity:.48;
+  mask-image:linear-gradient(transparent,#000 60%);
+}
+.atlas-holder {
+  margin:auto; width:min(280px,85vw); text-align:center; border:4px double #97622c; border-radius:16px;
+  --dark:color-mix(in srgb,var(--enamel) 66%,#0e0c0a);
+  background:linear-gradient(145deg,#fff7dd,#eed39c); color:var(--ink); padding:20px;
+  box-shadow:0 16px 60px #0009; overflow-wrap:anywhere;
+}
+.atlas-holder::backdrop { background:#1f150ed4; }
+.atlas-holder .atlas-medal { margin:0 auto 12px; }
+.atlas-holder strong { display:block; font:900 25px/1.5 var(--book); margin:6px 0 15px; }
+.atlas-holder .atlas-open { width:100%; }
+
+@media (max-width:959px) {
+  .detective-card.atlas-card { height:100%; min-height:0; flex:1; }
+}
+@media (max-width:400px),(max-height:730px) {
+  .detective-card.atlas-card { --pad:12px; }
+  .atlas-head { padding-block:12px; gap:8px; }
+  .atlas-medal { width:62px; }
+  .atlas-name { gap:4px; }
+  .atlas-name h3 { font-size:22px; }
+  .atlas-id .fc-trait-sub { font-size:14px; line-height:1.42; margin-top:4px; }
+  .atlas-heading h4 { font-size:19px; }
+  .atlas-mission { padding-block:12px; }
+  .atlas-mission p,.atlas-letter p { font-size:15px; }
+  .atlas-mission p { margin-top:4px; }
+  .atlas-card .atlas-pair { margin-top:6px; }
+  .atlas-actions { margin-top:9px; }
+  .atlas-card .atlas-open { min-height:44px; font-size:17px; }
+  .atlas-complete { font-size:17px; }
+  .atlas-card h5 { font-size:16px; gap:5px; }
+  .atlas-tally { padding-block:4px 0; }
+  .atlas-card .atlas-check { width:37px; }
+  .atlas-letters { padding-top:5px; }
+}
+@media (max-width:350px) {
+  .atlas-head .atlas-medal { width:50px; }
+  .atlas-name h3 { font-size:19px; }
+  .atlas-card .atlas-pair { gap:4px; }
+  .atlas-pair-name b { font-size:16px; }
+  .atlas-card .atlas-open { gap:3px; padding-inline:5px; }
+  .atlas-actions { gap:7px; }
+}
+@media (max-height:480px) {
+  .atlas-card { overflow-y:auto !important; }
+  .atlas-card .atlas-page { flex:none; overflow:visible; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .atlas-arrive::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(107deg,transparent 32%,#fff7cf22 43%,#ffedaa61 48%,#fff9cc26 52%,transparent 65%);
+    animation:atlas-sheen .78s var(--deal-delay) both ease-out;
+  }
+  @keyframes atlas-sheen {
+    from { transform:translateX(-95%); }
+    to { transform:translateX(95%); }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .atlas-card.anim-swipe-next,.atlas-card.anim-swipe-prev { animation:none !important; }
+}

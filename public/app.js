@@ -329,6 +329,7 @@ function showToast(msg, type = 'info', durationMs = 3200) {
 }
 
 function switchView(name) {
+  if (name !== 'game') document.querySelector('.atlas-holder[open]')?.close();
   document.body.classList.toggle('board-mode', name === 'board');
   Object.entries(views).forEach(([key, node]) => {
     node.classList.toggle('active', key === name);
@@ -382,9 +383,11 @@ function getUsedClues(roomId) {
 
 function clueMarkKey(state, card, idx) {
   const key = `${card.code}_${idx}`;
-  if (!isPokemonDeck(state) || state.isPreview) return key;
+  if (!isPokemonDeck(state)) return key;
+  if (state.isPreview) return key + '_preview_' + (card.previewVariantIndex || 0);
   const clue = card.clues[idx];
-  return `${key}_${state.startedAt}_${clue.id}_${clue.revision || 0}`;
+  const deal = state.dealRevision ? '_' + state.dealRevision : '';
+  return `${key}_${state.startedAt}${deal}_${clue.id}_${clue.revision || 0}`;
 }
 
 function toggleUsedClue(roomId, clueKey) {
@@ -1089,6 +1092,9 @@ function buildGmPreviewState(deck) {
       minuteStep: c.minuteStep || 1,
       minigame: c.minigame || null,
       linkedGroup: c.linkedGroup || null,
+      partnerCode: c.linkedGroup
+        ? rawCards.find(other => other.linkedGroup === c.linkedGroup && other.code !== c.code)?.code || null
+        : null,
       twinRole: c.twinRole || null,
       puzzle: c.puzzle,
       story: c.story || '',
@@ -1929,6 +1935,7 @@ function performCardSwipe(dir) {
   const list = getVisibleHandCards(currentState);
   if (list.length <= 1) return;
 
+  if (isPokemonDeck(currentState)) SoundDesk.cue('flip');
   const oldCard = el.myCardsContainer.querySelector('.detective-card');
   let ghost = null;
   if (oldCard) {
@@ -1937,6 +1944,7 @@ function performCardSwipe(dir) {
     const clone = oldCard.cloneNode(true);
     clone.style.transition = 'none';
     clone.style.transform = oldCard.style.transform || '';
+    clone.classList.remove('atlas-arrive');
     clone.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
     ghost.appendChild(clone);
   }
@@ -1948,6 +1956,8 @@ function performCardSwipe(dir) {
 
   if (ghost) {
     el.myCardsContainer.appendChild(ghost);
+    const page = ghost.querySelector('.atlas-page');
+    if (page) page.scrollTop = oldCard.querySelector('.atlas-page').scrollTop;
     void ghost.offsetWidth;
     ghost.style.transform = dir === 'next' ? 'translateX(-100%)' : 'translateX(100%)';
     setTimeout(() => ghost.remove(), 290);
@@ -2010,7 +2020,7 @@ el.myCardsContainer.addEventListener(
     }
     const target = e.target;
     const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
-    const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills'));
+    const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills, .atlas-holder'));
     touchIgnored = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || inWheel;
     touchDraggingHoriz = false;
     cleanupDragPreview();
@@ -2081,6 +2091,7 @@ function finishTouchDrag(e) {
   const list = getVisibleHandCards(currentState);
 
   if (shouldCommit && list.length > 1) {
+    if (isPokemonDeck(currentState)) SoundDesk.cue('flip');
     const dir = dragPreviewDir;
     const adjEl = dragPreviewEl;
     const previewAtStart = currentState.isPreview ? currentState : null;
@@ -2723,6 +2734,7 @@ function closePropViewer() {
     const celeb = pendingLightboxCelebrate;
     pendingLightboxCelebrate = null;
     if (currentState) renderMyCards(currentState);
+    if (AtlasHand.celebrate(el.myCardsContainer, celeb.cardCode)) return;
     playFxSound('correct');
     triggerHaptic([40, 30, 80]);
     triggerScreenFlash('success');
@@ -3788,6 +3800,7 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  if (previous?.dealRevision !== state.dealRevision) clueUpdateMeta.clear();
   document.getElementById('btn-party-result').classList.toggle('hidden',state.status!=='finished');
   if (state.status === 'lobby') {
     PartyStage.resetResult();
@@ -4479,7 +4492,8 @@ function renderGame(state) {
   if (topOvBadge) topOvBadge.textContent = `${solved}/${total}`;
   const modalOvCount = document.getElementById('modal-overview-count');
   if (modalOvCount) modalOvCount.textContent = `${solved}/${total} 關`;
-  if (el.handPageIndicator) el.handPageIndicator.classList.toggle('hidden', isGM && !state.isPreview);
+  if (el.handPageIndicator) el.handPageIndicator.classList.toggle('hidden',
+    (isGM && !state.isPreview) || (isPokemonDeck(state) && state.myCards.length <= 1));
 
   el.statWrong.textContent = state.wrongAttempts;
   el.statHints.textContent = state.hintsUsed;
@@ -5097,8 +5111,11 @@ function renderMyCards(state, opts = {}) {
   const skipChrome = !!opts.skipChrome;
   const totalMy = (state.myCards || []).length;
   const cards = getVisibleHandCards(state);
+  const singleAtlas = isPokemonDeck(state) && cards.length <= 1;
 
   if (!skipChrome) {
+    el.handSection.classList.toggle('atlas-single', singleAtlas);
+    el.handSection.classList.toggle('atlas-deck', isPokemonDeck(state));
     if (el.myCardsCount) {
       el.myCardsCount.textContent = `${cards.length}${cards.length !== totalMy ? `/${totalMy}` : ''}`;
     }
@@ -5148,7 +5165,7 @@ function renderMyCards(state, opts = {}) {
 
   if (!skipChrome) {
     // 水平手牌膠囊切換列
-    el.handCardPills.innerHTML = cards
+    el.handCardPills.innerHTML = singleAtlas ? '' : cards
       .map((c, idx) => {
         const hasMatch =
           keyword &&
@@ -5162,8 +5179,8 @@ function renderMyCards(state, opts = {}) {
               c.title.toUpperCase().includes(keyword) ||
               c.clues.some(
                 (cl) =>
-                  cl.targetCode.toUpperCase().includes(keyword) ||
-                  getCardDisplayName(state, cl.targetCode).toUpperCase().includes(keyword) ||
+                  (!cl.hideTarget && (cl.targetCode.toUpperCase().includes(keyword) ||
+                    getCardDisplayName(state, cl.targetCode).toUpperCase().includes(keyword))) ||
                   cl.text.toUpperCase().includes(keyword)
               ));
         const isMissionCard = c.isBadge ? !!c.mission : c.type !== 'clue-only';
@@ -5173,7 +5190,7 @@ function renderMyCards(state, opts = {}) {
           : c.isBadge
           ? `${c.solved ? '✅' : c.mission ? '🎯' : ''}${escapeHtml(c.character)}`
           : isPokemonDeck(state)
-            ? `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${state.isPreview && c.cardNumber ? `${escapeHtml(c.cardNumber)} ` : ''}${escapeHtml(c.character || c.title)}`
+            ? `${c.solved ? '✓ ' : ''}${c.cardNumber ? `${escapeHtml(c.cardNumber)} ` : ''}${escapeHtml(c.character || c.title)}`
             : `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.code)}`;
         return `
           <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : isMissionCard ? 'is-mission' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
@@ -5324,6 +5341,12 @@ function renderMyCards(state, opts = {}) {
     return;
   }
 
+  if (isPokemonDeck(state)) {
+    AtlasHand.render(targetEl, state, card, { usedClues, pending, keyword, swipeAnimClass, skipChrome });
+    if (!skipChrome && !singleAtlas) scrollActiveHandPillIntoView();
+    return;
+  }
+
   const reqCount = card.requiredClueCount || 0;
   const personalNote = getCardNote(state.roomId, card.code);
   const noteOpen = openNoteCards.has(card.code);
@@ -5344,11 +5367,10 @@ function renderMyCards(state, opts = {}) {
       ? `<span class="dc-clue-count self">✨ 外部提示：0 條</span>`
       : `<span class="dc-clue-count">🔎 外部提示：共 ${reqCount} 條</span>${dotsHtml}`;
 
-  const isPoke = isPokemonDeck(state);
   const isMinigameCard = card.type === 'minigame' && card.minigame;
 
-  let answerAreaHtml = isPoke ? '' : `<div class="badge-solved-bar">✨ 此謎題已破解！</div>`;
-  if (!card.solved && !isPoke) {
+  let answerAreaHtml = `<div class="badge-solved-bar">✨ 此謎題已破解！</div>`;
+  if (!card.solved) {
     if (isMinigameCard) {
       answerAreaHtml = `
         <button type="button" class="dc-mg-status-bar" onclick="openMinigameLightbox('${escapeHtml(card.code)}')">
@@ -5397,12 +5419,12 @@ function renderMyCards(state, opts = {}) {
             const isJustUpdated = !!(updateMeta && updateMeta.unread && !targetSolved);
             const updatedBadgeText = updateMeta && updateMeta.count >= 2 ? `🆕 第 ${updateMeta.count} 次更新` : '🆕 剛更新';
             return `
-              <div class="clue-item ${pending(card, idx) ? 'clue-waiting' : ''} ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
+              <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
                 <div class="clue-header">
                   <span class="clue-target">${cl.hideTarget ? (window.Workbench.clueBadge(cl.emblemRole) || '📜 隨身密語') : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ` <button type="button" class="clue-updated-badge" onclick="dismissClueUpdated('${escapeHtml(cl.targetCode)}')" title="點擊標記已讀">${updatedBadgeText} ✕</button>` : ''}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
-                    ${showReminders && !state.myCards.some(c => c.code === cl.targetCode) ? '已轉告' : '已用畢'}
+                    已用畢
                   </label>
                 </div>
                 ${
@@ -5419,7 +5441,7 @@ function renderMyCards(state, opts = {}) {
       : `<div class="muted-text small">（無給他人的提示）</div>`;
 
   targetEl.innerHTML = `
-    <article class="detective-card fairytale-card ${isPoke ? 'dc-poke-card' : ''} ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
+    <article class="detective-card fairytale-card ${card.solved ? 'solved' : ''} ${swipeAnimClass}">
       <div class="dc-corner dc-tl"></div>
       <div class="dc-corner dc-tr"></div>
       <div class="dc-corner dc-bl"></div>
@@ -5428,50 +5450,35 @@ function renderMyCards(state, opts = {}) {
       <div class="dc-fixed-top">
         <div class="dc-head-top">
           <div class="dc-seal-wrap">
-            ${isPoke ? `<span class="dc-pokeball-seal">◓</span>` : `<span class="dc-wax-seal">${escapeHtml(card.code)}</span>`}
+            <span class="dc-wax-seal">${escapeHtml(card.code)}</span>
             <div class="fc-id-text">
               <h3 class="dc-title">${escapeHtml(card.character || card.title)}</h3>
               ${card.trait ? `<div class="fc-trait-sub">${escapeHtml(card.trait)}</div>` : ''}
             </div>
           </div>
           <div class="dc-mini-tools">
-            ${
-              isPoke
-                ? ''
-                : `<button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
-                    <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
-                      ✏️${personalNote.trim() ? '●' : ''}
-                    </button>`
-            }
+            <button type="button" class="btn btn-ghost btn-xs" onclick="openCardScratchpad('${escapeHtml(card.code)}')" title="5色塗鴉草稿紙">🎨</button>
+            <button type="button" class="btn ${noteOpen ? 'btn-secondary' : 'btn-ghost'} btn-xs" onclick="toggleCardNote('${escapeHtml(card.code)}')" title="文字筆記">
+              ✏️${personalNote.trim() ? '●' : ''}
+            </button>
           </div>
         </div>
-        ${
-          isPoke
-            ? ''
-            : `<div class="dc-note-drawer ${noteOpen ? '' : 'hidden'}">
-                <textarea
-                  id="dc-note-${escapeHtml(card.code)}"
-                  class="dc-note-input"
-                  rows="2"
-                  placeholder="隨手抄寫線索或算式..."
-                  oninput="onCardNoteInput('${escapeHtml(card.code)}', this.value)"
-                >${escapeHtml(personalNote)}</textarea>
-              </div>`
-        }
+        <div class="dc-note-drawer ${noteOpen ? '' : 'hidden'}">
+          <textarea
+            id="dc-note-${escapeHtml(card.code)}"
+            class="dc-note-input"
+            rows="2"
+            placeholder="隨手抄寫線索或算式..."
+            oninput="onCardNoteInput('${escapeHtml(card.code)}', this.value)"
+          >${escapeHtml(personalNote)}</textarea>
+        </div>
       </div>
 
       <div class="dc-scroll-body">
-        <div class="dc-puzzle-parchment ${isMinigameCard || (isPoke && card.propImages && card.propImages.length) ? 'dc-puzzle-has-action' : ''}">
-          ${
-            isPoke
-              ? card.type === 'clue-only'
-                ? `<div class="dc-section-head"><h4>🤝 協力支援卡</h4></div>`
-                : `<div class="dc-section-head"><h4>🎯 任務${card.character && card.title && card.character !== card.title ? `：${escapeHtml(card.title)}` : ''}</h4></div>`
-              : ''
-          }
+        <div class="dc-puzzle-parchment ${isMinigameCard ? 'dc-puzzle-has-action' : ''}">
           <div class="dc-puzzle-row">
             <div class="dc-puzzle-col">
-              ${!isPoke && card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
+              ${card.character && card.title && card.character !== card.title ? `<div class="dc-mission-tag">🧩 ${escapeHtml(card.title)}</div>` : ''}
               <div class="dc-puzzle-text">${escapeHtml(card.type === 'clue-only' ? (card.puzzle || '本卡無個人任務，請主動分享上方提示支援隊友！') : card.puzzle)}</div>
             </div>
             ${
@@ -5479,22 +5486,9 @@ function renderMyCards(state, opts = {}) {
                 ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openMinigameLightbox('${escapeHtml(card.code)}')" ${state.isPreview && !card.minigameState ? 'disabled' : ''}>
                     ${state.isPreview && !card.minigameState ? (card.previewLoadError ? '尚未載入' : '準備中…') : card.solved ? '🏆 查看成果' : '🕹️ 挑戰任務'}
                   </button>`
-                : isPoke && card.propImages && card.propImages.length
-                  ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">
-                      ${isSteleMission(card) ? (card.solved ? '🏆 查看成果' : '檢視碑文') : '🖼️ 看圖'}
-                    </button>`
                   : ''
             }
           </div>
-          ${
-            isPoke && !isMinigameCard && !card.solved && card.type !== 'clue-only' && !isSteleMission(card)
-              ? `<form class="dc-inline-answer" style="margin-top:8px;" onsubmit="submitInlineAnswer(event, '${escapeHtml(card.code)}')">
-                  <input id="inline-ans-${escapeHtml(card.code)}" type="text" placeholder="輸入解讀出的文字..." autocomplete="off" required />
-                  <button type="submit" class="btn btn-primary btn-sm">🔓 解鎖</button>
-                </form>
-                <div id="inline-fb-${escapeHtml(card.code)}" class="answer-feedback hidden"></div>`
-              : ''
-          }
           ${card.hintRevealed ? `<div class="hint-box">💡 主持人提示：${escapeHtml(card.hint)}</div>` : ''}
         </div>
 
@@ -5509,7 +5503,6 @@ function renderMyCards(state, opts = {}) {
         <div class="dc-section dc-others-clues-section">
           <div class="dc-section-head">
             <h4>🗝️ 給他人的提示</h4>
-            ${pendingCount(card) ? `<span class="clue-wait-count">待轉告 ${pendingCount(card)} 條</span>` : ''}
           </div>
           <div class="clues-wrap">${othersCluesHtml}</div>
         </div>

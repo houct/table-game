@@ -804,6 +804,11 @@ function buildClientState(room, playerToken, batch = {}) {
       return {
         code: c.code,
         isBadge: false,
+        cardNumber: c.cardNumber || null,
+        partnerCode: c.linkedGroup
+          ? activeCards.find(other => other.linkedGroup === c.linkedGroup && other.code !== c.code)?.code || null
+          : null,
+        clueRevision: progress.clueRevision || 0,
         title: c.title || c.code,
         character: assignedRole ? assignedRole.name : c.character || '',
         trait: assignedRole ? assignedRole.trait : c.trait || '',
@@ -1037,6 +1042,7 @@ function buildClientState(room, playerToken, batch = {}) {
     maxSharedSlots: deck ? deck.maxSharedSlots || 3 : 3,
     hostId: room.hostId,
     startedAt: room.startedAt,
+    dealRevision: room.dealRevision || 0,
     finishedAt: room.finishedAt,
     wrongAttempts: room.wrongAttempts,
     hintsUsed: room.hintsUsed,
@@ -2289,6 +2295,9 @@ io.on('connection', (socket) => {
     if (replacedNext) {
       room.minigameStates[mCode] = replacedNext;
       const updatedCarriers = syncRuntimeCluesForCard(room, mCode, replacedNext.clues);
+      // The owner keeps a local tally of collected clues. A new board starts a fresh tally.
+      const progress = room.cardProgress[mCode] ??= {};
+      progress.clueRevision = (progress.clueRevision || 0) + 1;
       if (action === 'submit') {
         room.wrongAttempts += 1;
         player.lastWrongAt = now;
@@ -2775,6 +2784,7 @@ io.on('connection', (socket) => {
       p.hand = [];
     }
     dealCodesSeparatingLinked(room, room.selectedCardCodes, onlinePlayers);
+    room.dealRevision = (room.dealRevision || 0) + 1;
     onlinePlayers.forEach((p) => p.hand.sort());
 
     // 重新掛載防斷鏈線索（僅 puzzle 模式）

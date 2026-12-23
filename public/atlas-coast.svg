@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120" fill="none" stroke="#855628" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Engraved horizon on the bottom edge of a field-journal page. -->
+  <defs>
+    <path id="wave" d="M0 0q5-3 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0"/>
+    <g id="ridge">
+      <path d="M-4 53 14 39 30 52 59 18 70 26 73 24 91 47 100 42 128 68 136 62 149 74 172 81H0"/>
+      <path d="m28 55 16-14 5 4 9-13 7 7 1-9 10 4 12 13m3 0-9 12m-23-41-5 15m9-10-1 6m9 1 10 14m-6-5 9 14m-15-12 11 17m-12-10 8 12m-30-7 5-6m9 0-12 15m50-17-9 14m10-9-6 10m9-8-6 10m11-6-6 10m9-6-4 7m7-5-2 6M4 48l10-3 8 7m-8-13 8 15"/>
+      <path d="M0 58 17 54 38 65 49 61 70 69 83 61 122 77 127 75 153 81M0 67q23-5 41 2t29 2l28 9M2 73l20-4 42 11M97 71l15 7m-31-9 13 8m-61-9 15 5m-45 5 18-6 22 7M0 83h120m-98 3h48m14 0h23"/>
+    </g>
+    <g id="waveband"><use href="#wave"/><use href="#wave" x="80"/><use href="#wave" x="160"/><use href="#wave" x="240"/><use href="#wave" x="320"/></g>
+  </defs>
+  <g stroke-width=".7">
+    <circle cx="200" cy="75" r="46" stroke-dasharray="1 4"/><circle cx="200" cy="75" r="40"/>
+    <path d="M200 4v22m-12-13 3 13m-26-12 12 21m-26-8 15 14m-25 0 17 10m54-38-3 13m26-12-12 21m26-8-15 14m25 0-17 10M0 81h400M11 92h98m23 0h17m106 0h46m25 0h74"/>
+    <use href="#ridge"/><use href="#ridge" transform="translate(400 16) scale(-.97 .8)"/>
+    <use href="#waveband" y="101"/><use href="#waveband" y="111"/><use href="#waveband" y="116"/>
+  </g>
+  <path d="M200 27v58m0-57 17 3-17 4M197 36q-5 24-28 42 15-6 28 0Zm7 4q20 10 29 36-14-6-29 1 8-16 0-36Zm-39 41q29 9 70 0l-10 12h-47Zm13 5 5 5h39l5-6M162 96h75m-83-41q-4-5-9-4 8 1 9 4 4-6 10-5m-45-20q8 0 11 5 3-6 9-6m121 22q8 1 9 4 3-5 10-5m-7-26q8 0 11 5 3-6 9-6"/>
+</svg>

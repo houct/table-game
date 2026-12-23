@@ -222,6 +222,19 @@ async function multiplayer(url, clients, key, traits) {
   const hands = () => players.flatMap(socket => socket.state.myCards);
   assert.equal(new Set(hands().map(c=>c.code)).size, 38);
   assert.equal(new Set(hands().map(c=>c.character)).size, 38);
+  assert.deepEqual(hands().map(c=>c.cardNumber).sort(),
+    Array.from({length:38}, (_,i)=>String(i+1).padStart(2,'0')));
+  assert.equal(hands().filter(c=>c.partnerCode).length,20);
+  for (const c of hands()) {
+    if (!c.twinRole) {
+      assert.equal(c.partnerCode,null);
+      continue;
+    }
+    const peer = hands().find(p=>p.code===c.partnerCode);
+    assert.equal(peer.partnerCode,c.code);
+    assert.equal(peer.minigame,c.minigame);
+    assert.notEqual(peer.twinRole,c.twinRole);
+  }
   for (const type of ['deep-dive','parallel-mosaic','folded-realm','moon-circus']) {
     const cards = hands().filter(c=>c.minigame===type);
     assert(cards.length && cards.every(c=>c.minigameState?.type===type));
@@ -334,6 +347,7 @@ async function multiplayer(url, clients, key, traits) {
     assert.equal(id, expected.variantId);
     await until(() => carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]), 'new clues');
     assert(carried().every(cl => cl.revision === 1));
+    assert.equal(hands().find(c=>c.code===code).clueRevision,1);
     assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
   }
   const packer = players.find(s => s.state.myCards.some(c => c.minigame === 'backpack-pack'));
@@ -409,6 +423,9 @@ async function multiplayer(url, clients, key, traits) {
   const restoredBoard = client();
   await request(restoredBoard, 'board:join', { roomId });
   await until(() => restoredBoard.board?.status === 'playing', 'restoring scoreboard');
+  await request(gm, 'room:redistributeAll');
+  await until(() => back.state.dealRevision === 1, 'refresh the hand after redistributing');
+  assert.equal(back.state.myCards.length,1);
   await request(gm, 'game:returnLobby');
   await until(() => back.state.status === 'lobby' && restoredBoard.board.status === 'lobby', 'return lobby');
   // Keep the original 40-client stress case. A smaller selection may omit all four fixed carriers.

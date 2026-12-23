@@ -129,7 +129,7 @@ window.SoundDesk = (() => {
     else flourish([60,67,72,76,79],.075);
   }
   const cues={tap:[72],join:[67,74,79],approve:[76,83],error:[61,55],
-    flip:[65,72]};
+    flip:[65,72],stamp:[48,76],gild:[60,67,76,84]};
   function allow(name,gap=100) {
     const now=performance.now();
     if(now-(last.get(name)??-Infinity)<gap)return false;
@@ -137,7 +137,7 @@ window.SoundDesk = (() => {
   }
   function cue(name) {
     if(!context()||!allow(name,name==='join'?430:95))return;
-    const short=name==='tap'||name==='flip';
+    const short=name==='tap'||name==='flip'||name==='stamp';
     cues[name].forEach((p,i)=>note(effects,p,ctx.currentTime+i*(short ? 0.038 : 0.088),short ? 0.115 : 0.48,short ? 0.06 : 0.12,'triangle',.005));
   }
   function duck() {
@@ -195,7 +195,8 @@ window.SoundDesk = (() => {
   window.addEventListener('pointerdown',gesture,{capture:true});
   window.addEventListener('keydown',gesture,{capture:true});
   window.addEventListener('click',e=>{
-    if(e.target.closest('button:not(:disabled)')&&!e.target.closest('.mg-apparatus,.audio-settings'))cue('tap');
+    if(e.target.closest('button:not(:disabled)') &&
+      !e.target.closest('.mg-apparatus,.audio-settings,.atlas-mark[aria-pressed="false"],.atlas-deck .hand-single-row'))cue('tap');
   },true);
   document.addEventListener('visibilitychange',mix);
   panel.oninput=e=>{
