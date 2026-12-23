@@ -3,21 +3,45 @@
 const crypto = require('node:crypto');
 const { getClientMinigameState } = require('./minigames');
 
-function attach(room, socket, director, resumeKey) {
+function newScreen(room) {
   const screens = room.projectors ??= new Map();
+  // Never reuse a number: a delayed grant must not attach to a new window.
+  room.nextScreen ??= crypto.randomInt(1000,9000);
+  const number = String(room.nextScreen++);
+  const screen = {number, authorized:false, key:crypto.randomUUID()};
+  screens.set(number,screen);
+  return screen;
+}
+
+// Only a host can reserve a display. The single-use key is never a GM
+// credential and the display is not listed until it actually joins.
+function reserve(room, sid) {
+  for (const [number,s] of room.projectors || []) {
+    if (s.pendingUntil && (s.pendingUntil <= Date.now() || s.reservedBy === sid)) {
+      room.projectors.delete(number);
+    }
+  }
+  const screen = newScreen(room);
+  screen.reservedBy = sid;
+  screen.pendingUntil = Date.now() + 60000;
+  return {screenNumber:screen.number, screenKey:screen.key};
+}
+
+function attach(room, socket, director, resumeKey) {
   if (director || !room.gmMode) return null;
+  const screens = room.projectors ??= new Map();
   let screen = [...screens.values()].find(s => s.sid === socket.id);
   if (!screen && typeof resumeKey === 'string') {
-    screen = [...screens.values()].find(s => !s.sid && s.authorized && s.key === resumeKey);
+    screen = [...screens.values()].find(s => !s.sid && s.key === resumeKey &&
+      (s.authorized || s.pendingUntil > Date.now()));
+    if (screen?.pendingUntil) {
+      delete screen.pendingUntil;
+      delete screen.reservedBy;
+      screen.key = crypto.randomUUID();
+      screen.authorized = screen.automatic = true;
+    }
   }
-  if (!screen) {
-    // Do not reuse a label after a disconnect: a delayed grant must never
-    // attach to a different browser that just joined the room.
-    room.nextScreen ??= crypto.randomInt(1000,9000);
-    const number = String(room.nextScreen++);
-    screen = {number, authorized:false, key:crypto.randomUUID()};
-    screens.set(number,screen);
-  }
+  screen ??= newScreen(room);
   screen.sid = socket.id;
   return screen;
 }
@@ -33,8 +57,8 @@ function detach(room, socket, disconnected) {
 function desk(room) {
   return {
     codes: room.onAir || [],
-    screens: Array.from(room.projectors?.values() || [], s => ({
-      number:s.number, online:!!s.sid, authorized:s.authorized,
+    screens: Array.from(room.projectors?.values() || []).filter(s=>!s.pendingUntil).map(s => ({
+      number:s.number, online:!!s.sid, authorized:s.authorized, automatic:!!s.automatic,
     })),
   };
 }
@@ -44,6 +68,7 @@ function control(room, missions, {action, code, number}) {
     const screen = room.projectors?.get(number);
     if (!screen || (action === 'grant' && !screen.sid)) return '這台投影已離線';
     screen.authorized = action === 'grant';
+    if (!screen.authorized) screen.automatic = false;
     if (!screen.sid) room.projectors.delete(number);
     return;
   }
@@ -148,4 +173,4 @@ function forScreen(room, socket, director, board, batch) {
   return {...board, live, director, screenNumber:screen?.number || null, authorized:allowed};
 }
 
-module.exports = {attach, detach, desk, control, settle, forScreen, projector, notify, motion};
+module.exports = {reserve, attach, detach, desk, control, settle, forScreen, projector, notify, motion};

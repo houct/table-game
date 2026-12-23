@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="/party-stage.css?v=1">
   <link rel="stylesheet" href="/atlas-hand.css?v=1">
   <link rel="stylesheet" href="/stele.css?v=26i">
-  <link rel="stylesheet" href="/live-relay.css?v=1">
+  <link rel="stylesheet" href="/live-relay.css?v=2">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -101,6 +101,7 @@
             <div class="entry-field">
               <label for="input-gm-pin">主持人同步碼</label>
               <div class="entry-code"><input type="password" id="input-gm-pin" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"></div>
+              <p class="sync-tip">在開房的裝置上按「手機控場」，即可查看同步碼。</p>
             </div>
             <button id="btn-sync-gm" class="entry-action">同步控場 <span aria-hidden="true">→</span></button>
           </div>
@@ -130,9 +131,7 @@
               <button id="btn-copy-code" class="btn btn-ghost btn-xs">複製房號</button>
             </div>
             <div id="lobby-gm-tools-bar" class="lobby-gm-tools-bar hidden">
-              <span id="lobby-gm-pin-pill" class="gm-pin-pill">🔑 GM 同步碼：----</span>
-              <button id="btn-lobby-open-board" class="btn btn-amber btn-xs">切換記分板</button>
-              <button id="btn-lobby-popout-board" class="btn btn-ghost btn-xs" title="另開獨立視窗顯示記分板，不影響本機控場">另開投影</button>
+              <button id="lobby-gm-pin-pill" type="button" class="gm-pin-pill" aria-haspopup="dialog">手機控場 · 查看同步碼</button>
             </div>
           </div>
           <div id="lobby-qr-wrap" class="lobby-qr-wrap" title="點擊放大讓現場玩家掃碼加入">
@@ -142,6 +141,7 @@
         </div>
       </div>
 
+      <div id="lobby-display-slot"></div>
       <div class="lobby-body">
         <div class="lobby-players">
           <h3>已加入 · <span id="lobby-player-count">0</span></h3>
@@ -281,11 +281,9 @@
           <div class="section-header gm-console-header">
             <div>
               <h3>主持人控制台</h3>
-              <span id="gm-console-pin-pill" class="gm-pin-pill">🔑 雙機同步碼：----</span>
+              <button id="gm-console-pin-pill" type="button" class="gm-pin-pill" aria-haspopup="dialog">手機控場 · 查看同步碼</button>
             </div>
             <div class="gm-quick-actions">
-              <button id="btn-gm-open-board" class="btn btn-amber btn-xs">記分板</button>
-              <button id="btn-gm-popout-board" class="btn btn-ghost btn-xs">另開投影</button>
               <details id="host-actions"><summary>場次管理</summary><div>
                 <button id="btn-gm-finish-debrief" class="btn btn-primary btn-xs">結束並復盤</button>
                 <button id="btn-gm-redistribute" class="btn btn-secondary btn-xs">重新發牌</button>
@@ -293,17 +291,40 @@
               </div></details>
             </div>
           </div>
+          <div id="gm-display-slot">
+            <section id="host-display" class="hidden" aria-label="記分板與轉播">
+              <div class="display-actions">
+                <button type="button" id="btn-gm-open-board">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4M7 13v-2m5 2V7m5 6V9"/></svg>
+                  <strong>開啟記分板</strong><small>本機或同步投影</small>
+                </button>
+                <button type="button" id="btn-gm-popout-board">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M4 4v12h16V4m-8 12v5m-4 0h8"/><path fill="currentColor" stroke="none" d="M10 6.5v7l6-3.5z"/></svg>
+                  <strong>開啟投影視窗</strong><small id="live-project-hint">給延伸螢幕</small>
+                </button>
+                <button type="button" id="btn-gm-live" aria-expanded="false" aria-controls="live-desk">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg>
+                  <strong>轉播控制台</strong><small id="live-remote-hint">選擇播哪一關</small>
+                </button>
+              </div>
+              <section id="live-desk" class="hidden" aria-label="轉播控制台">
+                <div class="live-bar">
+                  <strong class="live-lamp" id="live-current" role="status"></strong>
+                  <button type="button" data-live="stop" class="live-stop" hidden>停止轉播</button>
+                </div>
+                <details id="live-devices">
+                  <summary>其他螢幕</summary>
+                  <div id="live-screens"></div>
+                </details>
+                <div id="live-channels">
+                  <input type="search" id="live-filter" placeholder="搜尋玩家或任務" aria-label="搜尋玩家或任務" autocomplete="off">
+                  <div id="live-selector" role="group" aria-label="點選任務播放"></div>
+                  <p id="live-empty" hidden>沒有符合的未完成任務</p>
+                </div>
+              </section>
+            </section>
+          </div>
           <div id="host-brief" aria-live="polite"></div>
-          <section id="live-desk" class="hidden" aria-label="現場轉播遙控器">
-            <div class="live-bar">
-              <strong class="live-lamp">現場轉播</strong>
-              <span id="live-current" aria-live="polite"></span>
-              <button type="button" data-live="stop" class="live-stop">停止轉播</button>
-            </div>
-            <select id="live-selector" aria-label="選擇轉播任務"></select>
-            <div id="live-screens"></div>
-            <div id="live-picks"></div>
-          </section>
           <!-- 🎓 大螢幕復盤簡報遙控器（本局結束後顯示，手機一鍵遙控教室大螢幕） -->
           <div id="gm-debrief-remote" class="gm-debrief-remote hidden">
             <div class="gm-remote-head">
@@ -425,6 +446,7 @@
           <div class="brand-badge">LIVE PARTY TABLETOP</div>
           <h1>手機掃碼立即入座！</h1>
           <div class="board-giant-code">房號：<strong id="board-lobby-code">----</strong></div>
+          <div id="live-lobby-access" hidden></div>
           <p class="muted-text" style="font-size: 16px;">掃描左側 QR Code 或輸入房號即可加入案件調查</p>
           <div class="board-lobby-players-wrap">
             <h3>已加入玩家（<span id="board-lobby-count">0</span> 人）</h3>
@@ -917,6 +939,15 @@
     </div>
   </div>
 
+  <dialog id="host-pair" aria-labelledby="host-pair-title">
+    <h2 id="host-pair-title">手機控場</h2>
+    <p>用手機掃碼，再輸入下方的主持人同步碼。</p>
+    <img width="188" height="188" alt="手機掃碼開啟同步控場">
+    <p>房號 <b></b>　主持人同步碼</p>
+    <strong></strong>
+    <p class="sync-tip">請在開始投影前完成配對，避免公開同步碼。</p>
+    <form method="dialog"><button class="btn btn-primary btn-full">關閉</button></form>
+  </dialog>
   <div id="curtain" aria-hidden="true"></div>
   <dialog id="party-intro" aria-label="開場倒數">
     <div class="party-stars"></div>
@@ -950,7 +981,7 @@
   <script data-camera src="/minigames-ui.js?v=26i"></script>
   <script src="/stele.js?v=26i"></script>
   <script src="/atlas-hand.js?v=1"></script>
-  <script src="/live-relay.js?v=1"></script>
-  <script src="/app.js?v=27c"></script>
+  <script src="/live-relay.js?v=2"></script>
+  <script src="/app.js?v=27d"></script>
 </body>
 </html>

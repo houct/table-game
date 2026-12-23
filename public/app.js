@@ -96,9 +96,6 @@ const el = {
   btnCopyInvite: document.getElementById('btn-copy-invite'),
   btnCopyCode: document.getElementById('btn-copy-code'),
   lobbyGmToolsBar: document.getElementById('lobby-gm-tools-bar'),
-  lobbyGmPinPill: document.getElementById('lobby-gm-pin-pill'),
-  btnLobbyOpenBoard: document.getElementById('btn-lobby-open-board'),
-  btnLobbyPopoutBoard: document.getElementById('btn-lobby-popout-board'),
   lobbyQrWrap: document.getElementById('lobby-qr-wrap'),
   lobbyQrImg: document.getElementById('lobby-qr-img'),
   lobbyPlayerCount: document.getElementById('lobby-player-count'),
@@ -147,9 +144,7 @@ const el = {
   gmBroadcastTime: document.getElementById('gm-broadcast-time'),
   btnDismissBroadcast: document.getElementById('btn-dismiss-broadcast'),
   gmConsoleSection: document.getElementById('gm-console-section'),
-  gmConsolePinPill: document.getElementById('gm-console-pin-pill'),
   btnGmOpenBoard: document.getElementById('btn-gm-open-board'),
-  btnGmPopoutBoard: document.getElementById('btn-gm-popout-board'),
   gmBroadcastForm: document.getElementById('gm-broadcast-form'),
   inputGmBroadcast: document.getElementById('input-gm-broadcast'),
   gmPlayersHands: document.getElementById('gm-players-hands'),
@@ -1524,20 +1519,7 @@ function enterBoardModeFromGM() {
   });
 }
 
-function openBoardPopoutWindow() {
-  if (!currentState || !currentState.roomId) return;
-  const url = `${window.location.origin}/gm?board=${encodeURIComponent(currentState.roomId)}`;
-  const win = window.open(url, `board_${currentState.roomId}`, 'width=1280,height=800');
-  LiveCast.expect(win);
-  if (!win) {
-    showToast('瀏覽器攔截了彈出視窗，請允許彈窗後再試一次！', 'error');
-  }
-}
-
-el.btnLobbyOpenBoard.addEventListener('click', enterBoardModeFromGM);
 el.btnGmOpenBoard.addEventListener('click', enterBoardModeFromGM);
-if (el.btnLobbyPopoutBoard) el.btnLobbyPopoutBoard.addEventListener('click', openBoardPopoutWindow);
-if (el.btnGmPopoutBoard) el.btnGmPopoutBoard.addEventListener('click', openBoardPopoutWindow);
 el.btnBoardBackGm.addEventListener('click', () => {
   PartyStage.stop();
   isBoardMode = false;
@@ -3803,6 +3785,7 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  LiveCast.desk(state);
   if (previous?.dealRevision !== state.dealRevision) clueUpdateMeta.clear();
   document.getElementById('btn-party-result').classList.toggle('hidden',state.status!=='finished');
   if (state.status === 'lobby') {
@@ -4224,11 +4207,7 @@ function renderLobby(state) {
     el.lobbyQrImg.dataset.roomId = state.roomId;
   }
 
-  // GM 專屬同步碼與一鍵切換大螢幕記分板
   el.lobbyGmToolsBar.classList.toggle('hidden', !isGM);
-  if (isGM && state.gmPin) {
-    el.lobbyGmPinPill.textContent = `🔑 GM 同步碼：${state.gmPin}`;
-  }
 
   if (isHost) {
     el.lobbySelectDeck.closest('.form-group')?.classList.toggle('hidden', !!state.isDevelopmentDeck);
@@ -4366,9 +4345,6 @@ function renderGame(state) {
 
   el.gameRoomId.textContent = state.roomId;
   el.gmModeBadge.classList.toggle('hidden', !isGM);
-  if (isGM && state.gmPin) {
-    el.gmConsolePinPill.textContent = `🔑 雙機同步碼：${state.gmPin}`;
-  }
   el.gameDeckTitle.textContent = state.deckTitle;
   const solved=state.party?.solved ?? state.solvedCount;
   const total=state.party?.total ?? state.totalCount;
@@ -4730,7 +4706,6 @@ function renderGmPlayersHands(state) {
 function renderGmCards(state) {
   const cards = state.gmCards || [];
   Hall.brief(state);
-  LiveCast.desk(state);
   el.gmCardsCount.textContent = `${cards.length} 題`;
 
   const keyword = el.inputGmFilter.value.trim().toUpperCase();

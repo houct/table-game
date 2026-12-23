@@ -1085,7 +1085,7 @@ function buildClientState(room, playerToken, batch = {}) {
     gmCards,
     gmPropChecklist,
     gmPlayerInks: isGM ? Object.values(room.playerInks || {}) : null,
-    liveDesk: isGM ? relay.desk(room) : null,
+    liveDesk: isGM ? {...relay.desk(room), hostDisplays:countHostDisplays(room)} : null,
     debrief: isGM ? getDebriefState(room) : null,
     sharedNotes: room.sharedNotes,
     chat: room.chat,
@@ -1263,6 +1263,17 @@ function broadcastRoomState(room, broadcastOnly = false) {
 function isDirector(room,socket) {
   const identity = getRoomAndPlayer(socket);
   return identity.room === room && identity.player?.role === 'gm';
+}
+
+// A laptop showing the GM's own scoreboard can also be the display for a
+// second host device. Keep the remote on that device when changing channels.
+function countHostDisplays(room) {
+  let count = 0;
+  for (const sid of room.boardSockets || []) {
+    const screen = io.sockets.sockets.get(sid);
+    if (screen?.data.boardRoomId === room.id && isDirector(room,screen)) count++;
+  }
+  return count;
 }
 
 function getRoomAndPlayer(socket) {
@@ -1492,6 +1503,9 @@ io.on('connection', (socket) => {
   onRequest('gm:live', (payload, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || player?.role !== 'gm') return callback({error:'限本房主持人操作轉播'});
+    if (payload.action === 'project') {
+      return callback({ok:true, roomId:room.id, ...relay.reserve(room,socket.id)});
+    }
     const error = relay.control(room, getActiveMissions(room), payload);
     if (error) return callback({error});
     callback({ok:true});

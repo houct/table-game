@@ -187,6 +187,32 @@ async function multiplayer(url, clients, key, traits) {
   assert.ok((await gm.timeout(5000).emitWithAck('room:selectDeck', {deckId: DEVELOPMENT_DECK_ID})).error);
   const board = client();
   await request(board, 'board:join', { roomId });
+  // The popout must be authorized on the very first frame in the lobby.
+  // An ordinary board and a second use of its launch key both stay read-only.
+  const reservation = await request(gm,'gm:live',{action:'project'});
+  const projector = client();
+  const paired = await request(projector,'board:join',{roomId,screenKey:reservation.screenKey});
+  assert.equal(paired.screenNumber,reservation.screenNumber);
+  assert(paired.screenKey && paired.screenKey !== reservation.screenKey);
+  await until(()=>projector.board?.authorized && gm.state.liveDesk.screens.some(s=>
+    s.number===paired.screenNumber && s.automatic && s.authorized),'automatic projector authorization');
+  assert(!projector.board.director && !projector.state);
+  assert(!JSON.stringify(gm.state.liveDesk).includes(reservation.screenKey));
+  assert(!board.board.authorized);
+  projector.disconnect();
+  await until(()=>gm.state.liveDesk.screens.some(s=>s.number===paired.screenNumber && !s.online),'offline popout');
+  const replay = client();
+  await request(replay,'board:join',{roomId,screenKey:reservation.screenKey});
+  await until(()=>replay.board,'replayed launch key');
+  assert(!replay.board.authorized);
+  replay.disconnect();
+  const restored = client();
+  await request(restored,'board:join',{roomId,screenKey:paired.screenKey});
+  await until(()=>restored.board?.authorized,'projector resumes with its own key');
+  await request(gm,'gm:live',{action:'revoke',number:paired.screenNumber});
+  await until(()=>!restored.board.authorized,'revoke an automatically paired display');
+  restored.disconnect();
+  console.log('GM projector: automatic grant, one-use launch, reconnect and revoke OK');
   const players = Array.from({ length: 38 }, () => client());
   const credentials = await Promise.all(players.map((socket, i) =>
     request(socket, 'room:join', { roomId, playerName: 'Player' + i })));
@@ -254,12 +280,23 @@ async function multiplayer(url, clients, key, traits) {
   const {screenKey,screenNumber:number} = await request(screenA,'board:join',{roomId});
   assert(number && screenKey);
   for (const spectator of [board, reader, screenA]) {
-    for (const action of ['show','grant','stop','revoke']) {
+    for (const action of ['project','show','grant','stop','revoke']) {
       const denied = await spectator.timeout(5000).emitWithAck('gm:live',{action,number,code:cardCode});
       assert(denied.error);
     }
   }
   assert((await gm.timeout(5000).emitWithAck('gm:live',{action:'show',code:'unknown'})).error);
+  const phone = client();
+  await request(phone,'gm:syncJoin',{roomId,gmPin:gm.state.gmPin});
+  await request(gm,'board:join',{roomId});
+  await until(()=>phone.state?.liveDesk?.hostDisplays===1,'laptop scoreboard on phone remote');
+  await request(phone,'gm:live',{action:'show',code:cardCode});
+  await until(()=>gm.board?.live?.[0]?.code===cardCode,'phone to mirrored laptop');
+  assert(!phone.board && !board.board.live);
+  await request(phone,'gm:live',{action:'stop'});
+  gm.emit('board:leave');
+  await until(()=>phone.state.liveDesk.hostDisplays===0,'laptop returned to console');
+  phone.disconnect();
   await direction('grant',{number});
   for (const player of players) player.on('live:focus',focus=>{player.onAir = focus;});
   for (const card of hands().filter(c=>c.twinRole==='B')) {

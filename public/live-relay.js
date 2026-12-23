@@ -11,45 +11,112 @@ window.LiveCast = (() => {
     node.liveMarkup = markup;
     node.innerHTML = markup;
   };
-  let popup;
+  const toolbar = byId('host-display');
+  const toggle = byId('btn-gm-live');
+  const project = byId('btn-gm-popout-board');
+  const devices = byId('live-devices');
+  const filter = byId('live-filter');
+  const channels = byId('live-selector');
+  const pair = byId('host-pair');
+  // The QR contains only the room. The second device must still enter the
+  // PIN via the existing GM sign-in flow, separate from display permissions.
+  for (const button of document.querySelectorAll('button.gm-pin-pill')) {
+    button.onclick = () => {
+      if (!currentState?.me?.isGM || !currentState.gmPin || isBoardMode) return;
+      const {roomId,gmPin} = currentState;
+      const url = new URL('/gm',location.origin);
+      url.searchParams.set('sync',roomId);
+      pair.querySelector('img').src = '/api/qrcode?text=' + encodeURIComponent(url.href);
+      pair.querySelector('b').textContent = roomId;
+      pair.querySelector('strong').textContent = gmPin;
+      pair.showModal();
+    };
+  }
+  pair.onclose = () => { pair.querySelector('strong').textContent = ''; };
   const screenKey = room => 'projector/' + room;
+  let popup, pendingTimer;
   function request(roomId) {
     const payload = {roomId};
     try { payload.screenKey = sessionStorage.getItem(screenKey(roomId)); } catch {}
     return payload;
   }
 
-  function connected({roomId, screenKey:key, screenNumber}) {
+  function connected({roomId, screenKey:key}) {
     if (!key) return;
     try { sessionStorage.setItem(screenKey(roomId),key); } catch {}
-    if (window.opener && !window.opener.closed) {
-      window.opener.postMessage({type:'projector-ready',roomId,number:screenNumber},location.origin);
-    }
+    document.title = '記分板 · ' + roomId;
   }
 
-  // Only the specific window just opened by this GM can auto-pair, once.
-  window.addEventListener('message', event => {
-    if (!popup || event.source !== popup || event.origin !== location.origin ||
-        event.data?.type !== 'projector-ready' || event.data.roomId !== currentState?.roomId) return;
-    popup = null;
-    send('grant',{number:event.data.number});
-  });
+  function expand(open) {
+    toggle.setAttribute('aria-expanded',String(open));
+    remote.classList.toggle('hidden',!open);
+    if (open) byId('host-actions').open = false;
+  }
+  toggle.onclick = () => expand(remote.classList.contains('hidden'));
 
+  function finishOpening() {
+    clearTimeout(pendingTimer);
+    project.disabled = false;
+    byId('live-project-hint').textContent = '給延伸螢幕';
+  }
+
+  project.onclick = () => {
+    if (!socket.connected) return showToast('連線中斷，請稍候再試','error');
+    const {roomId,liveDesk} = currentState;
+    if (!liveDesk || project.disabled) return;
+    expand(true);
+    if (popup && !popup.win.closed && popup.roomId === roomId &&
+        liveDesk.screens.some(s=>s.number===popup.number && s.online && s.authorized)) {
+      popup.win.focus();
+      return;
+    }
+    // Open during the click, before awaiting the host-only server command.
+    const win = window.open('', '_blank', 'width=1280,height=800');
+    if (!win) return showToast('請允許此網站開啟彈出式視窗，再按一次「開啟投影視窗」。','error');
+    win.opener = null;
+    win.document.title = '正在開啟記分板';
+    win.document.body.textContent = '正在連線到記分板…';
+    win.document.body.style.cssText = 'background:#0c192c;color:#fff;display:grid;place-items:center;height:90vh;font:20px system-ui';
+    // Only the fresh, empty popup has a copy of the opener's session.
+    // Never carry host credentials into the audience window.
+    try { win.sessionStorage.clear(); } catch {}
+    project.disabled = true;
+    byId('live-project-hint').textContent = '連線中…';
+    socket.timeout(6000).emit('gm:live',{action:'project'},(err,res)=>{
+      if (err || !res?.ok || res.roomId !== currentState?.roomId || win.closed) {
+        finishOpening();
+        if (!win.closed) win.close();
+        return showToast('無法開啟投影，請重新開啟投影視窗。','error');
+      }
+      popup = {win, roomId, number:res.screenNumber};
+      // The one-use reservation stays out of URLs, logs and copied links.
+      try { win.sessionStorage.setItem(screenKey(roomId),res.screenKey); }
+      catch {
+        finishOpening();
+        popup = null;
+        showToast('瀏覽器未允許儲存，請在轉播控制台核對投影編號並授權。','info');
+      }
+      win.location.replace('/gm?board=' + encodeURIComponent(roomId));
+      if (popup) pendingTimer = setTimeout(()=>{
+        finishOpening();
+        showToast('尚未連上投影，請確認視窗已開啟。','info');
+      },15000);
+    });
+  };
+
+  function displayCount(data) {
+    return (data?.hostDisplays || 0) + (data?.screens.filter(s=>s.authorized && s.online).length || 0);
+  }
   function send(action, options = {}) {
     if (!socket.connected) return showToast('連線中斷，請稍候再試','error');
     socket.timeout(6000).emit('gm:live',{action,...options},(err,res)=>{
       if (err || !res?.ok) showToast(res?.error || '轉播指令未送達，請再試一次','error');
-      else if (action === 'show' && !isBoardMode && !currentState?.liveDesk?.screens.some(s=>s.authorized && s.online)) {
+      else if (action === 'show' && !isBoardMode && !project.disabled && !displayCount(currentState?.liveDesk)) {
         enterBoardModeFromGM();
       }
     });
   }
   const start = code => send('show',{code});
-  byId('live-selector').onchange = event => {
-    const select = event.currentTarget;
-    if (select.value) start(select.value);
-    select.value = '';
-  };
   let captureTimer;
   function focus(camera) {
     clearInterval(captureTimer);
@@ -111,40 +178,102 @@ window.LiveCast = (() => {
       : `<button class="live-switch" data-live="show" data-code="${escapeHtml(item.code)}">▷ ${item.linkedGroup ? '雙人並排' : '轉播'}</button>`;
   }
 
+  function search() {
+    const q = filter.value.trim().toLowerCase();
+    let count = 0;
+    for (const button of channels.children) {
+      button.hidden = !!q && !button.textContent.toLowerCase().includes(q);
+      if (!button.hidden) count++;
+    }
+    byId('live-empty').hidden = !!count;
+  }
+  filter.oninput = () => { search(); channels.scrollTop = 0; };
+
   function desk(state) {
     const data = state.liveDesk;
-    remote.classList.toggle('hidden',!data || state.status !== 'playing');
-    if (!data || state.status !== 'playing') return;
+    if (pair.open && (!data || toolbar.dataset.room !== state.roomId || state.status !== toolbar.dataset.phase)) pair.close();
+    toolbar.classList.toggle('hidden',!data);
+    if (!data) return;
+    const lobby = state.status === 'lobby';
+    const playing = state.status === 'playing';
+    const slot = byId(lobby ? 'lobby-display-slot' : 'gm-display-slot');
+    if (toolbar.parentNode !== slot) slot.append(toolbar);
+    if (toolbar.dataset.room !== state.roomId || (lobby && toolbar.dataset.phase !== state.status)) {
+      expand(false);
+      devices.open = false;
+      filter.value = '';
+      toolbar.dataset.room = state.roomId;
+    }
+    toolbar.dataset.phase = state.status;
+
     const {codes,screens} = data;
-    const live = state.gmCards.find(c=>codes.includes(c.code));
+    const connected = displayCount(data);
+    const waiting = screens.filter(s=>!s.authorized && s.online);
+    const waitingIds = waiting.map(s=>s.number).join(',');
+    if (waitingIds && waitingIds !== devices.dataset.waiting) devices.open = true;
+    if (!waitingIds && devices.dataset.waiting) devices.open = false;
+    devices.dataset.waiting = waitingIds;
+    if (popup && popup.roomId === state.roomId && screens.some(s=>s.number===popup.number && s.online)) {
+      finishOpening();
+    }
+    const cards = state.gmCards || [];
+    const live = cards.find(c=>codes.includes(c.code));
+    const title = live?.title.split('・')[0];
+    const hint = byId('live-remote-hint');
+    hint.textContent = live ? '正在播 ' + title : waiting.length ? '有螢幕待授權' :
+      connected ? connected+' 台已連線' : lobby ? '連接其他螢幕' : '選擇播哪一關';
+    toggle.classList.toggle('has-screen',connected > 0);
+    toggle.classList.toggle('needs-grant',waiting.length > 0);
+    toggle.classList.toggle('on-air',!!live);
     remote.classList.toggle('on-air',!!live);
     remote.querySelector('.live-stop').hidden = !live;
-    byId('live-current').textContent = live ? live.title.split('・')[0] + (codes.length > 1 ? ' · 雙視角' : '')
-      : screens.some(s=>s.authorized && s.online) ? '選擇任務即可投影' : '點任務在本機轉播，或另開投影';
-    html(byId('live-screens'),screens.length ? '<span>投影授權</span>'+screens.map(s =>
-      `<button type="button" data-live="${s.authorized?'revoke':'grant'}" data-number="${s.number}">
-        ${s.number} ${!s.online?'離線 · ':''}${s.authorized?'撤回':'授權'}</button>`).join('') : '');
+    byId('live-current').textContent = live ? '正在播 ' + title :
+      !playing ? (connected ? '記分板已連線' : '等待投影連線') + (lobby ? '，開局後就能選台' : '') :
+      connected ? '點任務，播給大家看' : '點任務，在這台播放';
+    const summary = devices.querySelector('summary');
+    summary.textContent = waiting.length ? '核對投影編號，再授權轉播' :
+      connected ? `管理螢幕 · ${connected} 台已連線` : screens.length ? '管理投影裝置' : '用另一台電腦投影';
+    html(byId('live-screens'),screens.map(s =>
+      `<div class="live-device">
+        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'已授權':'僅顯示進度'}</span>
+        <button type="button" data-live="${s.authorized?'revoke':'grant'}" data-number="${s.number}"
+          aria-label="${s.authorized?'撤回授權':'授權轉播'} 投影 ${s.number}">${!s.online?'移除':s.authorized?'撤回授權':'授權轉播'}</button>
+      </div>`).join('') +
+      (data.hostDisplays ? '<div>主持人記分板 · 已連線</div>' : '') +
+      (!connected && !waiting.length ? `<p>在投影電腦打開主持人首頁，選「記分板」，輸入房號 ${escapeHtml(state.roomId)}，再回來按「授權轉播」。</p>` : ''));
+    byId('live-channels').hidden = !playing;
+    if (!playing) {
+      html(channels,'');
+      return;
+    }
+
     const last = new Set(state.party?.last?.flatMap(item=>item.codes));
     const groups = new Map();
-    const picks = [];
-    for (const card of state.gmCards) {
+    for (const card of cards) {
       const group = card.linkedGroup || card.code;
       if (!groups.has(group)) groups.set(group,[]);
       groups.get(group).push(card);
     }
-    const options = ['<option value="">選擇轉播任務與玩家…</option>'];
+    const picks = [];
     for (const entries of groups.values()) {
       if (entries.some(c=>c.solved)) continue;
       const card = entries[0];
-      const title = entries.length > 1 ? card.title.split('・')[0] : card.title;
+      const name = entries.length > 1 ? card.title.split('・')[0] : card.title;
       const owners = entries.map(c=>c.ownerName).join(' × ');
-      options.push(`<option value="${escapeHtml(card.code)}">${escapeHtml(title)} · ${escapeHtml(owners)}</option>`);
-      if (!(card.finalFloor || last.has(card.code))) continue;
-      picks.push(`<button type="button" data-live="show" data-code="${escapeHtml(card.code)}"
-        ${codes.includes(card.code)?'disabled':''}>${card.finalFloor?'最後一層':'衝刺'} · ${escapeHtml(card.title.split('・')[0])}</button>`);
+      const badge = card.finalFloor ? '最後一層' : last.has(card.code) ? '衝刺' : '';
+      picks.push(`<button type="button" data-live="show" data-code="${escapeHtml(card.code)}">
+        <strong>${escapeHtml(name)}</strong><span>${escapeHtml(owners)}</span>${badge?'<em>'+badge+'</em>':''}
+      </button>`);
     }
-    html(byId('live-selector'),options.join(''));
-    html(byId('live-picks'),picks.join(''));
+    // Don't rebuild the grid on every move. Keep keyboard focus and scroll.
+    const markup = picks.join('');
+    if (channels.liveMarkup !== markup) {
+      html(channels,markup);
+      search();
+    }
+    for (const button of channels.children) {
+      button.setAttribute('aria-pressed',String(codes.includes(button.dataset.code)));
+    }
   }
 
   // A separate document per camera isolates duplicate SVG IDs, 3D scenes,
@@ -279,6 +408,9 @@ window.LiveCast = (() => {
     access.textContent = director ? '點選任務轉播' : screenNumber
       ? '投影 ' + screenNumber + (authorized?' · 已授權':' · 僅進度') : '';
     access.hidden = !access.textContent || state.status !== 'playing';
+    const lobbyAccess = byId('live-lobby-access');
+    lobbyAccess.textContent = access.textContent;
+    lobbyAccess.hidden = director || !screenNumber || state.status !== 'lobby';
     if (!live?.length || !authorized || state.status !== 'playing') {
       if (showing) clear();
       return;
@@ -304,5 +436,5 @@ window.LiveCast = (() => {
     byId('live-score').textContent = `全隊進度　${state.party.solved} / ${state.party.total} 關`;
   }
 
-  return {request,connected,expect:win=>{popup=win;},desk,tile,button,start,clear,render,focus,motion};
+  return {request,connected,desk,tile,button,start,clear,render,focus,motion};
 })();
