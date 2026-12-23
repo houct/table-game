@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/workbench.css?v=26d">
   <link rel="stylesheet" href="/instruments.css?v=26c">
   <link rel="stylesheet" href="/hall.css?v=26b">
+  <link rel="stylesheet" href="/party-stage.css?v=1">
   <link rel="stylesheet" href="/stele.css?v=26i">
 </head>
 <body>
@@ -379,7 +380,7 @@
       </div>
       <div class="board-progress-center">
         <div class="board-progress-label">
-          <span>全隊進度</span>
+          <span id="party-phase">全隊進度</span>
           <strong id="board-progress-text">0 / 0</strong>
         </div>
         <div class="board-progress-bar">
@@ -389,6 +390,7 @@
       <div class="board-header-right">
         <div class="board-timer-box">⏱️ <span id="board-timer">00:00</span></div>
         <div class="board-stat-pill">❌ <span id="board-wrong">0</span></div>
+        <button id="btn-board-encore" class="btn btn-secondary btn-sm hidden">全隊合照</button>
         <button id="btn-board-debrief-toggle" class="btn btn-primary btn-sm hidden">🎓 進入復盤解說</button>
         <button id="btn-board-sound" class="btn btn-secondary btn-sm">聲音設定</button>
         <button id="btn-board-back-gm" class="btn btn-ghost btn-sm hidden">↩️ 返回控場</button>
@@ -421,6 +423,8 @@
     </div>
 
     <!-- 遊戲進行中：案件牆 + MVP 排行榜 + 即時戰報 -->
+    <section id="party-encore" class="hidden" aria-label="全隊通關紀念"></section>
+    <section id="party-last" class="hidden" aria-label="最後衝刺"></section>
     <main id="board-playing-stage" class="board-playing-stage hidden">
       <section class="board-wall-panel">
         <div class="board-panel-head">
@@ -810,6 +814,7 @@
         <h3>🎯 全隊任務總覽 <span class="badge" id="modal-overview-count">0/0</span></h3>
         <button id="btn-close-overview" class="btn btn-ghost btn-sm" aria-label="關閉">✕</button>
       </div>
+      <button class="btn btn-secondary hidden" id="btn-party-result" type="button">查看本局結算</button>
       <div class="ov-tabs" role="tablist">
         <button type="button" class="ov-tab-btn active" data-ov-tab="grid">🎯 任務進度</button>
         <button type="button" class="ov-tab-btn" data-ov-tab="feed">📜 全隊戰報</button>
@@ -877,26 +882,29 @@
   <div id="modal-victory" class="modal hidden">
     <div class="modal-backdrop"></div>
     <div class="modal-content victory-content">
-      <div class="victory-trophy">🏆</div>
-      <h2>恭喜全隊通關！</h2>
-      <p id="victory-subtitle" class="muted-text"></p>
-      <div class="victory-stats">
-        <div class="v-stat">
-          <span>總耗時</span>
-          <strong id="v-time">--:--</strong>
+      <div class="victory-scroll">
+        <div class="victory-trophy">🏆</div>
+        <h2 id="victory-title">恭喜全隊通關！</h2>
+        <p id="victory-subtitle" class="muted-text"></p>
+        <div id="party-mobile"></div>
+        <div class="victory-stats">
+          <div class="v-stat">
+            <span>總耗時</span>
+            <strong id="v-time">--:--</strong>
+          </div>
+          <div class="v-stat">
+            <span>答錯次數</span>
+            <strong id="v-wrong">0</strong>
+          </div>
+          <div class="v-stat">
+            <span>使用提示</span>
+            <strong id="v-hints">0</strong>
+          </div>
         </div>
-        <div class="v-stat">
-          <span>答錯次數</span>
-          <strong id="v-wrong">0</strong>
+        <div class="victory-ranking">
+          <h4>解題貢獻一覽</h4>
+          <ul id="v-player-ranking" class="player-list"></ul>
         </div>
-        <div class="v-stat">
-          <span>使用提示</span>
-          <strong id="v-hints">0</strong>
-        </div>
-      </div>
-      <div class="victory-ranking">
-        <h4>解題貢獻一覽</h4>
-        <ul id="v-player-ranking" class="player-list"></ul>
       </div>
       <div class="victory-actions">
         <button id="btn-victory-lobby" class="btn btn-primary hidden">🔄 回到大廳再玩一局</button>
@@ -906,9 +914,20 @@
   </div>
 
   <div id="curtain" aria-hidden="true"></div>
+  <dialog id="party-intro" aria-label="開場倒數">
+    <div class="party-stars"></div>
+    <div class="party-deck"></div>
+    <div class="party-deal" aria-hidden="true">
+      <i></i><i></i><i></i><i></i>
+      <div class="party-card"><b></b></div>
+    </div>
+    <h2></h2><p></p>
+  </dialog>
   <script src="/stability.js?v=26a"></script>
-  <script src="/sound-desk.js?v=26a"></script>
-  <script src="/hall.js?v=26j"></script>
+  <script src="/sound-desk.js?v=27a"></script>
+  <script src="/hall.js?v=27a"></script>
+  <script src="/party-photo.js?v=1"></script>
+  <script src="/party-stage.js?v=1"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/astrolabe-scene.js?v=20261214m"></script>
   <script src="/hanoi-scene.js?v=26h"></script>
@@ -926,6 +945,6 @@
   <script src="/rune-board.js?v=26f"></script>
   <script src="/minigames-ui.js?v=26h"></script>
   <script src="/stele.js?v=26i"></script>
-  <script src="/app.js?v=26j"></script>
+  <script src="/app.js?v=27a"></script>
 </body>
 </html>

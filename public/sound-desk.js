@@ -6,6 +6,7 @@ window.SoundDesk = (() => {
   let ctx, effects, score, timer, beat=0, nextBeat=0, duckUntil=0;
   let connection, active=false, roomId='', mode='home', stage='home', theme=0, follow=false;
   let audition=false, ready=false;
+  let quarter=0, remaining=0, openUntil=0, round='';
   const last=new Map();
   const panel=document.createElement('dialog');
   const button=document.createElement('button');
@@ -85,11 +86,13 @@ window.SoundDesk = (() => {
     env.gain.exponentialRampToValueAtTime(.0001,at+duration);
     osc.connect(env).connect(bus);osc.start(at);osc.stop(at+duration+.02);
   }
-  // Two original eight-bar motifs. Add a second voice only near completion.
+  // Keep the same eight-bar theme as the players unlock each instrument.
   const roots=[[50,46,53,48,50,43,46,48],[48,55,45,53,50,48,53,55]];
   const motifs=[[12,19,26,22,19,14,19,24],[19,24,28,26,19,16,24,14]];
   function tick() {
-    const length=({lobby:0.35,finale:0.295,finished:0.61})[stage] || 0.46;
+    if (performance.now() < openUntil) return;
+    const length=stage==='lobby' ? .35 : stage==='finished' ? .61 :
+      remaining ? .245+.018*remaining : [.46,.425,.385,.35][quarter];
     if(nextBeat<ctx.currentTime) nextBeat=ctx.currentTime+.02;
     while(nextBeat<ctx.currentTime+.22){
       const j=beat%8, bar=Math.floor(beat/8)%8;
@@ -98,16 +101,34 @@ window.SoundDesk = (() => {
         note(score,base-12,nextBeat,length*9,.12,'sine',.24);
         note(score,base+7,nextBeat,length*7,.06,'triangle',.35);
       }
-      if(j===0||j===3||j===6||stage==='lobby'&&j===4||stage==='finale'&&j%2===0){
+      if(j===0||j===3||j===6||stage==='lobby'&&j===4||remaining&&j%2===0){
         const pitch=base+motifs[theme][(j+bar*3)%8];
         note(score,pitch,nextBeat,1.5,.072);
         note(score,pitch+12,nextBeat,.46,.021,'triangle');
       }
-      if(stage==='finale'&&j%2)note(score,base+(j===3?7:0),nextBeat,.29,.07,'triangle');
+      if(quarter>=1 && (j===2||j===5)) note(score,base+(j===2?19:24),nextBeat,.43,.048,'triangle');
+      if(quarter>=2 && j%2===0) note(score,base+(j===4?7:0),nextBeat,.32,.08,'triangle');
+      if(quarter>=3 && (j===1||j===5)) note(score,base+31,nextBeat,.64,.041);
+      if(remaining) {
+        // Low double pulse, tightening as the last three cases fall.
+        if(j%4===0) {
+          note(score,base-12,nextBeat,.19,.19,'sine',.005);
+          note(score,base-5,nextBeat+length*.64,.14,.095,'sine',.005);
+        }
+        if(j%2)note(score,base+(j===3?7:0),nextBeat,.24,.072,'triangle');
+      }
       nextBeat+=length;beat++;
     }
   }
-  const cues={tap:[72],join:[67,74,79],deal:[50,57,62,69,74],approve:[76,83],error:[61,55],
+  function flourish(notes,step) {
+    if(!active || !ctx || document.hidden || settings.mute || !settings.music)return;
+    notes.forEach((n,i)=>note(score,n,ctx.currentTime+.012+step*i,.72,.17,'triangle',.008));
+  }
+  function countdown(n) {
+    if(n)flourish([72,84],.013);
+    else flourish([60,67,72,76,79],.075);
+  }
+  const cues={tap:[72],join:[67,74,79],approve:[76,83],error:[61,55],
     flip:[65,72]};
   function allow(name,gap=100) {
     const now=performance.now();
@@ -138,9 +159,25 @@ window.SoundDesk = (() => {
   }
   function scene(next,state={}) {
     const entering=mode!==next||roomId!==state.roomId;
+    const sameRound=!entering && round===state.startedAt;
+    const prevStage=stage, prevQuarter=quarter, prevLeft=remaining;
     mode=next;roomId=state.roomId;
     theme=(state.deckTitle||'').includes('全明星')?1:0;
-    stage=state.status==='playing' && state.totalCount>0 && state.solvedCount/state.totalCount>=.8?'finale':state.status||'lobby';
+    stage=state.status||'lobby';
+    round=state.startedAt;
+    quarter=stage==='playing' ? state.party?.quarter||0 : 0;
+    remaining=stage==='playing' ? state.party?.last?.length||0 : 0;
+    if (!sameRound || prevStage!==stage) {
+      beat=0;
+      openUntil=performance.now()+(state.party?.opensIn||0);
+    }
+    if(sameRound && prevStage==='playing') {
+      if(stage==='finished' && state.party?.clear) {
+        flourish([60,64,67,72,76,79,84,79,84,88],.118);
+        openUntil=performance.now()+1650;
+      } else if (remaining && !prevLeft) flourish([55,62,67,74],.135);
+      else if(quarter>prevQuarter) flourish([67,72,76,79].slice(0,quarter+1),.11);
+    }
     if(entering) {
       active=false;
       follow=next==='board';
@@ -192,6 +229,6 @@ window.SoundDesk = (() => {
   };
   panel.onclose=()=>{audition=false;mix();};
   refresh();
-  return {attach,scene,context,cue,allow,duck,get isSource(){return active;},get effects(){return effects;},
+  return {attach,scene,context,cue,countdown,allow,duck,get isSource(){return active;},get effects(){return effects;},
     reconnect(){if(follow&&ready)request('join');}};
 })();

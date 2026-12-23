@@ -152,10 +152,8 @@ window.Hall = (() => {
   }
 
   let fade;
-  function ceremony(kind,state) {
+  function welcome(state) {
     const overlay=$('curtain');
-    const lines=kind==='join' ? ['已加入 '+state.roomId, state.me.name] :
-      ['準備出發', !state.me || state.me.isGM ? '發牌中' : '收到 '+(state.myCards?.length||0)+' 張牌'];
     overlay.className='';
     overlay.replaceChildren();
     clearTimeout(fade);
@@ -167,10 +165,10 @@ window.Hall = (() => {
       card.style.setProperty('--n',n);stack.append(card);
     }
     const line=document.createElement('strong'),sub=document.createElement('span');
-    line.textContent=lines[0];sub.textContent=lines[1];
+    line.textContent='已加入 '+state.roomId;sub.textContent=state.me.name;
     overlay.append(stack,line,sub);
-    overlay.className='ritual '+kind;
-    fade=setTimeout(()=>{overlay.className='';overlay.replaceChildren();},kind==='join'?710:1250);
+    overlay.className='ritual join';
+    fade=setTimeout(()=>{overlay.className='';overlay.replaceChildren();},710);
   }
   function idle(c,state) {
     return state.status==='playing' && !c.solved && !c.reviewAt &&
@@ -237,7 +235,7 @@ window.Hall = (() => {
     const el=$('host-brief');
     el.replaceChildren();
     for(const [text,action] of [
-      ['已完成 '+(cards.length-open.length)+' / '+cards.length,()=>filter('solved')],
+      ['已完成 '+state.party.solved+' / '+state.party.total+' 關',()=>filter('solved')],
       ['待驗收 '+reviews.length,()=>filter('review')],
       ['需關注 '+open.filter(c=>idle(c,state)).length,()=>filter('idle')],
       ['離線 '+offline.length,()=>document.querySelector('[data-gm-subtab="players"]').click()],
@@ -251,5 +249,5 @@ window.Hall = (() => {
       renderGmCards(state);
     }
   }
-  return {init,signal,busy,submit,covers,ceremony,brief,title,plan,recommendation,idle};
+  return {init,signal,busy,submit,covers,welcome,brief,title,plan,recommendation,idle};
 })();

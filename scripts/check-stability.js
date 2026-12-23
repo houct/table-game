@@ -194,6 +194,9 @@ async function multiplayer(url, clients, key, traits) {
   await until(() => gm.state?.status === 'playing' && board.board?.status === 'playing' &&
     players.every(s => s.state?.status === 'playing'), 'game start');
   assert.ok(gm.state.gmPin && gm.state.gmCards.length);
+  assert.equal(board.board.party.total, 28);
+  assert.deepEqual(board.board.party, gm.state.party);
+  assert(!board.board.party.cast);
   for (const { state } of players) {
     assert.equal(state.myCards.length, 1);
     const { character, trait } = state.myCards[0];
@@ -415,8 +418,10 @@ async function multiplayer(url, clients, key, traits) {
     await request(extra, 'room:join', { roomId, playerName:'Player'+i });
     players.push(extra);
   }
-  await request(gm, 'game:start');
+  await request(gm, 'game:start', {countdown:true});
   await until(() => players.every(p=>p.state?.status==='playing'), '40 connected');
+  assert.ok(players[0].state.party.opensIn > 0);
+  assert.ok((await gm.timeout(5000).emitWithAck('gm:forceSolve',{cardCode:'MG02'})).error);
   assert.equal(players.filter(p=>!p.state.myCards.length).length, 2);
   await request(gm, 'game:returnLobby');
   await until(() => players.every(p=>p.state.status==='lobby'), '40 in lobby');
@@ -425,7 +430,36 @@ async function multiplayer(url, clients, key, traits) {
   await request(gm, 'game:start');
   await until(() => players.every(p=>p.state.status==='playing'), 'small selection');
   assert.equal(hands().filter(c=>c.clues.some(cl=>cl.emblemRole)).length, 4);
+  await request(gm,'gm:finishGame',{enterDebrief:false});
+  await until(()=>restoredBoard.board.status==='finished','early stop');
+  assert(!restoredBoard.board.party.clear && !restoredBoard.board.party.awards);
   await request(gm, 'game:returnLobby');
+  // Four text challenges let us check all the music thresholds and the final roster.
+  const conductor=client(), screen=client(), cast=[client(),client()];
+  const show=await request(conductor,'room:create',{playerName:'Host',gmMode:true,deckId:'demo-20'});
+  await request(screen,'board:join',{roomId:show.roomId});
+  for(const [i,s] of cast.entries())await request(s,'room:join',{roomId:show.roomId,playerName:'Crew'+i});
+  const challenges=require('../puzzles/demo-20.json').cards.slice(0,4);
+  await request(conductor,'room:selectCards',{cardCodes:challenges.map(c=>c.code)});
+  await request(conductor,'game:start');
+  await until(()=>cast.every(s=>s.state?.status==='playing'),'four missions');
+  for(const [i,c] of challenges.entries()){
+    const owner=cast.find(s=>s.state.myCards.some(m=>m.code===c.code));
+    await request(owner,'game:submitAnswer',{cardCode:c.code,answer:c.answers[0]});
+    await until(()=>screen.board.party.solved===i+1,'stage progress');
+    assert.equal(screen.board.party.quarter,Math.min(3,i+1));
+    assert.equal(screen.board.party.last?.length||0,3-i);
+  }
+  await until(()=>cast.every(s=>s.state.party.clear),'awards');
+  const result=screen.board.party;
+  assert.deepEqual(result,cast[0].state.party);
+  assert.equal(result.cast.length,4);
+  assert.equal(result.players,2);
+  assert.ok(result.awards.some(a=>a.label==='壓軸英雄'));
+  await request(client(),'room:join',{roomId:show.roomId,playerName:'Late'});
+  await until(()=>screen.board.leaderboard.length===3,'late viewer');
+  assert.deepEqual(screen.board.party,result);
+  console.log('Opening gate, progress cues, awards and final photo roster OK');
   // Physical props can be submitted only by their current owner. Repeated taps
   // preserve the first request time, and approval removes the pending marker.
   const teacher=client(), students=[client(),client()];

@@ -732,10 +732,6 @@ function playFxSound(type) {
 }
 window.playFxSound = playFxSound;
 
-function playBoardSound(type) {
-  playFxSound(type);
-}
-
 function triggerHaptic(pattern) {
   try {
     if (navigator && typeof navigator.vibrate === 'function') {
@@ -1534,6 +1530,7 @@ el.btnGmOpenBoard.addEventListener('click', enterBoardModeFromGM);
 if (el.btnLobbyPopoutBoard) el.btnLobbyPopoutBoard.addEventListener('click', openBoardPopoutWindow);
 if (el.btnGmPopoutBoard) el.btnGmPopoutBoard.addEventListener('click', openBoardPopoutWindow);
 el.btnBoardBackGm.addEventListener('click', () => {
+  PartyStage.stop();
   isBoardMode = false;
   window.closeBoardSpectate();
   clearInterval(boardTimerInterval);
@@ -1692,7 +1689,7 @@ el.lobbySelectDeck.addEventListener('change', () => {
 });
 
 el.btnStartGame.addEventListener('click', () => {
-  socket.emit('game:start', {}, (res) => {
+  socket.emit('game:start', {countdown:true}, (res) => {
     if (res.error) showToast(res.error, 'error');
   });
 });
@@ -1845,6 +1842,8 @@ socket.on('room:clueUpdated', (info) => {
 
 socket.on('room:gmAlert', (alert) => {
   if (!alert) return;
+  // The projection already receives a dedicated solve event.
+  if (isBoardMode && alert.kind === 'forceSolve') return;
   const msg = alert.title ? `${alert.title}：${alert.text}` : alert.text;
   if (alert.kind === 'broadcast') {
     if(!isBoardMode && SoundDesk.isSource)playFxSound('broadcast');
@@ -3720,6 +3719,12 @@ el.btnClaimHost.addEventListener('click', () => {
 });
 
 // 通關彈窗按鈕
+document.getElementById('btn-party-result').onclick=()=>{
+  if(currentState?.status!=='finished')return;
+  window.closeOverviewModal();
+  renderVictoryModal(currentState);
+  el.modalVictory.classList.remove('hidden');
+};
 el.btnVictoryClose.addEventListener('click', () => el.modalVictory.classList.add('hidden'));
 el.modalVictory.querySelector('.modal-backdrop').addEventListener('click', () => el.modalVictory.classList.add('hidden'));
 el.btnVictoryLobby.addEventListener('click', () => {
@@ -3765,12 +3770,10 @@ socket.on('room:state', (state) => {
   const previous=currentState;
   if (!isBoardMode) {
     SoundDesk.scene(state.me?.isGM?'host':'player',state);
+    PartyStage.opening(state);
     if (!previous && state.status==='lobby' && !state.me?.isGM) {
-      Hall.ceremony('join',state);
+      Hall.welcome(state);
       SoundDesk.cue('join');
-    } else if (previous?.status==='lobby' && state.status==='playing') {
-      Hall.ceremony('deal',state);
-      SoundDesk.cue('deal');
     }
     if (state.me?.isGM && previous?.status==='playing' && state.gmCards?.some(c=>c.reviewAt&&!previous.gmCards?.find(p=>p.code===c.code)?.reviewAt)) {
       SoundDesk.cue('approve');
@@ -3785,7 +3788,9 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  document.getElementById('btn-party-result').classList.toggle('hidden',state.status!=='finished');
   if (state.status === 'lobby') {
+    PartyStage.resetResult();
     document.getElementById('host-actions').open=false;
     victoryShownForRoom = false;
     el.modalVictory.classList.add('hidden');
@@ -3959,13 +3964,19 @@ function renderBoardSpectate() {
 socket.on('board:state', (bState) => {
   if (!isBoardMode) return;
   SoundDesk.scene('board',bState);
-  if (boardState?.status==='lobby' && bState.status==='playing') {
-    Hall.ceremony('deal',bState);
-    SoundDesk.cue('deal');
-  }
+  PartyStage.opening(bState);
   const previousBoard=boardState;
   boardState = bState;
-  if (bState.status === 'lobby' && boardSpectateCode) window.closeBoardSpectate();
+  if ((bState.party.last?.length && !previousBoard?.party?.last?.length) ||
+      (bState.party.clear && !previousBoard?.party?.clear)) window.scrollTo(0,0);
+  if (bState.status !== 'playing') {
+    clearTimeout(boardCelebrateTimer);
+    el.boardCelebrateOverlay.classList.add('hidden');
+    if(boardSpectateCode && (previousBoard?.status!==bState.status || bState.debrief?.active)) window.closeBoardSpectate();
+    if (bState.party.clear && previousBoard?.status==='playing' && !PartyStage.still()) {
+      launchConfetti({count:95,waves:3});
+    }
+  }
   renderBoard(bState);
   if(previousBoard?.status==='playing' && previousBoard.solvedCount<bState.solvedCount){
     const solved=new Set(previousBoard.overview.filter(c=>c.solved).map(c=>c.code));
@@ -3981,6 +3992,7 @@ let lastSelfSolvedAt = 0;
 
 socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId, isVictory }) => {
   const codes = Array.isArray(cardCodes) && cardCodes.length ? cardCodes : [cardCode];
+  if (!isVictory && SoundDesk.isSource) playFxSound('solve');
   if (!isBoardMode) {
     // 雙卡協力隊友端同步慶祝與統一退出浮層（若剛才不是自己本地 callback 觸發）
     const handList = (currentState && (currentState.myCards || currentState.myHand)) || [];
@@ -4012,24 +4024,25 @@ socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId
     }
     return;
   }
-  playBoardSound(isVictory ? 'victory' : 'solve');
-  triggerScreenFlash('success');
-  launchConfetti({ count: isVictory ? 110 : 85, waves: isVictory ? 4 : 1 });
-  el.boardCelIcon.textContent = isVictory ? '🏆' : '🔓';
-  el.boardCelTitle.textContent = isVictory ? '全案偵破！挑戰成功！' : `${cardCode} · ${title}`;
-  el.boardCelSub.textContent = isVictory
-    ? `恭喜全隊解開本局所有謎題！`
-    : `由 ${solverName} 成功破解！`;
+  if (isVictory) return; // The final state brings up the album and the closing score.
+  if (!PartyStage.still()) {
+    triggerScreenFlash('success');
+    launchConfetti({count:55,waves:1});
+  }
+  const duo=boardState?.overview.filter(o=>codes.includes(o.code))||[];
+  el.boardCelIcon.textContent = '✦';
+  el.boardCelTitle.textContent = duo.length>1 ? title.split('・')[0] : title;
+  el.boardCelSub.textContent = duo.length>1 ? duo.map(o=>o.ownerName).join(' × ')+' 聯手破解！' : solverName+' 完成挑戰！';
   el.boardCelebrateOverlay.classList.remove('hidden');
   clearTimeout(boardCelebrateTimer);
   boardCelebrateTimer = setTimeout(() => {
     el.boardCelebrateOverlay.classList.add('hidden');
-  }, isVictory ? 6000 : 3400);
+  }, 1900);
 });
 
 socket.on('board:wrong', (payload = {}) => {
+  if (SoundDesk.isSource) playFxSound('wrong');
   if (!isBoardMode) return;
-  playBoardSound('wrong');
   triggerScreenFlash('error');
   triggerAnim(views.board, 'anim-shake');
   const banner = document.getElementById('board-wrong-banner');
@@ -4048,7 +4061,7 @@ socket.on('board:wrong', (payload = {}) => {
 
 socket.on('board:broadcast', ({ text, time }) => {
   if (!isBoardMode || !text) return;
-  playBoardSound('broadcast');
+  if (SoundDesk.isSource) playFxSound('broadcast');
   triggerScreenFlash('broadcast');
   const spot = document.getElementById('board-broadcast-spotlight');
   const textEl = document.getElementById('bbs-text');
@@ -4072,8 +4085,9 @@ function renderBoard(bState) {
   lastBoardState = bState;
   el.boardRoomId.textContent = bState.roomId;
   el.boardDeckTitle.textContent = bState.deckTitle ? Hall.title({title:bState.deckTitle}) : '全隊進度';
-  el.boardProgressText.textContent = `${bState.solvedCount} / ${bState.totalCount}`;
-  const pct = bState.totalCount > 0 ? Math.round((bState.solvedCount / bState.totalCount) * 100) : 0;
+  const {solved,total}=bState.party;
+  el.boardProgressText.textContent = `${solved} / ${total} 關`;
+  const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
   el.boardProgressFill.style.width = `${pct}%`;
   el.boardWrong.textContent = bState.wrongAttempts || 0;
 
@@ -4111,7 +4125,7 @@ function renderBoard(bState) {
   }
 
   el.boardLobbyStage.classList.toggle('hidden', !isLobby);
-  el.boardPlayingStage.classList.toggle('hidden', isLobby || isDebrief);
+  PartyStage.board(bState,isDebrief);
   if (el.boardDebriefStage) {
     el.boardDebriefStage.classList.toggle('hidden', !isDebrief);
   }
@@ -4456,13 +4470,15 @@ function renderGame(state) {
     el.gmConsolePinPill.textContent = `🔑 雙機同步碼：${state.gmPin}`;
   }
   el.gameDeckTitle.textContent = state.deckTitle;
-  if (el.progressLabel) el.progressLabel.textContent = `${state.solvedCount} / ${state.totalCount}`;
-  const pct = state.totalCount > 0 ? Math.round((state.solvedCount / state.totalCount) * 100) : 0;
+  const solved=state.party?.solved ?? state.solvedCount;
+  const total=state.party?.total ?? state.totalCount;
+  if (el.progressLabel) el.progressLabel.textContent = `${solved} / ${total}`;
+  const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
   if (el.progressFill) el.progressFill.style.width = `${pct}%`;
   const topOvBadge = document.getElementById('top-overview-badge');
-  if (topOvBadge) topOvBadge.textContent = `${state.solvedCount}/${state.totalCount}`;
+  if (topOvBadge) topOvBadge.textContent = `${solved}/${total}`;
   const modalOvCount = document.getElementById('modal-overview-count');
-  if (modalOvCount) modalOvCount.textContent = `${state.solvedCount}/${state.totalCount}`;
+  if (modalOvCount) modalOvCount.textContent = `${solved}/${total} 關`;
   if (el.handPageIndicator) el.handPageIndicator.classList.toggle('hidden', isGM && !state.isPreview);
 
   el.statWrong.textContent = state.wrongAttempts;
@@ -4537,7 +4553,8 @@ function updateMobileNavBadges(state) {
     el.mnavBadgeTable.classList.toggle('hidden', sharedLen <= 0);
   }
 
-  if (el.mnavBadgeOverview) el.mnavBadgeOverview.textContent = `${state.solvedCount}/${state.totalCount}`;
+  if (el.mnavBadgeOverview) el.mnavBadgeOverview.textContent =
+    `${state.party?.solved ?? state.solvedCount}/${state.party?.total ?? state.totalCount}`;
 
   const chatLen = (state.chat || []).length;
   if (activeMobileTab === 'interact') {
@@ -5628,7 +5645,8 @@ function renderPlayersModal(state) {
 }
 
 function renderVictoryModal(state) {
-  el.victorySubtitle.textContent = `你們成功解開了《${state.deckTitle}》本局全部 ${state.totalCount} 道謎題！`;
+  PartyStage.result(state);
+  el.modalVictory.querySelector('.victory-scroll').scrollTop=0;
   el.vTime.textContent = formatDuration((state.finishedAt || Date.now()) - state.startedAt);
   el.vWrong.textContent = state.wrongAttempts;
   el.vHints.textContent = state.hintsUsed;

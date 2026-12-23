@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
+const { partyRound } = require('./party-round');
 const {
   isFloorGame,
   createMinigameState,
@@ -440,6 +441,7 @@ function getActiveMissions(room) {
       .map((c) => ({
       missionCode: c.code,
       cardCode: c.code,
+      linkedGroup: c.linkedGroup,
       character: c.title || c.code,
       title: c.title || c.code,
       type: c.type || 'text',
@@ -719,6 +721,12 @@ function solvedSteleText(card, progress) {
   if (progress?.solved && card?.propImages?.some(image => image.code === 'P_STELE')) {
     return card.answers?.[0];
   }
+}
+
+// Keep the same photo for reconnects, even if a new spectator joins after the finish.
+function getPartyState(room, missions) {
+  if (room.status === 'finished') return room.finalParty ??= partyRound(room, missions);
+  return partyRound(room, missions);
 }
 
 // 組裝玩家專屬狀態，隔離手牌，完整控場資料只傳給 GM。
@@ -1014,6 +1022,7 @@ function buildClientState(room, playerToken, batch = {}) {
     roomId: room.id,
     status: room.status,
     gmMode: !!room.gmMode,
+    party: batch.party ??= getPartyState(room, activeMissions),
     gmPin: isGM ? room.gmPin : null,
     deckId: room.deckId,
     isDevelopmentDeck: !!deck?.isDevelopmentDeck,
@@ -1133,9 +1142,9 @@ function buildDebriefItems(room) {
 }
 
 // 組裝「大螢幕記分板」專用唯讀狀態（未復盤前絕對不含答案與手牌內容）
-function buildBoardState(room) {
+function buildBoardState(room, batch = {}) {
   const deck = room.deck;
-  const activeMissions = getActiveMissions(room);
+  const activeMissions = batch.missions ??= getActiveMissions(room);
   const overview = activeMissions.map((m) => {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(m.cardCode));
     const progress = room.cardProgress[m.missionCode] || {};
@@ -1190,6 +1199,7 @@ function buildBoardState(room) {
   return {
     roomId: room.id,
     status: room.status,
+    party: batch.party ??= getPartyState(room, activeMissions),
     deckTitle: deck ? deck.title : '',
     selectedCardCount: (room.selectedCardCodes || []).length,
     startedAt: room.startedAt,
@@ -1228,7 +1238,7 @@ function broadcastRoomState(room) {
   }
 
   if (room.boardSockets && room.boardSockets.size > 0) {
-    const boardState = buildBoardState(room);
+    const boardState = buildBoardState(room, batch);
     for (const sid of room.boardSockets) {
       const sock = io.sockets.sockets.get(sid);
       if (sock) {
@@ -1266,6 +1276,11 @@ io.on('connection', (socket) => {
         return respond({ error: '指令格式有誤，請重新操作。' });
       }
       try {
+        if ((event.startsWith('game:') && event !== 'game:returnLobby') ||
+            ['gm:pushHint', 'gm:forceSolve', 'gm:finishGame'].includes(event)) {
+          const { room } = getRoomAndPlayer(socket);
+          if (room?.startedAt > Date.now()) return respond({ error: '發牌中，請稍候。' });
+        }
         handler(data, respond);
       } catch (err) {
         console.error('[room]', new Date().toISOString(), event, err.name, err.stack?.split('\n')[1]?.trim());
@@ -1747,7 +1762,9 @@ io.on('connection', (socket) => {
     room.playerInks = {};
     room.sharedSlots = [];
     room.latestBroadcast = null;
-    room.startedAt = Date.now();
+    room.finalParty = null;
+    // The live UI requests an opening. Simulations can still deal immediately.
+    room.startedAt = Date.now() + (payload.countdown === true ? 3700 : 0);
     room.finishedAt = null;
     room.wrongAttempts = 0;
     room.hintsUsed = 0;
@@ -1824,12 +1841,12 @@ io.on('connection', (socket) => {
         ...(room.cardProgress[mCode] || {}),
         solved: true,
         solvedBy: player.name,
+        creditedId: player.id,
         solvedAt: now,
       };
       player.solvedCount = (player.solvedCount || 0) + 1;
 
-      const totalActive = activeMissions.length;
-      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
       addSystemMessage(
         room,
         `🎉 ${player.name} 解開了 ${mCode}（${mission.title || ''}）！目前進度 ${totalSolved} / ${totalActive}`
@@ -2155,6 +2172,7 @@ io.on('connection', (socket) => {
         ...(room.cardProgress[mCode] || {}),
         solved: true,
         solvedBy: player.name,
+        creditedId: player.id,
         solvedAt: now,
       };
       room.shadowBlocksSolution = {
@@ -2165,8 +2183,7 @@ io.on('connection', (socket) => {
       player.solvedCount = (player.solvedCount || 0) + 1;
       addSystemMessage(room, `🧊 ${player.name} 以 3D 積木模擬器成功拼出 ${mCode}（${mission.title}）！`);
 
-      const totalActive = activeMissions.length;
-      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
       if (totalSolved >= totalActive) {
         room.status = 'finished';
         room.finishedAt = now;
@@ -2335,13 +2352,14 @@ io.on('connection', (socket) => {
           : [cardDef || { code: mCode }];
       for (const gc of groupCards) {
         if (!room.cardProgress[gc.code]?.solved) {
+          const gcOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(gc.code));
           room.cardProgress[gc.code] = {
             ...(room.cardProgress[gc.code] || {}),
             solved: true,
             solvedBy: player.name,
+            creditedId: gcOwner?.id,
             solvedAt: now,
           };
-          const gcOwner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(gc.code));
           if (gcOwner) gcOwner.solvedCount = (gcOwner.solvedCount || 0) + 1;
         }
       }
@@ -2350,8 +2368,7 @@ io.on('connection', (socket) => {
       const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
       const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
 
-      const totalActive = activeMissions.length;
-      const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
       addSystemMessage(
         room,
         `🎮 ${player.name} 破解了互動機關 ${displayLabel}！目前進度 ${totalSolved} / ${totalActive}`
@@ -2462,6 +2479,7 @@ io.on('connection', (socket) => {
       ...(room.cardProgress[mCode] || {}),
       solved: true,
       solvedBy: solverLabel,
+      creditedId: isPhysicalApprove ? owner?.id : null,
       forceSolved: !isPhysicalApprove,
       solvedAt: now,
     };
@@ -2469,8 +2487,7 @@ io.on('connection', (socket) => {
       owner.solvedCount = (owner.solvedCount || 0) + 1;
     }
 
-    const totalActive = activeMissions.length;
-    const totalSolved = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+    const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
 
     addSystemMessage(
       room,
@@ -2610,10 +2627,10 @@ io.on('connection', (socket) => {
       room.status = 'finished';
       room.finishedAt = Date.now();
       const activeMissions = getActiveMissions(room);
-      const solvedCount = activeMissions.filter((m) => room.cardProgress[m.missionCode]?.solved).length;
+      const {solved,total} = getPartyState(room, activeMissions);
       addSystemMessage(
         room,
-        `⏹️ 主持人已結束本局（完成 ${solvedCount} / ${activeMissions.length} 題），進入復盤解說！`
+        `⏹️ 主持人已結束本局（完成 ${solved} / ${total} 關）${enterDebrief ? '，進入復盤解說！' : '。'}`
       );
     }
     if (enterDebrief) {
@@ -2807,6 +2824,7 @@ io.on('connection', (socket) => {
     room.playerInks = {};
     room.latestBroadcast = null;
     room.startedAt = null;
+    room.finalParty = null;
     room.finishedAt = null;
     room.wrongAttempts = 0;
     room.hintsUsed = 0;
