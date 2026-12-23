@@ -6,6 +6,8 @@ const dive = require('../deep-dive');
 // Uppercase is A, lowercase is B. X performs the role's special action.
 // Gear Vault uses A/B/C for clockwise, a/b/c for counterclockwise, udlr for B.
 const routes = {
+  'shadow-maze': ['UURRRDRRDdrrrdrruu', 'UULLDdlLLLullDll', 'UURRRdrrdurDRRrrDu'],
+  'prism-relay': ['AABBb', 'AABBCCaabb', 'AABBCCDaabb'],
   'gear-vault': ['rAAdbdBruuudddlBBll','dadBuAArarudlAAdd','drabcuaurraddarauur'],
   'gravity-astrolabe': ['lUrDl','UrDrUl','UrDlUlDrD'],
   'magnet-twins': ['xXXxXuulxXuxXRRUd','LLdxXRRDDllDDDLLLLXLld','UrUUUURRRRrdrrXrDDluxXXxXRUdr'],
@@ -17,7 +19,9 @@ function* steps(type, floor) {
   for (const ch of routes[type][floor]) {
     const key = ch.toUpperCase(), role = key === ch ? 'A' : 'B';
     const dir = {U:'up',D:'down',L:'left',R:'right'}[key];
-    if (type === 'gear-vault' && !dir) {
+    if (type === 'prism-relay') {
+      yield [role, 'toggleMirror', {mirrorIdx:'ABCD'.indexOf(key)}];
+    } else if (type === 'gear-vault' && !dir) {
       yield ['A', 'rotate', {gearIdx:'ABC'.indexOf(key), dir:ch===key?'cw':'ccw'}];
     } else if (type === 'gravity-astrolabe') yield [role, 'tilt', {dir}];
     else if (dir) yield [role, 'move', {dir}];
@@ -71,6 +75,18 @@ function check(type) {
     let result;
     for (const step of steps(type,i)) {
       result = act(...step);
+      if (type === 'shadow-maze') assert.equal(st.safetyLeft, 3);
+      if (type === 'prism-relay') {
+        for (const [room, other] of [[st.segsA, st.segsB], [st.segsB, st.segsA]]) {
+          for (const beam of room) {
+            assert.ok(Number.isFinite(beam.distance));
+            if (beam.x2 !== -.5 && beam.x2 !== st.gridSize - .5) continue;
+            const inlet = beam.x2 === -.5 ? st.gridSize - .5 : -.5;
+            assert.ok(other.some(s => s.x1 === inlet && s.y1 === beam.y2 &&
+              s.color === beam.color && s.distance === beam.distance + .5));
+          }
+        }
+      }
       if (type === 'gear-vault' && step[1] === 'rotate') {
         assert.equal(st.lastRotated.length,st.clutchActive || !st.meshes.length ? 1 : st.gears.length);
         const turn = new Map(st.lastRotated.map(r=>[r.idx,r.dir]));

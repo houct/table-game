@@ -1,0 +1,254 @@
+/* Prism relay. Gold is a control, steel a follower. The light sits between
+   the glass lens and the bevel, with both rooms on the same cell pitch. */
+.mg-apparatus.mg-pr-bench {
+  background: radial-gradient(ellipse at 45% 24%, #164052, #0c1d32 54%, #071222);
+  border-color: #457288;
+}
+.mg-pr-bench :is(.mg-opt-col-axis,.mg-opt-body) { width:calc(100% - 16px); }
+.mg-pr-bench .mg-pr-board-shell { width:calc(100% - 20px); }
+.mg-pr-bench .mg-opt-body:has(.room-b) .mg-opt-row-axis,
+.mg-pr-bench .mg-pr-board-wrap:has(.room-b) .mg-opt-col-axis span:first-child { order:1; }
+.mg-pr-bench .mg-pr-board {
+  padding:5px;
+  background:linear-gradient(150deg,#122b3e,#040a15 42%,#163146);
+  box-shadow:0 8px 18px #0007, inset 0 2px 5px #030914;
+}
+.mg-pr-bench .mg-pr-cell {
+  min-width:0; min-height:0; padding:0; z-index:auto; touch-action:manipulation;
+  background:radial-gradient(circle at 54% 48%,#142638,#0a1424);
+  box-shadow:inset 0 1px 1px #96e2fa0f,0 1px 1px #020917;
+}
+[data-mission] .mg-pr-board [data-pr-mirror] {
+  border-color:#c6a46585;
+  background:radial-gradient(circle,#124359 20%,#182733 58%,#463626);
+  box-shadow:inset 0 1px 1px #ffefa751, inset 0 -3px 3px #050d17;
+}
+.mg-pr-bench .mg-pr-mirror-svg { width:96%; height:96%; }
+.mg-pr-bench .pr-follower .mg-pr-mirror-svg { width:82%; height:82%; }
+.mg-pr-bench .mg-pr-emitter {
+  inset:auto; display:grid; place-items:center; width:64%; aspect-ratio:1;
+  background:radial-gradient(circle,#2a3a50,#091320 64%,#586374 67%,#050917);
+  border:2px solid; box-shadow:0 0 9px currentColor; border-radius:50%;
+}
+.mg-pr-bench .mg-pr-beam-svg { inset:3.5px; width:calc(100% - 7px); height:calc(100% - 7px); }
+.mg-pr-bench .mg-pr-ports-layer { inset:5.5px; }
+.mg-pr-bench .mg-pr-port { font-size:13px; padding:3px 4px; }
+.mg-pr-bench .mg-pr-port.side-left { left:-17px; }
+.mg-pr-bench .mg-pr-port.side-right { right:-17px; }
+.mg-pr-bench .mg-pr-link { bottom:-2px; right:-1px; color:#e6dcff; border:1px solid #b8a5ff; padding:0 2px; }
+.mg-pr-link svg { display:block; width:16px; height:13px; }
+.mg-pr-bench .pr-dial-demo { display:flex; width:40px; height:40px; }
+.mg-pr-bench .mg-pr-plaque-text span { color:#b3cbdb; }
+.mg-pr-bench .mg-pr-gem-svg.lit { animation:none; filter:drop-shadow(0 0 6px var(--gem-glow)) brightness(1.22); }
+.mg-pr-bench .mg-pr-board.resonance::after { animation-delay:var(--finish); animation-fill-mode:forwards; opacity:0; }
+.pr-pulse { opacity:0; }
+@media(prefers-reduced-motion:no-preference) {
+  .pr-turn .pr-rotor { transform-origin:50% 50%; animation:pr-turn .21s ease-out; }
+  .pr-turn .mg-pr-link { animation:pr-flash .38s; }
+  .pr-pulse { stroke-dasharray:35 100; filter:drop-shadow(0 0 7px currentColor); animation:pr-travel var(--travel) var(--depart) linear; }
+  .pr-cross { animation:pr-flash .34s var(--arrival) ease-out; }
+  .pr-ignite .mg-pr-gem-svg.lit { animation:pr-ignite .42s var(--arrival) backwards; }
+  .pr-refract .mg-pr-gem-svg { animation:pr-refract .36s var(--arrival); }
+}
+@keyframes pr-turn { from { transform:rotate(-90deg) scale(.85); } 75% { transform:rotate(5deg); } }
+@keyframes pr-travel { from { opacity:1; stroke-dashoffset:35; } to { opacity:1; stroke-dashoffset:-100; } }
+@keyframes pr-flash { 26% { color:#07142b; background:var(--glint,#eee1ff); box-shadow:0 0 17px var(--glint,#e6ccff); } }
+@keyframes pr-ignite { 0% { filter:brightness(.55); } 60% { transform:scale(1.22); filter:drop-shadow(0 0 9px var(--gem-glow)) brightness(1.7); } }
+@keyframes pr-refract { 35% { filter:drop-shadow(-6px 2px 1px #df486999) drop-shadow(6px -2px 1px #4cd8fe99); } }
+
+/* Shadow maze. Only the active layer determines a tile's material. */
+.mg-apparatus.mg-shadow-lab.view-day {
+  background:radial-gradient(ellipse at 25% 0,#775032,#332634 48%,#171628);
+  --rim:#edc07e; --mist:#daad8159; --tile:#8e6747; --base:#463130;
+  --control:#b19aff; --gate:#ffdb73;
+}
+.mg-apparatus.mg-shadow-lab.view-night {
+  background:radial-gradient(ellipse at 70% 8%,#392469,#1b1736 55%,#0c0e20);
+  --rim:#baa4ff; --mist:#9f9dff5e; --tile:#473f75; --base:#262345;
+  --control:#ffdb73; --gate:#b19aff;
+}
+.mg-shadow-lab :is(.mg-opt-row-axis,.mg-opt-col-axis,.mk-emblem) { color:var(--rim); }
+.mg-shadow-lab .mg-mt-board {
+  isolation:isolate; user-select:none; -webkit-touch-callout:none; touch-action:none;
+  background:#0b0c19; border-color:var(--mist);
+  box-shadow:0 9px 18px #03040f6e, inset 0 0 8px #0006;
+}
+.mg-shadow-lab .mg-mt-board .mg-sm-cell {
+  background:linear-gradient(150deg, var(--tile), var(--base) 105%);
+  border:1px solid var(--mist); box-shadow:inset 0 1px #fffded35, inset 0 -3px #130f226e;
+  opacity:1; -webkit-tap-highlight-color:transparent;
+}
+.mg-shadow-lab .mg-sm-cell:disabled { opacity:1; }
+.mg-shadow-lab .mg-sm-cell.gate-open .mg-mt-gate-svg { opacity:0; }
+.mg-shadow-lab .mg-sm-cell.chasm {
+  background:radial-gradient(ellipse at 20% 100%,#70557755,transparent 55%),linear-gradient(#0c0c1e,#211b36);
+  box-shadow:inset 1px 5px 9px #050511; border-color:#100b1c;
+}
+.mg-shadow-lab .mg-mt-chasm-mark {
+  position:absolute; inset:0; display:block; width:auto; height:auto; transform:none;
+  background:radial-gradient(ellipse at 43% 77%,#b4a3da38,transparent 45%);
+}
+.mg-shadow-lab .mg-sm-cell.wall { background:linear-gradient(#e0b679,#775f4c); }
+.mg-shadow-lab .mg-sm-cell.wall svg { filter:sepia(.75) brightness(1.27) drop-shadow(0 3px 2px #100720); }
+.mg-shadow-lab .mg-sm-cell.sm-bridge {
+  background:linear-gradient(#100d27,#282051,#0d1029); border-color:#9584fd82;
+}
+.mg-shadow-lab .mg-sm-cell.sm-ghost {
+  background:radial-gradient(ellipse at 50% 60%, #713550, #271630);
+  border-color:#e9789470;
+}
+.mg-shadow-lab .sm-ghost .mg-sm-icon-svg { filter:drop-shadow(0 0 5px #d79eff80); }
+.mg-shadow-lab .mg-sm-cell.sm-plate { border-color:var(--control); }
+.mg-shadow-lab .mg-sm-cell.sm-pressed { box-shadow:inset 0 0 13px var(--control),0 0 6px var(--control); }
+.mg-shadow-lab .mg-sm-cell:is(.gate-open,.gate-closed) { border-color:var(--gate); }
+.mg-shadow-lab .mg-sm-cell.gate-open { box-shadow:inset 3px 0 var(--gate),inset -3px 0 var(--gate); }
+.mg-shadow-lab .mg-mt-token.mine { filter:drop-shadow(0 1px 3px #fff9ae); }
+.mg-shadow-lab .mg-mt-token.mine:before {
+  content:""; position:absolute; inset:3%; border:1.5px solid #ffe196; border-radius:50%; z-index:-1; background:#ffe6982a;
+}
+.mg-shadow-lab .mg-sm-cell:has(.role-a):has(.role-b) .mg-mt-token { width:64%; height:64%; }
+.mg-shadow-lab .mg-sm-cell:has(.role-a):has(.role-b) .role-a { left:-2px; top:0; }
+.mg-shadow-lab .mg-sm-cell:has(.role-a):has(.role-b) .role-b { right:-2px; bottom:0; }
+.mg-shadow-lab .mk-emblem small { display:flex; align-items:center; gap:6px; font-size:12px; color:#ffdf9e; }
+.sm-pointer,.mg-shadow-lab .mk-emblem i {
+  --line:linear-gradient(#ffe06d 0 0);
+  background:
+    var(--line) left top,var(--line) right top,var(--line) left bottom,var(--line) right bottom,
+    var(--line) left top,var(--line) right top,var(--line) left bottom,var(--line) right bottom;
+  background-size:34% 3px,34% 3px,34% 3px,34% 3px,3px 34%,3px 34%,3px 34%,3px 34%;
+  background-repeat:no-repeat; filter:drop-shadow(0 1px 2px #10091a);
+}
+.mg-shadow-lab .mk-emblem i { width:15px; height:15px; }
+.sm-pointer { position:absolute; inset:-2px; z-index:9; pointer-events:none; }
+.mg-shadow-lab .mg-mt-board:before {
+  content:""; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit;
+  background:radial-gradient(circle at 20% 30%,#fffbcb8c 0 1px,transparent 1.4px) 0 0/73px 81px,
+    radial-gradient(circle at 60% 10%,#fffff475 0 .7px,transparent 1.2px) 0 0/49px 63px;
+}
+.mg-shadow-lab.view-day .mg-mt-board:before {
+  background:linear-gradient(115deg,transparent 12%,#fff1ab18 18%,transparent 28%,#ffe79919 33%,transparent 51%),
+    radial-gradient(circle at 20% 30%,#fffbcb8c 0 1px,transparent 1.4px) 0 0/73px 81px;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .mg-shadow-lab .mg-mt-board:before { animation:sm-dust 8s ease-in-out infinite alternate; }
+  .mg-shadow-lab .sm-ghost .mg-sm-obj { animation:sm-float 2.6s ease-in-out infinite alternate; }
+  .mg-shadow-lab .mg-sm-cell:nth-child(odd) .mg-sm-obj { animation-delay:-1.6s; }
+  .mg-shadow-lab .mg-mt-chasm-mark { animation:sm-float 4s ease-in-out infinite alternate; }
+  .mg-shadow-lab .sm-gate-change { animation:sm-gate .62s ease-out; }
+  .mg-shadow-lab .sm-gate-change .mg-mt-gate-svg { animation:sm-gate-slide .32s ease-out both; }
+  .mg-shadow-lab .sm-gate-change.gate-open .mg-mt-gate-svg { animation-direction:reverse; }
+  .mg-shadow-lab .sm-shift { animation:sm-shift .7s ease-out; }
+  .mg-shadow-lab .sm-eclipsing:after {
+    content:""; position:absolute; inset:0; z-index:6; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(115deg,transparent 22%,#151334d6 48%,#ceb6ff70 58%,transparent 75%) 150% 0/300% 100%;
+    animation:sm-shadow .82s ease-out;
+  }
+  .sm-pointer { animation:sm-focus .36s ease-out; }
+}
+@keyframes sm-dust { to { background-position:12px -14px,-6px -20px; opacity:.45; } }
+@keyframes sm-float { from { translate:0 -4%; } to { translate:0 6%; } }
+@keyframes sm-gate { 30% { box-shadow:inset 0 0 19px var(--gate),0 0 12px var(--gate); } }
+@keyframes sm-gate-slide { from { transform:scaleX(.1); opacity:0; } to { transform:scaleX(1); opacity:1; } }
+@keyframes sm-shift { 40% { filter:brightness(1.75); box-shadow:0 0 8px var(--rim); } }
+@keyframes sm-shadow { from { background-position:100% 0; } to { background-position:0 0; } }
+@keyframes sm-focus { from { transform:scale(1.35); } 65% { transform:scale(.9); } }
+
+/* Seismograph. The cyan / orange channels match the two pocket manuals. */
+[data-mission] .mg-apparatus.mg-seismic-lab {
+  gap:6px; padding:9px; background:radial-gradient(ellipse at 40% 5%,#193241,#081827 62%,#07121e);
+}
+.mg-seismic-lab .mg-seis-col-map { position:relative; }
+.mg-seismic-lab .mg-seis-badges { justify-content:space-between; font-size:12px; color:#c1d9e2; }
+.seis-depth {
+  padding:5px 9px; background:#112e3b; border:1px solid #5199b2; border-radius:8px;
+  color:#a8efff; font-weight:700; font-size:12px; cursor:pointer;
+}
+.seis-depth[aria-expanded=true] { background:#84d9e8; color:#081828; }
+.seis-section:not([hidden]) {
+  display:grid; place-items:center; align-content:center; gap:12px;
+  position:absolute; inset:0; z-index:5; padding:8px; border:1px solid #5aaab9;
+  border-radius:12px; color:#fff; background:linear-gradient(160deg,#133645,#091527); cursor:pointer;
+}
+.seis-section svg { display:block; width:100%; }
+.mg-seismic-lab .mg-seis-grid-box {
+  background:linear-gradient(145deg,#081927,#0a1d2d);
+  box-shadow:inset 0 0 20px #0006; border-color:#2c4c61;
+}
+.mg-seismic-lab .mg-seis-cell { border-color:#5c96b027; }
+.mg-seismic-lab :is(.mg-seis-axis-y,.mg-seis-axis-x) { color:#99afbf; }
+.mg-seismic-lab .mg-seis-pin { position:relative; font-size:12px; }
+.seis-ring { stroke-width:1.8; stroke-dasharray:5 3; fill-opacity:.045; }
+.seis-ring[data-active=true] { stroke-dasharray:none; stroke-width:2.7; fill-opacity:.105; }
+.mg-seismic-lab .mg-seis-station { background:#081522; }
+.mg-seismic-lab .mg-seis-stations button {
+  display:flex; justify-content:center; align-items:center; gap:4px; padding:3px 1px;
+  font-size:clamp(11px,3vw,13px); font-weight:700; min-height:36px; white-space:nowrap;
+}
+.mg-seismic-lab .mg-seis-stations [data-station-distance] { color:#c1d6e8; }
+.seis-readings { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:12px; padding:6px; white-space:nowrap; }
+.seis-readings span { display:inline-flex; align-items:center; gap:3px; }
+.seis-readings svg { width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:2; }
+.seis-readings b { font-size:14px; }
+.seis-geo { font:700 12px monospace; border-left:3px solid var(--station-color); padding-left:5px; }
+.seis-time { color:#68ddff; }
+.seis-amp { color:#ffbd75; }
+.seis-trace {
+  display:block; width:100%; height:clamp(31px,5.6svh,57px); font:bold 11px monospace;
+  background:repeating-linear-gradient(#5c8eab19 0 1px,transparent 1px 9px),
+    repeating-linear-gradient(90deg,#5c8eab19 0 1px,transparent 1px 14px),#05101a;
+}
+.seis-cursor { opacity:0; }
+.mg-seismic-lab .mg-seis-radius { padding:2px 9px; }
+.mg-seismic-lab .mg-seis-radius input { margin:0; }
+.mg-seismic-lab .mg-seis-submit-bar { margin:0; padding:0; gap:5px; }
+.mg-seismic-lab .mg-seis-submit-bar .mg-key-amber { white-space:nowrap; padding-inline:4px; }
+.mg-seismic-lab .mg-seis-submit-bar .mg-led-pill { padding:6px 4px; }
+.mg-seismic-lab .seis-missing { outline:2px solid #ffc565; }
+.seis-reporting .seis-trace { filter:brightness(1.65); }
+[data-mission] .mg-seismic-lab .mg-seis-col-side .mg-msg-slot {
+  position:absolute; z-index:7; left:6%; top:18%; width:88%; margin:0; padding:10px; height:auto;
+  background:#231720eb; color:#ffceb7; line-height:1.5; pointer-events:none; animation:mk-report 3.4s forwards;
+}
+@media(max-width:719px) {
+  .mg-seismic-lab .mg-seis-col-map { width:min(100%, 42svh, calc(100svh - 376px), 312px); min-width:208px; margin:auto; }
+  .mg-seismic-lab .mg-seis-layout { width:100%; gap:5px; }
+}
+@media(min-width:720px) {
+  [data-mission] .mg-apparatus.mg-seismic-lab { justify-content:center; gap:24px; padding:18px; }
+  .mg-seismic-lab .mg-seis-layout { grid-template-columns:minmax(280px,1fr) minmax(295px,1fr); gap:16px; }
+  .mg-seismic-lab .mg-seis-col-side { align-self:stretch; justify-content:space-between; }
+  .mg-seismic-lab .mg-seis-stations button { min-height:46px; }
+  .mg-seismic-lab .mg-seis-instrument { gap:13px; }
+  .mg-seismic-lab .seis-readings { padding:10px 6px; }
+  .mg-seismic-lab .seis-trace { height:64px; }
+  .mg-seismic-lab .mg-seis-radius { padding:8px; }
+}
+@media(max-width:348px) {
+  .seis-readings { font-size:11px; padding:5px 3px; }
+  .seis-readings b { font-size:12px; }
+  .seis-geo { font-size:11px; }
+  .mg-seismic-lab .mg-seis-stations .mg-seis-dot { display:none; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .seis-ring { transition:r .17s ease-out; }
+  .seis-cursor { opacity:.8; animation:seis-write 4.2s linear infinite; filter:drop-shadow(0 0 3px #6dfaff); }
+  .seis-ping:after {
+    content:""; position:absolute; inset:0; border:1px solid var(--pin); border-radius:50%;
+    animation:seis-ping .68s ease-out forwards;
+  }
+  .seis-reporting .mg-seis-grid-box { animation:seis-rumble .24s .22s linear; }
+  .seis-reporting .mg-seis-grid-box:after {
+    content:""; position:absolute; z-index:4; inset:0; pointer-events:none;
+    background:linear-gradient(transparent 30%,#67e8f977 47%,#dcfffa 50%,transparent 51%);
+    animation:seis-scan .42s ease-in-out forwards;
+  }
+}
+@keyframes seis-write { from { transform:translateX(0); } to { transform:translateX(280px); } }
+@keyframes seis-ping { to { opacity:0; transform:scale(3.4); } }
+@keyframes seis-scan { from { transform:translateY(-52%); } to { transform:translateY(70%); } }
+@keyframes seis-rumble { 20%,60% { translate:-2px 1px; } 40%,80% { translate:2px -1px; } }
+@media(prefers-reduced-motion:reduce) {
+  [data-mission] :is(.mg-pr-bench,.mg-shadow-lab,.mg-seismic-lab) :is(.mg-sm-obj,.mg-mt-token,.mg-mt-board,.mg-seis-instrument,.mg-pr-gem-svg) {
+    animation:none; transition:none;
+  }
+}

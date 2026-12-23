@@ -20,6 +20,37 @@
     }
   }
 
+  // Short mechanical transients and resonances use the shared FX volume.
+  function instrumentTone(hz, endHz, duration, delay = 0, level = 0.065, type = 'sine') {
+    const ctx = window.SoundDesk?.context();
+    if (!ctx) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    const start = ctx.currentTime + delay / 1000, end = start + duration / 1000;
+    osc.type = type;
+    osc.frequency.setValueAtTime(hz, start);
+    osc.frequency.exponentialRampToValueAtTime(endHz, end);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(level, start + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.connect(gain).connect(SoundDesk.effects);
+    osc.start(start);
+    osc.stop(end);
+  }
+
+  // The room update and the action acknowledgement can report the same
+  // position. Preserve in-flight animations and ignore the duplicate.
+  const boardFrames = new WeakMap();
+  function boardFrame(container, card, st, role, disabled, preview) {
+    const key = JSON.stringify([card.code, st.floorIdx, st.attempts, role, preview]);
+    const signature = JSON.stringify([st, disabled]);
+    const last = boardFrames.get(container);
+    const prev = last?.key === key && container.firstElementChild === last.root ? last : null;
+    if (prev?.signature === signature) return null;
+    const frame = { key, signature };
+    boardFrames.set(container, frame);
+    return { prev, frame };
+  }
+
   function getUiState(code, initFn) {
     if (!localSelections.has(code)) {
       localSelections.set(code, initFn());
@@ -2494,7 +2525,7 @@
     'seismic-locator': {
       icon:'📡', title:'地震波定位台', subtitle:'依三站的紀錄，判斷震央與規模',
       diagram:'wave 選測站|target 調震央距|pin 點圖定位',
-      footnote:'向隊友查波速與規模。三站都調好後，選規模發布速報。',
+      footnote:'藍色到時差問波速，橙色振幅查規模。點深度看剖面，三站畫圓後標記震央。',
     },
     'magnet-twins': {
       icon:'🧲', title:'磁極雙子', subtitle:'兩人同時站上各自顏色的終點',
@@ -2507,7 +2538,7 @@
       icon:'🌗', title:'光影鏡像迷宮', subtitle:'互報兩種視野，各自走到終點',
       diagram:'sun 白晝|moon 黑夜|stairs 同時登頂',
       roles:[{name:'太陽伊布',desc:'探索白晝'},{name:'月亮伊布',desc:'探索黑夜'}],
-      footnote:'十字鍵、滑動或點鄰格移動。元氣用盡只重置本層。',
+      footnote:'長按一格，兩人一起看。十字鍵、滑動或點鄰格移動。元氣用盡只重置本層。',
     },
     'gravity-astrolabe': {
       icon:'🌌', title:'重力星盤', subtitle:'讓兩顆星珠同時停在同色星洞',
@@ -2629,7 +2660,7 @@
       icon:'🔦', title:'雙室光纖陣', subtitle:'跨室接通光路，同時點亮所有寶石',
       diagram:'mirror 點鏡轉向|beam 穿過光孔|gem 點亮寶石',
       roles:[{name:'雷丘',desc:'左室發紅光'},{name:'電龍',desc:'右室發藍光'}],
-      footnote:'連字鏡會連動，分光鏡可直穿並折射。紅藍各收同色，紫色要兩色。',
+      footnote:'點金色鏡座轉向，同號光孔相通。鏈環鏡連動，菱形鏡分光。紅藍各收同色，紫色要兩色。',
     },
   };
 
@@ -5683,40 +5714,43 @@
     const disabled = !isOwner || isSolved;
     const stations = st.stations || [];
 
-    const seisHtml = stations
-      .map((s, idx) => {
-        const coord = `${COLS[s.c]}${s.r + 1}`;
-        const pX = 24;
-        const sX = Math.min(188, pX + s.dt * 14);
-        let pts = `0,16 ${pX},16 `;
-        for (let x = pX + 4; x < sX; x += 5) {
-          pts += `${x},${16 + (x % 2 === 0 ? -1 : 1) * (2 + (x % 3))} `;
+    const clock = '<svg viewBox="0 0 20 20"><circle cx="10" cy="11" r="7"/><path d="M7 1h6M10 4V1m0 6v4l3 2"/></svg>';
+    const amplitude = '<svg viewBox="0 0 20 20"><path d="M5 6l5-5 5 5m-5-5v18m-5-5 5 5 5-5M1 10h4m10 0h4"/></svg>';
+    const seisHtml = stations.map((s, idx) => {
+      // Same time scale on all three traces. Compress amplitude to retain
+      // legibility from 1.3 to 1000 mm; the readout carries the exact value.
+      const pX = 22, sX = pX + s.dt * 13;
+      const amp = 7 + Math.log10(s.amp) * 3;
+      const trace = (from, to, height) => {
+        let path = `M${from} 19`;
+        for (let x = from + 1.5, n = 0; x < to; x += 1.5, n++) {
+          const dy = height * (.75 + .25 * Math.sin(n * 1.27)) * Math.exp((from - x) / 112);
+          path += `L${x} ${(19 + (n % 2 ? -dy : dy)).toFixed(1)}`;
         }
-        const sAmp = s.amp >= 200 ? 13 : s.amp >= 40 ? 10 : 7;
-        for (let x = sX; x <= 240; x += 4) {
-          const decay = Math.max(0.25, 1 - (x - sX) / 130);
-          pts += `${x},${(16 + (Math.floor(x / 4) % 2 === 0 ? -1 : 1) * sAmp * decay).toFixed(1)} `;
-        }
-        return `<div class="mg-seis-station" data-station-panel="${idx}" style="--station-color:${s.color}" ${ui.station === idx ? '' : 'hidden'}>
-          <div class="mg-seis-row">
-          <div class="mg-seis-info">
-            <span class="mg-seis-head-l"><i class="mg-seis-dot" style="background:${s.color};"></i><b>${s.id}(${coord})</b></span>
-            <span class="mg-seis-geo">${s.geo}</span>
-            <span class="mg-seis-val">Δt <em>${s.dt}s</em> · <em>${s.amp}mm</em></span>
-          </div>
-          <svg viewBox="0 0 240 32" class="mg-seis-wave">
-            <line x1="0" y1="16" x2="240" y2="16" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3"/>
-            <line x1="${pX}" y1="0" x2="${pX}" y2="32" stroke="#38bdf8" stroke-width="1" stroke-dasharray="2 2"/>
-            <line x1="${sX}" y1="0" x2="${sX}" y2="32" stroke="#f43f5e" stroke-width="1" stroke-dasharray="2 2"/>
-            <polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="1.8" stroke-linejoin="round"/>
-          </svg></div>
-          <label class="mg-seis-radius">
-            <span>震央距 <strong id="mg-seis-rval-${idx}">${ui.radii[idx] || 0} km</strong></span>
-            <input type="range" min="0" max="56" step="8" value="${ui.radii[idx] || 0}" data-seis-range="${idx}" aria-label="${s.id}站震央距" ${disabled ? 'disabled' : ''}/>
-          </label>
-        </div>`;
-      })
-      .join('');
+        return path + `L${to} 19`;
+      };
+      return `<div class="mg-seis-station" data-station-panel="${idx}" style="--station-color:${s.color}" ${ui.station === idx ? '' : 'hidden'}>
+        <div class="seis-readings">
+          <span class="seis-geo">${s.geo}</span>
+          <span class="seis-time" title="P、S 波到時差">${clock} Δt <b>${s.dt} s</b></span>
+          <span class="seis-amp" title="最大振幅">${amplitude} 振幅 <b>${s.amp} mm</b></span>
+        </div>
+        <svg viewBox="0 0 280 38" class="seis-trace" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 19H280" stroke="#385170" stroke-dasharray="3 4"/>
+          <g fill="none" stroke-width="1.5" stroke-linejoin="round">
+            <path d="${trace(pX, sX, 5.5)}" stroke="#58dcff"/>
+            <path d="${trace(sX, 280, amp)}" stroke="#ffb65e"/>
+          </g>
+          <g fill="#85e7ff"><text x="10" y="12">P</text><path d="M${pX} 3v32" stroke="#58dcff"/></g>
+          <g fill="#ffbf79"><text x="${sX - 12}" y="12">S</text><path d="M${sX} 3v32" stroke="#ffb65e"/></g>
+          <path d="M0 0V38" stroke="#bafdfa" class="seis-cursor"/>
+        </svg>
+        <label class="mg-seis-radius">
+          <span>震央距 D <strong id="mg-seis-rval-${idx}">${ui.radii[idx]} km</strong></span>
+          <input type="range" min="0" max="56" step="8" value="${ui.radii[idx]}" data-seis-range="${idx}" aria-label="${s.id}站震央距" ${disabled ? 'disabled' : ''}/>
+        </label>
+      </div>`;
+    }).join('');
 
     let cellsHtml = '';
     for (let r = 0; r < 8; r++) {
@@ -5725,38 +5759,38 @@
         const stAt = stations.find((s) => s.r === r && s.c === c);
         const isSel = ui.epi === coord;
         cellsHtml += `<button type="button" class="mg-seis-cell ${isSel ? 'selected' : ''}" data-seis-cell="${coord}" aria-label="${coord}${stAt ? ` ${stAt.id}站` : ''}" ${disabled ? 'disabled' : ''}>
-          ${stAt ? `<span class="mg-seis-pin" style="border-color:${stAt.color};background:${stAt.color}33;">${stAt.id}</span>` : ''}
+          ${stAt ? `<span class="mg-seis-pin" style="--pin:${stAt.color};border-color:${stAt.color};background:${stAt.color}33;">${stAt.id}</span>` : ''}
         </button>`;
       }
     }
 
-    const buildSvgOverlay = () => {
-      const PX_PER_KM = 40 / 8;
-      const circles = stations
-        .map((s, idx) => {
-          const rKm = ui.radii[idx] || 0;
-          if (rKm <= 0) return '';
-          const cx = s.c * 40 + 20;
-          const cy = s.r * 40 + 20;
-          const active = idx === ui.station;
-          return `<circle cx="${cx}" cy="${cy}" r="${rKm * PX_PER_KM}" fill="${s.color}" fill-opacity="${active ? 0.12 : 0.04}" stroke="${s.color}" stroke-width="${active ? 2.5 : 1.5}" stroke-dasharray="${active ? 'none' : '5 3'}"/>`;
-        })
-        .join('');
-      let pin = '';
-      if (ui.epi) {
-        const ec = COLS.indexOf(ui.epi[0]);
-        const er = Number(ui.epi.slice(1)) - 1;
-        if (ec >= 0 && er >= 0) {
-          const px = ec * 40 + 20;
-          const py = er * 40 + 20;
-          pin = `<circle cx="${px}" cy="${py}" r="11" fill="none" stroke="#fbbf24" stroke-width="2.2"/><circle cx="${px}" cy="${py}" r="4.5" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>`;
-        }
-      }
-      return circles + pin;
-    };
+    const circles = stations.map((s, idx) => `<circle class="seis-ring" cx="${s.c*40+20}" cy="${s.r*40+20}"
+      r="${ui.radii[idx] * 5}" fill="${s.color}" stroke="${s.color}" data-active="${ui.station === idx}"/>`).join('');
+    const section = `<button type="button" class="seis-section" hidden aria-label="收起震源剖面">
+      <strong>地底剖面　×</strong>
+      <svg viewBox="0 0 280 178" role="img" aria-label="震源距 R 是斜邊，水平距離 D 是震央距，垂直深度 h 為 ${st.depth} 公里">
+        <path fill="#224960" d="M0 41H280V178H0Z"/>
+        <path fill="#16344c" d="M0 62Q66 49 116 81T280 89V178H0Z"/>
+        <path fill="#10253e" d="M0 98Q100 79 145 122T280 127V178H0Z"/>
+        <path fill="#192b35" d="M0 137L80 119 137 150 280 165V178H0Z"/>
+        <path d="M0 41H280" stroke="#77bcbc"/>
+        <path d="M34 41H201" stroke="#6ce6ff" stroke-width="3"/>
+        <path d="M201 41V139" stroke="#ffbb72" stroke-width="2" stroke-dasharray="5 4"/>
+        <path d="M34 41L201 139" stroke="#f0fbff" stroke-width="2"/>
+        <path d="M188 41V54H201" fill="none" stroke="#abbbc7"/>
+        <circle cx="34" cy="41" r="5" fill="#96f3ff"/><circle cx="201" cy="41" r="5" fill="#ffcf88"/>
+        <g fill="#fff" text-anchor="middle" font-weight="700" font-size="14">
+          <text x="34" y="24">測站</text><text x="201" y="24">震央</text>
+          <text x="117" y="25" fill="#84edff">震央距 D</text>
+          <text x="78" y="102" transform="rotate(30 78 102)">震源距 R</text>
+          <text x="239" y="81" fill="#ffcb84">深度 h</text><text x="239" y="101" fill="#ffcb84">${st.depth} km</text>
+          <text x="201" y="146" fill="#ffd58a" font-size="22">★</text><text x="201" y="167">震源</text>
+        </g>
+      </svg>
+    </button>`;
 
     const stationButtons = stations.map((s, idx) => `<button type="button" data-seis-station="${idx}" aria-pressed="${ui.station === idx}" style="--station-color:${s.color}">
-      <i class="mg-seis-dot"></i> ${s.id}站 <span data-station-distance>${ui.radii[idx] || 0} km</span>
+      <i class="mg-seis-dot"></i> ${s.id} ${COLS[s.c]}${s.r+1} <span data-station-distance>${ui.radii[idx] || 0} km</span>
     </button>`).join('');
 
     const magOpts = MAGS.map(
@@ -5781,16 +5815,17 @@
                 <div class="mg-seis-axis-y">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<span>${n}</span>`).join('')}</div>
                 <div class="mg-seis-grid-box">
                   <div class="mg-seis-grid">${cellsHtml}</div>
-                  <svg viewBox="0 0 320 320" class="mg-seis-svg" id="mg-seis-svg">${buildSvgOverlay()}</svg>
+                  <svg viewBox="0 0 320 320" class="mg-seis-svg" id="mg-seis-svg">${circles}</svg>
                 </div>
               </div>
             </div>
+            ${section}
           </div>
 
           <div class="mg-seis-col-side">
             <div class="mg-seis-badges">
-              <span class="mg-led-pill">1格 = 8km</span>
-              <span class="mg-led-pill warn">震源深度 h = ${st.depth} km</span>
+              <span>↔ 1 格 = 8 km</span>
+              <button type="button" class="seis-depth" aria-expanded="false">◩ 深度 h = ${st.depth} km　剖面</button>
             </div>
 
             <div class="mg-seis-instrument ${feedback?.type === 'err' ? 'quake-alarm' : ''}">
@@ -5801,12 +5836,12 @@
             ${
               feedback
                 ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-                : `<div class="mg-msg-slot whisper"><span>選測站，依手冊調整震央距，再到地圖點選震央。</span></div>`
+                : ''
             }
 
             <div class="mg-bottom-bar mg-seis-submit-bar">
               <span class="mg-led-pill ${ui.epi ? 'lit' : ''}" id="mg-seis-epi-pill">震央 ${ui.epi || '未選'}</span>
-              <select class="mg-seis-mag-select" id="mg-seis-mag" ${disabled ? 'disabled' : ''}>
+              <select class="mg-seis-mag-select" id="mg-seis-mag" aria-label="芮氏規模" ${disabled ? 'disabled' : ''}>
                 <option value="">選規模</option>
                 ${magOpts}
               </select>
@@ -5816,7 +5851,22 @@
         </div>
       </div>`;
 
-    const overlay = container.querySelector('#mg-seis-svg');
+    const rings = [...container.querySelectorAll('.seis-ring')];
+    const lab = container.querySelector('.mg-seismic-lab');
+    const depth = lab.querySelector('.seis-depth');
+    const diagram = lab.querySelector('.seis-section');
+    const grid = lab.querySelector('.mg-seis-map-wrap');
+    const toggleSection = () => {
+      diagram.hidden = !diagram.hidden;
+      grid.inert = !diagram.hidden;
+      depth.setAttribute('aria-expanded', String(!diagram.hidden));
+      (diagram.hidden ? depth : diagram).focus({ preventScroll: true });
+      instrumentTone(390, diagram.hidden ? 280 : 580, 120);
+    };
+    depth.onclick = diagram.onclick = toggleSection;
+    diagram.onkeydown = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); toggleSection(); }
+    };
     const stationTabs = [...container.querySelectorAll('[data-seis-station]')];
     const panels = [...container.querySelectorAll('[data-station-panel]')];
     stationTabs.forEach((btn, idx) => {
@@ -5824,7 +5874,14 @@
         ui.station = idx;
         stationTabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === idx)));
         panels.forEach((panel, i) => { panel.hidden = i !== idx; });
-        overlay.innerHTML = buildSvgOverlay();
+        rings.forEach((ring, i) => { ring.dataset.active = String(i === idx); });
+        const pin = lab.querySelector(`[data-seis-cell="${COLS[stations[idx].c]}${stations[idx].r+1}"] .mg-seis-pin`);
+        if (pin) {
+          pin.classList.remove('seis-ping');
+          void pin.offsetWidth;
+          pin.classList.add('seis-ping');
+        }
+        instrumentTone(560 + 80 * idx, 770 + 80 * idx, 185);
       });
     });
     container.querySelectorAll('[data-seis-cell]').forEach((btn) => {
@@ -5837,18 +5894,20 @@
           pill.textContent = `震央 ${ui.epi}`;
           pill.classList.add('lit');
         }
-        overlay.innerHTML = buildSvgOverlay();
+        grid.classList.remove('seis-missing');
       });
     });
 
     container.querySelectorAll('[data-seis-range]').forEach((inp) => {
       inp.addEventListener('input', () => {
         const idx = Number(inp.dataset.seisRange);
+        if (ui.radii[idx] === Number(inp.value)) return;
         ui.radii[idx] = Number(inp.value);
         const lbl = container.querySelector(`#mg-seis-rval-${idx}`);
         lbl.textContent = `${ui.radii[idx]} km`;
         stationTabs[idx].querySelector('[data-station-distance]').textContent = lbl.textContent;
-        overlay.innerHTML = buildSvgOverlay();
+        rings[idx].setAttribute('r', ui.radii[idx] * 5);
+        instrumentTone(650 + 12 * ui.radii[idx], 330, 65, 0, .054, 'triangle');
       });
     });
 
@@ -5861,11 +5920,29 @@
 
     const submitBtn = container.querySelector('#mg-seis-submit');
     bindCooldownButton(card.code, submitBtn, '🚨 發布速報', disabled);
-    if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
-        onAction('submit', { epicenter: ui.epi, magnitude: ui.mag });
-      });
-    }
+    submitBtn.addEventListener('click', () => {
+      if (!ui.epi || !ui.mag) {
+        const missing = !ui.epi ? grid : magSel;
+        if (!diagram.hidden) toggleSection();
+        missing.classList.add('seis-missing');
+        slotLater(container, () => missing.classList.remove('seis-missing'), 850);
+        if (ui.epi) magSel.focus();
+        instrumentTone(300, 180, 140);
+        return;
+      }
+      const answer = { epicenter: ui.epi, magnitude: ui.mag };
+      if (!diagram.hidden) toggleSection();
+      lab.classList.add('seis-reporting');
+      lab.inert = true;
+      instrumentTone(420, 900, 350);
+      instrumentTone(115, 46, 350, 160, .12, 'triangle');
+      slotLater(container, () => {
+        if (!lab.isConnected) return;
+        lab.inert = false;
+        lab.classList.remove('seis-reporting');
+        onAction('submit', answer);
+      }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 490);
+    });
   }
 
   // ===== 雙卡協力階段慶祝與擊掌開門共用工具 =====
@@ -6083,35 +6160,129 @@
     </svg>`;
   }
 
+  let shadowSocket;
+  const shadowPointers = new WeakMap();
+  function bindShadowPings(socket) {
+    shadowSocket = socket;
+    socket.on('game:shadowPing', data => {
+      document.querySelectorAll('.mg-shadow-lab .mg-mt-board').forEach(board => {
+        if (board.getClientRects().length) shadowPointers.get(board)?.(data);
+      });
+    });
+  }
+
+  function bindShadowBoard(container, card, st, frame, preview) {
+    const board = container.querySelector('.mg-mt-board');
+    const floor = st.floorIdx, attempts = st.attempts || 0;
+    const show = (point, remaining = 1650) => {
+      const tile = board.querySelector(`[data-sm-cell="${point.y * 6 + point.x}"]`);
+      if (!tile) return;
+      board.querySelector('.sm-pointer')?.remove();
+      const marker = document.createElement('span');
+      marker.className = 'sm-pointer';
+      marker.setAttribute('aria-hidden', 'true');
+      tile.append(marker);
+      slotLater(container, () => marker.remove(), remaining);
+      frame.point = { ...point, until: performance.now() + remaining };
+    };
+    if (frame.point?.until > performance.now()) show(frame.point, frame.point.until - performance.now());
+    if (!preview) shadowPointers.set(board, point => {
+      if (point.cardCode !== card.code || point.floor !== floor || point.attempts !== attempts) return;
+      show(point);
+      instrumentTone(740, 880, 180);
+    });
+
+    const pointAt = tile => {
+      const n = Number(tile.dataset.smCell);
+      const point = { cardCode: card.code, floor, attempts, x: n % 6, y: Math.floor(n / 6) };
+      show(point);
+      instrumentTone(590, 740, 150);
+      if (!preview && shadowSocket?.connected) shadowSocket.volatile.emit('game:shadowPing', point);
+    };
+    let press;
+    board.addEventListener('contextmenu', e => e.preventDefault());
+    board.addEventListener('pointerdown', e => {
+      const tile = e.target.closest('[data-sm-cell]');
+      if (!tile || !e.isPrimary || e.button !== 0) return;
+      const start = press = { tile, id: e.pointerId, x: e.clientX, y: e.clientY };
+      tile.setPointerCapture(e.pointerId);
+      slotLater(container, () => {
+        if (press !== start || !board.isConnected || !board.getClientRects().length) return;
+        press.held = true;
+        pointAt(tile);
+      }, 300);
+    });
+    board.addEventListener('pointermove', e => {
+      if (press?.id === e.pointerId && !press.held &&
+          Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press = null;
+    });
+    board.addEventListener('pointercancel', () => { press = null; });
+    board.addEventListener('pointerup', e => {
+      if (press?.id !== e.pointerId) return;
+      // Do not let the shared swipe or the synthetic click also move the pawn.
+      if (press.held) e.stopImmediatePropagation();
+      else press = null;
+    });
+    board.addEventListener('click', e => {
+      if (press?.held && e.detail) {
+        e.stopImmediatePropagation();
+        press = null;
+      }
+    }, true);
+    board.addEventListener('keydown', e => {
+      if (e.key === ' ' && !e.repeat && e.target.matches('[data-sm-cell]')) {
+        e.preventDefault();
+        pointAt(e.target);
+      }
+    });
+  }
+
   function renderShadowMaze(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
-    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
     const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
-    const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
+    const activeRole = isGmPreview ? ui.previewRole :
+      (card.shadowRole ? (card.shadowRole === 'moon' ? 'B' : 'A') : card.twinRole || 'A');
     const disabled = !isOwner || isSolved;
+    if (feedback?.blocked) {
+      const hint = container.querySelector('.mg-shadow-lab .mk-emblem small');
+      if (hint) {
+        const note = document.createElement('b');
+        note.textContent = feedback.text;
+        hint.replaceChildren(note);
+        slotLater(container, () => {
+          if (note.isConnected) hint.replaceChildren(document.createElement('i'), '長按指認');
+        }, 1250);
+        instrumentTone(160, 66, 140, 0, .1, 'triangle');
+      }
+    }
+    const update = boardFrame(container, card, st, activeRole, disabled, isGmPreview);
+    if (!update) return;
+    const { prev, frame } = update;
+    clearMazeKeyboard();
 
     const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
     const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
     const isSunOpen = hasPos(st.sunPlates, st.posA);
     const isMoonOpen = hasPos(st.moonPlates, st.posB);
+    frame.point = prev?.point;
+    frame.gateOpen = activeRole === 'A' ? isMoonOpen : isSunOpen;
+    frame.onPlate = activeRole === 'A' ? isSunOpen : isMoonOpen;
+    frame.eclipse = st.eclipseFlipped;
+    frame.terrain = new Set((activeRole === 'A' ? st.walls : st.ghosts).map(p => p.join(',')));
+    const gateChanged = prev && prev.gateOpen !== frame.gateOpen;
+    if (gateChanged) {
+      instrumentTone(frame.gateOpen ? 330 : 660, frame.gateOpen ? 660 : 220, 310, 70, .085, 'triangle');
+      instrumentTone(988, 988, 420, 185, .035);
+    }
+    if (prev && prev.onPlate !== frame.onPlate) instrumentTone(300, 90, 140, 0, .1, 'triangle');
     const isFinalFloor = (st.floorIdx || 0) >= (st.totalFloors || 3) - 1;
     const safetyLeft = st.safetyLeft ?? 3;
     const maxSafety = st.maxSafety || 3;
     const haz = st.lastHazard;
-    const isFreshHazard = !!(haz && haz.at && Date.now() - haz.at < 2600 && ui.lastHazardAt !== haz.at);
-    if (isFreshHazard) {
-      ui.lastHazardAt = haz.at;
-      ui.activeHazard = haz;
-      ui.hazardUntil = Date.now() + 1150;
-    }
-    const showHazard = !!(ui.activeHazard && ui.hazardUntil && Date.now() < ui.hazardUntil);
-    const hazInfo = showHazard ? ui.activeHazard : null;
-    const isFreshEclipse = !!(st.eclipseAt && Date.now() - st.eclipseAt < 2600 && ui.lastEclipseAt !== st.eclipseAt);
-    if (isFreshEclipse) {
-      ui.lastEclipseAt = st.eclipseAt;
-      ui.eclipseUntil = Date.now() + 850;
-    }
-    const isEclipsing = !!(ui.eclipseUntil && Date.now() < ui.eclipseUntil);
+    frame.hazardAt = haz?.at;
+    const hazInfo = prev && haz?.at && prev.hazardAt !== haz.at ? haz : null;
+    const isEclipsing = prev && prev.eclipse !== frame.eclipse;
+    if (isEclipsing) instrumentTone(440, 110, 720, 0, .09, 'triangle');
 
     const myPos = activeRole === 'A' ? st.posA : st.posB;
     let boardHtml = '';
@@ -6139,6 +6310,10 @@
         const cls = [
           'mg-mt-cell',
           'mg-sm-cell',
+          isEclipsing && prev.terrain.has(p.join(',')) !== frame.terrain.has(p.join(',')) ? 'sm-shift' : '',
+          (isSunG || isGhostG) && gateChanged ? 'sm-gate-change' : '',
+          isSunP || isMoonP ? 'sm-plate' : '',
+          ((isSunP && isSunOpen) || (isMoonP && isMoonOpen)) ? 'sm-pressed' : '',
           isWall ? 'wall' : '',
           isAbyss || isAbyssPeek ? 'chasm' : '',
           isBridge ? 'sm-bridge' : '',
@@ -6151,15 +6326,15 @@
           .join(' ');
 
         let inner = '';
-        if (isWall) inner += `<span class="mg-sm-obj ${isEclipsing ? 'sm-appear' : ''}">${renderMtWallSvg()}</span>`;
-        else if (isGhost) inner += `<span class="mg-sm-obj ${isEclipsing ? 'sm-appear' : ''}">${renderSmGhostSvg()}</span>`;
+        if (isWall) inner += `<span class="mg-sm-obj">${renderMtWallSvg()}</span>`;
+        else if (isGhost) inner += `<span class="mg-sm-obj">${renderSmGhostSvg()}</span>`;
         else if (isBridge) inner += renderSmBridgeSvg();
         else if (isAbyss || isAbyssPeek) inner += '<span class="mg-mt-chasm-mark"></span>';
         if (isGhostPeek && !isGhost) inner += `<span class="mg-sm-ghost-peek ${hazInfo?.fromEclipse ? 'delayed' : ''}">${renderSmGhostSvg()}</span>`;
-        if (isSunP) inner += `${renderMtPlateSvg('purple', isSunOpen)}<em class="mg-sm-mini-tag">🔓</em>`;
-        if (isMoonP) inner += `${renderMtPlateSvg('gold', isMoonOpen)}<em class="mg-sm-mini-tag">🔓</em>`;
-        if (isSunG && !isMoonOpen) inner += renderMtLaserGateSvg('gold');
-        if (isGhostG && !isSunOpen) inner += renderMtLaserGateSvg('purple');
+        if (isSunP) inner += `${renderMtPlateSvg('purple', isSunOpen)}<em class="mg-sm-mini-tag">☀</em>`;
+        if (isMoonP) inner += `${renderMtPlateSvg('gold', isMoonOpen)}<em class="mg-sm-mini-tag">☾</em>`;
+        if (isSunG) inner += renderMtLaserGateSvg('gold');
+        if (isGhostG) inner += renderMtLaserGateSvg('purple');
         if (isEclipse) inner += renderSmEclipseSvg(st.eclipseFlipped);
         if (isGoalA) inner += `${isFinalFloor ? renderMtPortalSvg('gold') : renderMtStairsSvg('gold')}<em class="mg-sm-mini-tag goal">☀️</em>`;
         if (isGoalB) inner += `${isFinalFloor ? renderMtPortalSvg('purple') : renderMtStairsSvg('purple')}<em class="mg-sm-mini-tag goal">🌙</em>`;
@@ -6174,7 +6349,9 @@
           inner += `<span class="mg-mt-token role-b ${activeRole === 'B' ? 'mine' : ''} ${isSolved || st.stageClear ? 'celebrate' : ''} ${hitB}">${renderUmbreonSvg()}<em class="mg-mt-pol-badge moon">🌙</em>${emoteB}</span>`;
         }
 
-        boardHtml += `<button type="button" class="${cls}" ${adjDir && !disabled ? `data-sm-dir="${adjDir}"` : 'disabled'}>${inner}</button>`;
+        const coord = 'ABCDEF'[x] + (y + 1);
+        boardHtml += `<button type="button" class="${cls}" data-sm-cell="${6*y+x}" aria-label="${coord}，長按指認${adjDir ? '，點一下移動' : ''}"
+          ${disabled || st.stageClear ? 'disabled' : adjDir ? `data-sm-dir="${adjDir}"` : ''}>${inner}</button>`;
       }
     }
 
@@ -6187,7 +6364,7 @@
       .join('');
 
     const sc = !isSolved ? st.stageClear : null;
-    if (sc && sc.at && ui.lastStageAt !== sc.at) {
+    if (sc && prev && sc.at && ui.lastStageAt !== sc.at) {
       ui.lastStageAt = sc.at;
       playStageClearSfx();
     }
@@ -6205,12 +6382,6 @@
     const showFloorBanner = !isSolved && !sc && ui.bannerUntil && Date.now() < ui.bannerUntil;
     const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
     const [bMain, bSub] = rawTitle.includes(' ') ? [rawTitle.split(' ')[0], rawTitle.split(' ').slice(1).join(' ')] : [rawTitle, '光影鏡像挑戰'];
-
-    const defaultWhisper = sc
-      ? '🎉 本層已突破！跟隊友歡呼後點擊下方「✋ 擊掌準備」一起登樓！'
-      : activeRole === 'A'
-      ? '白晝視角：你看得到石牆與深淵，請向月亮伊布確認幽靈與暗影浮橋！'
-      : '黑夜視角：你看得到幽靈與暗影浮橋，請向太陽伊布確認石牆位置！';
 
     container.innerHTML = `
       <div class="mg-apparatus mg-shadow-lab ${activeRole === 'A' ? 'view-day' : 'view-night'}">
@@ -6243,12 +6414,6 @@
           </div>
         </div>
 
-        ${
-          feedback
-            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
-        }
-
         <div class="mg-mt-actions">
           ${
             sc
@@ -6260,43 +6425,48 @@
                   <button type="button" class="mg-dpad-key right" data-sm-dir="right" ${disabled ? 'disabled' : ''}>▶</button>
                   <button type="button" class="mg-dpad-key down" data-sm-dir="down" ${disabled ? 'disabled' : ''}>▼</button>
                 </div>
-                <span class="mk-emblem">${activeRole==="A"?MissionKit.icon("sun"):MissionKit.icon("moon")}${activeRole==="A"?"白晝":"黑夜"}</span>`
+                <span class="mk-emblem">${activeRole==="A"?MissionKit.icon("sun"):MissionKit.icon("moon")}${activeRole==="A"?"白晝":"黑夜"}
+                  ${disabled ? '' : '<small><i></i>長按指認</small>'}</span>`
           }
         </div>
       </div>`;
 
-    const smHfBtn = container.querySelector('#mg-sm-highfive');
-    if (smHfBtn) {
-      smHfBtn.addEventListener('click', () => {
-        if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
+    frame.root = container.firstElementChild;
+    frame.pawns = [st.posA, st.posB];
+    if (prev && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      frame.pawns.forEach(([x, y], i) => {
+        const [px, py] = prev.pawns[i];
+        if (Math.abs(px - x) + Math.abs(py - y) !== 1) return;
+        const token = container.querySelector('.mg-mt-token.role-' + (i ? 'b' : 'a'));
+        const tile = token.parentElement.getBoundingClientRect();
+        const from = `${(px - x) * (tile.width + 4)}px ${(py - y) * (tile.height + 4)}px`;
+        token.animate([{ translate: from }, { translate: '0px 0px' }], { duration: 135, easing: 'ease-out' });
       });
     }
-
-    if (disabled) return;
-        playSfx('gate-click');
-        onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
-      });
+    if (hazInfo) {
+      slotLater(container, () => {
+        frame.root.querySelectorAll('.mg-sm-ghost-peek,.mg-sm-emote').forEach(el => el.remove());
+        if (hazInfo.type === 'abyss' && activeRole === 'B') {
+          frame.root.querySelector('.chasm')?.classList.remove('chasm');
+          frame.root.querySelector('.mg-mt-chasm-mark')?.remove();
+        }
+      }, 1150);
     }
+    if (!disabled && !sc) bindShadowBoard(container, card, st, frame, isGmPreview);
+    container.querySelector('#mg-sm-highfive')?.addEventListener('click', () => {
+      if (disabled) return;
+      playSfx('gate-click');
+      onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
+    });
 
     const doMove = (dir) => {
-      if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
-      playSfx('step');
+      if (disabled || sc) return;
+      if (activeRole === 'A') {
+        instrumentTone(490, 150, 85, 0, .075, 'triangle');
+      } else {
+        instrumentTone(320, 200, 130);
+        instrumentTone(285, 190, 230, 75, .027);
+      }
       onAction('move', { role: activeRole, dir });
     };
 
@@ -6321,7 +6491,7 @@
       });
     }
 
-    if (!disabled) {
+    if (!disabled && !sc) {
       activeMazeKeyHandler = (e) => {
         if (!container.isConnected || !container.getClientRects().length || document.querySelector('.mg-guide-overlay')) return;
         const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -7867,30 +8037,60 @@
 
   // ===== 雙室光纖陣（Prism Relay：雷丘 × 電龍）=====
   function renderPrGemSvg(color, lit) {
-    const pal = {
-      W: { off: '#475569', on: '#fef08a', stroke: '#fde047', glow: 'rgba(250,204,21,0.75)' },
-      R: { off: '#7f1d1d', on: '#f87171', stroke: '#fecaca', glow: 'rgba(239,68,68,0.8)' },
-      B: { off: '#1e3a8a', on: '#38bdf8', stroke: '#bae6fd', glow: 'rgba(56,189,248,0.8)' },
-      P: { off: '#4c1d95', on: '#c084fc', stroke: '#f3e8ff', glow: 'rgba(192,132,252,0.85)' },
-    }[color] || { off: '#475569', on: '#fef08a', stroke: '#fde047', glow: 'rgba(250,204,21,0.75)' };
-    return `<svg class="mg-pr-gem-svg ${lit ? 'lit' : ''}" viewBox="0 0 40 40" style="--gem-glow:${pal.glow};" aria-hidden="true">
-      <polygon points="20,4 34,15 28,35 12,35 6,15" fill="${lit ? pal.on : pal.off}" stroke="${pal.stroke}" stroke-width="${lit ? 2.2 : 1.5}" stroke-linejoin="round"/>
-      <polygon points="20,9 29,16 25,30 15,30 11,16" fill="#ffffff" opacity="${lit ? 0.45 : 0.12}"/>
-      ${lit ? '<circle cx="20" cy="20" r="4" fill="#ffffff" opacity="0.9"/>' : ''}
+    const hue = { R: '#ff536b', B: '#38bfff', P: '#ce87ff' }[color] || '#ffdc7e';
+    return `<svg class="mg-pr-gem-svg ${lit ? 'lit' : ''}" viewBox="0 0 40 40" style="color:${hue};--gem-glow:${hue}" aria-hidden="true">
+      <path d="M20 2 36 14 30 34 10 34 4 14Z" fill="#10162c" stroke="currentColor" stroke-width="3"/>
+      <g fill="currentColor" opacity="${lit ? 1 : .64}">
+        <path d="M20 2 36 14 30 34 10 34 4 14Z"/>
+        <path d="M4 14 13 16 10 34 20 26 30 34 27 16 36 14 20 2 27 16 13 16 20 2Z" fill="#070b2c" opacity=".54"/>
+        <path d="M4 14 20 2 13 16ZM10 34 20 26 30 34Z" fill="white" opacity=".62"/>
+        <path d="M13 16 27 16 20 26Z" fill="white" opacity=".3"/>
+      </g>
+      ${lit ? '<path d="m20 3 3 13 11 3-11 3-3 12-3-12-11-3 11-3Z" fill="#fff"/>' : ''}
     </svg>`;
   }
 
-  function renderPrMirrorSvg(state) {
-    const line =
-      state === 1
-        ? '<line x1="9" y1="31" x2="31" y2="9" stroke="#e2e8f0" stroke-width="4.2" stroke-linecap="round"/><line x1="9" y1="31" x2="31" y2="9" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>'
-        : state === 2
-          ? '<line x1="9" y1="9" x2="31" y2="31" stroke="#e2e8f0" stroke-width="4.2" stroke-linecap="round"/><line x1="9" y1="9" x2="31" y2="31" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>'
-          : '<circle cx="20" cy="20" r="4.5" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="2.5 2"/>';
-    return `<svg class="mg-pr-mirror-svg" viewBox="0 0 40 40" aria-hidden="true">
-      <circle cx="20" cy="20" r="15.5" fill="rgba(15,23,42,0.55)" stroke="${state > 0 ? '#fbbf24' : 'rgba(148,163,184,0.45)'}" stroke-width="1.6" stroke-dasharray="${state > 0 ? 'none' : '4 3'}"/>
-      ${line}
+  function renderPrMirrorSvg(state, follower = false) {
+    return `<svg class="mg-pr-mirror-svg" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="25" r="21" fill="none" stroke="#030913" stroke-width="3"/>
+      <circle cx="24" cy="23" r="20" fill="#193848" fill-opacity=".14" stroke="${follower ? '#70839b' : '#b9722d'}" stroke-width="4"/>
+      <path d="M4 23a20 20 0 0 1 40 0" fill="none" stroke="${follower ? '#adc7d5' : '#ffdf85'}" stroke-width="4"/>
+      <circle cx="24" cy="23" r="20" fill="none" stroke="#172033" stroke-width="2" stroke-dasharray="1 4.24"/>
+      <circle cx="24" cy="23" r="16.8" fill="none" stroke="#fff8d1" stroke-opacity=".7"/>
+      <g class="pr-rotor">
+        <path d="M10 19Q14 7 28 10L10 25Z" fill="#a9eafa" opacity=".28"/>
+        ${state ? `<g transform="rotate(${state === 1 ? -45 : 45} 24 24)">
+          <path d="M6 24H42" stroke="#082131" stroke-width="8"/>
+          <path d="M6 24H42" stroke="#9defff" stroke-width="5"/>
+          <path d="M7 23H41" stroke="white" stroke-width="2"/>
+        </g>` : '<path d="M13 18Q18 9 28 12M35 29Q32 36 22 36" fill="none" stroke="#c1f5ff" stroke-width="1.8"/>'}
+      </g>
     </svg>`;
+  }
+
+  // Compare directed edges across both rooms. The two half-cells of a port
+  // share the same crossing instant, including when a split beam comes back.
+  function prismPulse(st, previous) {
+    const key = (room, s) => [room, s.color, s.x1, s.y1, s.x2, s.y2].join(':');
+    const edges = new Set(), changed = new Map(), arrivals = new Map();
+    let first = Infinity, last = 0;
+    for (const room of ['A', 'B']) {
+      for (const s of st['segs' + room]) {
+        const id = key(room, s);
+        edges.add(id);
+        if (!previous || previous.has(id)) continue;
+        const start = s.distance || 0;
+        const end = start + Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+        first = Math.min(first, start);
+        last = Math.max(last, end);
+        changed.set(s, { start, end });
+        const target = [room, s.x2, s.y2].join(':');
+        arrivals.set(target, Math.max(arrivals.get(target) || 0, end));
+      }
+    }
+    const speed = Math.min(76, 820 / Math.max(1, last - first));
+    const ms = d => d == null ? 0 : Math.round(80 + (d - first) * speed);
+    return { edges, changed, ms, arrivals, finish: changed.size ? ms(last) : 0 };
   }
 
   function renderPrSplitterSvg(kind) {
@@ -7907,11 +8107,16 @@
     const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
     const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
     const disabled = !isOwner || isSolved;
-    const justSolved = isSolved && ui.wasSolved === false;
-    ui.wasSolved = !!isSolved;
-
+    const update = boardFrame(container, card, st, activeRole, disabled, isGmPreview);
+    if (!update) return;
+    const { prev, frame } = update;
+    const pulse = prismPulse(st, prev?.edges);
+    frame.edges = pulse.edges;
+    frame.angles = new Map();
+    frame.crystals = new Map();
+    frame.complete = !!(st.stageClear || isSolved);
+    const justSolved = !!prev && frame.complete && !prev.complete;
     const N = st.gridSize || 5;
-    const floorIdx = st.floorIdx || 0;
     const sc = !isSolved ? st.stageClear : null;
     const isA = activeRole === 'A';
 
@@ -7932,7 +8137,9 @@
     const allGems = [...(st.gemsA || []), ...(st.gemsB || [])];
     const litCount = allGems.filter((g) => g.lit).length;
 
-    const defaultWhisper = '紅、藍寶石只收同色光；紫寶石需要兩色同時抵達。';
+    const orientation = ['直通', '右斜鏡 ╱', '左斜鏡 ╲'];
+    const portTimes = new Map();
+    let chime = null;
 
     let cellsHtml = '';
     for (let y = 0; y < N; y++) {
@@ -7944,10 +8151,26 @@
         const gem = gemMap.get(k);
         const emit = emitterMap.get(k);
         const mixed = gem && !gem.lit && gem.colors.length > 1;
+        const angle = mir ? mir.state : follower;
+        const turning = angle !== undefined && !!prev && prev.angles.get(k) !== angle;
+        if (angle !== undefined) frame.angles.set(k, angle);
+        const arrival = pulse.ms(pulse.arrivals.get([activeRole, x, y].join(':')));
+        let reaction = '';
+        if (gem) {
+          const signature = gem.colors.join('');
+          frame.crystals.set(k, signature);
+          if (prev && signature && prev.crystals.get(k) !== signature) {
+            reaction = gem.lit ? 'pr-ignite' : 'pr-refract';
+            if (gem.lit) chime = arrival;
+          }
+        }
 
         const cls = [
           'mg-pr-cell',
           'floor',
+          turning ? 'pr-turn' : '',
+          follower !== undefined ? 'pr-follower' : '',
+          reaction,
           mir || follower !== undefined ? 'has-mirror' : '',
           mir && !disabled && !sc ? 'interactive' : '',
           gem && gem.lit ? 'gem-lit' : '',
@@ -7957,13 +8180,15 @@
         if (emit) inner += `<span class="mg-pr-emitter beam-${emit.color.toLowerCase()}" title="${emit.color === 'R' ? '紅光' : '藍光'}發射器">${['▲', '▶', '▼', '◀'][emit.dir]}</span>`;
         if (split) inner += renderPrSplitterSvg(split);
         if (gem) inner += renderPrGemSvg(gem.color, gem.lit);
-        if (mir || follower !== undefined) inner += renderPrMirrorSvg(mir ? mir.state : follower);
+        if (angle !== undefined) inner += renderPrMirrorSvg(angle, !mir);
         if (follower !== undefined || (mir && drivers.has(mir.idx))) {
-          inner += `<span class="mg-pr-link" title="${mir ? '連動鏡座' : '隨連動鏡座轉向'}">連</span>`;
+          inner += `<span class="mg-pr-link" title="${mir ? '連動鏡座' : '隨連動鏡座轉向'}"><svg viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="2" y="4" width="12" height="8" rx="4"/><rect x="10" y="4" width="12" height="8" rx="4"/></svg></span>`;
         }
         if (mixed) inner += '<span class="mg-pr-mixed" title="混入其他光色">混色</span>';
 
-        cellsHtml += `<div class="${cls}" ${mir ? `data-pr-mirror="${mir.idx}"` : ''} data-x="${x}" data-y="${y}">${inner}</div>`;
+        const tag = mir ? 'button' : 'div';
+        const control = mir ? `type="button" data-pr-mirror="${mir.idx}" aria-label="${'ABCDEF'[x]}${y+1} 鏡座，${orientation[angle]}" ${disabled || sc ? 'disabled' : ''}` : '';
+        cellsHtml += `<${tag} class="${cls}" ${control} data-x="${x}" data-y="${y}" style="--arrival:${arrival}ms">${inner}</${tag}>`;
       }
     }
 
@@ -7989,9 +8214,16 @@
         const y1 = (s.y1 + 0.5) * 100 + yOffset;
         const x2 = (s.x2 + 0.5) * 100 + xOffset;
         const y2 = (s.y2 + 0.5) * 100 + yOffset;
-        return `
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.glow}" stroke-width="14" stroke-opacity="0.38" stroke-linecap="round"/>
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bc.core}" stroke-width="5" stroke-linecap="round"/>`;
+        const travel = pulse.changed.get(s);
+        const coords = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+        if (travel && (s.x1 === -.5 || s.x1 === N - .5 || s.x2 === -.5 || s.x2 === N - .5)) {
+          const time = pulse.ms(Number.isInteger(s.x1) ? travel.end : travel.start);
+          portTimes.set(s.y1, { time, color: bc.core });
+        }
+        return `<line ${coords} stroke="${bc.glow}" stroke-width="14" stroke-opacity=".38" stroke-linecap="round"/>
+          <line ${coords} stroke="${bc.core}" stroke-width="5" stroke-linecap="round"/>
+          ${travel ? `<line class="pr-pulse" ${coords} pathLength="100" stroke="#fff" stroke-width="9" stroke-linecap="round"
+             style="--depart:${pulse.ms(travel.start)}ms;--travel:${pulse.ms(travel.end)-pulse.ms(travel.start)}ms;color:${bc.glow}"/>` : ''}`;
       })
       .join('');
 
@@ -8002,7 +8234,8 @@
         const flow = portFlows[row] || {};
         const arrows = (colors, arrow) => (colors || []).map((color) =>
           `<span class="beam-${color.toLowerCase()}" title="${color === 'R' ? '紅光' : '藍光'}">${arrow}</span>`).join('');
-        return `<div class="mg-pr-port ${isA ? 'side-right' : 'side-left'}" style="top:${(row + 0.5) * 100 / N}%;" title="光纖孔 ${portLabels[i]}">
+        const crossing = portTimes.get(row);
+        return `<div class="mg-pr-port ${isA ? 'side-right' : 'side-left'} ${crossing ? 'pr-cross' : ''}" style="top:${(row + 0.5) * 100 / N}%;--arrival:${crossing?.time || 0}ms;--glint:${crossing?.color || '#fff'}" title="光纖孔 ${portLabels[i]}">
           <span>${portLabels[i]}${arrows(flow.outAB, '▶')}${arrows(flow.outBA, '◀')}</span>
         </div>`;
       })
@@ -8015,14 +8248,14 @@
     const controlsHtml = sc
       ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-pr-highfive')
       : `<div class="mg-pr-plaque">
-           <span class="mg-pr-plaque-icon">${isA ? '⚡' : '💡'}</span>
+           <span class="pr-dial-demo">${renderPrMirrorSvg(0)}</span>
            <div class="mg-pr-plaque-text">
-             <strong>${isA?"左室　→":"←　右室"}　光纖孔</strong><span>點鏡座　·　直通 → ╱ → ╲</span>
+             <strong>點鏡座　直通 → ╱ → ╲</strong><span>左室　同號光孔相通　右室</span>
            </div>
          </div>`;
 
     container.innerHTML = `
-      <div class="mg-apparatus mg-pr-bench">
+      <div class="mg-apparatus mg-pr-bench" style="--finish:${pulse.finish}ms">
         <div class="mg-top-bar">
           <strong class="mk-level">${(st.floorIdx||0)+1}/3　${esc((st.floorTitle||'雙室光纖陣').replace(/^\d+F[・\s]*/,""))}</strong>
           <div class="mg-top-right">
@@ -8038,7 +8271,7 @@
         </div>
 
         <div class="mg-pr-board-wrap">
-          <div class="mg-opt-col-axis" style="grid-template-columns: 18px repeat(${N}, 1fr);"><span></span>${axes.map((i) => `<span>${'ABCDEF'[i]}</span>`).join('')}</div>
+          <div class="mg-opt-col-axis" style="grid-template-columns:${isA ? '18px' : ''} repeat(${N}, 1fr) ${isA ? '' : '18px'};"><span></span>${axes.map((i) => `<span>${'ABCDEF'[i]}</span>`).join('')}</div>
           <div class="mg-opt-body">
             <div class="mg-opt-row-axis" style="grid-template-rows: repeat(${N}, 1fr);">${axes.map((i) => `<span>${i + 1}</span>`).join('')}</div>
             <div class="mg-pr-board-shell ${isA ? 'room-a' : 'room-b'}">
@@ -8053,20 +8286,29 @@
           </div>
         </div>
 
-        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
-          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
-        </div>
-
         <div class="mg-pr-controls">
           ${controlsHtml}
         </div>
       </div>
     `;
 
+    frame.root = container.firstElementChild;
+    if (portTimes.size) {
+      const transit = Math.min(...Array.from(portTimes.values(), v => v.time));
+      instrumentTone(460, 920, 175, transit, .045);
+    }
+    if (chime !== null) {
+      instrumentTone(1047, 1047, 340, chime);
+      instrumentTone(1568, 1568, 410, chime + 65, .035);
+    }
+    if (justSolved) {
+      [523, 659, 784, 1047].forEach((f, i) => instrumentTone(f, f, 400, pulse.finish + i * 65));
+    }
     if (!disabled && !sc) {
       container.querySelectorAll('[data-pr-mirror]').forEach((el) => {
         el.onclick = () => {
-          playSfx('gate-click');
+          instrumentTone(1320, 350, 62, 0, .08, 'triangle');
+          instrumentTone(740, 270, 65, 85, .06, 'triangle');
           onAction('toggleMirror', { role: activeRole, mirrorIdx: Number(el.dataset.prMirror) });
         };
       });
@@ -9001,6 +9243,7 @@
     const target = guideTargets.get(container);
     if (!target && !container.dataset.mission) return;
     cancelDrags(container);
+    boardFrames.delete(container);
     clearMazeKeyboard();
     closeTutorial();
     for (const id of slotTimers.get(container) || []) clearTimeout(id);
@@ -9154,6 +9397,7 @@
   }
 
   window.MinigameUI = {
+    bindShadowPings,
     disposeSlot,
     resetCard,
     resetSession,

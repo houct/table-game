@@ -333,7 +333,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       entry.state = nextPreviewState;
       entry.variantIndex = (entry.variantIndex + 1) % count;
     }
-    if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge'].includes(type)) entry.variantIndex = entry.state.floorIdx;
+    if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge','prism-relay','shadow-maze'].includes(type)) entry.variantIndex = entry.state.floorIdx;
     const response = {
       ok: true,
       solved: !!result.solved,
@@ -341,6 +341,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       rerolled: !!result.rerolled,
       wrongSubmit: !!result.wrongSubmit,
       hitTrap: !!result.hitTrap,
+      hitWall: !!result.hitWall,
       conflictIds: result.conflictIds || [],
       conflictSide: result.conflictSide || null,
       message: result.message || '',
@@ -2180,6 +2181,30 @@ io.on('connection', (socket) => {
   });
 
   // 互動小遊戲操作與驗證（支援魔藥調配台、天平秤重、暗室迷宮、怪獸點餐機）
+  // A pointer belongs only to the current pair. Never store it or broadcast a
+  // room snapshot, which could interrupt a teammate's gesture on the board.
+  let lastShadowPing = 0;
+  onRequest('game:shadowPing', ({ cardCode, floor, attempts, x, y }) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (room?.status !== 'playing' || !player || player.role === 'gm' ||
+        typeof cardCode !== 'string' || !player.hand.includes(cardCode)) return;
+    const state = room.minigameStates?.[cardCode];
+    if (state?.type !== 'shadow-maze' || state.stageClear || room.cardProgress[cardCode]?.solved ||
+        floor !== state.floorIdx || attempts !== (state.attempts || 0) ||
+        ![x, y].every(n => Number.isInteger(n) && n >= 0 && n < 6)) return;
+    const now = Date.now();
+    if (now - lastShadowPing < 250) return;
+    lastShadowPing = now;
+    for (const peer of room.players) {
+      if (!peer.online || peer.role === 'gm') continue;
+      const code = peer.hand.find(c => c !== cardCode && room.minigameStates[c] === state);
+      if (!code) continue;
+      for (const sid of peer.socketIds?.size ? peer.socketIds : [peer.socketId]) {
+        io.sockets.sockets.get(sid)?.emit('game:shadowPing', { cardCode: code, floor, attempts, x, y });
+      }
+    }
+  });
+
   onRequest('game:minigameAction', ({ cardCode, action, payload }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
@@ -2213,7 +2238,7 @@ io.on('connection', (socket) => {
     }
 
     const minigameState = room.minigameStates[mCode];
-    if (['magnet-twins', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony'].includes(minigameState.type)) {
+    if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
     const res = runMissionAction(minigameState, action, payload);

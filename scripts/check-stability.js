@@ -96,6 +96,30 @@ async function previews(url, key) {
   console.log('Preview init/switch/resume/reset:', cards.length, 'cards,',
     new Set(cards.map(c => c.minigame)).size, 'types');
 
+  // Reconstruct each position from the public readings and the two manuals.
+  const quake = { sessionKey:seed + '_' + cards.find(c => c.minigame === 'seismic-locator').code,
+    type:'seismic-locator' };
+  const velocity = { 'GEO-A':5, 'GEO-S':6, 'GEO-R':8 };
+  const multiplier = { 'GEO-A':10, 'GEO-S':2, 'GEO-R':1 };
+  for (let variantIndex = 0; variantIndex < 6; variantIndex++) {
+    const {clientState:st} = await post({...quake, mode:'switch', variantIndex});
+    assert.ok(!('epicenter' in st) && !('magnitude' in st));
+    const radii = st.stations.map(s => Math.sqrt((velocity[s.geo] * s.dt) ** 2 - st.depth ** 2));
+    assert.ok(radii.every(d => d % 8 === 0 && d <= 56));
+    const matches = [];
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) {
+      if (st.stations.every((s,i) => Math.hypot(x-s.c, y-s.r)*8 === radii[i])) matches.push('ABCDEFGH'[x]+(y+1));
+    }
+    assert.equal(matches.length, 1);
+    const amplitudes = st.stations.map(s => s.amp / multiplier[s.geo]);
+    const idx = amplitudes.findIndex(v => [1,10,100].includes(v));
+    assert.ok(idx >= 0);
+    const magnitude = ({16:1.9, 24:2.2, 32:2.5, 40:2.8}[radii[idx]] + Math.log10(amplitudes[idx])).toFixed(1);
+    const win = await post({...quake, mode:'action', action:'submit', payload:{epicenter:matches[0], magnitude}});
+    assert.ok(win.solved, st.variantId);
+  }
+  console.log('Seismograph: six unique intersections and manual readings OK');
+
   const laser = (mode, args = {}) => post({ sessionKey: seed + '_MG07', type: 'laser-array', mode, ...args });
   for (let shotId = 1; shotId <= 10; shotId++) {
     const start = await laser('switch', { variantIndex: 1 });
@@ -166,6 +190,30 @@ async function multiplayer(url, clients, key) {
   await request(gm, 'music:source', {mode:'leave'});
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
+  // Pointing is private to the two cards and must not move either pawn.
+  const shadow = s => s.state?.myCards.find(c => c.minigame === 'shadow-maze');
+  const day = players.find(s => shadow(s)?.twinRole === 'A');
+  const night = players.find(s => shadow(s)?.twinRole === 'B');
+  assert.ok(day && night && day !== night);
+  const dayCard = shadow(day), nightCard = shadow(night);
+  const pointers = [];
+  for (const s of clients) s.on('game:shadowPing', point => pointers.push([s.id, point]));
+  const point = {cardCode:dayCard.code, floor:dayCard.minigameState.floorIdx,
+    attempts:dayCard.minigameState.attempts, x:2, y:1};
+  night.emit('game:shadowPing', point);
+  day.emit('game:shadowPing', {...point, x:6});
+  day.emit('game:shadowPing', {...point, floor:point.floor+1});
+  day.emit('game:shadowPing', point);
+  await until(() => pointers.length, 'pointer from day to night');
+  const moved = await request(day, 'game:minigameAction', {
+    cardCode:dayCard.code, action:'move', payload:{role:'B', dir:'up'},
+  });
+  assert.deepEqual(moved.clientState.posB, dayCard.minigameState.posB);
+  assert.deepEqual(moved.clientState.posA, [dayCard.minigameState.posA[0],dayCard.minigameState.posA[1]-1]);
+  await until(() => shadow(night).minigameState.posA[1] === moved.clientState.posA[1], 'teammate movement');
+  assert.deepEqual(pointers, [[night.id, {...point, cardCode:nightCard.code}]]);
+  console.log('Shadow maze: private pointer, coordinates and role enforcement OK');
+
   const laser = s => s.state?.myCards.find(c => c.minigame === 'laser-array');
   const owner = players.findIndex(laser);
   assert.ok(owner >= 0);

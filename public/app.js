@@ -7,6 +7,7 @@ const IS_GM_PORTAL = IS_STUDIO || window.location.pathname.startsWith('/gm');
 // Keep local preview requests independent of the long-polling connection during startup.
 const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const socket = localGm ? io({ transports: ['websocket', 'polling'], tryAllTransports: true }) : io();
+window.MinigameUI?.bindShadowPings(socket);
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
 
 // 同步實際可視高度給 CSS (--app-vh)，修正 LINE 內建瀏覽器對 100dvh 的高度誤判
@@ -3429,6 +3430,7 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
   if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
@@ -4513,7 +4515,7 @@ function renderPuzzleModal(state) {
         if (renderLaserMiss(el.puzzleMinigameSlot, card, action, res, canOperate, runMinigameAction, true)) return;
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' }
+          ? { text: res.message, blocked: res.hitWall, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         if (res.solved) {
           card.solved = true;
@@ -4574,7 +4576,7 @@ function renderPuzzleModal(state) {
         }
         const isErr = !!(res.rerolled || res.hitTrap || res.wrongSubmit);
         const fb = res.message
-          ? { text: res.message, type: res.solved ? 'ok' : isErr ? 'err' : '' }
+          ? { text: res.message, blocked: res.hitWall, type: res.solved ? 'ok' : isErr ? 'err' : '' }
           : null;
         window.MinigameUI.renderIntoSlot(
           el.puzzleMinigameSlot,
@@ -5759,6 +5761,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       const fb = res.message
         ? {
             text: res.message,
+            blocked: res.hitWall,
             type: res.solved || res.floorCleared ? 'ok' : isErr ? 'err' : '',
             floorCleared: !!res.floorCleared,
             conflictIds: res.conflictIds || [],
@@ -5850,6 +5853,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
       const fb = res.message
         ? {
             text: res.message,
+            blocked: res.hitWall,
             type: res.solved || res.floorCleared ? 'ok' : isErr ? 'err' : '',
             floorCleared: !!res.floorCleared,
             conflictIds: res.conflictIds || [],
@@ -5909,7 +5913,9 @@ window.openMinigameLightbox = (cardCode) => {
     },
   ];
 
-  const titleName = card.character ? `${card.character}｜${card.title || '互動機關'}` : card.title || card.code;
+  const title = card.character && ['prism-relay', 'shadow-maze'].includes(card.minigame)
+    ? card.title?.split('・')[0] : card.title;
+  const titleName = card.character ? `${card.character}｜${title || '互動機關'}` : title || card.code;
   openPropViewer({
     title: `🕹️ ${titleName}`,
     items,

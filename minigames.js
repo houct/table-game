@@ -947,11 +947,11 @@ const SEISMIC_VARIANTS = [
 
 const SEISMIC_CLUES = [
   {
-    text: '🪨【地質波速手冊】提供各測站波速係數 k 與震源深度投影公式，請點下方開啟圖卡協助換算！',
+    text: '⏱【地質波速手冊】問地質代號、到時差 Δt 和深度 h，換算震央距 D。',
     imageUrl: '/images/quake-manual-a.svg',
   },
   {
-    text: '📊【場址與規模手冊】提供場址振幅還原倍率與芮氏規模對照表，請點下方開啟圖卡協助查表！',
+    text: '↕【場址與規模手冊】問地質代號、振幅和震央距 D，還原振幅後查規模。',
     imageUrl: '/images/quake-manual-b.svg',
   },
 ];
@@ -1342,7 +1342,8 @@ function tracePrismRelayBeams(floor, mirrorsA, mirrorsB) {
 
   const q = floor.emitters.slice();
   for (let i = 0; i < q.length; i++) {
-    const { room, x, y, dir, color } = q[i];
+    // Optical distance, shared by both rooms even after a split or return trip.
+    const { room, x, y, dir, color, distance = 0 } = q[i];
     const vKey = `${room}:${x},${y}:${dir}:${color}`;
     if (visited.has(vKey)) continue;
     visited.add(vKey);
@@ -1372,22 +1373,22 @@ function tracePrismRelayBeams(floor, mirrorsA, mirrorsB) {
       const ny = y + dy;
       if (nx < 0 || nx >= N || ny < 0 || ny >= N) {
         if (room === 'A' && nd === 1 && nx === N && ports.has(y)) {
-          segs.push({ x1: x, y1: y, x2: x + 0.5, y2: y, color });
-          segsB.push({ x1: -0.5, y1: y, x2: 0, y2: y, color });
+          segs.push({ x1: x, y1: y, x2: x + 0.5, y2: y, color, distance });
+          segsB.push({ x1: -0.5, y1: y, x2: 0, y2: y, color, distance: distance + 0.5 });
           addPortFlow(y, 'outAB', color);
-          q.push({ room: 'B', x: 0, y, dir: 1, color });
+          q.push({ room: 'B', x: 0, y, dir: 1, color, distance: distance + 1 });
         } else if (room === 'B' && nd === 3 && nx === -1 && ports.has(y)) {
-          segs.push({ x1: x, y1: y, x2: x - 0.5, y2: y, color });
-          segsA.push({ x1: N - 0.5, y1: y, x2: N - 1, y2: y, color });
+          segs.push({ x1: x, y1: y, x2: x - 0.5, y2: y, color, distance });
+          segsA.push({ x1: N - 0.5, y1: y, x2: N - 1, y2: y, color, distance: distance + 0.5 });
           addPortFlow(y, 'outBA', color);
-          q.push({ room: 'A', x: N - 1, y, dir: 3, color });
+          q.push({ room: 'A', x: N - 1, y, dir: 3, color, distance: distance + 1 });
         } else {
-          segs.push({ x1: x, y1: y, x2: x + dx * 0.45, y2: y + dy * 0.45, color });
+          segs.push({ x1: x, y1: y, x2: x + dx * 0.45, y2: y + dy * 0.45, color, distance });
         }
         continue;
       }
-      segs.push({ x1: x, y1: y, x2: nx, y2: ny, color });
-      q.push({ room, x: nx, y: ny, dir: nd, color });
+      segs.push({ x1: x, y1: y, x2: nx, y2: ny, color, distance });
+      q.push({ room, x: nx, y: ny, dir: nd, color, distance: distance + 1 });
     }
   }
 
@@ -4034,17 +4035,14 @@ function applyMinigameAction(st, action, payload = {}) {
       else return { error: '無效移動方向' };
 
       if (nx < 0 || nx >= 6 || ny < 0 || ny >= 6) {
-        return { message: '🚧 已達邊界，無法繼續移動！' };
+        return { hitWall: true, message: '已到邊界' };
       }
       const next = [nx, ny];
 
       // 1. 實體石牆（撞牆不扣血，只擋住）
       if (hasPos(activeWalls(), next)) {
         return {
-          message:
-            role === 'B'
-              ? '🧱 撞到看不見的白晝石牆！請向太陽伊布確認安全通路！'
-              : '🧱 前方有白晝石牆阻擋！',
+          hitWall: true, message: '前方有石牆',
         };
       }
 
@@ -4052,10 +4050,10 @@ function applyMinigameAction(st, action, payload = {}) {
       const sunOpen = hasPos(st.sunPlates, st.posA);
       const moonOpen = hasPos(st.moonPlates, st.posB);
       if (!moonOpen && hasPos(st.sunGates, next)) {
-        return { message: '🪨 前方石閘門緊閉（需月亮伊布踩住 🌙 月牙板）！' };
+        return { hitWall: true, message: '等待踩住 ☾' };
       }
       if (!sunOpen && hasPos(st.ghostGates, next)) {
-        return { message: '👻 前方幽靈門封鎖（需太陽伊布踩住 ☀️ 日輪板）！' };
+        return { hitWall: true, message: '等待踩住 ☀' };
       }
 
       // 3. 幽靈陷阱 或 真深淵（沒有暗影浮橋）→ 扣 1 格元氣並彈回上一格，歸零重置該層
