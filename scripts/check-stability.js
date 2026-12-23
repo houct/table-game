@@ -66,6 +66,11 @@ async function previews(url, key) {
     return res.json();
   };
   const deck = await get('deck/minigame-lab');
+  const traits = new Map(deck.candidateRoles.map(role => [role.name, role.trait]));
+  assert.equal(traits.size, deck.candidateRoles.length);
+  for (const [name, trait] of traits) {
+    assert.ok(trait?.trim() && [...trait].length <= 16, `Missing or long role caption: ${name}`);
+  }
   assert.equal(deck.cards.length, 38);
   assert.equal(deck.missionCount, 28);
   assert.equal(deck.cards.filter(c => !c.linkedGroup).length, 18);
@@ -88,6 +93,7 @@ async function previews(url, key) {
   assert.equal(publicDecks.find(d => d.deckId === deck.deckId).cardCount, deck.cards.length);
   assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 28);
   const hand = await get('deck/' + dev.deckId + '?all=1');
+  assert.deepEqual(hand.candidateRoles, deck.candidateRoles);
   assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
   const released = new Set(deck.cards.map(c => c.code));
   assert.ok(hand.cards.every(c => c.releaseStatus === 'draft' && !released.has(c.code)));
@@ -156,9 +162,10 @@ async function previews(url, key) {
   assert.ok(!(await laser('action', { action: 'fire' })).ok);
   assert.equal((await laser('resume')).restored, false);
   console.log('Laser #2: 10 wins, recovery, release and expiration OK');
+  return traits;
 }
 
-async function multiplayer(url, clients, key) {
+async function multiplayer(url, clients, key, traits) {
   function client() {
     const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'] });
     clients.push(socket);
@@ -189,6 +196,9 @@ async function multiplayer(url, clients, key) {
   assert.ok(gm.state.gmPin && gm.state.gmCards.length);
   for (const { state } of players) {
     assert.equal(state.myCards.length, 1);
+    const { character, trait } = state.myCards[0];
+    assert.ok(traits.has(character), `Missing role: ${character}`);
+    assert.equal(trait, traits.get(character), character);
     assert.notEqual(state.myCards[0].type, 'clue-only');
     assert.equal(state.gmPin, null);
     assert.equal(state.gmCards, null);
@@ -539,8 +549,8 @@ async function main() {
     await until(() => ready || app.exitCode !== null, 'server startup');
     assert.ok(ready, 'server stopped before startup');
     const url = 'http://127.0.0.1:' + port;
-    await previews(url, key);
-    await multiplayer(url, clients, key);
+    const traits = await previews(url, key);
+    await multiplayer(url, clients, key, traits);
     await simulator(url, key);
     assert.equal(app.exitCode, null);
   } finally {
