@@ -1,0 +1,229 @@
+/* 符文彩磚陣 */
+[data-mission] .mg-rf-temple .mg-rf-board-wrap {
+  position:relative;
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr);
+  grid-template-rows:34px auto;
+  width:min(100%,420px,calc(100svh - 302px));
+  max-width:100%;
+  align-self:center;
+  gap:1px;
+  padding:4px 6px 6px 4px;
+  border-color:#776091;
+  background:radial-gradient(ellipse at top left,#392d51,#191528 72%);
+}
+.mg-rf-temple .mg-rf-board { width:100%; }
+.mg-rf-temple .mg-rf-grid-bg { inset:6px; }
+.mg-rf-temple .mg-rf-tile { padding:0; touch-action:none; }
+.mg-rf-relic-tile.mg-drag-ghost { padding:0; opacity:.94 !important; }
+.mg-rf-temple .mg-rf-slot.is-empty.is-drop-hover { border-style:solid; box-shadow:0 0 15px #ffe680; }
+.mg-rf-temple .mg-rf-tile:disabled { opacity:1; }
+.mg-rf-temple .mg-rf-tiles-layer .mg-rf-tile {
+  transition-property:top,left,transform;
+  transition-duration:var(--speed);
+  transition-timing-function:cubic-bezier(.2,.78,.35,1);
+}
+.mg-rf-temple .mg-rf-tiles-layer .rf-held {
+  transition:none; z-index:2; filter:brightness(1.14);
+  box-shadow:0 4px 9px #100d20bb,inset 0 2px 6px #fff5,inset 0 -3px 4px #24133366;
+}
+.rf-corner { color:#f5cd8a; text-align:center; font-size:1.28rem; }
+.rf-cols,.rf-rows { display:grid; place-items:stretch; }
+.rf-cols { grid-template-columns:repeat(4,1fr); padding:0 6px; }
+.rf-rows { grid-template-rows:repeat(4,1fr); padding:6px 0; align-self:stretch; }
+.rf-cols button,.rf-rows button,.rf-palette button {
+  border:0; color:#d3c5ea; background:none; display:grid; place-items:center;
+  cursor:pointer; padding:0; font:bold 17px/1 system-ui;
+}
+.rf-cols button,.rf-rows button { position:relative; min-height:34px; }
+.rf-cols button::before,.rf-rows button::before {
+  content:''; position:absolute; width:26px; height:26px;
+  border:1px dashed #c8a2eb7a; border-radius:8px; box-shadow:inset 0 0 9px #08051566;
+}
+.mg-rf-temple button[aria-expanded=true]::before { border:2px solid #ffda8c; }
+.rf-cols .mg-rf-glyph,.rf-rows i { width:24px; height:24px; }
+.mg-rf-temple [data-note] i,.rf-palette i {
+  border-radius:7px; font:800 13px/1 system-ui; display:grid; place-items:center;
+  box-shadow:inset 0 1px 2px #fffa; color:#15142a;
+}
+.rf-R { background:#ff7892; } .rf-G { background:#58d5bd; }
+.rf-B { background:#80b9ff; } .rf-Y { background:#ffda50; }
+.rf-palette:not([hidden]) {
+  position:absolute; z-index:4; inset:50% 3% auto;
+  display:grid; grid-template-columns:repeat(5,1fr);
+  border:1px solid #d7ba82; border-radius:12px; padding:4px;
+  background:#211936; box-shadow:0 5px 26px #070517; transform:translateY(-50%);
+}
+.rf-palette button { height:44px; font-size:25px; }
+.rf-palette :is(i,svg) { width:32px; height:32px; }
+.mg-rf-temple .mg-rf-pedestal { gap:4px; }
+.mg-rf-temple .mg-rf-insert-btn { min-width:0; width:auto; flex:0 1 48%; }
+.mg-rf-temple .mg-rf-hud { gap:8px; }
+.mg-rf-temple .mg-rf-foot { margin:0; }
+.mg-rf-temple #mg-rf-reroll { font-size:12px; padding:6px 10px; }
+@media (prefers-reduced-motion:reduce) {
+  .mg-rf-temple .mg-rf-tiles-layer .mg-rf-tile { transition:none; }
+  .mg-rf-temple .mg-rf-tile { animation:none !important; }
+}
+
+/* 暗室的光只跟著行者移動。牆影與微塵固定在房間上，不讀取未知格。 */
+.mg-stone-maze .mg-stone-board {
+  position:relative; isolation:isolate;
+  background:radial-gradient(ellipse at 50% 45%,#252738,#0b0d17 78%);
+  border:3px ridge #685949;
+  box-shadow:inset 0 0 20px #000,0 2px 5px #0009;
+}
+.mg-stone-board::before,.mg-stone-board::after {
+  content:''; position:absolute; pointer-events:none; inset:0; border-radius:10px; z-index:1;
+}
+.mg-stone-board::before {
+  box-shadow:inset 6px 10px 14px #0005,inset -6px -4px 13px #0005;
+}
+.mg-stone-board::after {
+  inset:5% 5% 12% 10%;
+  background:
+    radial-gradient(circle at 16% 21%,#f8db9d99 .65px,transparent 1px) 0 0 / 61px 73px,
+    radial-gradient(circle at 81% 69%,#fed99366 1px,transparent 1.5px) 0 0 / 115px 107px;
+}
+.mg-stone-maze :is(.mg-maze-axis-y,.mg-maze-axis-x,.exit) { position:relative; z-index:2; }
+.mg-stone-maze .here { z-index:4; }
+.maze-walker {
+  position:absolute; inset:0; display:grid; place-items:center;
+  isolation:isolate; pointer-events:none;
+}
+.maze-walker::before {
+  content:''; position:absolute; inset:-25%;
+  background:radial-gradient(ellipse 50% 29% at 50% 74%,#ffeea0d9,#ffa84799 40%,transparent 95%),
+             radial-gradient(ellipse,#ffbe4569 4%,#ff871f40 42%,transparent 70%);
+}
+.mg-stone-maze[data-facing=left] .maze-traveler { transform:scaleX(-1); }
+.mg-stone-maze[data-facing=up] .maze-face { visibility:hidden; }
+.mg-stone-maze[data-facing=up] .maze-cloak g { translate:-3px -6px; }
+.mg-stone-maze[data-facing=down] .maze-face { translate:0 3px; }
+.mg-stone-maze[data-facing=left] .maze-face,.mg-stone-maze[data-facing=right] .maze-face { translate:3px 0; }
+.mg-stone-maze .unlocked .maze-door {
+  gap:0; background:linear-gradient(#fff7cb,#ffe28e,#fff9ea); border-color:#ffd479;
+  box-shadow:0 0 8px #ffb959,inset 0 1px 8px #ffad31;
+}
+.mg-stone-maze .unlocked .maze-door i:first-child { transform:translateX(-54%); }
+.mg-stone-maze .unlocked .maze-door i:last-child { transform:translateX(54%); }
+.mg-stone-maze .unlocked .maze-door::after { opacity:0; }
+.mg-stone-maze .mg-stone-cell.trap-burst { background:radial-gradient(#09060a 32%,#3e0c15 56%,#ea633f) !important; }
+@media (prefers-reduced-motion:no-preference) {
+  .mg-stone-board::after { animation:maze-motes 6s ease-in-out infinite alternate; }
+  .maze-walker::before { animation:maze-fire 1.45s ease-in-out infinite alternate; }
+  .maze-opening .maze-door i { animation:maze-unseal .38s .36s ease-out backwards; }
+  .maze-opening .maze-door::after { animation:maze-unlock .28s .28s ease-out backwards; }
+  .maze-fall .mg-maze-row { animation:maze-dark .92s ease-in; }
+  .mg-stone-maze .unlocked.here .maze-traveler { animation-delay:.16s; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mg-stone-maze :is(.mg-maze-curse-burst,.mg-maze-spike-svg,.mg-stone-cell) { animation:none; }
+}
+@keyframes maze-unseal { from { transform:translateX(0); } }
+@keyframes maze-unlock { from { opacity:1; } to { opacity:0; transform:scale(2); } }
+@keyframes maze-fire { 0%,55% { opacity:.92; } 38%,100% { opacity:.73; scale:.96; } 72% { opacity:1; scale:1.06; } }
+@keyframes maze-motes { from { opacity:.4; } to { transform:translate(6px,-11px); opacity:.92; } }
+@keyframes maze-dark { 0%,20%,100% { opacity:1; } 55%,69% { opacity:.15; } }
+
+/* 探險背包 */
+[data-mission] .mg-apparatus.mg-pack {
+  --weave:repeating-linear-gradient(35deg,#fff4b007 0 1px,transparent 1px 3px),
+          repeating-linear-gradient(-40deg,#19090622 0 1px,transparent 1px 3px);
+  background:var(--weave),radial-gradient(ellipse at 44% 25%,#544333,#241811 76%);
+  box-shadow:inset 0 0 18px #0f0802b3;
+  border:1px solid #926948;
+  gap:6px;
+  grid-template-rows:auto auto minmax(0,1fr) auto;
+}
+.mg-pack .mg-pack-meters { min-height:24px; align-items:center; gap:5px; flex-wrap:nowrap; }
+.mg-pack .mg-pack-meters :is(b,span) { font-size:clamp(10px,3.1vw,13px); white-space:nowrap; }
+.mg-pack .mg-pack-workspace { gap:6px; }
+[data-mission] .mg-pack .mg-pack-case { padding:9px; place-items:center; }
+[data-mission] .mg-pack .mg-pack-board {
+  position:relative;
+  background:var(--weave),radial-gradient(ellipse at top left,#495046,#252a26);
+  box-shadow:inset 0 4px 10px #10090299,0 0 0 2px #322115,0 0 0 6px #936043,0 0 0 8px #492813,0 4px 9px 9px #180e0a61;
+  overflow:visible;
+}
+.mg-pack .mg-pack-board::before {
+  position:absolute; content:''; inset:-5px; pointer-events:none;
+  border:1px dashed #e3b880; border-radius:14px;
+}
+.mg-pack .mg-pack-cell { border-color:#16141080; box-shadow:inset 0 1px 1px #eee4ba22; }
+.mg-pack .mg-pack-cell:is(.mg-pack-drop,.pack-blocked) {
+  position:relative; z-index:3; background:#7affab30; box-shadow:inset 0 0 0 2px #a6ffb6;
+}
+.mg-pack .mg-pack-cell.pack-blocked { background:#ff6f5547; box-shadow:inset 0 0 0 2px #ff8565; }
+.pack-piece { position:absolute; pointer-events:none; filter:drop-shadow(0 2px 1.5px #0a0504b0); }
+.pack-piece svg,.mg-pack .mg-pack-preview svg { width:100%; height:100%; }
+.pack-piece.pack-selected { z-index:1; filter:brightness(1.14) drop-shadow(0 0 2px #ffe896); }
+.pack-piece.is-lifted { opacity:.25; }
+.mg-pack .mg-pack-ghost { opacity:.78; filter:drop-shadow(0 6px 6px #1e09068a); }
+[data-mission] .mg-pack .mg-pack-tray {
+  padding:4px; border:1px solid #996d49;
+  background:linear-gradient(#2b1b12,#3d2518); gap:4px;
+}
+[data-mission] .mg-pack .mg-pack-gear {
+  position:relative; align-items:center; align-content:center;
+  background:var(--weave),linear-gradient(#553f2f,#3b2a20);
+  border:1px solid #926b48; box-shadow:inset 0 1px #ecc3843b,0 2px 3px #100a07aa;
+  padding:5px 0 4px; color:#ffeacb; white-space:nowrap;
+}
+[data-mission] .mg-pack .mg-pack-gear[aria-pressed=true] {
+  background:var(--weave),#6e4b2b; box-shadow:0 0 0 2px #ffdc87;
+}
+.mg-pack .mg-pack-gear[data-packed=true] small {
+  position:absolute; top:-4px; right:-2px; width:16px; line-height:16px;
+  border-radius:50%; color:#183327; background:#a0f2c7; font-weight:900; font-size:12px;
+}
+[data-mission] .mg-pack .mg-pack-preview { width:min(100%,40px); height:clamp(32px,5.6svh,40px); }
+.mg-pack .mg-pack-controls { display:grid; grid-template-columns:1.1fr 1fr 1fr; }
+.mg-pack .mg-pack-controls .btn { padding:6px 1px; min-height:35px; font-size:clamp(12px,3.5vw,14px); }
+.pack-zip {
+  --pull:0;
+  --metal:linear-gradient(165deg,#fff1c8,#9c7441 40%,#ffe2ac 57%,#81532a);
+  --teeth:repeating-linear-gradient(90deg,#efc585 0 2px,#8d6031 2px 4px,#291a13 4px 6px);
+  position:relative; grid-column:1/-1; min-height:46px; padding:19px 0 0;
+  background:var(--teeth) 0 6px/100% 4px no-repeat,var(--teeth) 3px 15px/100% 4px no-repeat,
+             linear-gradient(#20130d 44%,#67432d 46%,#452617);
+  border-radius:9px; border:1px solid #bc8858; color:#ffde9e; font:bold 13px/1 system-ui;
+  touch-action:none; cursor:grab;
+}
+.pack-zip:disabled { opacity:.58; cursor:default; }
+.pack-zip::before,.pack-zip::after { content:''; position:absolute; pointer-events:none; }
+.pack-zip::before {
+  top:6px; left:0; height:13px; width:calc((100% - 36px) * var(--pull) + 15px);
+  background:var(--teeth) 0 2px/100% 5px no-repeat,var(--teeth) 3px 7px/100% 5px no-repeat,#241917;
+}
+.pack-zip::after {
+  top:3px; left:calc((100% - 36px) * var(--pull)); width:36px; height:25px;
+  background:var(--metal); filter:drop-shadow(0 1px 2px #130902);
+  clip-path:polygon(evenodd,17% 0,83% 0,83% 40%,58% 51%,86% 85%,58% 100%,38% 50%,17% 40%,17% 0,
+    34% 16%,34% 32%,65% 32%,65% 16%,34% 16%,17% 0,54% 60%,64% 88%,75% 82%,54% 60%);
+}
+.pack-zip:enabled { border-color:#ffe39d; box-shadow:0 0 8px #ffc44988; }
+.pack-solved .pack-zip { --pull:1; opacity:1; background-color:#225539; color:#acffd0; border-color:#abffc9; }
+.pack-jammed .pack-zip { --pull:.51; opacity:1; color:#ffac91; border-color:#ff7658; box-shadow:0 0 9px #ff634077; }
+@property --pull { syntax:'<number>'; inherits:true; initial-value:0; }
+@media (min-height:740px) {
+  [data-mission] .mg-apparatus.mg-pack { gap:12px; }
+  [data-mission] .mg-pack .mg-pack-controls .btn { min-height:43px; }
+  .pack-zip { min-height:54px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:has(.pack-jammed,.maze-fall) .mg-reroll-overlay.is-task {
+    animation-delay:.82s; animation-fill-mode:backwards;
+  }
+  .pack-seat { animation:pack-seat .29s ease-out; }
+  .pack-closed .pack-zip { animation:pack-close .67s ease-in-out; }
+  .pack-jammed .pack-zip { animation:pack-jam 1.05s ease-in-out both; }
+}
+@keyframes pack-seat { from { transform:translateY(-4px) scale(1.07); } 56% { transform:scale(.95); } }
+@keyframes pack-close { from { --pull:var(--start); } to { --pull:1; } }
+@keyframes pack-jam {
+  from { --pull:var(--start); }
+  32%,47%,62% { --pull:.55; }
+  40%,54%,76% { --pull:.49; }
+  to { --pull:0; }
+}

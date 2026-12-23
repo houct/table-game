@@ -11658,12 +11658,10 @@ body {
   justify-content: center;
 }
 
-.mg-rf-relic-tile {
-  position: relative !important;
-  width: 48px !important;
-  height: 48px !important;
-  left: auto !important;
-  top: auto !important;
+.mg-rf-relic-slot .mg-rf-relic-tile {
+  position: relative;
+  width: 48px;
+  height: 48px;
   cursor: grab;
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.45) !important;
 }
@@ -11714,22 +11712,6 @@ body {
 .mg-rf-board-wrap.solved {
   border-color: #34d399;
   box-shadow: 0 0 24px rgba(52, 211, 153, 0.4), inset 0 6px 18px rgba(0, 0, 0, 0.5);
-}
-
-.mg-rf-board-bar {
-  width: 100%;
-  max-width: 340px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mg-rf-board-title {
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: #e2e8f0;
-  letter-spacing: 0.04em;
 }
 
 .mg-rf-reset-btn {
@@ -11819,14 +11801,6 @@ body {
   border-color: #fef9c3;
 }
 
-.mg-rf-tile.can-push:active {
-  filter: brightness(1.12);
-}
-
-.mg-rf-tile.mg-rf-nudge {
-  animation: mgRfNudge 0.22s ease-in-out;
-}
-
 .mg-rf-tile.just-inserted {
   animation: mgRfInsertPop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: 0 0 22px rgba(253, 224, 71, 0.9), inset 0 2px 4px rgba(255, 255, 255, 0.5);
@@ -11849,12 +11823,6 @@ body {
 .mg-rf-foot {
   display: flex;
   justify-content: center;
-}
-
-@keyframes mgRfNudge {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  75% { transform: translateX(4px); }
 }
 
 @keyframes mgRfRejectBounce {
@@ -12363,7 +12331,6 @@ body {
 .mg-pack-gear:not(:disabled), .mg-pack-cell:not(:disabled) { cursor: pointer; }
 .mg-pack-preview { display: grid; place-items: center; width: 32px; height: 32px; }
 .mg-pack-shape { display: block; max-width: 100%; max-height: 100%; }
-.mg-pack-shape rect { fill: var(--gear-color); stroke: #231a165e; }
 .mg-pack-ghost { position: fixed; z-index: 10; pointer-events: none; opacity: .88; }
 .mg-pack-ghost .mg-pack-shape { width: 100%; height: 100%; }
 .gear-bottle { --gear-color: #66bfd7; }
@@ -12418,16 +12385,12 @@ body {
   }
 }
 .mg-pack-bump { animation: mg-pack-bump .5s ease-out; }
-.mg-pack-win .mg-pack-board { animation: mg-pack-zip 1s ease-out; }
 @keyframes mg-pack-bump {
   25%, 60% { transform: translateX(-3px); box-shadow: 0 0 0 2px #f77560; }
   40% { transform: translateX(3px); }
 }
-@keyframes mg-pack-zip {
-  40% { box-shadow: 0 0 0 3px #ffe29b, 0 0 26px #ffe29b; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .mg-pack-bump, .mg-pack-win .mg-pack-board { animation: none; }
+  .mg-pack-bump { animation: none; }
 }
 /* 雙印封界 */
 .mg-seal {

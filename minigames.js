@@ -2850,6 +2850,8 @@ function applyMinigameAction(st, action, payload = {}) {
       st.hasKey = false;
       st.consecutiveDir = 0;
       st.visited = [`${st.start[0]},${st.start[1]}`];
+      delete st.lastKeyAt;
+      delete st.lastTrapEvent;
       return { solved: false, message: '🔄 已回到起點 (1,1)' };
     }
 
@@ -2877,6 +2879,7 @@ function applyMinigameAction(st, action, payload = {}) {
           st.consecutiveDir = 0;
           st.visited = [`${st.start[0]},${st.start[1]}`];
           st.lastTrapEvent = { pos: [x, y], kind: isTrap ? 'spike' : 'curse', at: Date.now() };
+          delete st.lastKeyAt;
           return {
             hitTrap: true,
             rerolled: false,
@@ -2893,6 +2896,7 @@ function applyMinigameAction(st, action, payload = {}) {
           solved: false,
           hitTrap: true,
           rerolled: true,
+          variantIndex: MAZE_VARIANTS.findIndex(v => v.id === nextState.variantId),
           nextState,
           message: '🕯️ 燭火全數熄滅，暗室機關重組！地圖已切換，請隊友確認更新後的路線與禁忌！',
         };
@@ -3527,6 +3531,7 @@ function applyMinigameAction(st, action, payload = {}) {
       return {
         solved: false,
         rerolled: true,
+        variantIndex: RUNE_FIFTEEN_VARIANTS.findIndex(v => v.id === nextState.variantId),
         nextState,
         message: '🔄 已更換一組全新符文彩磚陣，隊友手上的線索也已即時更新！',
       };

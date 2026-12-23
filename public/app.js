@@ -3486,6 +3486,8 @@ function clearMinigameVictoryOverlay() {
 
 function completionDelay(card, fallback) {
   const st=card?.minigameState;
+  if (card?.minigame === 'backpack-pack') return 1400;
+  if (['blind-maze', 'rune-fifteen'].includes(card?.minigame)) return 1050;
   if (card?.minigame === 'bridge-path') return 2150;
   if (card?.minigame === 'dorm-assign') return 1580;
   if (card?.minigame === 'river-crossing') return 1250;

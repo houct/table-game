@@ -195,7 +195,7 @@ async function multiplayer(url, clients, key) {
   assert.equal(verses.length, 4);
   assert.equal(new Set(verses.map(cl => cl.emblemRole)).size, 4);
   assert(verses.every(cl => cl.hideTarget));
-  for (const type of ['chemistry-lab', 'water-jugs', 'river-crossing']) {
+  for (const type of ['chemistry-lab', 'water-jugs', 'river-crossing', 'rune-fifteen', 'blind-maze']) {
     const owner = players.find(s => s.state.myCards.some(c => c.minigame === type));
     const {code, minigameState} = owner.state.myCards.find(c => c.minigame === type);
     const carried = () => hands().flatMap(card => card.clues
@@ -206,6 +206,7 @@ async function multiplayer(url, clients, key) {
     const holder = players.find(s => s.state.myCards.some(c => c.code === last.carrier));
     await request(holder, 'game:deliverClue', {fromCardCode:last.carrier, clueId:last.id});
     const move = (action, payload = {}) => request(owner, 'game:minigameAction', {cardCode:code, action, payload});
+    const {createMinigameState} = require('../minigames');
     if (type === 'chemistry-lab') {
       const reagentId = 'DBAC'[Number(minigameState.variantId.slice(-1)) - 1];
       for (let i = 0; i < 3; i++) assert((await move('pourReagent', {reagentId, vesselId:'beakerA'})).hitTrap);
@@ -219,18 +220,39 @@ async function multiplayer(url, clients, key) {
         assert.equal(blocked.clientState.tripsLeft, 7);
       }
     }
-    const result = await move(type === 'water-jugs' ? 'reroll' : 'reset');
+    if (type === 'rune-fifteen') {
+      const hole = minigameState.board.flat().indexOf(null);
+      const r = Math.floor(hole / 4), c = hole % 4;
+      const slides = await Promise.all([3-c, c, 3-c, c].map(col => move('slide', {r, c:col})));
+      assert.deepEqual(slides.map(s => s.clientState.moves), [1, 2, 3, 4]);
+      assert.deepEqual(slides[3].clientState.board, minigameState.board);
+    }
+    let result;
+    if (type === 'blind-maze') {
+      assert(!('traps' in minigameState || 'keyPos' in minigameState));
+      const initial = createMinigameState(type, null, {variantIndex:Number(minigameState.variantId.slice(1)) - 1});
+      const steps = (initial.maxConsecutiveDir + 1) * (initial.maxRetries + 1);
+      for (let n = 0; n < steps && !result?.rerolled; n++) result = await move('move', {dir:initial.forbiddenDir});
+    } else {
+      result = await move(['water-jugs','rune-fifteen'].includes(type) ? 'reroll' : 'reset');
+    }
     assert(result.rerolled);
     const id = result.clientState.variantId;
     assert.notEqual(id, minigameState.variantId);
     await until(() => hands().find(c => c.code === code).minigameState.variantId === id, 'new board');
-    const {createMinigameState} = require('../minigames');
     const expected = createMinigameState(type, null, {variantIndex:Number(id.slice(-1)) - 1});
     assert.equal(id, expected.variantId);
     await until(() => carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]), 'new clues');
     assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
   }
-  console.log('Workbench: four verse stamps and synchronized replacement clues OK');
+  const packer = players.find(s => s.state.myCards.some(c => c.minigame === 'backpack-pack'));
+  const bag = () => packer.state.myCards.find(c => c.minigame === 'backpack-pack');
+  const place = { id:'bottle', r:1, c:1, turn:1 };
+  await request(packer, 'game:minigameAction', {cardCode:bag().code, action:'place', payload:place});
+  await until(() => bag().minigameState.placements.bottle?.turn === 1, 'rotated gear');
+  await request(packer, 'game:minigameAction', {cardCode:bag().code, action:'clear', payload:{}});
+  await until(() => !bag().minigameState.placements.bottle, 'unpacked gear');
+  console.log('Verse stamps, rapid slides, rotated gear and replacement clues OK');
   // Pointing is private to the two cards and must not move either pawn.
   const shadow = s => s.state?.myCards.find(c => c.minigame === 'shadow-maze');
   const day = players.find(s => shadow(s)?.twinRole === 'A');
