@@ -41,16 +41,25 @@ async function until(test, label) {
   }
 }
 
-async function previews(url) {
+async function previews(url, key) {
+  const headers = { 'x-sim-key': key };
+  for (const endpoint of ['deck/minigame-lab', 'development-cards', 'preview-minigame']) {
+    const method = endpoint === 'preview-minigame' ? 'POST' : 'GET';
+    for (const supplied of [{}, { 'x-sim-key': 'wrong' }]) {
+      const res = await fetch(url + '/api/gm/' + endpoint, {method, headers:supplied});
+      assert.equal(res.status, 401);
+    }
+  }
+  console.log('Studio: private catalog and preview actions require teacher access');
   const seed = 'a'.repeat(32);
   const get = async path => {
-    const res = await fetch(url + '/api/gm/' + path, { signal: AbortSignal.timeout(10000) });
+    const res = await fetch(url + '/api/gm/' + path, { headers, signal: AbortSignal.timeout(10000) });
     assert.ok(res.ok, path);
     return res.json();
   };
   const post = async data => {
     const res = await fetch(url + '/api/gm/preview-minigame', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify(data), signal: AbortSignal.timeout(10000),
     });
     return res.json();
@@ -103,7 +112,7 @@ async function previews(url) {
   console.log('Laser #2: 10 wins, recovery, release and expiration OK');
 }
 
-async function multiplayer(url, clients) {
+async function multiplayer(url, clients, key) {
   function client() {
     const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'] });
     clients.push(socket);
@@ -118,6 +127,9 @@ async function multiplayer(url, clients) {
   }
   const gm = client();
   const { roomId } = await request(gm, 'room:create', { playerName: 'GM', gmMode: true, deckId: 'minigame-lab' });
+  await until(()=>gm.state?.status==='lobby','GM lobby');
+  assert.equal(gm.state.gmCards,null);
+  assert.ok(gm.state.deckCards.length && gm.state.deckCards.every(c=>!('puzzle' in c) && !('answers' in c)));
   const board = client();
   await request(board, 'board:join', { roomId });
   const players = Array.from({ length: 40 }, () => client());
@@ -135,6 +147,15 @@ async function multiplayer(url, clients) {
     assert.deepEqual(state.myCards.map(c => c.code).sort(),
       gm.state.players.find(p => p.id === state.me.id).handCodes.slice().sort());
   }
+  const music = [];
+  board.on('music:source', on => music.push(on));
+  assert.equal((await request(board, 'music:source', {mode:'join'})).active,true);
+  assert.ok((await players[0].timeout(5000).emitWithAck('music:source',{mode:'take'})).error);
+  await request(gm, 'music:source', {mode:'take'});
+  await until(()=>music.at(-1)===false,'host takes audio');
+  await request(gm, 'music:source', {mode:'leave'});
+  await until(()=>music.at(-1)===true,'board resumes audio');
+  assert.deepEqual(music,[true,false,true]);
   const laser = s => s.state?.myCards.find(c => c.minigame === 'laser-array');
   const owner = players.findIndex(laser);
   assert.ok(owner >= 0);
@@ -157,11 +178,57 @@ async function multiplayer(url, clients) {
   await until(() => restoredBoard.board?.status === 'playing', 'restoring scoreboard');
   await request(gm, 'game:returnLobby');
   await until(() => back.state.status === 'lobby' && restoredBoard.board.status === 'lobby', 'return lobby');
-  const dev = await (await fetch(url + '/api/gm/development-cards')).json();
+  // Physical props can be submitted only by their current owner. Repeated taps
+  // preserve the first request time, and approval removes the pending marker.
+  const teacher=client(), students=[client(),client()];
+  const oz=await request(teacher,'room:create',{playerName:'Host',gmMode:true,deckId:'oz-fairytale'});
+  for(const [i,s] of students.entries())await request(s,'room:join',{roomId:oz.roomId,playerName:'Student'+i});
+  await request(teacher,'game:start');
+  await until(()=>teacher.state?.status==='playing' && students.every(s=>s.state?.status==='playing'),'Oz opening');
+  const projection=client();
+  await request(projection,'board:join',{roomId:oz.roomId});
+  const celebrated=[];
+  projection.on('board:celebrate',event=>celebrated.push(event.cardCode));
+  const textCard=teacher.state.gmCards.find(c=>c.verifyType==='text' && c.answers?.length);
+  const author=students.find(s=>s.state.me.id===textCard.ownerId);
+  assert.ok((await request(author,'game:submitAnswer',{cardCode:textCard.code,answer:textCard.answers[0]})).correct);
+  const blocks=teacher.state.gmCards.find(c=>c.code==='B5');
+  const builder=students.find(s=>s.state.me.id===blocks.ownerId);
+  // Reference construction used by the debrief's projection demo.
+  const placements=[
+    {id:'black', cells:[[0,0,0],[0,1,0],[0,2,0],[0,3,0],[1,3,0],[2,3,0]]},
+    {id:'yellow',cells:[[0,0,3],[0,1,3],[1,0,3],[2,0,3],[3,0,3]]},
+    {id:'white', cells:[[0,0,1],[0,0,2],[1,0,0],[1,0,1],[2,0,0]]},
+    {id:'brown', cells:[[3,2,2],[3,3,0],[3,3,1],[3,3,2],[3,3,3]]},
+    {id:'green', cells:[[2,2,0],[3,0,0],[3,1,0],[3,2,0]]},
+    {id:'blue',  cells:[[3,1,3],[3,2,3]]},
+  ];
+  assert.ok((await request(builder,'game:submitShadowBlocks',{cardCode:blocks.code,placements})).correct);
+  await until(()=>projection.board?.solvedCount===2 && teacher.state.solvedCount===2,'scoreboard updates');
+  assert.deepEqual(celebrated,[textCard.code,blocks.code]);
+  console.log('Text and 3D submissions: player confirmation, GM and scoreboard OK');
+  const mission=teacher.state.gmCards.find(c=>c.verifyType==='gm-approve' && !c.solved);
+  assert.ok(mission);
+  const holder=students.find(s=>s.state.me.id===mission.ownerId);
+  const other=students.find(s=>s!==holder);
+  const payload={cardCode:mission.code};
+  const reviewed=()=>teacher.state.gmCards.find(c=>c.code===mission.code);
+  assert.ok((await other.timeout(5000).emitWithAck('game:review',payload)).error);
+  await request(holder,'game:review',payload);
+  await until(()=>reviewed().reviewAt && holder.state.myCards.some(c=>c.mission?.reviewPending),'review request');
+  const first=reviewed().reviewAt;
+  await request(holder,'game:review',payload);
+  assert.equal(reviewed().reviewAt,first);
+  await request(teacher,'gm:forceSolve',payload);
+  await until(()=>reviewed().solved && !reviewed().reviewAt,'review approval');
+  console.log('Physical mission: request, ownership and approval OK');
+  const dev = await (await fetch(url + '/api/gm/development-cards', {headers:{'x-sim-key':key}})).json();
   const pair = dev.missions.find(m => m.linked);
   if (pair) {
     const host = client();
-    await request(host, 'room:create', { playerName: 'Dev GM', gmMode: true,
+    assert.ok((await host.timeout(5000).emitWithAck('room:create', {playerName:'Teacher',deckId:dev.deckId,
+      developmentCardCode:pair.cardCodes[0]})).error);
+    await request(host, 'room:create', { playerName: 'Dev GM', gmMode: true, studioKey:key,
       deckId: dev.deckId, developmentCardCode: pair.cardCodes[1] });
     await until(() => host.state?.status === 'lobby', 'development room');
     assert.deepEqual(host.state.deckCards.filter(c => c.selected && c.type === 'minigame')
@@ -213,8 +280,8 @@ async function main() {
     await until(() => ready || app.exitCode !== null, 'server startup');
     assert.ok(ready, 'server stopped before startup');
     const url = 'http://127.0.0.1:' + port;
-    await previews(url);
-    await multiplayer(url, clients);
+    await previews(url, key);
+    await multiplayer(url, clients, key);
     await simulator(url, key);
     assert.equal(app.exitCode, null);
   } finally {

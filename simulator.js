@@ -752,7 +752,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
   }
 
   function requireSimKey(req, res, next) {
-    const provided = String(req.headers['x-sim-key'] || req.query.key || '').trim();
+    const provided = String(req.headers['x-sim-key'] || '').trim();
     if (!provided || provided !== SIM_KEY) {
       return res.status(401).json({ error: '模擬測試密碼錯誤' });
     }
@@ -765,7 +765,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
 
   app.post('/api/sim/auth', express.json(), (req, res) => {
     const key = String(req.body?.key || '').trim();
-    if (key !== SIM_KEY) {
+    if (!key || key !== SIM_KEY) {
       return res.status(401).json({ ok: false, error: '密碼錯誤，請向主辦教師確認測試密碼' });
     }
     res.json({ ok: true });
@@ -908,7 +908,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
   process.on('SIGINT', () => stopAllSessions('伺服器關閉'));
   process.on('SIGTERM', () => stopAllSessions('伺服器關閉'));
 
-  return { SIM_KEY, stopAllSessions };
+  return { SIM_KEY, requireSimKey, stopAllSessions };
 }
 
 module.exports = { registerSimulator };

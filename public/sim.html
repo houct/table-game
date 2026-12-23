@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>🧪 桌遊多人模擬測試台 (/sim)</title>
+  <title>教師工作室｜共同協力解謎</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -295,25 +295,28 @@
     }
     .hidden { display: none !important; }
   </style>
+  <link rel="stylesheet" href="/hall.css?v=26a">
+  <link rel="stylesheet" href="/studio.css?v=26a">
 </head>
-<body>
+<body class="studio"><div class="sky-map" aria-hidden="true"></div>
   <div class="wrap">
     <!-- 密碼驗證畫面 -->
     <div id="auth-view" class="auth-box">
-      <h2>🧪 教師專用模擬測試台</h2>
-      <p>此頁面可派駐 1～40 位虛擬 Bot 測試多人並發、答錯冷卻、畫筆與斷線重連（全站同時最多 3 場）。請輸入測試密碼進入。</p>
+      <img src="/compass.svg" width="100" height="100" alt="">
+      <h2>教師工作室</h2>
+      <p>瀏覽牌庫、試玩任務或模擬全班連線</p>
       <div id="auth-err" class="err-banner"></div>
       <label class="field">
-        <span class="lbl">測試密碼（SIM_KEY）</span>
+        <span class="lbl">教師測試密碼</span>
         <input type="password" id="sim-key-input" placeholder="請輸入測試密碼" autocomplete="off" />
       </label>
-      <button id="btn-auth" class="btn btn-primary" style="width:100%;">🔓 進入模擬測試台</button>
+      <button id="btn-auth" class="btn btn-primary" style="width:100%;">進入工作室 →</button>
     </div>
 
     <!-- 主控台 -->
     <div id="main-view" class="hidden">
       <header>
-        <h1>🧪 線上桌遊多人模擬測試台</h1>
+        <h1><img src="/compass.svg" alt="" width="38" height="38">教師工作室</h1>
         <div class="row">
           <span id="status-badge" class="badge idle">⚪ 執行中 0 / 3 場</span>
           <span id="timer-badge" class="badge hidden">⏱️ 00:00</span>
@@ -324,7 +327,29 @@
 
       <div id="global-err" class="err-banner"></div>
 
-      <div class="grid">
+      <nav id="studio-nav" aria-label="工作區">
+        <button data-page="library">牌庫瀏覽</button>
+        <button data-page="practice">任務試玩</button>
+        <button data-page="draft" class="hidden">開發測試</button>
+        <button data-page="simulation">多人模擬</button>
+      </nav>
+      <section id="catalog" class="hidden">
+        <div class="catalog-tools">
+          <select id="library-deck" aria-label="選擇劇本"></select>
+          <input type="search" id="library-search" placeholder="搜尋卡號、角色、任務" aria-label="搜尋牌庫">
+          <button id="browse-hand" class="btn btn-primary">整副試玩</button>
+          <button id="continue-hand" class="btn btn-ghost hidden">繼續上次試玩</button>
+        </div>
+        <div id="catalog-filters">
+          <button data-filter="all">全部</button><button data-filter="solo">單人</button>
+          <button data-filter="pair">雙人</button><button data-filter="clue">提示</button>
+          <button data-filter="favorite">★ 收藏</button>
+          <small id="catalog-count" role="status"></small>
+        </div>
+        <div id="catalog-cards"></div>
+        <details id="game-health"><summary>本分頁執行紀錄</summary><pre></pre><button class="btn btn-ghost">清除紀錄</button></details>
+      </section>
+      <div class="grid hidden" id="simulation">
         <!-- 左欄：參數設定 -->
         <div>
           <div class="card">
@@ -352,20 +377,22 @@
 
             <label class="field">
               <span class="lbl">
-                <span>Bot 人數（每場上限 40）</span>
+                <span>虛擬玩家人數</span>
                 <strong id="bot-count-val">20 人</strong>
               </span>
               <input type="range" id="bot-count-range" min="1" max="40" value="20" />
               <div class="preset-btns">
-                <button type="button" data-bots="5">5 人小隊</button>
-                <button type="button" data-bots="19">19 人半班</button>
-                <button type="button" data-bots="39">39 人滿班陪測</button>
-                <button type="button" data-bots="40">40 人滿編</button>
+                <button type="button" data-bots="2">雙人</button>
+                <button type="button" data-bots="5">5 人</button>
+                <button type="button" data-bots="20">20 人</button>
+                <button type="button" data-bots="40">40 人</button>
+                <button type="button" data-bots="40" data-stress>壓力測試</button>
               </div>
             </label>
 
+            <details class="advanced"><summary>進階設定</summary>
             <label class="field">
-              <span class="lbl">Bot 作答行為模式</span>
+              <span class="lbl">作答方式</span>
               <select id="behavior-select">
                 <option value="realistic">🎯 擬真解謎（先隨機答錯，再逐步破關）</option>
                 <option value="companion">🤝 陪測模式（只亂猜答錯、永遠不搶答破關）</option>
@@ -401,12 +428,13 @@
               <label><input type="checkbox" id="chk-reconnect" /> 偶爾斷線重連</label>
             </div>
 
+            </details>
             <div class="row">
               <button id="btn-start" class="btn btn-primary" style="flex:1;">🚀 啟動新模擬</button>
               <button id="btn-stop" class="btn btn-danger" disabled>⏹️ 停止本場</button>
             </div>
             <div class="hint-text" style="margin-top:10px;">
-              🛡️ 安全保護：全站同時限跑 <strong>3 場</strong>模擬（每場上限 40 位 Bot，最長 20 分鐘自動清場），保護 Render 免費主機穩定。
+              最多同時模擬 3 場，每場 40 人，20 分鐘後自動結束。
             </div>
           </div>
         </div>
@@ -425,8 +453,9 @@
               </div>
             </div>
             <div class="row">
-              <a id="link-player" href="/" target="_blank" class="btn btn-ghost btn-sm">📱 開玩家頁</a>
-              <a id="link-gm" href="/gm" target="_blank" class="btn btn-ghost btn-sm">🎙️ 開 GM / 大螢幕</a>
+              <a id="link-player" href="/" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">玩家入口</a>
+              <a id="link-gm" href="/gm" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">同步控場</a>
+              <a id="link-board" href="/gm" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">記分板</a>
             </div>
           </div>
 
@@ -487,6 +516,25 @@
     </div>
   </div>
 
+  <template id="trial-tools">
+    <div id="gm-preview-bar" class="debug-hand-bar hidden">
+      <span id="gm-preview-label" class="tag tag-host">試玩</span>
+      <button type="button" id="btn-development-room" class="btn btn-secondary btn-xs hidden" title="使用目前的任務建立測試房">開測試房</button>
+      <label class="debug-chk">
+        <input id="gm-preview-only-missions" type="checkbox" />
+        <span>只看任務</span>
+      </label>
+      <button type="button" id="btn-gm-preview-search" class="btn btn-secondary btn-xs gm-pv-search-btn" title="搜尋題號或名稱" aria-label="搜尋">🔍</button>
+      <input id="input-filter-code" type="text" class="filter-input filter-input-mini hidden" placeholder="搜題號／名稱..." autocomplete="off" />
+      <button type="button" id="btn-gm-preview-reset" class="btn btn-ghost btn-xs">重置</button>
+      <button type="button" id="btn-gm-preview-variant" class="btn btn-secondary btn-xs">🔀 換題庫</button>
+      <button type="button" id="btn-gm-preview-answer" class="btn btn-secondary btn-xs">看答案</button>
+      <button type="button" id="btn-gm-preview-exit" class="btn btn-danger btn-xs">返回</button>
+    </div>
+  </template>
+  <dialog id="play-shell"><div id="play-loading">正在準備牌面…</div><button id="close-studio-game" class="btn btn-ghost">返回工作室</button></dialog>
+  <script src="/sound-desk.js?v=26a"></script>
+  <script src="/studio.js?v=26a"></script>
   <script>
     const KEY_STORAGE = 'table_game_sim_key';
     const SIM_ID_STORAGE = 'table_game_sim_selected_id';
@@ -526,15 +574,24 @@
     function enterMain() {
       $('auth-view').classList.add('hidden');
       $('main-view').classList.remove('hidden');
+      SoundDesk.scene('studio');
+      TeacherStudio.enter();
+      $('sim-key-input').value='';
       refreshStatus();
       if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(refreshStatus, 1500);
+      pollTimer = setInterval(() => { if (!$('simulation').classList.contains('hidden') && !document.hidden) refreshStatus(); }, 1500);
     }
 
     function exitMain(errMsg = '') {
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = null;
+      SoundDesk.scene('home');
+      TeacherStudio.lock();
       sessionStorage.removeItem(KEY_STORAGE);
+      sessionStorage.removeItem(SIM_ID_STORAGE);
+      $('disp-gm-pin').textContent='';
+      $('room-banner').classList.add('hidden');
+      selectedSimId=null;
       simKey = '';
       $('main-view').classList.add('hidden');
       $('auth-view').classList.remove('hidden');
@@ -542,6 +599,10 @@
     }
 
     async function tryAuth(key) {
+      if($('btn-auth').disabled)return;
+      if(!key)return showErr('auth-err','請輸入教師測試密碼');
+      $('btn-auth').disabled=true;
+      $('btn-auth').textContent='正在驗證…';
       showErr('auth-err', '');
       try {
         await api('/api/sim/auth', { method: 'POST', body: JSON.stringify({ key }) });
@@ -549,7 +610,11 @@
         sessionStorage.setItem(KEY_STORAGE, key);
         enterMain();
       } catch (err) {
+        sessionStorage.removeItem(KEY_STORAGE);
         showErr('auth-err', err.message);
+      } finally {
+        $('btn-auth').disabled=false;
+        $('btn-auth').textContent='進入工作室 →';
       }
     }
 
@@ -573,9 +638,15 @@
 
     $('bot-count-range').addEventListener('input', (e) => {
       $('bot-count-val').textContent = `${e.target.value} 人`;
+      document.querySelectorAll('[data-bots]').forEach(b=>b.setAttribute('aria-pressed','false'));
     });
     document.querySelectorAll('[data-bots]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        const stress=btn.hasAttribute('data-stress');
+        $('behavior-select').value=stress?'stress':roomMode==='join'?'companion':'realistic';
+        $('pace-select').value=stress?'fast':'medium';
+        $('chk-reconnect').checked=stress;
+        document.querySelectorAll('[data-bots]').forEach(item=>item.setAttribute('aria-pressed', String(item===btn)));
         const n = btn.getAttribute('data-bots');
         $('bot-count-range').value = n;
         $('bot-count-val').textContent = `${n} 人`;
@@ -673,7 +744,8 @@
       return String(s || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     async function refreshStatus() {
@@ -685,6 +757,8 @@
           $('deck-select').innerHTML = data.decks
             .map((dk) => `<option value="${escapeHtml(dk.deckId)}">${escapeHtml(dk.title)} (${dk.cardCount} 張)</option>`)
             .join('');
+          const preferred=$('library-deck').value || 'minigame-lab';
+          if(data.decks.some(d=>d.deckId===preferred))$('deck-select').value=preferred;
         }
 
         const maxSims = data.maxConcurrentSims || 3;
@@ -750,7 +824,10 @@
           $('disp-gm-pin').textContent = sel.gmPin ? `GM 同步碼：${sel.gmPin}` : 'GM 同步碼：—';
           const stMap = { lobby: '大廳備戰中', playing: '遊戲進行中', finished: '已全數破關 🏆' };
           $('disp-room-status').textContent = `狀態：${stMap[sel.roomStatus] || sel.roomStatus || '已關閉'}`;
-          $('link-player').href = `/?room=${encodeURIComponent(sel.roomId)}`;
+          const room=encodeURIComponent(sel.roomId);
+          $('link-player').href = '/?room='+room;
+          $('link-gm').href = '/gm?sync='+room;
+          $('link-board').href = '/gm?board='+room;
         } else {
           $('room-banner').classList.add('hidden');
         }

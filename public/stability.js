@@ -15,7 +15,7 @@ window.GameHealth = (() => {
   const saved = storage.read(key);
   const events = Array.isArray(saved) ? saved.slice(-30) : [];
   const details = document.getElementById('game-health');
-  const history = details.querySelector('pre');
+  const history = details?.querySelector('pre');
   const safe = value => /^[a-z0-9_-]{1,48}$/i.test(value || '') ? value : '';
   let context = '';
   function paint() {
@@ -32,11 +32,11 @@ window.GameHealth = (() => {
     events.push([time, context, event, safe(operation)].filter(Boolean).join(' '));
     if (events.length > 30) events.shift();
     storage.write(key, events);
-    if (details.open) paint();
+    if (details?.open) paint();
     if (event === '關閉') context = '';
   }
-  details.addEventListener('toggle', paint);
-  details.querySelector('button').onclick = () => {
+  details?.addEventListener('toggle', paint);
+  if (details) details.querySelector('button').onclick = () => {
     events.length = 0;
     storage.write(key, null);
     paint();

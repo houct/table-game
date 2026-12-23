@@ -31,7 +31,8 @@ const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 主持人專屬入口路由（與玩家入口 / 分離）
-app.get('/gm', (req, res) => {
+app.get(['/gm', '/sim/play'], (req, res) => {
+  if (req.path === '/sim/play') res.set('Content-Security-Policy', "frame-ancestors 'self'");
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
@@ -180,7 +181,7 @@ function getDeckSummaries() {
       title: d.title,
       description: d.description || '',
       cardCount: d.cards.length,
-      missionCount: d.missionCount || d.cards.length,
+      missionCount: d.missionCount || new Set(d.cards.filter(c => d.deckMode === 'badge' ? c.mission : c.type !== 'clue-only').map(c => c.linkedGroup || c.code)).size,
       maxSharedSlots: d.maxSharedSlots || 3,
     }))
     .sort((a, b) => (a.deckId === 'oz-fairytale' ? -1 : b.deckId === 'oz-fairytale' ? 1 : 0));
@@ -226,7 +227,11 @@ app.get('/api/version', (req, res) => {
   res.json({ updatedAt: dt.toISOString(), displayTime: formatted });
 });
 
-// GM 專用：免開房預覽完整劇本卡片與答案
+// 完整牌庫、開發列表與試玩由教師工作室共用同一套驗證。一般開房只取摘要。
+app.use('/api/gm', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  requireSimKey(req, res, next);
+});
 app.get('/api/gm/deck/:deckId', (req, res) => {
   const deck = getDeckById(req.params.deckId);
   if (!deck) return res.status(404).json({ error: '找不到指定的劇本' });
@@ -249,7 +254,7 @@ app.get('/api/gm/development-cards', (req, res) => {
   res.json({ enabled: !!deck, deckId: deck?.deckId || null, missions: deck ? getDevelopmentMissions(deck.cards) : [] });
 });
 
-// GM 專用：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
+// 教師工作室：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
 const { PreviewStore, sweepEmptyRooms } = require('./runtime-store');
 const gmPreviewStore = new PreviewStore();
 
@@ -747,6 +752,7 @@ function buildClientState(room, playerToken, batch = {}) {
                 minuteStep: m.minuteStep || 1,
                 tool: m.tool || null,
                 solved: !!mProgress.solved,
+                reviewPending: !!mProgress.reviewAt && !mProgress.solved,
                 solvedBy: mProgress.solvedBy || null,
                 hintRevealed: !!mProgress.hintRevealed,
                 hint: mProgress.hintRevealed ? getEffectiveHint(m.hint, mProgress) : null,
@@ -906,7 +912,7 @@ function buildClientState(room, playerToken, batch = {}) {
   const totalCount = overview.length;
 
   // 大廳選牌清單
-  const deckCards = common.deckCards ??= deck
+  const deckCards = me?.id === room.hostId && room.status === 'lobby' && deck
     ? deck.cards.map((c) => ({
         code: c.code,
         cardNumber: c.cardNumber || null,
@@ -916,14 +922,13 @@ function buildClientState(room, playerToken, batch = {}) {
         linkedGroup: c.linkedGroup || null,
         clueCount: Array.isArray(c.requiredClues) ? c.requiredClues.length : 0,
         selected: (room.selectedCardCodes || []).includes(c.code),
-        ...(isGM ? { puzzle: isBadgeDeck ? (c.mission ? c.mission.puzzle : c.trait) : c.puzzle } : {}),
       }))
     : [];
 
   // 僅 GM 可收到的完整中控台資料（含全部任務答案、線索所在位置、以及實體道具發放清單）
   let gmCards = null;
   let gmPropChecklist = null;
-  if (isGM) {
+  if (isGM && room.status !== 'lobby') {
     const clueLocMap = new Map();
     if (!isBadgeDeck) {
       for (const [carrierCode, clueList] of Object.entries(room.runtimeClues || {})) {
@@ -966,6 +971,8 @@ function buildClientState(room, playerToken, batch = {}) {
         ownerId: owner ? owner.id : null,
         ownerName: owner ? owner.name : '未分配',
         ownerOnline: owner ? owner.online : false,
+        reviewAt: progress.solved ? null : progress.reviewAt || null,
+        lastActivity: progress.lastActivity || room.startedAt,
         requiredClueLocations: clueLocMap.get(m.missionCode) || [],
       };
     });
@@ -1250,10 +1257,13 @@ io.on('connection', (socket) => {
   }
 
   // 建立房間（預設為 GM 主持人模式，不拿手牌）
-  onRequest('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode }, callback) => {
+  onRequest('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode, studioKey }, callback) => {
     const name = (playerName || '').trim().slice(0, 16);
     if (!name) return callback?.({ error: '請輸入暱稱' });
 
+    if (deckId === DEVELOPMENT_DECK_ID && (!studioKey || studioKey !== SIM_KEY)) {
+      return callback?.({ error: '請先登入教師工作室。' });
+    }
     const deck = deckId === DEVELOPMENT_DECK_ID ? getDeckById(deckId) :
       getDeckById(deckId) || loadDecks()[0];
     if (!deck) return callback?.({ error: '找不到可用的謎題劇本' });
@@ -1390,6 +1400,33 @@ io.on('connection', (socket) => {
   });
 
   // 唯讀大螢幕記分板連線（免密碼、不佔玩家名額、絕對不外洩答案）
+  // 場地共用一個音源。記分板先到先播，主持人可主動接手。
+  function releaseMusic(room) {
+    if (!room?.musicSeats?.delete(socket.id)) return;
+    socket.emit('music:source', false);
+    const first = room.musicSeats.values().next().value;
+    if (first) io.sockets.sockets.get(first)?.emit('music:source', true);
+  }
+  onRequest('music:source', ({ mode }, callback) => {
+    const { room: hosted, player } = getRoomAndPlayer(socket);
+    const screen = rooms.get(socket.data?.boardRoomId);
+    const room = screen || (player?.role === 'gm' ? hosted : null);
+    if (!room) return callback({ error: '限主持人或記分板使用' });
+    if (mode === 'leave') {
+      releaseMusic(room);
+      return callback({ ok: true, active: false });
+    }
+    const seats = room.musicSeats ??= new Set();
+    const first = seats.values().next().value;
+    if (mode === 'take' && first !== socket.id) {
+      if (first) io.sockets.sockets.get(first)?.emit('music:source', false);
+      room.musicSeats = new Set([socket.id, ...seats]);
+    } else seats.add(socket.id);
+    const active = room.musicSeats.values().next().value === socket.id;
+    socket.emit('music:source', active);
+    callback({ ok: true, active });
+  });
+
   onRequest('board:join', ({ roomId }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
@@ -1407,6 +1444,7 @@ io.on('connection', (socket) => {
   onRequest('board:leave', () => {
     const id = socket.data.boardRoomId;
     if (!id) return;
+    releaseMusic(rooms.get(id));
     rooms.get(id)?.boardSockets.delete(socket.id);
     if (id !== socket.data.roomId) socket.leave(id);
     delete socket.data.boardRoomId;
@@ -1708,7 +1746,21 @@ io.on('connection', (socket) => {
     broadcastRoomState(room);
   });
 
-  // 提交答案（一般玩家；支援 puzzle 題號與 badge 任務編號如 A1~D5）
+  // 實體任務只允許持牌人送出驗收。
+  onRequest('game:review', ({cardCode}, reply) => {
+    const {room,player}=getRoomAndPlayer(socket);
+    if (!player || room?.status!=='playing' || player.role==='gm') return reply({error:'目前不能送出驗收'});
+    const item=getActiveMissions(room).find(m=>m.missionCode===cardCode);
+    if (item?.verifyType!=='gm-approve' || !player.hand.includes(item.cardCode)) return reply({error:'請由實體任務持牌人送出'});
+    const progress=room.cardProgress[item.missionCode] ??= {};
+    if (progress.solved) return reply({error:'任務已完成'});
+    if (!progress.reviewAt) {
+      progress.reviewAt=progress.lastActivity=Date.now();
+      broadcastRoomState(room);
+    }
+    reply({ok:true});
+  });
+
   onRequest('game:submitAnswer', ({ cardCode, answer }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
@@ -1782,7 +1834,7 @@ io.on('connection', (socket) => {
 
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
-        cardCodes: groupCards.map((gc) => gc.code),
+        cardCodes: [mCode],
         solverId: player.id,
         title: mission.title || mCode,
         solverName: player.name,
@@ -2063,7 +2115,7 @@ io.on('connection', (socket) => {
 
     const activeMissions = getActiveMissions(room);
     const mission = activeMissions.find((m) => m.missionCode === cardCode || m.cardCode === cardCode);
-    if (!mission) return callback?.({ error: '找不到任務 B5' });
+    if (room.deck.deckMode !== 'badge' || mission?.missionCode !== 'B5') return callback?.({ error: '找不到任務 B5' });
     if (!player.hand.includes(mission.cardCode)) {
       return callback?.({ error: '只有持有阿拉丁（B5）卡片的玩家才能提交立體作品！' });
     }
@@ -2104,7 +2156,7 @@ io.on('connection', (socket) => {
 
       io.to(room.id).emit('board:celebrate', {
         cardCode: mCode,
-        cardCodes: groupCards.map((gc) => gc.code),
+        cardCodes: [mCode],
         solverId: player.id,
         title: mission.title || mCode,
         solverName: player.name,
@@ -2167,6 +2219,11 @@ io.on('connection', (socket) => {
     }
     const res = runMissionAction(minigameState, action, payload);
     if (res.error) return callback?.({ error: res.error });
+    for (const item of activeMissions) {
+      if (item.missionCode===mCode || (cardDef?.linkedGroup && room.minigameStates[item.missionCode]===minigameState)) {
+        (room.cardProgress[item.missionCode] ??= {}).lastActivity=now;
+      }
+    }
 
     const replacedNext = (res.rerolled && res.nextState) ? res.nextState : res.replacedState;
     if (replacedNext) {
@@ -2315,6 +2372,7 @@ io.on('connection', (socket) => {
 
     const mCode = mission.missionCode;
     const trimmedCustom = (customHint || '').trim().slice(0, 300);
+    (room.cardProgress[mCode] ??= {}).lastActivity = Date.now();
     const alreadyRevealed = !!room.cardProgress[mCode]?.hintRevealed;
 
     room.cardProgress[mCode] = {
@@ -2793,6 +2851,8 @@ io.on('connection', (socket) => {
   // 斷線處理（支援 GM 多裝置連線與大螢幕記分板清理）
   socket.on('disconnect', () => {
     const { boardRoomId } = socket.data || {};
+    releaseMusic(rooms.get(boardRoomId));
+    releaseMusic(rooms.get(socket.data?.roomId));
     if (boardRoomId) {
       const boardRoom = rooms.get(boardRoomId);
       if (boardRoom && boardRoom.boardSockets) {
@@ -2819,7 +2879,7 @@ io.on('connection', (socket) => {
   });
 });
 
-const { SIM_KEY } = registerSimulator({
+const { SIM_KEY, requireSimKey } = registerSimulator({
   app,
   rooms,
   getPort: () => (server.address() && server.address().port) || PORT,
@@ -2830,6 +2890,6 @@ server.listen(PORT, () => {
   console.log(`==================================================`);
   console.log(`🧩 線上共同協力解謎桌遊伺服器已啟動！`);
   console.log(`👉 請在瀏覽器開啟：http://localhost:${PORT}`);
-  console.log(`🧪 教師模擬測試台：http://localhost:${PORT}/sim（密碼：${SIM_KEY}）`);
+  console.log(`🧪 教師模擬測試台：http://localhost:${PORT}/sim`);
   console.log(`==================================================`);
 });

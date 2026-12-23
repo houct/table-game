@@ -1,0 +1,88 @@
+body.studio { background:#091424; color:#ecf4ff; }
+.studio .wrap { position:relative; width:min(100%,1350px); margin:0 auto;padding:20px 24px 60px; }
+.studio .auth-box { width:min(100%,380px); background:none; border:0; box-shadow:none; padding:0; margin:clamp(30px,12vh,130px) auto; }
+.studio .auth-box h2,.studio .auth-box p { text-align:center; }
+.studio .auth-box p { margin:10px 0 26px; color:#c7d8eb; }
+.studio header { background:none;padding:0 52px 16px 0; gap:12px; flex-wrap:wrap; border:none;}
+.studio header h1 { display:flex;align-items:center;gap:8px;color:#ffe5b6; font:700 22px/1.4 "Noto Serif TC",serif; }
+.studio header .row {flex-wrap:wrap;}
+.studio .card,.studio .advanced {border:1px solid #86b2d83d;background:#14243b;box-shadow:0 8px 24px #02071333; }
+.studio #studio-nav,.studio .catalog-tools,.studio #catalog-filters { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#studio-nav { border-bottom:1px solid var(--hall-line); margin-bottom:20px; }
+#studio-nav button,#catalog-filters button,.folio button {
+  font:600 15px/1.4 system-ui; background:none;border:0;color:#b8ccdf;padding:10px 16px;cursor:pointer;
+}
+#studio-nav button { padding-bottom:14px;border-bottom:3px solid transparent; }
+#studio-nav [aria-pressed=true] {color:#ffdf98;border-bottom-color:#f2c879;}
+#studio-nav button:hover,#catalog-filters button:hover {color:#fff;}
+.studio :is(.catalog-tools,#simulation) :is(select,input[type=search]) {
+  border-radius:10px;font-size:15px; min-width:0; background:#091628; color:#e5f3ff; border:1px solid #48647d;
+  padding:0 12px; height:44px;
+}
+#library-search {flex:1;min-width:180px;}
+#library-deck {width:min(100%,285px);}
+#catalog-filters {margin:16px 0;}
+#catalog-filters button { border-radius:7px; padding:7px 13px; font-size:14px; }
+#catalog-filters [aria-pressed=true],.studio .preset-btns [aria-pressed=true] {color:#ffde9b;background:#3c4450;}
+#catalog-count {margin-left:auto; color:#acc4dc;}
+#catalog-cards {display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));gap:16px;}
+.folio {
+  --accent:#e8c689; --tint:#51412f;display:flex; flex-direction:column;align-items:center;position:relative;isolation:isolate;
+  min-height:240px; border-radius:15px;border:1px solid #91aecc55; padding:12px 12px 14px; color:#e5f4ff;
+  background:radial-gradient(ellipse at 49% -5%,var(--tint),#17283e 57%,#101c2c);
+  box-shadow:0 8px 20px #040b153d;transition:border-color .16s,transform .2s;
+}
+.folio:hover,.folio:focus-within {border-color:var(--accent);}
+.folio.pair {--accent:#87e9d3;--tint:#225759;}
+.folio.clue {--accent:#b7c5ff;--tint:#3a436e;}
+.folio-number { font:600 13px/20px ui-monospace,monospace;align-self:flex-start; color:var(--accent); }
+.folio-emblem { height:58px;width:58px;display:grid;place-items:center; border:1px solid var(--accent);border-radius:50%;color:var(--accent);
+font:34px/1 serif; margin:0 auto 12px; outline:1px dotted #fff5; outline-offset:4px; }
+.folio .star { position:absolute;top:0;right:0;font-size:22px;line-height:1;min-height:44px;width:44px;padding:0;color:var(--accent); }
+.folio small {color:var(--accent);font-size:12px;letter-spacing:.1em;}
+.folio h3 {font-size:16px;line-height:1.4;text-align:center; margin:5px 0 12px; color:#fff2d4; }
+.folio .roles { width:100%;display:grid;gap:5px; margin-top:auto;}
+.folio .roles button {border-radius:8px; background:#07101f80; border:1px solid var(--hall-line);color:#d5e3f2; padding:7px;font-size:13px; min-height:40px;}
+.folio .roles button:hover,.folio .roles button:focus-visible {color:var(--accent); border-color:var(--accent);}
+.studio .advanced,#game-health {padding:12px;margin:12px 0;background:#091728;border-radius:12px;font-size:14px;}
+.studio summary {cursor:pointer;color:var(--hall-gold);}
+.studio .advanced[open] summary {margin-bottom:14px;}
+.studio .preset-btns {display:flex;gap:6px;flex-wrap:wrap;}
+.studio .preset-btns button {min-height:36px;}
+#game-health pre {white-space:pre-wrap;word-break:break-word;}
+#play-shell {margin:0;inset:0;width:100%;max-width:none;height:100%;max-height:none;border:0;padding:0;background:#0d1626;color:#f5d293;}
+#play-shell iframe {display:block;border:0;width:100%;height:100%;background:#0d1626;}
+#play-loading {position:absolute;top:42%;width:100%;text-align:center;}
+#close-studio-game {position:absolute;left:50%;top:54%;transform:translateX(-50%);z-index:2;}
+body:has(#play-shell[open]) {overflow:hidden;}
+@media (max-width:720px) {
+  .studio .wrap {padding:14px 12px 36px;}
+  .studio header { padding-right:0; }
+  .studio header .row { width:100%;display:flex; gap:6px; }
+  .studio header #btn-logout {margin-left:auto;}
+  .studio #studio-nav,.studio #catalog-filters {gap:3px;}
+  #studio-nav button {flex:1;white-space:nowrap;padding:10px 2px;font-size:14px;}
+  #catalog-filters button {padding:7px 8px;font-size:13px;}
+  #catalog-cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .folio {min-height:210px; padding:10px;}
+  .folio-emblem {width:45px;height:45px;font-size:28px;margin-top:8px;}
+  .folio h3 {font-size:15px;}
+  .folio-number {font-size:12px;}
+  .studio .catalog-tools {gap:6px;}
+  #library-deck {width:100%;}
+  .studio #library-search {min-width:140px;}
+  .studio #simulation { grid-template-columns:1fr; }
+  .studio .card { min-width:0; }
+}
+@media(prefers-reduced-motion:reduce){.folio { transition:none; }}
+
+.studio #main-view .btn-primary {background:linear-gradient(165deg,#ffe6a8,#ecb95f);border:1px solid #ffdf99;color:#322008;}
+.studio #main-view .seg button.active,.studio .session-tab.active {background:#183e50;border-color:#61d1cb;color:#cbffef;}
+.studio .card :is(input[type=range],input[type=checkbox]) {accent-color:#67dfc8;}
+.studio .card :is(.stat,.seg,.preset-btns button:not([aria-pressed=true])) {background:#101e32;border-color:#364d68;}
+.studio #deck-select {text-overflow:ellipsis;}
+.studio #room-banner .row {flex-wrap:wrap;}
+@media(max-width:520px) {
+  .studio .catalog-tools:has(#continue-hand:not(.hidden)) #library-search {flex-basis:100%;}
+  .studio .catalog-tools:has(#continue-hand:not(.hidden)) button {flex:1;}
+}

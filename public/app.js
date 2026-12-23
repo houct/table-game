@@ -1,4 +1,9 @@
-const IS_GM_PORTAL = window.location.pathname.startsWith('/gm');
+const IS_STUDIO = location.pathname === '/sim/play' && parent !== window && !!parent.TeacherStudio;
+if(IS_STUDIO) {
+  const tools=parent.document.getElementById('trial-tools');
+  document.getElementById('trial-tools-slot').replaceWith(document.importNode(tools.content,true));
+}
+const IS_GM_PORTAL = IS_STUDIO || window.location.pathname.startsWith('/gm');
 // Keep local preview requests independent of the long-polling connection during startup.
 const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const socket = localGm ? io({ transports: ['websocket', 'polling'], tryAllTransports: true }) : io();
@@ -22,7 +27,7 @@ const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
     window.visualViewport.addEventListener('resize', syncAppVh, { passive: true });
   }
 })();
-const STORAGE_KEY = IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
+const STORAGE_KEY = IS_STUDIO ? 'studio-room' : IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
 const USED_CLUES_PREFIX = 'coop_used_clues_';
 const CARD_NOTE_PREFIX = 'coop_card_note_';
 const CLUE_DOTS_PREFIX = 'coop_clue_dots_';
@@ -31,7 +36,7 @@ const INK_STROKES_PREFIX = 'coop_ink_strokes_';
 let currentState = null;
 let boardState = null;
 let isBoardMode = false;
-let boardSoundEnabled = true;
+
 let boardCelebrateTimer = null;
 let boardTimerInterval = null;
 let decksList = [];
@@ -411,27 +416,10 @@ function toggleClueDot(roomId, cardCode, dotIdx) {
 }
 
 // ===== 免音檔 Web Audio 合成音效 ＋ 彩帶粒子 ＋ 閃爍暈光 ＋ 震動回饋 =====
-let sharedAudioCtx = null;
-
-function getUnlockedAudioCtx() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
-    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume().catch(() => {});
-    return sharedAudioCtx;
-  } catch {
-    return null;
-  }
-}
-
-// 首次互動即解鎖 AudioContext（相容 iOS Safari / LINE WebView）
-['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
-  window.addEventListener(evt, () => getUnlockedAudioCtx(), { once: true, passive: true });
-});
-
 function playFxSound(type) {
-  const ctx = getUnlockedAudioCtx();
+  if (!SoundDesk.allow(type,type==='pop'?130:42)) return;
+  if (type==='broadcast') SoundDesk.duck();
+  const ctx = SoundDesk.context();
   if (!ctx) return;
   try {
     const now = ctx.currentTime;
@@ -447,7 +435,7 @@ function playFxSound(type) {
       gain.gain.linearRampToValueAtTime(gainVal, now + start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(SoundDesk.effects);
       osc.start(now + start);
       osc.stop(now + start + dur + 0.02);
     };
@@ -536,7 +524,7 @@ function playFxSound(type) {
       filter.frequency.setValueAtTime(type==='map-fold'?4600:900,now);
       filter.frequency.exponentialRampToValueAtTime(type==='map-fold'?900:4600,now+duration);
       vol.gain.value=.085;
-      paper.connect(filter); filter.connect(vol); vol.connect(ctx.destination);
+      paper.connect(filter); filter.connect(vol); vol.connect(SoundDesk.effects);
       paper.start(now);
       tone(225,.31,.09,'triangle',.06,115);
     } else if (type === 'map-route') {
@@ -595,7 +583,7 @@ function playFxSound(type) {
       nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       noise.connect(filter);
       filter.connect(nGain);
-      nGain.connect(ctx.destination);
+      nGain.connect(SoundDesk.effects);
       noise.start(now);
     } else if (type === 'chem-boom') {
       // 實驗違規「嘶——砰！」強酸沸騰接低頻悶爆
@@ -613,7 +601,7 @@ function playFxSound(type) {
       nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
       noise.connect(filter);
       filter.connect(nGain);
-      nGain.connect(ctx.destination);
+      nGain.connect(SoundDesk.effects);
       noise.start(now);
       tone(160, 0.1, 0.28, 'sawtooth', 0.16, 48);
       tone(110, 0.12, 0.26, 'triangle', 0.14, 38);
@@ -636,7 +624,7 @@ function playFxSound(type) {
       nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
       noise.connect(filter);
       filter.connect(nGain);
-      nGain.connect(ctx.destination);
+      nGain.connect(SoundDesk.effects);
       noise.start(now);
     } else if (type === 'cb-flip') {
       tone(280,0,.11,'triangle',.09,780);
@@ -704,7 +692,6 @@ function playFxSound(type) {
 window.playFxSound = playFxSound;
 
 function playBoardSound(type) {
-  if (!boardSoundEnabled) return;
   playFxSound(type);
 }
 
@@ -883,44 +870,38 @@ function copyRoomCode(roomId) {
 
 // ===== 初始化：設定入口模式（/ 玩家頁 vs /gm 主持人頁）、載入劇本與檢查重連 =====
 async function init() {
-  // 切換首頁呈現（/gm 為主持人專屬開房頁；/ 為玩家加入頁）
+  SoundDesk.attach(socket);
+  if (IS_STUDIO) {
+    document.body.classList.add('studio-player');
+    SoundDesk.scene('studio');
+    views.home.classList.remove('active');
+    const launch = parent.TeacherStudio.current();
+    if (!launch) return parent.TeacherStudio.close();
+    const {deck,selected,onlyMissions,resume} = launch;
+    await launchGmPlayerPreview(onlyMissions, deck.isDevelopmentDeck ? {deckId:deck.deckId} : null,
+      resume ? bookmark : null, deck, selected);
+    const card=currentState?.myCards?.[selectedHandIndex];
+    if(launch.playNow && card?.minigame)window.openMinigameLightbox(card.code);
+    return;
+  }
+  Hall.init(IS_GM_PORTAL);
+  el.panelPlayerJoin.classList.toggle('hidden', IS_GM_PORTAL);
+  el.panelGmCreate.classList.toggle('hidden', !IS_GM_PORTAL);
   if (IS_GM_PORTAL) {
-    document.title = '主持人專頁｜線上共同協力解謎桌遊';
-    el.homeBrandBadge.textContent = 'GAME MASTER PORTAL';
-    el.homeTitle.textContent = '🎙️ 主持人（GM）開房專頁';
-    el.homeSubtitle.textContent = '建立房間後可顯示現場 QR Code 讓玩家掃碼進房，並自由挑選題卡與發牌方式。';
-    el.labelInputName.textContent = '主持人暱稱';
-    el.inputName.placeholder = '例如：主持人阿明、GM';
-    el.panelPlayerJoin.classList.add('hidden');
-    el.panelGmCreate.classList.remove('hidden');
-    fetch('/api/version')
-      .then((r) => r.json())
-      .then((v) => {
-        const verEl = document.getElementById('gm-version-info');
-        if (verEl && v && v.displayTime) {
-          verEl.textContent = `🕒 最新更新：${v.displayTime}`;
-        }
-      })
-      .catch(() => {});
-  } else {
-    el.panelPlayerJoin.classList.remove('hidden');
-    el.panelGmCreate.classList.add('hidden');
+    document.title='主持人控制台｜共同協力解謎';
+    el.homeBrandBadge.textContent='星夜冒險';
+    el.homeTitle.textContent='主持人控制台';
+    el.labelInputName.textContent='主持人暱稱';
+    el.inputName.placeholder='輸入主持人名稱';
+    el.inputName.enterKeyHint='go';
   }
-
-  try {
-    const res = await fetch('/api/decks');
-    decksList = await res.json();
-    renderDeckSelectors();
-  } catch {
-    showToast('無法載入劇本清單，請確認伺服器是否運行中', 'error');
-  }
-  if (IS_GM_PORTAL) refreshDevelopmentMissions();
-
+  if(IS_GM_PORTAL)loadDecksForRoom();
+  // 掃碼房號在牌庫摘要下載前即可使用。
   // 檢查網址是否帶有 ?room=XXXX（掃 QR Code 或點邀請連結進入）
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get('room');
   if (urlRoom) {
-    el.inputRoomId.value = urlRoom.toUpperCase();
+    // Hall.init 已格式化四碼房號。
     if (!IS_GM_PORTAL) {
       el.inputName.focus();
     }
@@ -934,9 +915,9 @@ async function init() {
       socket.emit('board:join', { roomId: targetRoomId }, (res) => {
         if (res && res.error) return showToast(res.error, 'error');
         isBoardMode = true;
-        el.btnBoardBackGm.classList.add('hidden');
+        el.btnBoardBackGm.textContent='返回入口';
+        el.btnBoardBackGm.classList.remove('hidden');
         switchView('board');
-        showToast(`已連線至房間 ${res.roomId} 獨立記分板視窗！`, 'success');
       });
     };
     if (socket.connected) joinBoardAuto();
@@ -946,7 +927,7 @@ async function init() {
 
   // 檢查同分頁上次的 session
   const session = loadSession();
-  if (session && session.roomId && session.playerToken) {
+  if (session && session.roomId && session.playerToken && (!urlRoom || el.inputRoomId.value===session.roomId)) {
     if (!el.inputName.value && session.playerName) {
       el.inputName.value = session.playerName;
     }
@@ -955,15 +936,32 @@ async function init() {
   }
 }
 
+async function loadDecksForRoom() {
+  el.btnCreateRoom.disabled=true;
+  try {
+    const response=await fetch('/api/decks');
+    if (!response.ok) throw Error('decks');
+    decksList=await response.json();
+    renderDeckSelectors();
+    document.getElementById('hall-state').onclick=null;
+    if (IS_GM_PORTAL) Hall.covers(decksList);
+    if (currentState) el.lobbySelectDeck.value=currentState.deckId;
+    el.btnCreateRoom.disabled=!decksList.length;
+  } catch {
+    if (IS_GM_PORTAL) {
+      Hall.signal('劇本載入失敗，點此重試。',true);
+      document.getElementById('hall-state').onclick=()=>{Hall.signal(); loadDecksForRoom();};
+    }
+  }
+}
+
 function renderDeckSelectors() {
   const optionsHtml = decksList
-    .map((d) => `<option value="${escapeHtml(d.deckId)}">${escapeHtml(d.title)}（${d.cardCount} 張牌）</option>`)
+    .map((d) => `<option value="${escapeHtml(d.deckId)}">${escapeHtml(Hall.title(d))}（${d.cardCount} 張）</option>`)
     .join('');
 
   el.selectDeck.innerHTML = optionsHtml;
   el.lobbySelectDeck.innerHTML = optionsHtml;
-  const previewSelect = document.getElementById('select-preview-deck');
-  if (previewSelect) previewSelect.innerHTML = optionsHtml;
   updateDeckPreview();
 }
 
@@ -972,17 +970,9 @@ function updateDeckPreview() {
   el.deckDescPreview.textContent = deck ? deck.description : '';
 }
 
-// ===== GM 免開房玩家視角預覽 =====
+// ===== 教師工作室免開房試玩 =====
 let isGmPreviewMode = false;
 let gmPreviewCards = [];
-
-function updatePreviewDeckDesc() {
-  const sel = document.getElementById('select-preview-deck');
-  const desc = document.getElementById('preview-deck-desc');
-  if (!sel || !desc) return;
-  const deck = decksList.find((d) => d.deckId === sel.value);
-  desc.textContent = deck ? deck.description : '';
-}
 
 function normalizeLocalAnswer(str) {
   if (typeof str !== 'string') return '';
@@ -1097,7 +1087,7 @@ function buildGmPreviewState(deck) {
     isDevelopmentDeck: !!deck.isDevelopmentDeck,
     deckMode: deck.deckMode || 'puzzle',
     deckTitle: deck.title,
-    me: { id: 'gm-preview', name: 'GM 預覽', isGM: false, isHost: false },
+    me: { id: 'gm-preview', name: '教師試玩', isGM: false, isHost: false },
     players: [],
     myCards,
     sharedCards: [],
@@ -1115,7 +1105,7 @@ function setGmPreviewCardFilter(onlyMissions) {
 }
 
 const PREVIEW_BOOKMARK = 'gm-preview-v1';
-const resumeButton = document.getElementById('btn-resume-preview');
+
 const previewQueues = new WeakMap();
 let gmPreviewSessionSeed = null;
 let previewLoading = false;
@@ -1124,22 +1114,17 @@ let previewDevelopment = null;
 function bookmarkPreview() {
   if (!currentState?.isPreview || previewLoading || !gmPreviewSessionSeed) return;
   const selected = currentState.myCards[selectedHandIndex];
-  if (!selected) return;
+  if (!selected || !IS_STUDIO) return;
   GameHealth.storage.write(PREVIEW_BOOKMARK, {
     seed: gmPreviewSessionSeed, deckId: currentState.deckId, development: previewDevelopment,
     onlyMissions: document.getElementById('gm-preview-only-missions').checked,
+    focus:gmPreviewCards.map(c=>c.code),
     selected: selected.code, variants: Object.fromEntries(gmPreviewCards.map(c => [c.code, c.previewVariantIndex || 0])),
     solvedText: gmPreviewCards.filter(c => !c.minigame && c.solved).map(c => c.code),
   });
 }
 
 const bookmark = GameHealth.storage.read(PREVIEW_BOOKMARK);
-if (IS_GM_PORTAL && /^[a-f0-9]{32}$/.test(bookmark?.seed) && bookmark.deckId) {
-  resumeButton.classList.remove('hidden');
-  resumeButton.addEventListener('click', () =>
-    launchGmPlayerPreview(bookmark.onlyMissions, bookmark.development, bookmark));
-}
-
 function newPreviewId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -1163,7 +1148,7 @@ async function requestGmPreview(body) {
   try {
     const res = await fetch('/api/gm/preview-minigame', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-sim-key': sessionStorage.getItem('table_game_sim_key') || '' },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
@@ -1243,31 +1228,16 @@ function updateGmPreviewVariantBtn(card) {
   if (!btn) return;
   if (card && card.type === 'minigame' && (card.previewVariantCount || 0) > 1) {
     btn.classList.remove('hidden');
-    btn.textContent = `🔀 題庫 ${(card.previewVariantIndex || 0) + 1}/${card.previewVariantCount}`;
+    btn.textContent = `換題 ${(card.previewVariantIndex || 0) + 1}/${card.previewVariantCount}`;
   } else {
     btn.classList.add('hidden');
   }
 }
 
-async function launchGmPlayerPreview(onlyMissions, development = null, saved = null) {
-  if (previewLoading || isGmPreviewMode) return;
-  const sel = document.getElementById('select-preview-deck');
-  const deckId = saved?.deckId || development?.deckId || sel?.value || el.selectDeck.value;
-  if (!deckId) return showToast('請先選擇劇本', 'error');
+async function launchGmPlayerPreview(onlyMissions, development, saved, deck, selected) {
+  if (!IS_STUDIO || !deck || previewLoading || isGmPreviewMode) return;
   previewLoading = true;
-  const controls = document.querySelectorAll('#btn-launch-preview-all,#btn-launch-preview-missions,#btn-development-tab,#btn-resume-preview');
-  const enabled = [...controls].filter(button => !button.disabled);
-  enabled.forEach(button => { button.disabled = true; });
-
   try {
-    const query = development ? '?all=1' : '';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    const res = await fetch(`/api/gm/deck/${encodeURIComponent(deckId)}${query}`, { signal: controller.signal })
-      .finally(() => clearTimeout(timer));
-    if (!res.ok) throw new Error('讀取劇本失敗');
-    const deck = await res.json();
-    if (development && !deck.cards.length) return showToast('目前沒有可測試的開發卡。', 'info');
     const next = buildGmPreviewState(deck);
     gmPreviewSessionSeed = saved?.seed || newPreviewId();
     const pending = next.myCards.filter(c => c.type === 'minigame' && c.minigame);
@@ -1301,36 +1271,36 @@ async function launchGmPlayerPreview(onlyMissions, development = null, saved = n
     const bar = document.getElementById('gm-preview-bar');
     bar.classList.remove('hidden');
     bar.classList.toggle('development-preview', !!development);
-    bar.querySelector('.debug-chk').classList.toggle('hidden', !!development);
-    document.getElementById('gm-preview-label').textContent = development ? '🧪 開發測試' : '👀 GM 預覽';
+    const focused = deck.cards.length <= 2;
+    bar.querySelector('.debug-chk').classList.toggle('hidden', focused || !!development);
+    document.getElementById('btn-gm-preview-search').classList.toggle('hidden', focused);
+    bar.classList.toggle('focused', focused);
+    document.getElementById('gm-preview-label').textContent = development ? '開發' : '試玩';
     developmentRoomButton.classList.toggle('hidden', !development);
     document.getElementById('gm-preview-only-missions').checked = !!onlyMissions;
     setGmPreviewCardFilter(onlyMissions);
-    if (saved) selectedHandIndex = Math.max(0, currentState.myCards.findIndex(c => c.code === saved.selected));
+    selectedHandIndex = Math.max(0,currentState.myCards.findIndex(c=>c.code===(saved?.selected || selected)));
     previewLoading = false;
     switchView('game');
     renderMyCards(currentState);
-    const message = expired ? '部分盤面已過期，已重新建立。' : saved ? '已接續上次預覽' :
-      development ? '左右滑動切換開發卡，也可以點上方卡名直接跳轉' :
-      `已進入玩家視角預覽（共 ${currentState.myCards.length} 張牌）`;
-    showToast(message, expired ? 'info' : 'success');
+    if (!saved && bookmark?.seed) requestGmPreview({ mode:'release', sessionKey:bookmark.seed });
+    parent.TeacherStudio.ready();
+    if (expired || failed) showToast(expired ? '部分盤面已重新建立。' : '部分關卡載入失敗，請重試。','info');
   } catch (err) {
     GameHealth.record('預覽載入失敗', null, err.name);
     if (!saved && gmPreviewSessionSeed) requestGmPreview({ mode:'release', sessionKey:gmPreviewSessionSeed });
-    showToast('載入預覽失敗，請確認連線後再試。', 'error');
+    parent.TeacherStudio.close('載入預覽失敗，請確認連線後再試。');
   } finally {
     previewLoading = false;
-    enabled.forEach(button => { button.disabled = false; });
+
   }
 }
 
-function exitGmPlayerPreview() {
-  const sessionKey = gmPreviewSessionSeed;
+function exitGmPlayerPreview(enterRoom = false) {
+  bookmarkPreview();
   gmPreviewSessionSeed = null;
   previewDevelopment = null;
-  resumeButton.classList.add('hidden');
-  GameHealth.storage.write(PREVIEW_BOOKMARK, null);
-  if (sessionKey) requestGmPreview({ mode:'release', sessionKey });
+
   closePropViewer();
   closePuzzleModal();
   window.MinigameUI.resetSession();
@@ -1339,7 +1309,7 @@ function exitGmPlayerPreview() {
   currentState = null;
   document.body.classList.remove('is-gm-preview');
   document.getElementById('gm-preview-bar')?.classList.add('hidden');
-  switchView('home');
+  if (IS_STUDIO && !enterRoom) parent.TeacherStudio.close();
 }
 
 function verifyPreviewAnswer(cardCode, answer) {
@@ -1362,35 +1332,14 @@ function verifyPreviewAnswer(cardCode, answer) {
 // ===== 事件綁定：首頁 =====
 el.selectDeck.addEventListener('change', updateDeckPreview);
 
-const previewDeckSelect = document.getElementById('select-preview-deck');
-if (previewDeckSelect) {
-  previewDeckSelect.addEventListener('change', updatePreviewDeckDesc);
-}
-document.getElementById('btn-launch-preview-missions')?.addEventListener('click', () => launchGmPlayerPreview(true));
-document.getElementById('btn-launch-preview-all')?.addEventListener('click', () => launchGmPlayerPreview(false));
-const developmentTab = document.getElementById('btn-development-tab');
 const developmentRoomButton = document.getElementById('btn-development-room');
-let developmentDeckId = '';
-
-async function refreshDevelopmentMissions() {
-  try {
-    const response = await fetch('/api/gm/development-cards');
-    if (!response.ok) return;
-    const { enabled, deckId } = await response.json();
-    developmentDeckId = enabled ? deckId : '';
-    developmentTab.classList.toggle('hidden', !enabled);
-  } catch {
-    // 正式開房不依賴開發測試入口。
-  }
-}
-
-developmentRoomButton.addEventListener('click', () => {
+developmentRoomButton?.addEventListener('click', () => {
   const card = currentState?.myCards?.[selectedHandIndex];
   if (!previewDevelopment || !card || !currentState.isPreview) return;
   createHostedRoom(currentState.deckId, true, card.code);
 });
 
-document.getElementById('btn-gm-preview-exit')?.addEventListener('click', exitGmPlayerPreview);
+document.getElementById('btn-gm-preview-exit')?.addEventListener('click', () => exitGmPlayerPreview());
 document.getElementById('gm-preview-only-missions')?.addEventListener('change', (e) => {
   if (!isGmPreviewMode || !currentState?.isPreview) return;
   setGmPreviewCardFilter(e.target.checked);
@@ -1449,51 +1398,35 @@ document.getElementById('btn-gm-preview-answer')?.addEventListener('click', () =
   }
 });
 
-// /gm 首頁子分頁切換（開房 / 免開房預覽牌庫 / 記分板＆雙機同步）
-document.querySelectorAll('.gm-ptab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const target = btn.dataset.gmPtab;
-    if (target === 'development') {
-      if (developmentDeckId) launchGmPlayerPreview(true, { deckId: developmentDeckId });
-      return;
-    }
-    document.querySelectorAll('.gm-ptab').forEach((b) => b.classList.toggle('active', b === btn));
-    document.getElementById('gm-ptab-create').classList.toggle('hidden', target !== 'create');
-    document.getElementById('gm-ptab-preview')?.classList.toggle('hidden', target !== 'preview');
-    document.getElementById('gm-ptab-connect').classList.toggle('hidden', target !== 'connect');
-    if (target === 'preview') updatePreviewDeckDesc();
-  });
-});
-
 el.btnJoinBoard.addEventListener('click', () => {
   const roomId = el.inputGmRoomId.value.trim().toUpperCase();
-  if (!roomId) {
-    showToast('請輸入 4 碼房號！', 'error');
+  if (roomId.length !== 4) {
+    Hall.signal('請輸入 4 碼房號',true);
     el.inputGmRoomId.focus();
     return;
   }
-  socket.emit('board:join', { roomId }, (res) => {
+  Hall.submit(el.btnJoinBoard, 'board:join', {roomId}, res => {
     if (res.error) return showToast(res.error, 'error');
     isBoardMode = true;
-    el.btnBoardBackGm.classList.add('hidden');
+    el.btnBoardBackGm.textContent='返回入口';
+    el.btnBoardBackGm.classList.remove('hidden');
     switchView('board');
-    showToast(`已連線至房間 ${res.roomId} 大螢幕記分板！`, 'success');
   });
 });
 
 el.btnSyncGm.addEventListener('click', () => {
   const roomId = el.inputGmRoomId.value.trim().toUpperCase();
   const gmPin = el.inputGmPin.value.trim();
-  if (!roomId || !gmPin) {
-    showToast('請輸入 4 碼房號與 4 碼 GM 同步碼！', 'error');
+  if (roomId.length!==4 || gmPin.length!==4) {
+    Hall.signal('請確認 4 碼房號與同步碼',true);
     return;
   }
-  socket.emit('gm:syncJoin', { roomId, gmPin }, (res) => {
+  Hall.submit(el.btnSyncGm,'gm:syncJoin',{roomId,gmPin}, res => {
     if (res.error) return showToast(res.error, 'error');
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName: res.playerName });
     victoryShownForRoom = false;
     isBoardMode = false;
-    showToast(`已同步成為房間 ${res.roomId} 的主持人控場裝置！`, 'success');
+    SoundDesk.cue('join');
   });
 });
 
@@ -1503,6 +1436,7 @@ function enterBoardModeFromGM() {
   socket.emit('board:join', { roomId: currentState.roomId }, (res) => {
     if (res && res.error) return showToast(res.error, 'error');
     isBoardMode = true;
+    el.btnBoardBackGm.textContent='返回控場';
     el.btnBoardBackGm.classList.remove('hidden');
     switchView('board');
   });
@@ -1525,19 +1459,18 @@ el.btnBoardBackGm.addEventListener('click', () => {
   isBoardMode = false;
   window.closeBoardSpectate();
   clearInterval(boardTimerInterval);
+  boardState=null;
   if (socket.connected) socket.emit('board:leave', {});
+  SoundDesk.scene(currentState?.me?.isGM?'host':'home',currentState||{});
   if (currentState) {
     switchView(currentState.status === 'lobby' ? 'lobby' : 'game');
   } else {
+    if(new URLSearchParams(location.search).has('board'))history.replaceState(null,'',location.pathname);
     switchView('home');
   }
 });
 
-el.btnBoardSound.addEventListener('click', () => {
-  boardSoundEnabled = !boardSoundEnabled;
-  el.btnBoardSound.textContent = boardSoundEnabled ? '🔊 音效：開' : '🔇 音效：關';
-  if (boardSoundEnabled) playBoardSound('broadcast');
-});
+
 
 el.boardMiniQrBtn.addEventListener('click', () => {
   if (boardState) openQrModal(boardState.roomId);
@@ -1563,14 +1496,17 @@ function createHostedRoom(deckId, gmMode, developmentCardCode) {
   }
   if (!socket.connected) return showToast('請等重新連線後再開房。', 'error');
   if (developmentCardCode) developmentRoomButton.disabled = true;
-  socket.timeout(10000).emit('room:create', { playerName, deckId, gmMode, developmentCardCode }, (err, res) => {
+  if (!developmentCardCode) Hall.busy(el.btnCreateRoom,true);
+  const studioKey = IS_STUDIO && developmentCardCode ? sessionStorage.getItem('table_game_sim_key') : undefined;
+  socket.timeout(10000).emit('room:create', { playerName, deckId, gmMode, developmentCardCode,studioKey }, (err, res) => {
+    if (!developmentCardCode) Hall.busy(el.btnCreateRoom,false);
     if (developmentCardCode) developmentRoomButton.disabled = false;
     if (err) return showToast('開房未收到回覆，請確認連線。', 'error');
     if (res.error) return showToast(res.error, 'error');
-    if (developmentCardCode && isGmPreviewMode) exitGmPlayerPreview();
+    if (developmentCardCode && isGmPreviewMode) exitGmPlayerPreview(true);
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName });
     victoryShownForRoom = false;
-    showToast(`房間 ${res.roomId} 建立成功！`, 'success');
+    SoundDesk.cue('join');
   });
 }
 
@@ -1586,8 +1522,8 @@ el.btnJoinRoom.addEventListener('click', () => {
     el.inputName.focus();
     return;
   }
-  if (!roomId) {
-    showToast('請輸入 4 碼房號！', 'error');
+  if (roomId.length !== 4) {
+    Hall.signal('請輸入 4 碼房號',true);
     el.inputRoomId.focus();
     return;
   }
@@ -1595,28 +1531,21 @@ el.btnJoinRoom.addEventListener('click', () => {
   const tokenToTry =
     saved && saved.roomId === roomId && saved.playerName === playerName ? saved.playerToken : null;
 
-  socket.emit('room:join', { roomId, playerName, playerToken: tokenToTry }, (res) => {
-    if (res.error) return showToast(res.error, 'error');
+  Hall.submit(el.btnJoinRoom,'room:join',{roomId,playerName,playerToken:tokenToTry}, res => {
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName });
     victoryShownForRoom = false;
-    showToast(res.reconnected ? '已無縫重連回房間！' : `成功加入房間 ${res.roomId}！`, 'success');
+    if(res.reconnected)showToast('已重新連回房間','success');
   });
 });
 
 el.btnReconnect.addEventListener('click', () => {
   const session = loadSession();
   if (!session) return;
-  socket.emit(
+  Hall.submit(el.btnReconnect,
     'room:join',
     { roomId: session.roomId, playerName: session.playerName, playerToken: session.playerToken, resumeOnly: true },
     (res) => {
-      if (res.error) {
-        showToast(`重連失敗：${res.error}`, 'error');
-        clearSession();
-        el.reconnectBanner.classList.add('hidden');
-        return;
-      }
-      showToast('已重新連回房間並恢復手牌！', 'success');
+      SoundDesk.cue('join');
     }
   );
 });
@@ -1709,68 +1638,15 @@ function setClueOnlyCount(targetCount) {
 }
 
 function autoPickByPlayerCount() {
-  if (!currentState || !currentState.deckCards) return;
-  const n = Math.max(1, (currentState.players || []).filter((p) => !p.isGM && p.online !== false).length);
-  const cards = currentState.deckCards;
-  const missions = cards.filter((c) => c.type !== 'clue-only');
-  const clueOnly = cards.filter((c) => c.type === 'clue-only');
-
-  if (clueOnly.length === 0) {
-    // 非 clue-only 劇本（如入門 20 題或識別證）：依人數至少取 N 張（小團至少 4 張）
-    const target = Math.min(cards.length, Math.max(n, Math.min(4, cards.length)));
-    emitSelectCards(cards.slice(0, target).map((c) => c.code));
-    showToast(`✨ 已依 ${n} 位玩家自動挑選 ${target} 張牌卡`, 'success');
-    return;
-  }
-
-  // 任務目標數：2 人給 4 張（2 人各 2 題），3~5 人給 N+1 張，6~M 人給 min(M, N) 張，大團全選任務並補 clue-only
-  const targetMissionCount =
-    n <= 2
-      ? Math.min(missions.length, 4)
-      : n <= 5
-        ? Math.min(missions.length, n + 1)
-        : Math.min(missions.length, n);
-
-  const chosen = [];
-  const chosenSet = new Set();
-  const groupMap = new Map();
-  missions.forEach((c) => {
-    if (c.linkedGroup) {
-      if (!groupMap.has(c.linkedGroup)) groupMap.set(c.linkedGroup, []);
-      groupMap.get(c.linkedGroup).push(c);
-    }
-  });
-
-  // 小團（<= 2 人）優先跳過需要 4 條線索的題目，讓兩人配對更平均
-  const orderedMissions =
-    n <= 2
-      ? [...missions.filter((c) => (c.clueCount || 0) <= 2), ...missions.filter((c) => (c.clueCount || 0) > 2)]
-      : missions;
-
-  for (const c of orderedMissions) {
-    if (chosen.length >= targetMissionCount) break;
-    if (chosenSet.has(c.code)) continue;
-    if (c.linkedGroup) {
-      const grp = groupMap.get(c.linkedGroup) || [c];
-      if (chosen.length + grp.length <= Math.max(targetMissionCount, n)) {
-        grp.forEach((g) => {
-          chosen.push(g.code);
-          chosenSet.add(g.code);
-        });
-      }
-    } else {
-      chosen.push(c.code);
-      chosenSet.add(c.code);
-    }
-  }
-
-  const needClueOnly = Math.max(0, n - chosen.length);
-  const pickedClues = clueOnly.slice(0, Math.min(clueOnly.length, needClueOnly)).map((c) => c.code);
-  emitSelectCards([...chosen, ...pickedClues]);
-  showToast(`✨ 已依 ${n} 位玩家配牌：${chosen.length} 張任務 ＋ ${pickedClues.length} 張情報卡`, 'success');
+  if (!currentState?.deckCards || currentState.isDevelopmentDeck) return;
+  const n=currentState.players.filter(p=>!p.isGM&&p.online).length;
+  if(!n)return showToast('請先邀請玩家加入。','info');
+  const suggested=Hall.recommendation(currentState,n);
+  emitSelectCards(suggested.map(c=>c.code));
 }
 
 el.btnPickByPlayers?.addEventListener('click', autoPickByPlayerCount);
+document.getElementById('use-plan').onclick=autoPickByPlayerCount;
 el.btnPickAll.addEventListener('click', () => {
   if (!currentState || !currentState.deckCards) return;
   emitSelectCards(currentState.deckCards.map((c) => c.code));
@@ -1902,6 +1778,7 @@ socket.on('room:gmAlert', (alert) => {
   if (!alert) return;
   const msg = alert.title ? `${alert.title}：${alert.text}` : alert.text;
   if (alert.kind === 'broadcast') {
+    if(!isBoardMode && SoundDesk.isSource)playFxSound('broadcast');
     showToast(`📢 ${msg}`, 'broadcast', 5500);
   } else {
     showToast(msg, 'success');
@@ -1919,6 +1796,7 @@ socket.on('room:gmAlert', (alert) => {
 
 el.btnLeaveLobby.addEventListener('click', () => {
   clearSession();
+  if (IS_STUDIO) return parent.TeacherStudio.close();
   window.location.href = IS_GM_PORTAL ? '/gm' : '/';
 });
 
@@ -3789,12 +3667,27 @@ socket.on('room:kicked', ({ reason }) => {
   window.MinigameUI?.resetSession();
   currentState = null;
   knownLobbyPlayerIds.clear();
-  if (!isBoardMode) switchView('home');
+  if (!isBoardMode) { SoundDesk.scene('home'); switchView('home'); }
   showToast(reason || '你已被移出等待室', 'error');
 });
 
 socket.on('room:state', (state) => {
   if (isGmPreviewMode) return;
+  const previous=currentState;
+  if (!isBoardMode) {
+    SoundDesk.scene(state.me?.isGM?'host':'player',state);
+    if (!previous && state.status==='lobby' && !state.me?.isGM) {
+      Hall.ceremony('join',state);
+      SoundDesk.cue('join');
+    } else if (previous?.status==='lobby' && state.status==='playing') {
+      Hall.ceremony('deal',state);
+      SoundDesk.cue('deal');
+    }
+    if (state.me?.isGM && previous?.status==='playing' && state.gmCards?.some(c=>c.reviewAt&&!previous.gmCards?.find(p=>p.code===c.code)?.reviewAt)) {
+      SoundDesk.cue('approve');
+      showToast('收到實體任務驗收請求','info');
+    }
+  }
   if (currentState && (state.roomId !== currentState.roomId || state.startedAt !== currentState.startedAt || (state.status === 'lobby' && currentState.status !== 'lobby'))) {
     pendingLightboxCelebrate = null;
     closePropViewer();
@@ -3803,6 +3696,7 @@ socket.on('room:state', (state) => {
   }
   currentState = state;
   if (state.status === 'lobby') {
+    document.getElementById('host-actions').open=false;
     victoryShownForRoom = false;
     el.modalVictory.classList.add('hidden');
     closePuzzleModal();
@@ -3974,9 +3868,21 @@ function renderBoardSpectate() {
 // 大螢幕記分板事件
 socket.on('board:state', (bState) => {
   if (!isBoardMode) return;
+  SoundDesk.scene('board',bState);
+  if (boardState?.status==='lobby' && bState.status==='playing') {
+    Hall.ceremony('deal',bState);
+    SoundDesk.cue('deal');
+  }
+  const previousBoard=boardState;
   boardState = bState;
   if (bState.status === 'lobby' && boardSpectateCode) window.closeBoardSpectate();
   renderBoard(bState);
+  if(previousBoard?.status==='playing' && previousBoard.solvedCount<bState.solvedCount){
+    const solved=new Set(previousBoard.overview.filter(c=>c.solved).map(c=>c.code));
+    bState.overview.forEach((c,i)=>{
+      if(c.solved&&!solved.has(c.code))el.boardCaseGrid.children[i]?.classList.add('new-solve');
+    });
+  }
 });
 
 let boardWrongTimer = null;
@@ -4075,7 +3981,7 @@ socket.on('board:broadcast', ({ text, time }) => {
 function renderBoard(bState) {
   lastBoardState = bState;
   el.boardRoomId.textContent = bState.roomId;
-  el.boardDeckTitle.textContent = bState.deckTitle || '偵探案件進度看板';
+  el.boardDeckTitle.textContent = bState.deckTitle ? Hall.title({title:bState.deckTitle}) : '全隊進度';
   el.boardProgressText.textContent = `${bState.solvedCount} / ${bState.totalCount}`;
   const pct = bState.totalCount > 0 ? Math.round((bState.solvedCount / bState.totalCount) * 100) : 0;
   el.boardProgressFill.style.width = `${pct}%`;
@@ -4155,7 +4061,7 @@ function renderBoard(bState) {
           .join('')
       : `<span class="muted-text">等待偵探們掃碼入座中...</span>`;
     if (hasNewBoardPlayer && bState.leaderboard.length > 0 && typeof playFxSound === 'function') {
-      playFxSound('pop');
+      SoundDesk.cue('join');
     }
     return;
   }
@@ -4221,7 +4127,7 @@ socket.on('connect', () => {
     if (!isBoardMode || !boardState?.roomId) return;
     socket.timeout(10000).emit('board:join', { roomId: boardState.roomId }, (err, res) => {
       if (err || !res?.ok) showToast(res?.error || '記分板重新連線失敗，請確認房間狀態。', 'error');
-      else GameHealth.record('記分板已重新連線');
+      else { GameHealth.record('記分板已重新連線'); SoundDesk.reconnect(); }
     });
   };
   if (currentState && session && session.roomId && session.playerToken) {
@@ -4233,7 +4139,7 @@ socket.on('connect', () => {
       if (err || !res?.ok) {
         GameHealth.record('重新入房失敗');
         showToast(res?.error || '暫時無法重新入房，請確認連線後再試。', 'error');
-      } else GameHealth.record('重新連線');
+      } else { GameHealth.record('重新連線'); if(!isBoardMode)SoundDesk.reconnect(); }
       restoreBoard();
     });
   } else restoreBoard();
@@ -4242,13 +4148,13 @@ socket.on('connect', () => {
 // ===== 畫面渲染 =====
 function renderLobby(state) {
   el.lobbyRoomId.textContent = state.roomId;
-  el.lobbyDeckTitle.textContent = state.deckTitle;
+  el.lobbyDeckTitle.textContent = Hall.title({title:state.deckTitle});
   el.lobbyDeckDesc.textContent = state.deckDescription;
 
   const normalPlayersCount = state.players.filter((p) => !p.isGM).length;
   el.lobbyPlayerCount.textContent = state.gmMode
     ? `${normalPlayersCount} 位玩家 + 主持人`
-    : `${state.players.length}`;
+    : `${state.players.length} 位玩家`;
 
   const isHost = state.me && state.me.isHost;
   let hasNewLobbyPlayer = false;
@@ -4285,7 +4191,7 @@ function renderLobby(state) {
     .join('');
 
   if (hasNewLobbyPlayer && state.players.length > 1 && typeof playFxSound === 'function') {
-    playFxSound('pop');
+    SoundDesk.cue('join');
   }
 
   el.lobbyPlayerList.querySelectorAll('[data-kick-pid]').forEach((btn) => {
@@ -4302,6 +4208,7 @@ function renderLobby(state) {
 
   const isGM = state.me && state.me.isGM;
   el.hostDeckSwitcher.classList.toggle('hidden', !isHost);
+  document.getElementById('deal-guide').classList.toggle('hidden', !isHost||state.isDevelopmentDeck);
   el.lobbyCardPicker.classList.toggle('hidden', !isHost);
   el.btnStartGame.classList.toggle('hidden', !isHost);
   el.waitingHostMsg.classList.toggle('hidden', isHost);
@@ -4322,12 +4229,12 @@ function renderLobby(state) {
   if (isHost) {
     el.lobbySelectDeck.closest('.form-group')?.classList.toggle('hidden', !!state.isDevelopmentDeck);
     el.lobbySelectDeck.value = state.deckId;
-    const modeLabel = state.dealMode === 'manual' ? '依指定發牌' : '隨機平均發牌';
-    const readyCount = state.players.filter((p) => !p.isGM && p.online).length;
-    el.btnStartGame.textContent =
-      readyCount === 0
-        ? `⏳ 等待玩家掃碼進房後即可發牌（已選 ${state.selectedCardCount} 張）`
-        : `🚀 發牌開始遊戲（${readyCount} 位玩家 · ${state.selectedCardCount} 張 · ${modeLabel}）`;
+    el.btnPickByPlayers?.classList.toggle('hidden',!!state.isDevelopmentDeck);
+    const readyCount=state.players.filter(p=>!p.isGM&&p.online).length;
+    el.btnStartGame.disabled=!readyCount||!state.selectedCardCount;
+    el.btnStartGame.textContent= !readyCount?'等待玩家加入':!state.selectedCardCount?'請先挑選牌卡':
+      '發牌開始　'+readyCount+' 人 · '+state.selectedCardCount+' 張';
+    Hall.plan(state,readyCount);
     renderLobbyCardPicker(state);
     renderDealConfig(state);
   }
@@ -4407,7 +4314,7 @@ function renderLobbyCardPicker(state) {
   el.lobbyCardGrid.innerHTML = missionCards
     .map(
       (c) => `
-      <button type="button" class="picker-chip ${c.selected ? 'selected' : ''}" onclick="toggleLobbyCard('${escapeHtml(c.code)}')" title="${escapeHtml(c.puzzle || c.title)}">
+      <button type="button" class="picker-chip ${c.selected ? 'selected' : ''}" onclick="toggleLobbyCard('${escapeHtml(c.code)}')" title="${escapeHtml(c.title)}">
         <span class="picker-check">${c.selected ? '☑' : '☐'}</span>
         <span class="picker-code">${escapeHtml(c.cardNumber || c.code)}</span>
         <span class="picker-title">${escapeHtml(c.title)}</span>
@@ -4806,12 +4713,15 @@ function renderGmPlayersHands(state) {
 
 function renderGmCards(state) {
   const cards = state.gmCards || [];
+  Hall.brief(state);
   el.gmCardsCount.textContent = `${cards.length} 題`;
 
   const keyword = el.inputGmFilter.value.trim().toUpperCase();
   const statusFilter = el.selectGmStatus.value;
 
   const filtered = cards.filter((c) => {
+    if (statusFilter==='review' && !c.reviewAt) return false;
+    if (statusFilter==='idle' && !Hall.idle(c,state)) return false;
     if (statusFilter === 'unsolved' && c.solved) return false;
     if (statusFilter === 'solved' && !c.solved) return false;
     if (!keyword) return true;
@@ -4832,6 +4742,7 @@ function renderGmCards(state) {
 
   const normalPlayers = state.players.filter((p) => !p.isGM);
 
+  filtered.sort((a,b)=>Number(!!b.reviewAt)-Number(!!a.reviewAt));
   el.gmCardsContainer.innerHTML = filtered
     .map((c) => {
       const transferCardCode = c.cardCode || c.code;
@@ -4853,7 +4764,8 @@ function renderGmCards(state) {
           : `<div class="muted-text small">（此題無外部線索）</div>`;
 
       return `
-        <article class="gm-card-item ${c.solved ? 'solved' : ''}">
+        <article class="gm-card-item ${c.solved ? 'solved' : ''} ${c.reviewAt?'for-review':''}">
+          ${c.reviewAt?'<strong class="case-flag">等待驗收</strong>':Hall.idle(c,state)?'<span class="case-flag">5 分鐘無操作</span>':''}
           <div class="gm-card-top">
             <div class="card-code-wrap">
               <span class="card-code">${escapeHtml(c.cardNumber || c.code)}</span>
@@ -4866,10 +4778,10 @@ function renderGmCards(state) {
           </div>
 
           <div class="gm-card-body">
-            <div class="gm-answer-line">
+            ${c.type==='minigame' && !c.answers?.length ? '' : `<div class="gm-answer-line">
               <span class="gm-answer-label">${c.verifyType === 'gm-approve' ? '驗收方式' : '正確答案'}</span>
               <code class="gm-answer-code">${c.verifyType === 'gm-approve' ? '📦 實體成品交給主持人審核' : escapeHtml((c.answers || []).join(' / '))}</code>
-            </div>
+            </div>`}
             <div class="gm-puzzle-text">${escapeHtml(c.puzzle)}</div>
             ${c.props && c.props.length ? `<div class="gm-prop-inline">📦 實體道具：${c.props.map((pr) => `✪ ${escapeHtml(pr)}`).join('、')}</div>` : ''}
             ${c.onSolveNotice ? `<div class="gm-hint-preview revealed">🔔 過關連動：${escapeHtml(c.onSolveNotice)}</div>` : ''}
@@ -5216,7 +5128,8 @@ function renderMyCards(state, opts = {}) {
       if (m.solved) {
         actionZoneHtml = `<div class="fc-solved-line">✨ 任務 ${escapeHtml(m.code)} 已達成！</div>`;
       } else if (m.verifyType === 'gm-approve') {
-        actionZoneHtml = `<div class="fc-approve-line">📦 實體成品完成後交給主持人審核過關</div>`;
+        actionZoneHtml = `<div class="fc-approve-line">實體成品交給主持人驗收
+          ${!state.isPreview && state.gmMode ? `<button class="btn btn-primary btn-xs" onclick="requestReview('${escapeHtml(m.code)}')" ${m.reviewPending?'disabled':''}>${m.reviewPending?'已通知，等待驗收':'通知主持人'}</button>` : ''}</div>`;
       } else if (m.verifyType === 'time') {
         actionZoneHtml = buildTimeWheelHtml(m.code, m.minuteStep || 1);
       } else if (m.verifyType === 'shape-seq') {
@@ -5631,7 +5544,10 @@ function renderVictoryModal(state) {
 function startTimer(startedAt) {
   stopTimer();
   if (!startedAt) return;
+  let minute = Math.floor(Date.now()/60000);
   const update = () => {
+    const next=Math.floor(Date.now()/60000);
+    if(next!==minute && currentState?.me?.isGM) { minute=next; renderGmCards(currentState); }
     el.statTimer.textContent = formatDuration(Date.now() - startedAt);
   };
   update();
@@ -5654,6 +5570,12 @@ window.quickFillAnswer = (code) => {
       el.inputAnswer.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
+};
+
+window.requestReview = cardCode => {
+  socket.emit('game:review',{cardCode},res=>{
+    showToast(res?.ok?'已通知主持人，請準備成品。':res?.error||'送出失敗',res?.ok?'success':'error');
+  });
 };
 
 window.toggleShareCard = (cardCode) => {
@@ -5688,6 +5610,7 @@ window.openPuzzleModal = (code) => {
 };
 
 window.selectHandCard = (idx) => {
+  if(idx!==selectedHandIndex) SoundDesk.cue('flip');
   selectedHandIndex = idx;
   if (currentState) renderMyCards(currentState);
 };

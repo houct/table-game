@@ -5871,11 +5871,8 @@
   // ===== 雙卡協力階段慶祝與擊掌開門共用工具 =====
   function playStageClearSfx() {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!gaAudioCtx) gaAudioCtx = new AC();
-      if (gaAudioCtx.state === 'suspended') gaAudioCtx.resume();
-      const ctx = gaAudioCtx;
+      const ctx = SoundDesk.context();
+      if (!ctx) return;
       const t0 = ctx.currentTime;
       [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -5886,7 +5883,7 @@
         g.gain.setValueAtTime(0.001, ts);
         g.gain.linearRampToValueAtTime(idx === 3 ? 0.14 : 0.1, ts + 0.02);
         g.gain.exponentialRampToValueAtTime(0.001, ts + (idx === 3 ? 0.48 : 0.28));
-        osc.connect(g).connect(ctx.destination);
+        osc.connect(g).connect(SoundDesk.effects);
         osc.start(ts);
         osc.stop(ts + 0.5);
       });
@@ -6337,14 +6334,10 @@
     }
   }
 
-  let gaAudioCtx = null;
   function playGaRollSfx(dist, hitBall, docked) {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!gaAudioCtx) gaAudioCtx = new AC();
-      if (gaAudioCtx.state === 'suspended') gaAudioCtx.resume();
-      const ctx = gaAudioCtx;
+      const ctx = SoundDesk.context();
+      if (!ctx) return;
       const t0 = ctx.currentTime;
       const rollSec = .055 + Math.sqrt(dist) * .172;
 
@@ -6356,7 +6349,7 @@
       pivOsc.frequency.exponentialRampToValueAtTime(140, t0 + 0.055);
       pivGain.gain.setValueAtTime(0.08, t0);
       pivGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
-      pivOsc.connect(pivGain).connect(ctx.destination);
+      pivOsc.connect(pivGain).connect(SoundDesk.effects);
       pivOsc.start(t0);
       pivOsc.stop(t0 + 0.065);
 
@@ -6378,7 +6371,7 @@
       nGain.gain.linearRampToValueAtTime(0.16, t0 + 0.04);
       nGain.gain.setValueAtTime(0.14, t0 + rollSec * 0.8);
       nGain.gain.exponentialRampToValueAtTime(0.001, t0 + rollSec + 0.02);
-      noiseSrc.connect(bp).connect(nGain).connect(ctx.destination);
+      noiseSrc.connect(bp).connect(nGain).connect(SoundDesk.effects);
       noiseSrc.start(t0);
       noiseSrc.stop(t0 + rollSec + 0.03);
 
@@ -6391,7 +6384,7 @@
       rumGain.gain.setValueAtTime(0.001, t0);
       rumGain.gain.linearRampToValueAtTime(0.075, t0 + 0.05);
       rumGain.gain.exponentialRampToValueAtTime(0.001, t0 + rollSec);
-      rumOsc.connect(rumGain).connect(ctx.destination);
+      rumOsc.connect(rumGain).connect(SoundDesk.effects);
       rumOsc.start(t0);
       rumOsc.stop(t0 + rollSec + 0.01);
 
@@ -6404,7 +6397,7 @@
       thud.frequency.exponentialRampToValueAtTime(46, tHit + 0.085);
       thudGain.gain.setValueAtTime(0.24, tHit);
       thudGain.gain.exponentialRampToValueAtTime(0.001, tHit + 0.095);
-      thud.connect(thudGain).connect(ctx.destination);
+      thud.connect(thudGain).connect(SoundDesk.effects);
       thud.start(tHit);
       thud.stop(tHit + 0.1);
 
@@ -6418,7 +6411,7 @@
           clack.frequency.exponentialRampToValueAtTime(freq * 0.72, tHit + 0.065);
           cGain.gain.setValueAtTime(idx === 0 ? 0.16 : 0.09, tHit);
           cGain.gain.exponentialRampToValueAtTime(0.001, tHit + 0.075);
-          clack.connect(cGain).connect(ctx.destination);
+          clack.connect(cGain).connect(SoundDesk.effects);
           clack.start(tHit);
           clack.stop(tHit + 0.08);
         });
@@ -6434,7 +6427,7 @@
           ch.frequency.setValueAtTime(f, tDock + idx * 0.025);
           g.gain.setValueAtTime(0.06, tDock + idx * 0.025);
           g.gain.exponentialRampToValueAtTime(0.001, tDock + idx * 0.025 + 0.28);
-          ch.connect(g).connect(ctx.destination);
+          ch.connect(g).connect(SoundDesk.effects);
           ch.start(tDock + idx * 0.025);
           ch.stop(tDock + idx * 0.025 + 0.3);
         });
@@ -6747,11 +6740,8 @@
 
   function playPhbSfx(kind) {
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!window.__phbAudioCtx) window.__phbAudioCtx = new AC();
-      const ctx = window.__phbAudioCtx;
-      if (ctx.state === 'suspended') ctx.resume();
+      const ctx = SoundDesk.context();
+      if (!ctx) return;
       const now = ctx.currentTime;
 
       if (kind === 'fall') {
@@ -6765,7 +6755,7 @@
         gain.gain.linearRampToValueAtTime(0.18, now + 0.05);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundDesk.effects);
         osc.start(now);
         osc.stop(now + 0.94);
 
@@ -6778,7 +6768,7 @@
         tg.gain.linearRampToValueAtTime(0.24, now + 0.87);
         tg.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
         thud.connect(tg);
-        tg.connect(ctx.destination);
+        tg.connect(SoundDesk.effects);
         thud.start(now + 0.84);
         thud.stop(now + 1.12);
         return;
@@ -6796,7 +6786,7 @@
         gain.gain.linearRampToValueAtTime(0.13, now + 0.03);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundDesk.effects);
         osc.start(now);
         osc.stop(now + 0.52);
         return;
@@ -6813,7 +6803,7 @@
         gain.gain.linearRampToValueAtTime(0.2, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(SoundDesk.effects);
         osc.start(now);
         osc.stop(now + 0.42);
         return;
@@ -6832,7 +6822,7 @@
           g.gain.linearRampToValueAtTime(0.16, t0 + 0.03);
           g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.42);
           osc.connect(g);
-          g.connect(ctx.destination);
+          g.connect(SoundDesk.effects);
           osc.start(t0);
           osc.stop(t0 + 0.45);
         });

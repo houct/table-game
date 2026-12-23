@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" fill="none">
+<defs>
+ <linearGradient id="g" x2=".5" y2="1"><stop stop-color="#ffe9ac"/><stop offset=".46" stop-color="#f9cb6a"/><stop offset=".51" stop-color="#bc762d"/><stop offset="1" stop-color="#f2cb81"/></linearGradient>
+ <radialGradient id="gem" cx=".35" cy=".2" r=".86"><stop stop-color="#4acbd3"/><stop offset=".4" stop-color="#207e99"/><stop offset="1" stop-color="#0d243b"/></radialGradient>
+ <g id="point"><path d="M-12 -12 0 -93 12 -12" fill="url(#g)" stroke="#ffdf92" stroke-width=".9"/><path d="M0 -93 12 -12 0 0" fill="#ab672b"/><path d="M0 -93 -12 -12 -6 -17Z" fill="#fff2c4"/></g>
+ <g id="rose"><use href="#point"/><use href="#point" transform="rotate(90)"/><use href="#point" transform="rotate(180)"/><use href="#point" transform="rotate(270)"/></g>
+</defs>
+<circle r="77" stroke="#cb9655"/><circle r="72" stroke="url(#g)" stroke-width="3" fill="#0b2238"/><circle r="65" stroke="#fdcd77" stroke-dasharray="1 7.51" stroke-width="6"/>
+<circle r="58" fill="url(#gem)" stroke="#c18a49" stroke-width="1.5"/><circle r="51" stroke="#8fdde0" opacity=".62" stroke-width=".8"/>
+<use href="#rose" transform="rotate(45) scale(.71)"/><use href="#rose"/>
+<circle r="24" stroke="#4e351c" stroke-width="3" fill="url(#g)"/><circle r="20" stroke="#fff1bd" fill="#172339"/>
+<path d="M-4 -1A7.5 7.5 0 1 1 4 -1L7 11H-7Z" fill="#ffda80"/>
+</svg>
