@@ -1,6 +1,6 @@
 const POKEMON_DECK_ID = 'minigame-lab';
 const DEVELOPMENT_DECK_ID = 'minigame-lab-dev';
-const CARD_LIMIT = 40;
+const CARD_LIMIT = 38;
 
 function developmentOrder(card) {
   if (Number.isInteger(card.developmentOrder)) return card.developmentOrder;
@@ -38,11 +38,12 @@ function preparePokemonCards(cards) {
     ...card,
     releaseStatus: card.releaseStatus === 'draft' || draftGroups.has(card.linkedGroup) ? 'draft' : 'released',
   }));
-  const released = ordered.filter((card) => card.releaseStatus === 'released');
-  if (released.filter((card) => card.type !== 'clue-only').length > CARD_LIMIT) {
+  // 純提示卡只供開發測試房掛載線索，正式牌組不以提示卡補位。
+  const released = ordered.filter((card) => card.releaseStatus === 'released' && card.type !== 'clue-only');
+  if (released.length > CARD_LIMIT) {
     throw new Error(`正式任務超過 ${CARD_LIMIT} 張，請調整發行狀態。`);
   }
-  const official = released.slice(0, CARD_LIMIT).map((card, i) => ({
+  const official = released.map((card, i) => ({
     ...card,
     cardNumber: String(i + 1).padStart(2, '0'),
   }));

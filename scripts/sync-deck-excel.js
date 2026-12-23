@@ -224,7 +224,7 @@ ${rowXmls.join('\n')}
       clues[1] || '',
       c.hint || '',
       c.cardNumber || '',
-      c.releaseStatus === 'draft' ? '開發中' : c.cardNumber ? '正式' : '候補',
+      c.type === 'clue-only' ? '測試支援' : c.releaseStatus === 'draft' ? '開發中' : '正式',
     ];
   });
   const sheet1Xml = buildSheetXml(cardHeaders, cardRows, [12, 22, 28, 18, 34, 48, 42, 42, 34, 18, 18], 3);

@@ -380,11 +380,19 @@ function getUsedClues(roomId) {
   }
 }
 
+function clueMarkKey(state, card, idx) {
+  const key = `${card.code}_${idx}`;
+  if (!isPokemonDeck(state) || state.isPreview) return key;
+  const clue = card.clues[idx];
+  return `${key}_${state.startedAt}_${clue.id}_${clue.revision || 0}`;
+}
+
 function toggleUsedClue(roomId, clueKey) {
   const set = getUsedClues(roomId);
   if (set.has(clueKey)) set.delete(clueKey);
   else set.add(clueKey);
   try { localStorage.setItem(USED_CLUES_PREFIX + roomId, JSON.stringify([...set])); } catch { showToast('無法儲存線索標記，請檢查瀏覽器儲存空間。', 'error'); }
+  return set.has(clueKey);
 }
 
 function getCardNote(roomId, cardCode) {
@@ -1824,15 +1832,6 @@ socket.on('room:clueUpdated', (info) => {
       const prev = clueUpdateMeta.get(info.targetCode) || { count: 0, unread: false };
       nextCount = prev.count + 1;
       clueUpdateMeta.set(info.targetCode, { count: nextCount, unread: true });
-      // 若玩家先前把舊線索勾成「已用畢」，自動取消勾選以免漏看新線索
-      myCards.forEach((c) => {
-        if (!Array.isArray(info.carrierCodes) || !info.carrierCodes.includes(c.code)) return;
-        (c.clues || []).forEach((cl, idx) => {
-          if (cl.targetCode === info.targetCode) {
-            usedClues.delete(`${c.code}_${idx}`);
-          }
-        });
-      });
     }
     const label = info.displayLabel || info.title || '隊友任務';
     showRerollAlertModal({
@@ -3779,6 +3778,7 @@ socket.on('room:state', (state) => {
     }
   }
   if (currentState && (state.roomId !== currentState.roomId || state.startedAt !== currentState.startedAt || (state.status === 'lobby' && currentState.status !== 'lobby'))) {
+    clueUpdateMeta.clear();
     pendingLightboxCelebrate = null;
     closePropViewer();
     closePuzzleModal();
@@ -4706,7 +4706,7 @@ function renderPuzzleModal(state) {
     el.pmCluesSection.classList.remove('hidden');
     el.pmCluesWrap.innerHTML = card.clues
       .map((cl, idx) => {
-        const clueKey = `${card.code}_${idx}`;
+        const clueKey = clueMarkKey(state, card, idx);
         const isUsed = myCard && usedClues.has(clueKey);
         return `
           <div class="clue-item ${isUsed ? 'used' : ''}">
@@ -5119,6 +5119,15 @@ function renderMyCards(state, opts = {}) {
   const activeIdx = typeof opts.overrideIndex === 'number' ? opts.overrideIndex : selectedHandIndex;
   const keyword = el.inputFilterCode ? el.inputFilterCode.value.trim().toUpperCase() : '';
   const usedClues = getUsedClues(state.roomId);
+  // 現場口頭轉告，由玩家自行勾選。即使本卡已解開，隊友仍可能需要這條線索。
+  const showReminders = isPokemonDeck(state) && !state.isPreview && state.status === 'playing';
+  const openTargets = new Set(showReminders ? state.overview
+    .filter(o => !o.solved && o.ownerId !== state.me.id).map(o => o.code) : []);
+  function pending(card, idx) {
+    const clue = card.clues[idx];
+    return openTargets.has(clue.targetCode) && !clue.delivered && !usedClues.has(clueMarkKey(state, card, idx));
+  }
+  const pendingCount = card => showReminders ? card.clues.filter((_,i) => pending(card, i)).length : 0;
 
   if (!skipChrome) {
     // 水平手牌膠囊切換列
@@ -5141,6 +5150,7 @@ function renderMyCards(state, opts = {}) {
                   cl.text.toUpperCase().includes(keyword)
               ));
         const isMissionCard = c.isBadge ? !!c.mission : c.type !== 'clue-only';
+        const remaining = pendingCount(c);
         const label = state.isPreview && state.isDevelopmentDeck
           ? (c.solved ? '✅ ' : '') + escapeHtml(c.title)
           : c.isBadge
@@ -5150,7 +5160,7 @@ function renderMyCards(state, opts = {}) {
             : `${c.solved ? '✅' : isMissionCard ? '🎯' : ''}${escapeHtml(c.code)}`;
         return `
           <button type="button" class="hand-pill ${idx === selectedHandIndex ? 'active' : ''} ${c.solved ? 'solved' : isMissionCard ? 'is-mission' : ''} ${hasMatch ? 'matched' : ''}" onclick="selectHandCard(${idx})">
-            ${label}
+            ${label}${remaining ? `<span class="clue-wait-count" aria-label="待轉告 ${remaining} 條">${remaining}</span>` : ''}
           </button>`;
       })
       .join('');
@@ -5351,7 +5361,7 @@ function renderMyCards(state, opts = {}) {
     card.clues && card.clues.length > 0
       ? card.clues
           .map((cl, idx) => {
-            const clueKey = `${card.code}_${idx}`;
+            const clueKey = clueMarkKey(state, card, idx);
             const isUsed = usedClues.has(clueKey);
             const targetDisp = cl.hideTarget ? '' : getCardDisplayName(state, cl.targetCode);
             const matchTarget =
@@ -5370,12 +5380,12 @@ function renderMyCards(state, opts = {}) {
             const isJustUpdated = !!(updateMeta && updateMeta.unread && !targetSolved);
             const updatedBadgeText = updateMeta && updateMeta.count >= 2 ? `🆕 第 ${updateMeta.count} 次更新` : '🆕 剛更新';
             return `
-              <div class="clue-item ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
+              <div class="clue-item ${pending(card, idx) ? 'clue-waiting' : ''} ${isUsed ? 'used' : ''} ${matchTarget ? 'clue-hit' : ''} ${isJustUpdated ? 'clue-just-updated' : ''}">
                 <div class="clue-header">
                   <span class="clue-target">${cl.hideTarget ? (window.Workbench.clueBadge(cl.emblemRole) || '📜 隨身密語') : `🔑 給 ${escapeHtml(targetDisp)}`}${isJustUpdated ? ` <button type="button" class="clue-updated-badge" onclick="dismissClueUpdated('${escapeHtml(cl.targetCode)}')" title="點擊標記已讀">${updatedBadgeText} ✕</button>` : ''}</span>
                   <label class="clue-used-toggle">
                     <input type="checkbox" ${isUsed ? 'checked' : ''} onchange="onToggleClueUsed('${escapeHtml(clueKey)}')" />
-                    已用畢
+                    ${showReminders && !state.myCards.some(c => c.code === cl.targetCode) ? '已轉告' : '已用畢'}
                   </label>
                 </div>
                 ${
@@ -5482,6 +5492,7 @@ function renderMyCards(state, opts = {}) {
         <div class="dc-section dc-others-clues-section">
           <div class="dc-section-head">
             <h4>🗝️ 給他人的提示</h4>
+            ${pendingCount(card) ? `<span class="clue-wait-count">待轉告 ${pendingCount(card)} 條</span>` : ''}
           </div>
           <div class="clues-wrap">${othersCluesHtml}</div>
         </div>
@@ -6170,8 +6181,7 @@ window.dismissClueUpdated = (targetCode) => {
 
 window.onToggleClueUsed = (clueKey) => {
   if (!currentState) return;
-  toggleUsedClue(currentState.roomId, clueKey);
-  if (usedClues.has(clueKey)) {
+  if (toggleUsedClue(currentState.roomId, clueKey)) {
     const [cardCode, idxStr] = String(clueKey).split('_');
     const idx = Number(idxStr);
     const card = (currentState.myCards || []).find((c) => c.code === cardCode);

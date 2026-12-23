@@ -79,9 +79,11 @@ window.TeacherStudio = (() => {
     // Snapshot the visible groups in reading order. A matched pair keeps both roles.
     const results=[];
     let count=0;
+    const showClues=screen==='library' && deck.cards.some(clue);
+    if(filter==='clue'&&!showClues)filter='all';
     document.querySelectorAll('[data-filter]').forEach(btn=>{
       btn.setAttribute('aria-pressed',String(filter===btn.dataset.filter));
-      btn.classList.toggle('hidden',btn.dataset.filter==='clue'&&screen!=='library');
+      btn.classList.toggle('hidden',btn.dataset.filter==='clue'&&!showClues);
     });
     for(const cards of groups(deck)){
       const c=cards[0],type=clue(c)?'clue':cards.length>1?'pair':'solo';

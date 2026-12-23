@@ -138,7 +138,7 @@ function normalizeDeck(rawDeck) {
     deckMode: 'puzzle',
     candidateRoles: Array.isArray(rawDeck.candidateRoles) ? rawDeck.candidateRoles : [],
     maxSharedSlots: rawDeck.maxSharedSlots || 3,
-    missionCount: cards.length,
+    missionCount: new Set(cards.filter(c => c.type !== 'clue-only').map(c => c.linkedGroup || c.code)).size,
     cards,
   };
 }
@@ -180,7 +180,7 @@ function getDeckSummaries() {
       title: d.title,
       description: d.description || '',
       cardCount: d.cards.length,
-      missionCount: d.missionCount || new Set(d.cards.filter(c => d.deckMode === 'badge' ? c.mission : c.type !== 'clue-only').map(c => c.linkedGroup || c.code)).size,
+      missionCount: d.missionCount,
       maxSharedSlots: d.maxSharedSlots || 3,
     }))
     .sort((a, b) => (a.deckId === 'oz-fairytale' ? -1 : b.deckId === 'oz-fairytale' ? 1 : 0));
@@ -603,19 +603,27 @@ function mountCluesForActiveCards(room) {
   }
 
   const allCodes = activeCards.map((c) => c.code);
-  const shuffledCards = shuffle(activeCards);
+  // 先放固定詩句與雙卡線索，再讓一般線索優先分給負擔較輕的牌。
+  const shuffledCards = shuffle(activeCards).sort((a,b) => (b.fixedClues?.length || 0) - (a.fixedClues?.length || 0));
 
   const cardByCode = new Map(activeCards.map((c) => [c.code, c]));
 
   for (const card of shuffledCards) {
     if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
+      // 自選小牌組可能缺少某些伊布。保留原詩章圖示，缺席者的詩句盡量拆給其他玩家。
+      const carriers = card.fixedClues.map(fc => allCodes.includes(fc.carrierCode) ? fc.carrierCode :
+        allCodes.find(code => fc.carrierRole && room.cardRoles[code]?.name === fc.carrierRole));
+      const used = new Set([card.code, ...carriers.filter(Boolean)]);
+      const owners = new Set([...used].map(code => ownerByCard.get(code)));
       card.fixedClues.forEach((fc, idx) => {
-        let chosenCarrier = null;
-        if (fc.carrierCode && allCodes.includes(fc.carrierCode)) {
-          chosenCarrier = fc.carrierCode;
-        } else {
-          const carrierEntry = Object.entries(room.cardRoles).find(([, r]) => r && r.name === fc.carrierRole);
-          chosenCarrier = carrierEntry ? carrierEntry[0] : allCodes.find((code) => code !== card.code) || card.code;
+        let chosenCarrier = carriers[idx];
+        if (!chosenCarrier) {
+          const others = allCodes.filter(code => code !== card.code)
+            .sort((a,b) => runtimeClues[a].length - runtimeClues[b].length);
+          chosenCarrier = others.find(code => !owners.has(ownerByCard.get(code))) ||
+            others.find(code => !used.has(code)) || others[0] || card.code;
+          used.add(chosenCarrier);
+          owners.add(ownerByCard.get(chosenCarrier));
         }
         runtimeClues[chosenCarrier].push({
           id: `clue_${card.code}_${idx}`,
@@ -2760,7 +2768,7 @@ io.on('connection', (socket) => {
 
     addSystemMessage(
       room,
-      `🔀 已將本局 ${allCodes.length} 張卡牌重新平均分配給目前的 ${onlinePlayers.length} 位在線玩家並重新掛載線索（解題進度保留）。`
+      `🔀 已將本局 ${room.selectedCardCodes.length} 張卡牌重新平均分配給目前的 ${onlinePlayers.length} 位在線玩家並重新掛載線索（解題進度保留）。`
     );
     callback?.({ ok: true });
     broadcastRoomState(room);

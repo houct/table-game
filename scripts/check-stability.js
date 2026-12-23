@@ -66,13 +66,27 @@ async function previews(url, key) {
     return res.json();
   };
   const deck = await get('deck/minigame-lab');
+  assert.equal(deck.cards.length, 38);
+  assert.equal(deck.missionCount, 28);
+  assert.equal(deck.cards.filter(c => !c.linkedGroup).length, 18);
+  assert(deck.cards.every((c,i) => c.type !== 'clue-only' && c.releaseStatus === 'released' &&
+    c.cardNumber === String(i + 1).padStart(2, '0')));
+  assert.deepEqual(deck.cards.slice(16,18).map(c=>c.code), ['MG67','MG68']);
+  assert.deepEqual(deck.cards.slice(-4).map(c=>c.code), ['MG62','MG63','MG71','MG72']);
+  for (let i=18; i<38; i+=2) {
+    const [a,b] = deck.cards.slice(i,i+2);
+    assert(a.linkedGroup && a.linkedGroup === b.linkedGroup);
+    assert.deepEqual([a.twinRole,b.twinRole], ['A','B']);
+  }
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
+  assert.equal(dev.missions.length, 11);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
   assert.equal(publicDecks.find(d => d.deckId === deck.deckId).cardCount, deck.cards.length);
+  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 28);
   const hand = await get('deck/' + dev.deckId + '?all=1');
   assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
   const released = new Set(deck.cards.map(c => c.code));
@@ -166,7 +180,7 @@ async function multiplayer(url, clients, key) {
   assert.ok((await gm.timeout(5000).emitWithAck('room:selectDeck', {deckId: DEVELOPMENT_DECK_ID})).error);
   const board = client();
   await request(board, 'board:join', { roomId });
-  const players = Array.from({ length: 40 }, () => client());
+  const players = Array.from({ length: 38 }, () => client());
   const credentials = await Promise.all(players.map((socket, i) =>
     request(socket, 'room:join', { roomId, playerName: 'Player' + i })));
   await request(gm, 'game:start');
@@ -174,6 +188,8 @@ async function multiplayer(url, clients, key) {
     players.every(s => s.state?.status === 'playing'), 'game start');
   assert.ok(gm.state.gmPin && gm.state.gmCards.length);
   for (const { state } of players) {
+    assert.equal(state.myCards.length, 1);
+    assert.notEqual(state.myCards[0].type, 'clue-only');
     assert.equal(state.gmPin, null);
     assert.equal(state.gmCards, null);
     assert.ok(state.players.every(p => !p.handCodes));
@@ -191,6 +207,15 @@ async function multiplayer(url, clients, key) {
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
   const hands = () => players.flatMap(socket => socket.state.myCards);
+  assert.equal(new Set(hands().map(c=>c.code)).size, 38);
+  assert.equal(new Set(hands().map(c=>c.character)).size, 38);
+  for (const type of ['deep-dive','parallel-mosaic','folded-realm','moon-circus']) {
+    const cards = hands().filter(c=>c.minigame===type);
+    assert(cards.length && cards.every(c=>c.minigameState?.type===type));
+    if (cards.length === 2) assert.deepEqual(cards.map(c=>c.twinRole).sort(), ['A','B']);
+    else assert.equal(hands().filter(c=>c.clues.some(cl=>cl.targetCode===cards[0].code)).length, 2);
+  }
+  console.log('Official deck: 38 players, 38 unique roles, 18 solos and 10 pairs OK');
   const isStele = card => card.propImages?.some(image => image.code === 'P_STELE');
   const steleIndex = players.findIndex(s => s.state.myCards.some(isStele));
   const reader = players[steleIndex];
@@ -244,6 +269,9 @@ async function multiplayer(url, clients, key) {
   assert.equal(verses.length, 4);
   assert.equal(new Set(verses.map(cl => cl.emblemRole)).size, 4);
   assert(verses.every(cl => cl.hideTarget));
+  const poets = hands().filter(c => c.clues.some(cl => cl.emblemRole));
+  assert.deepEqual(poets.map(c=>c.code).sort(), ['MG41','MG42','MG62','MG63']);
+  assert(poets.every(c => c.clues.some(cl => cl.emblemRole === c.character)));
   for (const type of ['chemistry-lab', 'water-jugs', 'river-crossing', 'rune-fifteen', 'blind-maze']) {
     const owner = players.find(s => s.state.myCards.some(c => c.minigame === type));
     const {code, minigameState} = owner.state.myCards.find(c => c.minigame === type);
@@ -292,6 +320,7 @@ async function multiplayer(url, clients, key) {
     const expected = createMinigameState(type, null, {variantIndex:Number(id.slice(-1)) - 1});
     assert.equal(id, expected.variantId);
     await until(() => carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]), 'new clues');
+    assert(carried().every(cl => cl.revision === 1));
     assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
   }
   const packer = players.find(s => s.state.myCards.some(c => c.minigame === 'backpack-pack'));
@@ -369,6 +398,24 @@ async function multiplayer(url, clients, key) {
   await until(() => restoredBoard.board?.status === 'playing', 'restoring scoreboard');
   await request(gm, 'game:returnLobby');
   await until(() => back.state.status === 'lobby' && restoredBoard.board.status === 'lobby', 'return lobby');
+  // Keep the original 40-client stress case. A smaller selection may omit all four fixed carriers.
+  players[owner] = back;
+  for (let i=38; i<40; i++) {
+    const extra = client();
+    await request(extra, 'room:join', { roomId, playerName:'Player'+i });
+    players.push(extra);
+  }
+  await request(gm, 'game:start');
+  await until(() => players.every(p=>p.state?.status==='playing'), '40 connected');
+  assert.equal(players.filter(p=>!p.state.myCards.length).length, 2);
+  await request(gm, 'game:returnLobby');
+  await until(() => players.every(p=>p.state.status==='lobby'), '40 in lobby');
+  const selection = await request(gm, 'room:selectCards', {cardCodes:['MG10','MG02','MG03','MG05','MG06','MG14']});
+  assert.equal(selection.count, 5);
+  await request(gm, 'game:start');
+  await until(() => players.every(p=>p.state.status==='playing'), 'small selection');
+  assert.equal(hands().filter(c=>c.clues.some(cl=>cl.emblemRole)).length, 4);
+  await request(gm, 'game:returnLobby');
   // Physical props can be submitted only by their current owner. Repeated taps
   // preserve the first request time, and approval removes the pending marker.
   const teacher=client(), students=[client(),client()];
@@ -414,6 +461,16 @@ async function multiplayer(url, clients, key) {
   await until(()=>reviewed().solved && !reviewed().reviewAt,'review approval');
   console.log('Physical mission: request, ownership and approval OK');
   const dev = await (await fetch(url + '/api/gm/development-cards', {headers:{'x-sim-key':key}})).json();
+  const solo = dev.missions.find(m => !m.linked);
+  const soloHost = client();
+  await request(soloHost, 'room:create', {playerName:'Teacher', studioKey:key, deckId:dev.deckId,
+    developmentCardCode:solo.code});
+  await until(() => soloHost.state?.status === 'lobby', 'solo development room');
+  const selected = soloHost.state.deckCards.filter(c=>c.selected);
+  assert.deepEqual(selected.filter(c=>c.type!=='clue-only').map(c=>c.code), [solo.code]);
+  assert.equal(selected.filter(c=>c.type==='clue-only' && !c.cardNumber).length, 2);
+  assert((await client().timeout(5000).emitWithAck('room:create', {playerName:'Teacher', studioKey:key,
+    deckId:dev.deckId, developmentCardCode:'MG67'})).error);
   const pair = dev.missions.find(m => m.linked);
   if (pair) {
     const host = client();

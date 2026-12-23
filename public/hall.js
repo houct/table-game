@@ -220,7 +220,7 @@ window.Hall = (() => {
     const pairs=new Set(cards.filter(c=>c.linkedGroup).map(c=>c.linkedGroup));
     const incomplete=[...pairs].some(g=>cards.filter(c=>c.linkedGroup===g).length!==2);
     $('deal-summary').textContent=(state.deckMode==='badge' ? cards.length+' 張識別證' :
-      '單人 '+single+' 關 · 雙人 '+pairs.size+' 組 · 提示 '+clue+' 張')+
+      '單人 '+single+' 關 · 雙人 '+pairs.size+' 組'+(clue?' · 提示 '+clue+' 張':' · 共 '+cards.length+' 張'))+
       (incomplete?'　請補齊雙卡':'');
     const suggested=recommendation(state,n);
     const matched=cards.length===suggested.length && suggested.every(c=>c.selected);

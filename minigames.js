@@ -2656,6 +2656,8 @@ function syncRuntimeCluesForCard(room, targetCode, newClues) {
     for (const item of list) {
       if (item.targetCode === targetCode && byId.has(item.id)) {
         const cl = byId.get(item.id);
+        // 換題後，持牌人離線期間也可能收到新情報。舊的已轉告標記不能套到新題。
+        item.revision = (item.revision || 0) + 1;
         if (typeof cl === 'string') {
           item.text = cl;
         } else if (cl && typeof cl === 'object') {

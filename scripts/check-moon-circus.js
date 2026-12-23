@@ -1,10 +1,10 @@
 const assert = require('node:assert/strict');
 const {TYPE,FLOORS,judge,moment} = require('../moon-circus');
 const {createMinigameState,getClientMinigameState,getMinigameVariantCount,handleMinigameAction} = require('../minigames');
-const {preparePokemonCards,getDevelopmentSelection} = require('../pokemon-deck');
+const {preparePokemonCards} = require('../pokemon-deck');
 const decks=preparePokemonCards(require('../puzzles/minigame-lab.json').cards);
-const card=decks.development.find(c=>c.minigame===TYPE);
-assert.equal(getDevelopmentSelection(decks.development,{cardCodes:[card.code]}).length,3);
+const card=decks.official.find(c=>c.minigame===TYPE);
+assert.equal(card.requiredClues.length,2);
 const st=createMinigameState(TYPE);
 const act=(action,data={})=>handleMinigameAction(st,action,{revision:st.revision,floorIdx:st.floorIdx,...data});
 const place=(actor,seat)=>act('place',{actor,seat});

@@ -102,9 +102,16 @@ function mineCount(cells,f,lines){
 function check(type){
   const g=require('../'+type);
   const card=decks.development.find(c=>c.minigame===type);
-  assert.ok(!decks.official.some(c=>c.minigame===type));
-  const m=missions.find(m=>m.code===card.code);
-  assert.equal(getDevelopmentSelection(decks.development,m).length,m.linked?2:3);
+  const linked=!!card.linkedGroup;
+  const draft=missions.find(m=>m.code===card.code);
+  const released=decks.official.filter(c=>c.minigame===type);
+  if(type==='deep-dive'){
+    assert.deepEqual(released.map(c=>c.twinRole),['A','B']);
+    assert(!draft);
+  }else{
+    assert.equal(released.length,0);
+    assert.equal(getDevelopmentSelection(decks.development,draft).length,linked?2:3);
+  }
   const st=engine.createMinigameState(type);
   assert.equal(engine.getMinigameVariantCount(type),3);
   const act=(role,op,data={})=>engine.handleMinigameAction(st,op,{role,floorIdx:st.floorIdx,revision:st.revision,
@@ -115,7 +122,7 @@ function check(type){
     assert.deepEqual(st,old);
   }
   reject('A','nextFloor');
-  if(m.linked){
+  if(linked){
     reject('C','restart');reject('A','restart',{revision:-1});
     act('A','restart');act('B','restart');
     assert.equal(st.resetBy,null);
@@ -188,7 +195,7 @@ function check(type){
     }
     assert.ok(st.stageClear||st.completed,type+' '+index+': '+JSON.stringify(st));
     if(index===2){assert.ok(st.completed);reject('A','reset');break;}
-    if(m.linked){
+    if(linked){
       act('A','readyNext');act('A','readyNext');assert.equal(st.floorIdx,index);act('B','readyNext');
     }else act('A','nextFloor');
   }
