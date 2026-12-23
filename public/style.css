@@ -4857,20 +4857,6 @@ body.is-gm-playing #shared-section {
   cursor: crosshair;
 }
 
-.pv-modal-content:has(.pv-stele:not(.hidden)) .pv-mode-switch { display: none; }
-.pv-modal-content:has(.pv-stele:not(.hidden)) .pv-stage {
-  min-height: 0;
-  height: clamp(170px, 55dvh, 520px);
-  background: #241e1a;
-}
-.pv-stele {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px 0;
-  color: #eadac0;
-}
-.pv-stele-feedback { min-height: 1.35em; color: #ffe0a6; font-size: .82rem; }
-.pv-stele-feedback.error { color: #ffb7a8; }
 
 .pv-stage.panning {
   cursor: grabbing;
@@ -10080,7 +10066,6 @@ body {
   line-height: 1.6;
 }
 .mg-guide-story:empty { display: none; }
-.pv-stele .mg-guide-story { color: #f2d6a0; margin: 0; font-size: .84rem; }
 .mg-guide-subtitle {
   font-size: 12.5px;
   font-weight: 500;

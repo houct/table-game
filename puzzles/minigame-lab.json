@@ -298,12 +298,12 @@
     },
     {
       "code": "MG09",
-      "story": "廣場整修前，洛奇亞留下了一張碑文拓印。奇怪的是，紙上的字全擠在一起。",
+      "story": "廣場整修前，洛奇亞留下了一張拓印。那是舊石碑最後的紀錄。",
       "title": "鯨魚廣場的神祕碑文",
       "fixedCharacter": "洛奇亞",
       "type": "text",
       "verifyType": "text",
-      "puzzle": "解讀鯨魚廣場神祕碑文拓印，輸入隱藏文字。",
+      "puzzle": "石碑上記載了什麼？",
       "propImages": [
         {
           "code": "P_STELE",

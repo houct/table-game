@@ -706,7 +706,14 @@ function mountCluesForActiveCards(room) {
   room.runtimeClues = runtimeClues;
 }
 
-// 組裝「該玩家專屬」的安全狀態（嚴格隔離手牌，絕對不外洩答案給一般玩家；僅 GM 可收到完整控場資料）
+// 碑文解開後，只傳揭字用的標準寫法，供持牌人、共享觀察者和重連者對照拓印。
+function solvedSteleText(card, progress) {
+  if (progress?.solved && card?.propImages?.some(image => image.code === 'P_STELE')) {
+    return card.answers?.[0];
+  }
+}
+
+// 組裝玩家專屬狀態，隔離手牌，完整控場資料只傳給 GM。
 function buildClientState(room, playerToken, batch = {}) {
   const me = room.players.find((p) => p.token === playerToken);
   const isGM = !!(me && me.role === 'gm');
@@ -800,6 +807,7 @@ function buildClientState(room, playerToken, batch = {}) {
         requiredClueCount: reqClueTotal,
         receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
         clues: carriedClues,
+        steleText: solvedSteleText(c, progress),
         solved: !!progress.solved,
         solvedBy: progress.solvedBy || null,
         hintRevealed: !!progress.hintRevealed,
@@ -872,6 +880,7 @@ function buildClientState(room, playerToken, batch = {}) {
         clues: room.runtimeClues[c.code] || [],
         ownerName: owner ? owner.name : '未知',
         ownerId: owner ? owner.id : null,
+        steleText: solvedSteleText(c, progress),
         solved: !!progress.solved,
         solvedBy: progress.solvedBy || null,
         hintRevealed: !!progress.hintRevealed,
@@ -1844,7 +1853,8 @@ io.on('connection', (socket) => {
         isVictory: totalSolved >= totalActive,
       });
 
-      callback?.({ ok: true, correct: true, cardCode: mCode });
+      const steleText = solvedSteleText(room.deck.cards.find(c => c.code === mission.cardCode), room.cardProgress[mCode]);
+      callback?.({ ok: true, correct: true, cardCode: mCode, steleText });
       broadcastRoomState(room);
     } else {
       room.wrongAttempts += 1;

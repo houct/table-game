@@ -14,14 +14,6 @@
   .ex-guide:has(.mk-strip) :is(.mg-guide-footnote,.mg-guide-role-desc,.mg-guide-role-name) { font-size:12px; line-height:1.35; }
   .ex-guide:has(.mk-strip) .mg-guide-head { padding:10px; }
 }
-.mk-stele-tools { display:flex; justify-content:space-between; align-items:center; font-size:.79rem; padding:3px 4px; color:#cab58f; }
-.mk-stele-tools [data-stele-angle] { color:#ffe5ab; font-weight:700; font-variant-numeric:tabular-nums; }
-.pv-modal-content:has(.pv-stele:not(.hidden)) #btn-pv-rotate { color:#ffde90; border:1px solid #ac884d; background:linear-gradient(#574026,#382717); }
-.pv-stele-feedback:empty { display:none; }
-.pv-modal-content .pv-stele { padding:8px 12px max(12px,env(safe-area-inset-bottom)); flex:none; gap:6px; }
-.pv-stele .dc-inline-answer { gap:7px; }
-.pv-stele input { min-width:0; }
-.pv-stele .dc-inline-answer button { white-space:nowrap; }
 
 [data-mission] .mg-apparatus:not(.cb-station) { position:relative; font-variant-numeric:tabular-nums; }
 [data-mission] .mg-apparatus:not(.cb-station) .mg-top-bar { gap:6px; align-items:center; }

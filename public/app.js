@@ -441,7 +441,16 @@ function playFxSound(type) {
       osc.stop(now + start + dur + 0.02);
     };
 
-    if (/^chime-[0-4]-[1-3]$/.test(type)) {
+    if (type === 'stele-tide') {
+      tone(146.83, 0, 1.42, 'sine', .105, 220);
+      [440, 659.25, 880, 1174.66].forEach((hz, i) => {
+        tone(hz, .08 + i * .18, 1.05, 'sine', .10);
+        tone(hz * 2.01, .1 + i * .18, .55, 'sine', .032);
+      });
+    } else if (type === 'stele-turn') {
+      tone(235, 0, .095, 'triangle', .06, 165);
+      tone(710, .07, .24, 'sine', .055, 570);
+    } else if (/^chime-[0-4]-[1-3]$/.test(type)) {
       const [,pitch,beats]=type.split('-');
       const hz=[523.25,587.33,659.25,783.99,880][pitch];
       tone(hz,0,.30*beats,'sine',.22);
@@ -906,6 +915,7 @@ async function init() {
       resume ? bookmark : null, deck, selected);
     const card=currentState?.myCards?.[selectedHandIndex];
     if(launch.playNow && card?.minigame)window.openMinigameLightbox(card.code);
+    else if (launch.playNow && card && isSteleMission(card)) window.openCardPropImages(card.code);
     return;
   }
   Hall.init(IS_GM_PORTAL);
@@ -1410,6 +1420,13 @@ document.getElementById('btn-gm-preview-reset')?.addEventListener('click', async
   }
   card.solved = false;
   card.solvedBy = null;
+  if (isSteleMission(card)) {
+    SteleViewer.forget();
+    if (SteleViewer.active) {
+      pendingLightboxCelebrate = null;
+      closePropViewer();
+    }
+  }
   if (card.mission) {
     card.mission.solved = false;
     card.mission.solvedBy = null;
@@ -2163,18 +2180,11 @@ const btnPvZoomIn = document.getElementById('btn-pv-zoom-in');
 const btnPvZoomOut = document.getElementById('btn-pv-zoom-out');
 const btnPvRotate = document.getElementById('btn-pv-rotate');
 const btnPvResetView = document.getElementById('btn-pv-reset-view');
-const stelePanel = document.getElementById('pv-stele');
-const steleForm = stelePanel.querySelector('[data-stele-form]');
-const steleViews = new Map();
-let activeSteleView = null;
 
 function applyPvTransform() {
+  if (SteleViewer.active) SteleViewer.transform(pvState);
   const { tx, ty, scale, rotation } = pvState;
   el.pvCanvasWrap.style.transform = `translate(${tx}px, ${ty}px) scale(${scale}) rotate(${rotation}deg)`;
-  if (activeSteleView) {
-    steleViews.set(activeSteleView, { tx, ty, scale, rotation });
-    stelePanel.querySelector('[data-stele-angle]').textContent = `↻ ${(rotation%360+360)%360}°　${Math.round(scale*100)}%`;
-  }
 }
 
 function resetPvTransform() {
@@ -2185,40 +2195,26 @@ function resetPvTransform() {
   applyPvTransform();
 }
 
-function setupSteleViewer(item) {
-  const stele = item?.stele;
-  activeSteleView = stele ? `${currentState.roomId}:${stele.code}` : null;
-  stelePanel.classList.toggle('hidden', !stele);
-  if (!stele) return;
-  stelePanel.querySelector('[data-stele-story]').textContent = stele.story || '';
-  const view = steleViews.get(activeSteleView);
-  if (view) {
-    const { tx, ty, scale, rotation } = view;
-    Object.assign(pvState, { tx, ty, scale, rotation });
-  }
-  applyPvTransform();
-  steleForm.reset();
-  steleForm.classList.toggle('hidden', !stele.canAnswer);
-  const feedback = stelePanel.querySelector('[data-stele-feedback]');
-  feedback.classList.remove('error');
-  feedback.textContent = stele.solved ? '碑文已解讀' : '';
-}
-
-steleForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const item = pvState.items[pvState.activeIdx]?.stele;
-  if (!item?.canAnswer) return;
-  const input = steleForm.querySelector('[data-stele-answer]');
-  const feedback = stelePanel.querySelector('[data-stele-feedback]');
-  submitPokemonAnswer(item.code, input, feedback, () => {
-    item.canAnswer = false;
-    item.solved = true;
-    if (pvState.items[pvState.activeIdx]?.stele !== item) return;
-    steleForm.classList.add('hidden');
-    feedback.classList.remove('error');
-    feedback.textContent = '碑文已解讀';
+function setupSteleViewer(card) {
+  const state = currentState;
+  SteleViewer.open({
+    key: [state.roomId, state.startedAt || gmPreviewSessionSeed, card.code].join(':'),
+    card, owner: state.myCards.includes(card), preview: state.isPreview,
+    transform: pvState, apply: applyPvTransform, reset: resetPvTransform,
+    back: closePropViewer, handReturn: solved => setHandReturn(el.btnClosePv, solved),
+    sound: playFxSound, vibrate: triggerHaptic,
+    submit: async answer => {
+      if (state.isPreview) return verifyPreviewAnswer(card.code, answer);
+      if (!socket.connected) return {error:'連線中斷，請稍後重試。'};
+      return socket.timeout(10000).emitWithAck('game:submitAnswer', {cardCode:card.code, answer});
+    },
+    celebrate: () => {
+      lastSelfSolvedAt = Date.now();
+      pendingLightboxCelebrate = { cardCode:card.code, message:'鯨魚廣場的碑文已解讀！' };
+      showMinigameVictoryOverlay(card, '拓印上的字跡重現了。', 2100);
+    },
   });
-});
+}
 
 function setPvMode(mode) {
   pvState.mode = mode;
@@ -2327,8 +2323,8 @@ function restoreVirtualToolsHome() {
 }
 
 function setupPvSlide() {
+  SteleViewer.close();
   setHandReturn(el.btnClosePv, false);
-  activeSteleView = null;
   restoreVirtualToolsHome();
   const hasItems = pvState.items.length > 0;
   const activeItem = hasItems ? pvState.items[pvState.activeIdx] : null;
@@ -2437,7 +2433,7 @@ function setupPvSlide() {
     }
   }
 
-  setupSteleViewer(activeItem);
+  if (activeItem?.stele) setupSteleViewer(activeItem.stele);
   if (el.pvTabs) {
     el.pvTabs.classList.toggle('hidden', !!pvState.hideTabs);
     el.pvTabs.innerHTML = pvState.hideTabs
@@ -2587,8 +2583,11 @@ if (pvStageEl) {
         const my = (p1.y + p2.y) / 2;
         pvState.scale = Math.max(0.5, Math.min(4.5, gs.scale * (dist / gs.dist)));
         pvState.rotation = gs.rotation + (angle - gs.angle);
-        pvState.tx = gs.tx + (mx - gs.mx);
-        pvState.ty = gs.ty + (my - gs.my);
+        if (SteleViewer.active) SteleViewer.anchorPinch(gs, mx, my, pvState);
+        else {
+          pvState.tx = gs.tx + (mx - gs.mx);
+          pvState.ty = gs.ty + (my - gs.my);
+        }
         applyPvTransform();
       }
       return;
@@ -2717,6 +2716,7 @@ function setHandReturn(button, solved) {
 }
 
 function closePropViewer() {
+  SteleViewer.close();
   disposeView(document.getElementById('pv-virtual-minigame'));
   clearMinigameVictoryOverlay();
   setHandReturn(el.btnClosePv, false);
@@ -3539,7 +3539,7 @@ function mountVictoryCard(host, card, message, viewer) {
       <p class="mg-victory-msg">${escapeHtml(message || '恭喜順利破解機關！')}</p>
       <div class="mg-victory-actions">
         <button type="button" class="btn btn-primary mg-victory-back">${handIcon()}返回手牌</button>
-        <button type="button" class="mg-victory-stay">欣賞機關</button>
+        <button type="button" class="mg-victory-stay">${isSteleMission(card) ? '欣賞碑文' : '欣賞機關'}</button>
       </div>
     </div>`;
   if (coin) ov.querySelector('.mg-victory-title').before(coin.cloneNode(true));
@@ -3571,7 +3571,8 @@ function showMinigameVictoryOverlay(card, message, delayMsOverride) {
     pvVictoryTimer = null;
     if (!targetCode || !el.modalPropViewer || el.modalPropViewer.classList.contains('hidden')) return;
     const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
-    if (!activePvItem || activePvItem.virtualTool !== 'minigame' || activePvItem.cardCode !== targetCode) return;
+    if (activePvItem?.stele?.code !== targetCode &&
+        (activePvItem?.virtualTool !== 'minigame' || activePvItem.cardCode !== targetCode)) return;
     const host = el.modalPropViewer.querySelector('.pv-modal-content') || el.modalPropViewer;
     if (!host) return;
     mountVictoryCard(host, card, message, true);
@@ -4500,6 +4501,12 @@ function renderGame(state) {
   // 若玩家正開啟互動機關燈箱（如磁極雙子／光影鏡像），即時同步隊友操作後的最新狀態
   if (el.modalPropViewer && !el.modalPropViewer.classList.contains('hidden')) {
     const activePvItem = Array.isArray(pvState.items) ? pvState.items[pvState.activeIdx] : null;
+    if (activePvItem?.stele && SteleViewer.active) {
+      const mine = state.myCards.find(c=>c.code === activePvItem.stele.code);
+      const card = mine || state.sharedCards.find(c=>c.code === activePvItem.stele.code);
+      if (card) SteleViewer.sync(card, !!mine);
+      else closePropViewer();
+    }
     if (activePvItem && activePvItem.virtualTool === 'minigame' && activePvItem.cardCode) {
       const virtualMgEl = document.getElementById('pv-virtual-minigame');
       if (virtualMgEl) renderMinigameIntoContainer(virtualMgEl, activePvItem.cardCode);
@@ -5447,7 +5454,7 @@ function renderMyCards(state, opts = {}) {
                   </button>`
                 : isPoke && card.propImages && card.propImages.length
                   ? `<button type="button" class="btn btn-primary btn-sm dc-inline-lightbox-btn" onclick="openCardPropImages('${escapeHtml(card.code)}')">
-                      ${isSteleMission(card) ? '🗿 檢視碑文' : '🖼️ 看圖'}
+                      ${isSteleMission(card) ? (card.solved ? '🏆 查看成果' : '檢視碑文') : '🖼️ 看圖'}
                     </button>`
                   : ''
             }
@@ -5688,6 +5695,7 @@ window.openPuzzleModal = (code) => {
   const targetCard =
     (currentState.myCards || []).find((x) => x.code === code) ||
     (currentState.sharedCards || []).find((x) => x.code === code);
+  if (targetCard && isSteleMission(targetCard)) return window.openCardPropImages(code);
   if (targetCard && targetCard.type === 'minigame' && targetCard.minigame) {
     return window.openMinigameLightbox(code);
   }
@@ -6036,10 +6044,9 @@ window.openCardPropImages = (cardCode) => {
   const label = card.character || card.title || card.code;
   if (isPokemonDeck(currentState) && isSteleMission(card)) {
     const image = card.propImages.find((item) => item.code === 'P_STELE');
-    const canAnswer = !card.solved && (currentState.isPreview || currentState.myCards.some((item) => item.code === cardCode));
     openPropViewer({
-      title: `🗿 ${card.title}`,
-      items: [{ imageUrl: image.url, stele: { code: cardCode, story: card.story, canAnswer, solved: card.solved } }],
+      title: card.title,
+      items: [{ imageUrl: image.url, stele: card }],
       readOnly: true,
       hideTabs: true,
     });
@@ -6109,7 +6116,7 @@ window.submitInlineAnswer = (e, cardCode) => {
   submitPokemonAnswer(cardCode, input, fb);
 };
 
-function submitPokemonAnswer(cardCode, input, fb, onSolved) {
+function submitPokemonAnswer(cardCode, input, fb) {
   if (!input) return;
   const answer = input.value.trim();
   if (!answer) return;
@@ -6129,7 +6136,6 @@ function submitPokemonAnswer(cardCode, input, fb, onSolved) {
       triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 預覽解鎖成功！`, 'success');
       input.value = '';
-      onSolved?.();
     } else {
       showWrongAnswer(res?.message || '答案不正確！');
     }
@@ -6145,7 +6151,6 @@ function submitPokemonAnswer(cardCode, input, fb, onSolved) {
       triggerPlayerSolveFx(cardCode);
       showToast(`🎉 ${cardCode} 解鎖成功！`, 'success');
       input.value = '';
-      onSolved?.();
     } else {
       showWrongAnswer(res.message || '答案不正確，請再試試！');
     }

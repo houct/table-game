@@ -191,6 +191,39 @@ async function multiplayer(url, clients, key) {
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
   const hands = () => players.flatMap(socket => socket.state.myCards);
+  const isStele = card => card.propImages?.some(image => image.code === 'P_STELE');
+  const steleIndex = players.findIndex(s => s.state.myCards.some(isStele));
+  const reader = players[steleIndex];
+  const witness = players.find(s => s !== reader);
+  const stele = () => reader.state.myCards.find(isStele);
+  const sharedStele = () => witness.state.sharedCards.find(isStele);
+  const {code:cardCode, answers} = gm.state.gmCards.find(isStele);
+  const reading = {cardCode, answer:answers.at(-1)};
+  await request(reader, 'game:toggleShare', {cardCode});
+  await until(sharedStele, 'shared rubbing');
+  for (const card of [stele(), sharedStele()]) {
+    assert(!('answers' in card || 'steleText' in card));
+  }
+  assert((await witness.timeout(5000).emitWithAck('game:submitAnswer', reading)).error);
+  const wrong = await request(reader, 'game:submitAnswer', {cardCode, answer:'?'});
+  assert.equal(wrong.correct, false);
+  assert(!('steleText' in wrong));
+  await delay(2050); // Existing cooldown after an incorrect answer.
+  assert(!stele().solved && !sharedStele().steleText);
+  const solved = await request(reader, 'game:submitAnswer', reading);
+  assert.equal(solved.steleText, answers[0]);
+  await until(() => stele().solved && sharedStele()?.solved, 'reading on both hands');
+  for (const card of [stele(), sharedStele()]) {
+    assert.equal(card.steleText, answers[0]);
+    assert(!('answers' in card));
+  }
+  await request(reader, 'game:toggleShare', {cardCode});
+  reader.disconnect();
+  const returningReader = players[steleIndex] = client();
+  await request(returningReader, 'room:join', {roomId, playerToken:credentials[steleIndex].playerToken, resumeOnly:true});
+  await until(() => returningReader.state?.myCards.some(isStele), 'restoring the inscription');
+  assert.equal(returningReader.state.myCards.find(isStele).steleText, answers[0]);
+  console.log('Stele: private answer, owner-only submission, shared reveal and reconnect OK');
   const scaleOwner = players.find(s => s.state.myCards.some(c => c.minigame === 'balance-scale'));
   const scale = () => scaleOwner.state.myCards.find(c => c.minigame === 'balance-scale').minigameState;
   const weigh = (action,payload={}) => scaleOwner.timeout(5000).emitWithAck('game:minigameAction',{

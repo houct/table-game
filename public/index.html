@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=26h" />
+  <link rel="stylesheet" href="/style.css?v=26i" />
   <link rel="stylesheet" href="/expeditions.css?v=20261213b">
   <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
-  <link rel="stylesheet" href="/mission-kit.css?v=26h">
+  <link rel="stylesheet" href="/mission-kit.css?v=26i">
   <link rel="stylesheet" href="/riverside.css?v=26e">
   <link rel="stylesheet" href="/trail.css?v=26f">
   <link rel="stylesheet" href="/stage.css?v=26g">
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/workbench.css?v=26d">
   <link rel="stylesheet" href="/instruments.css?v=26c">
   <link rel="stylesheet" href="/hall.css?v=26b">
+  <link rel="stylesheet" href="/stele.css?v=26i">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -555,6 +556,11 @@
           <button type="button" id="btn-pv-rotate" class="btn btn-ghost btn-xs" title="順時針旋轉 90°">↻ 90°</button>
           <button type="button" id="btn-pv-reset-view" class="btn btn-ghost btn-xs" title="重設縮放與角度">↺</button>
         </div>
+        <button type="button" class="stele-only" id="stele-full" aria-label="全螢幕觀察拓印">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/>
+          </svg>全螢幕
+        </button>
         <div id="pv-draw-bar" class="pv-draw-bar hidden">
           <div class="pv-colors" role="group" aria-label="畫筆顏色">
             <button type="button" class="pv-color-btn active" data-color="#1e1b18" style="background:#1e1b18;" title="黑色"></button>
@@ -575,20 +581,63 @@
         <div id="pv-canvas-wrap" class="pv-canvas-wrap">
           <img id="pv-img" alt="道具圖片" draggable="false" />
           <canvas id="pv-canvas"></canvas>
+          <div id="stele-reading" class="stele-only" aria-live="polite">
+            <svg viewBox="0 0 360 84" aria-hidden="true"><use href="#stele-tide"/></svg>
+            <strong></strong><strong></strong>
+            <i aria-hidden="true"></i>
+          </div>
         </div>
       </div>
 
       <div id="pv-rule-footer" class="pv-rule-footer hidden"></div>
 
-      <section id="pv-stele" class="pv-stele hidden" aria-label="碑文檢視與作答">
-        <p class="mg-guide-story" data-stele-story></p>
-        <div class="mk-stele-tools"><span data-stele-angle></span><span>雙指縮放 · 拖曳拓印</span></div>
-        <form class="dc-inline-answer" data-stele-form>
-          <input data-stele-answer type="text" aria-label="碑文文字" placeholder="輸入解讀出的文字…" autocomplete="off" required />
-          <button type="submit" class="btn btn-primary btn-sm">解鎖碑文</button>
-        </form>
-        <div class="pv-stele-feedback" data-stele-feedback role="status"></div>
+      <section id="pv-stele" class="hidden" aria-label="碑文檢視與作答">
+        <div class="stele-frieze">
+          <svg viewBox="0 0 360 84" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <defs>
+              <linearGradient id="stele-tail" x2="0" y2="1">
+                <stop stop-color="#fff4bd"/><stop offset=".42" stop-color="#cfa063"/><stop offset="1" stop-color="#886536"/>
+              </linearGradient>
+              <linearGradient id="stele-foam">
+                <stop stop-color="#54bdc4" stop-opacity="0"/><stop offset=".5" stop-color="#a7faf2"/><stop offset="1" stop-color="#54bdc4" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <g id="stele-tide">
+              <g fill="none" stroke="#ffe5a6" opacity=".68">
+                <path d="M116 53a64 64 0 0 1 128 0" stroke-dasharray="1 6"/>
+                <path d="M132 56a48 48 0 0 1 96 0M146 56a34 34 0 1 1 68 0" opacity=".48"/>
+                <path d="M87 29h11m-5-6v12m174-8h12m-6-6v12m-23 9h6m-3-3v6M70 44h6m-3-3v6"/>
+              </g>
+              <circle cx="180" cy="22" r="13" fill="#ffdfa3"/>
+              <path d="M171 63Q174 49 156 47Q136 45 126 28C149 34 155 21 180 43C204 22 210 34 234 26Q223 44 205 47Q187 49 189 63Z"
+                fill="url(#stele-tail)" stroke="#ffe5a6" stroke-width="1.2"/>
+              <path d="M139 34Q169 31 179 58M220 33Q191 31 182 58M154 39Q168 41 175 55M204 39Q191 41 186 55"
+                fill="none" stroke="#725536" stroke-width="1.1"/>
+              <g fill="none" stroke="url(#stele-foam)" stroke-linecap="round">
+                <path d="M0 47Q48 32 94 53T180 60T266 53T360 45M0 52Q45 38 95 58T180 64T265 58T360 51" stroke-width="1.4"/>
+                <path d="M26 67Q56 48 98 67T180 70T262 67T334 67M33 74Q58 57 96 73T180 76T264 73T327 74"/>
+              </g>
+              <path d="M180 63l5 6-5 6-5-6Z" fill="#ffd68d"/>
+            </g>
+          </svg>
+          <p data-stele-story></p>
+        </div>
+        <div class="stele-deck">
+          <div class="stele-caption">
+            <span data-stele-angle></span>
+            <span data-stele-feedback role="status"></span>
+          </div>
+          <form data-stele-form>
+            <input data-stele-answer type="text" aria-label="你的答案" placeholder="你的答案" enterkeyhint="send" autocomplete="off" required />
+            <button type="submit">解讀碑文</button>
+          </form>
+          <div data-stele-result hidden>
+            <button type="button" data-stele-compare>對照拓印</button>
+            <button type="button" data-stele-back>返回手牌</button>
+          </div>
+        </div>
       </section>
+      <span class="stele-only" id="stele-return">輕點畫面返回</span>
 
       <!-- 虛擬道具舞台：費氏時鐘互動模擬器（整合於看圖頁籤中） -->
       <div id="pv-virtual-fib" class="pv-virtual-stage hidden">
@@ -876,6 +925,7 @@
   <script src="/riverside.js?v=26e"></script>
   <script src="/rune-board.js?v=26f"></script>
   <script src="/minigames-ui.js?v=26h"></script>
-  <script src="/app.js?v=26h"></script>
+  <script src="/stele.js?v=26i"></script>
+  <script src="/app.js?v=26i"></script>
 </body>
 </html>
