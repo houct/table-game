@@ -99,7 +99,7 @@
 [data-mission] .mg-apparatus.mg-stone-maze .mg-stone-board { width:min(100%,49svh); }
 [data-mission] .mg-stone-maze .mg-maze-status-strip { margin:0; }
 [data-mission] .mg-apparatus.mg-pr-bench .mg-pr-board-wrap { width:min(100%,54svh,400px); }
-[data-mission] .mg-apparatus.mg-gv-chamber:has(.mg-gv-crank-plaque) .mg-gv-board-wrap { width:min(100%,54svh,400px); }
+[data-mission] .mg-gv-chamber .mg-gv-controls, [data-mission] .mg-phb-temple .mg-phb-controls { min-height:calc(3 * var(--keysize) + 20px); }
 
 /* Keep the shared puzzle itself central. Only the local controls need space. */
 [data-mission] .mg-apparatus.mg-seal { display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:9px; justify-content:space-evenly; }
@@ -386,3 +386,71 @@
 
 .mg-laser-lab .mg-bottom-bar button { padding-inline:6px; white-space:nowrap; }
 @media (max-height:590px) { .mg-laser-lab .mg-opt-board-wrap { width:min(100%,46svh); } }
+
+/* 齒輪密室 */
+.mg-gv-spin-zone, .mg-gv-crank.interactive, [data-gv-cell-gear] { touch-action:none; user-select:none; }
+.mg-gv-spin-zone { cursor:grab; }
+.mg-gv-spin-zone:active { cursor:grabbing; }
+.mg-gv-crank .mg-gv-crank-hub.engaged { color:#fff5c2; background:#56330a; box-shadow:0 0 0 2px #ffdc78,0 0 13px #ffc048; }
+.mg-gv-plaque-title small { display:block; font-size:12px; color:#c1cfde; margin-top:2px; letter-spacing:.08em; }
+
+/* 相位神殿 */
+.mg-phb-temple .blue { --phase:#79cbff; }
+.mg-phb-temple .red { --phase:#ff897e; }
+.mg-phb-temple .phb-switch { color:var(--phase); white-space:nowrap; }
+.mg-phb-temple .mg-phb-cell:is(.bridge-r,.bridge-b) {
+  opacity:1; background:#0b1423; border:1px solid var(--phase);
+  box-shadow:inset 0 0 6px #0008;
+}
+.mg-phb-temple .mg-phb-cell.bridge-r { --phase:#ff897e; --deck:#b52d2c; }
+.mg-phb-temple .mg-phb-cell.bridge-b { --phase:#79cbff; --deck:#1760bf; }
+.mg-phb-cell:is(.bridge-r,.bridge-b)::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(90deg, #03071499,transparent 15%,transparent 85%,#03071499),
+    repeating-linear-gradient(180deg, #fff6 0 1px,transparent 1px calc(25% - 2px),#05071699 calc(25% - 2px) 25%),
+    linear-gradient(145deg,var(--phase),var(--deck) 68%);
+  border-inline:3px double var(--phase);
+}
+.mg-phb-temple .mg-phb-cell.void { border-style:dashed; }
+.mg-phb-cell.void::before { opacity:.23; }
+.mg-phb-cell::after {
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+  background:radial-gradient(circle, var(--phase), transparent 78%);
+  box-shadow:inset 0 0 9px var(--phase);
+}
+.mg-phb-token-layer .mg-phb-token { z-index:2; }
+.mg-phb-temple .mg-dpad-key.bridge-risk {
+  position:relative; border-color:#ff9963; box-shadow:inset 0 0 12px #ff6a3144,0 0 5px #ff804e66;
+}
+.mg-phb-temple .bridge-risk::after {
+  content:"!"; position:absolute; right:1px; top:1px; border-radius:50%; width:15px; height:15px;
+  font:900 12px/15px system-ui; color:#29150a; background:#ffb067; text-shadow:none;
+}
+
+[data-mission] .mg-ga-lab .mg-ga-controls { min-height:134px; }
+[data-mission] .mg-gv-crank-plaque { flex-direction:row; }
+@media (prefers-reduced-motion: no-preference) {
+  .mg-gv-plaque-icon svg { animation:gv-gesture 2.4s ease-in-out 2; }
+}
+@keyframes gv-gesture { 25%{ transform:rotate(-80deg) } 75%{ transform:rotate(80deg) } }
+
+.mg-phb-temple .phb-switch.at-risk { color:#ffb478; }
+.mg-phb-temple .phb-switch.at-risk::before { content:"⚠"; }
+[data-mission] :is(.mg-phb-controls,.mg-gv-controls,.mg-ga-controls):has(.mg-coop-clear-banner) {
+  flex-direction:column; justify-content:center;
+}
+:is(.mg-phb-controls,.mg-gv-controls,.mg-ga-controls) .mg-coop-clear-banner {
+  position:static; transform:none; padding:5px 12px; animation:none;
+}
+@media (prefers-reduced-motion:no-preference) {
+  :is(.mg-phb-controls,.mg-gv-controls,.mg-ga-controls) .mg-coop-clear-banner {
+    animation:mg-stage-in .24s ease-out both;
+  }
+}
+@keyframes mg-stage-in { from { opacity:0; transform:translateY(-4px); } }
+@media(max-height:610px) {
+  [data-mission] .mg-ga-lab .mg-ga-controls { min-height:116px; }
+  [data-mission] .axis-v .mg-ga-paddle { height:40px; }
+  [data-mission] .axis-v .mg-ga-fulcrum { height:20px; }
+  [data-mission] .mg-apparatus.mg-ga-lab .mg-ga-board-wrap { width:min(100%,43svh); }
+}

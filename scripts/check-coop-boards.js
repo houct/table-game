@@ -4,7 +4,10 @@ const {moves} = require('./check-expeditions');
 const dive = require('../deep-dive');
 
 // Uppercase is A, lowercase is B. X performs the role's special action.
+// Gear Vault uses A/B/C for clockwise, a/b/c for counterclockwise, udlr for B.
 const routes = {
+  'gear-vault': ['rAAdbdBruuudddlBBll','dadBuAArarudlAAdd','drabcuaurraddarauur'],
+  'gravity-astrolabe': ['lUrDl','UrDrUl','UrDlUlDrD'],
   'magnet-twins': ['xXXxXuulxXuxXRRUd','LLdxXRRDDllDDDLLLLXLld','UrUUUURRRRrdrrXrDDluxXXxXRUdr'],
   'portal-box': ['DLDRRxxRllulurrlddrruu','xUuullurdlddrXXXuUURDLDRRuuurdldrrR','RxxxRXXRRRrldrdLuuUluurrddDDuuldldrrrrurddD'],
   'phase-bridge': ['UURRuRurUUuuURuRrrr','DLDdDDdlddDRULUULUuuLLuUuLlll','DlRUdLdDdrlUuRuRuRrDrRrdddDDDDdrRdr']
@@ -14,7 +17,10 @@ function* steps(type, floor) {
   for (const ch of routes[type][floor]) {
     const key = ch.toUpperCase(), role = key === ch ? 'A' : 'B';
     const dir = {U:'up',D:'down',L:'left',R:'right'}[key];
-    if (dir) yield [role, 'move', {dir}];
+    if (type === 'gear-vault' && !dir) {
+      yield ['A', 'rotate', {gearIdx:'ABC'.indexOf(key), dir:ch===key?'cw':'ccw'}];
+    } else if (type === 'gravity-astrolabe') yield [role, 'tilt', {dir}];
+    else if (dir) yield [role, 'move', {dir}];
     else yield [role, type === 'portal-box' ? 'rotate' : role === 'A' ? 'pulse' : 'togglePolarity'];
   }
 }
@@ -54,18 +60,35 @@ function check(type) {
   }
   for (let i=0; i<3; i++) {
     assert.equal(st.floorIdx,i);
+    if (type === 'gear-vault') {
+      assert.ok(engine.handleMinigameAction(st,'rotate',{role:'B',gearIdx:0,dir:'cw'}).error);
+      assert.ok(engine.handleMinigameAction(st,'move',{role:'A',dir:'up'}).error);
+    }
+    if (type === 'gravity-astrolabe') {
+      assert.ok(engine.handleMinigameAction(st,'tilt',{role:'A',dir:'right'}).error);
+      assert.ok(engine.handleMinigameAction(st,'tilt',{role:'B',dir:'down'}).error);
+    }
     let result;
     for (const step of steps(type,i)) {
       result = act(...step);
+      if (type === 'gear-vault' && step[1] === 'rotate') {
+        assert.equal(st.lastRotated.length,st.clutchActive || !st.meshes.length ? 1 : st.gears.length);
+        const turn = new Map(st.lastRotated.map(r=>[r.idx,r.dir]));
+        assert.equal(turn.get(step[2].gearIdx),step[2].dir === 'cw' ? 1 : -1);
+        if (!st.clutchActive) for (const [a,b] of st.meshes) assert.equal(turn.get(a),-turn.get(b));
+      }
       assert.ok(!st.lastEvent?.blocked, st.lastEvent?.reason);
       if (type === 'deep-dive' && step[1] === 'confirm' && step[0] === 'A' && !st.stageClear && !result.solved) {
         assert.equal(st.plans.A.deep,st.deep);
         assert.equal(dive.cost(st.plans.B),1);
       }
     }
+    if (['gear-vault','gravity-astrolabe','phase-bridge'].includes(type)) {
+      assert.equal(st.steps,routes[type][i].length);
+    }
     if (i===2) {
       assert.equal(result.solved,true);
-      if (type !== 'phase-bridge') assert.equal(st.completed,true);
+      if (['magnet-twins','portal-box','deep-dive'].includes(type)) assert.equal(st.completed,true);
     } else {
       assert.ok(st.stageClear,type);
       act('A','readyNext');

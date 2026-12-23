@@ -10480,8 +10480,6 @@ body {
 
 /* ===== 15. 雙向重力星盤 (gravity-astrolabe) ===== */
 .mg-ga-lab {
-  --ga-gap: 6px;
-  --ga-pad: 10px;
   background: radial-gradient(circle at 50% 18%, rgba(245, 158, 11, 0.12), rgba(15, 23, 42, 0.96) 66%);
   border-color: rgba(217, 119, 6, 0.36);
 }
@@ -10501,215 +10499,45 @@ body {
 }
 
 .mg-ga-col-axis {
-  width: calc(min(calc(100vw - 88px), 410px) + 24px);
+  width: 100%;
   grid-template-columns: 20px repeat(5, 1fr);
-  gap: var(--ga-gap);
-  padding: 0 var(--ga-pad) 0 0;
+  gap: 0;
+  padding: 0 7%;
 }
-
 .mg-ga-row-axis {
   grid-template-columns: 20px;
   grid-template-rows: repeat(5, 1fr);
-  gap: var(--ga-gap);
-  padding: var(--ga-pad) 0;
+  gap: 0;
+  padding: 8% 0;
   align-self: stretch;
 }
-
-.mg-ga-stage {
-  perspective: 760px;
-  width: min(calc(100vw - 88px), 410px);
-}
-
 .mg-ga-board {
   position: relative;
-  display: grid;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(5, 1fr);
-  gap: var(--ga-gap);
-  padding: var(--ga-pad);
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), transparent 68%),
-    linear-gradient(145deg, #1b263b, #0b1120);
-  border: 2.5px solid rgba(217, 119, 6, 0.58);
-  box-shadow:
-    inset 0 3px 14px rgba(0, 0, 0, 0.78),
-    inset 0 0 0 1px rgba(253, 224, 71, 0.16),
-    0 12px 28px rgba(2, 6, 23, 0.72);
-  transform-style: preserve-3d;
-  transition: transform 0.28s cubic-bezier(0.22, 0.85, 0.35, 1), box-shadow 0.28s ease;
-  overflow: hidden;
+  width: calc(100% - 20px);
+  aspect-ratio: 1;
+  touch-action: none;
+  user-select: none;
 }
-
-.mg-ga-board.tilt-up {
-  transform: rotateX(12deg) scale(0.985) translateY(-3px);
-  box-shadow: inset 0 8px 20px rgba(0, 0, 0, 0.82), 0 20px 30px rgba(2, 6, 23, 0.78);
-}
-.mg-ga-board.tilt-down {
-  transform: rotateX(-12deg) scale(0.985) translateY(3px);
-  box-shadow: inset 0 -8px 20px rgba(0, 0, 0, 0.82), 0 8px 20px rgba(2, 6, 23, 0.78);
-}
-.mg-ga-board.tilt-left {
-  transform: rotateY(-12deg) scale(0.985) translateX(-3px);
-  box-shadow: inset 8px 0 20px rgba(0, 0, 0, 0.82), 12px 12px 28px rgba(2, 6, 23, 0.78);
-}
-.mg-ga-board.tilt-right {
-  transform: rotateY(12deg) scale(0.985) translateX(3px);
-  box-shadow: inset -8px 0 20px rgba(0, 0, 0, 0.82), -12px 12px 28px rgba(2, 6, 23, 0.78);
-}
-
-.mg-ga-sheen {
-  position: absolute;
-  inset: -20%;
-  pointer-events: none;
-  background: linear-gradient(125deg, transparent 38%, rgba(254, 240, 138, 0.12) 50%, transparent 62%);
-  opacity: 0;
-  transition: opacity 0.25s ease, transform 0.32s ease;
-  z-index: 1;
-}
-.mg-ga-board.tilt-up .mg-ga-sheen,
-.mg-ga-board.tilt-down .mg-ga-sheen,
-.mg-ga-board.tilt-left .mg-ga-sheen,
-.mg-ga-board.tilt-right .mg-ga-sheen {
-  opacity: 1;
-}
-
-.mg-ga-rivet {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fef08a, #b45309);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-  z-index: 4;
-  pointer-events: none;
-}
-.mg-ga-rivet.tl { top: 4px; left: 4px; }
-.mg-ga-rivet.tr { top: 4px; right: 4px; }
-.mg-ga-rivet.bl { bottom: 4px; left: 4px; }
-.mg-ga-rivet.br { bottom: 4px; right: 4px; }
-
-.mg-ga-board.solved {
-  border-color: rgba(52, 211, 153, 0.85);
-  box-shadow: 0 0 24px rgba(52, 211, 153, 0.4);
-}
-
-.mg-ga-cell {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-  background: linear-gradient(165deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.92));
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
-}
-
-.mg-ga-cell.rock {
-  background: rgba(10, 15, 28, 0.95);
-  border-color: rgba(100, 116, 139, 0.32);
-}
-
-.mg-ga-cell.docked {
-  box-shadow: inset 0 0 14px rgba(250, 204, 21, 0.45), 0 0 10px rgba(250, 204, 21, 0.25);
-  border-color: rgba(250, 204, 21, 0.55);
-}
-
-.mg-ga-goal-svg {
-  width: 88%;
-  height: 88%;
-  transition: transform 0.25s ease, filter 0.25s ease;
-}
-
-.mg-ga-goal-svg.docked {
-  transform: scale(1.06);
-  filter: drop-shadow(0 0 6px rgba(253, 224, 71, 0.85));
-}
-
-/* 獨立物理滾動球層 */
-.mg-ga-orb-layer {
-  position: absolute;
-  top: var(--ga-pad);
-  left: var(--ga-pad);
-  right: var(--ga-pad);
-  bottom: var(--ga-pad);
-  pointer-events: none;
-  z-index: 5;
-}
-
-.mg-ga-orb {
-  position: absolute;
-  width: calc((100% - 4 * var(--ga-gap)) / 5);
-  height: calc((100% - 4 * var(--ga-gap)) / 5);
-  left: calc(var(--gx, 0) * ((100% + var(--ga-gap)) / 5));
-  top: calc(var(--gy, 0) * ((100% + var(--ga-gap)) / 5));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: left var(--ga-dur, 260ms) cubic-bezier(0.22, 0.88, 0.34, 1.05), top var(--ga-dur, 260ms) cubic-bezier(0.22, 0.88, 0.34, 1.05);
-  will-change: left, top;
-}
-
-.mg-ga-orb.no-anim,
-.mg-ga-orb.no-anim .mg-ga-orb-spin {
-  transition: none !important;
-}
-
-.mg-ga-orb-shadow {
-  position: absolute;
-  bottom: 5px;
-  width: 70%;
-  height: 18%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(2, 6, 23, 0.72), transparent 72%);
-  pointer-events: none;
-}
-
-.mg-ga-orb-spin {
-  width: 82%;
-  height: 82%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: rotate(var(--grot, 0deg));
-  transition: transform var(--ga-dur, 260ms) cubic-bezier(0.22, 0.88, 0.34, 1.02);
-}
-
-.mg-ga-orb.mine .mg-ga-orb-spin {
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.45));
-}
-
-.mg-ga-orb.celebrate .mg-ga-orb-spin {
-  animation: mgCelebrateBounce 0.75s ease-in-out infinite alternate;
-}
-
-.mg-ga-orb-svg {
+.mg-ga-board canvas {
+  display: block;
   width: 100%;
   height: 100%;
+  filter: drop-shadow(0 8px 6px #01091ca3);
 }
-
-.mg-ga-clack-spark {
-  position: absolute;
-  left: calc(var(--gx, 0) * ((100% + var(--ga-gap)) / 5) + (100% - 4 * var(--ga-gap)) / 10 - 13px);
-  top: calc(var(--gy, 0) * ((100% + var(--ga-gap)) / 5) + (100% - 4 * var(--ga-gap)) / 10 - 13px);
-  width: 26px;
-  height: 26px;
+.mg-ga-target { font-size: .81rem; font-weight: 700; }
+.mg-ga-target.red { color: #ffa798; }
+.mg-ga-target.blue { color: #86dbff; }
+.mg-ga-target::before {
+  content: '';
+  display: inline-block;
+  width: .72em;
+  height: .72em;
+  border: 2px solid currentColor;
   border-radius: 50%;
-  border: 2px solid #fef08a;
-  box-shadow: 0 0 12px #fbbf24;
-  opacity: 0;
-  transform: scale(0.3);
-}
-
-.mg-ga-clack-spark.burst {
-  animation: gaClackBurst 0.34s ease-out forwards;
-}
-
-@keyframes gaClackBurst {
-  0% { opacity: 0.95; transform: scale(0.35); }
-  100% { opacity: 0; transform: scale(1.65); }
+  background: #060a16;
+  margin-right: .4em;
+  vertical-align: -.08em;
+  box-shadow: 0 0 5px currentColor;
 }
 
 /* 實物機械傾倒操作桿（Rocker Lever） */
@@ -10816,11 +10644,6 @@ body {
 }
 
 @media (max-width: 440px) {
-  .mg-ga-lab {
-    --ga-cell: 48px;
-    --ga-gap: 4px;
-    --ga-pad: 9px;
-  }
   .mg-ga-paddle {
     min-width: 88px;
     padding: 9px 11px;
@@ -10829,8 +10652,7 @@ body {
 }
 
 /* ===== 雙卡協力階段突破慶祝與雙人擊掌 ===== */
-.mg-mt-board.stage-clear,
-.mg-ga-board.stage-clear {
+.mg-mt-board.stage-clear {
   border-color: rgba(52, 211, 153, 0.88);
   box-shadow: 0 0 24px rgba(52, 211, 153, 0.42), inset 0 0 18px rgba(250, 204, 21, 0.18);
 }

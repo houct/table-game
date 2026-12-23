@@ -2512,8 +2512,8 @@
     'gravity-astrolabe': {
       icon:'🌌', title:'重力星盤', subtitle:'讓兩顆星珠同時停在同色星洞',
       diagram:'tilt 傾斜星盤|ball 雙珠滑行|target 同時入洞',
-      roles:[{name:'代歐奇希斯',desc:'操作自己的軸向'},{name:'巨金怪',desc:'操作另一軸向'}],
-      footnote:'每次都會滑到底，碰到石柱、牆或另一顆珠子才停。',
+      roles:[{name:'代歐奇希斯',desc:'南北傾斜，看紅洞'},{name:'巨金怪',desc:'東西傾斜，看藍洞'}],
+      footnote:'滑動或按鍵傾盤。星珠撞上牆、石柱或另一顆珠子才會停，單獨停在洞口仍能滾動。',
     },
     'portal-box': {
       icon:'🌀', title:'雙向傳送', subtitle:'把箱子推入核心槽，讓兩室一起亮起',
@@ -2525,14 +2525,14 @@
     'phase-bridge': {
       icon:'🏛️', title:'相位神殿', subtitle:'保持鎖鏈連接，兩人同站樓梯',
       diagram:'chain 相距 ≤ 3|key 有鑰匙先拿|stairs 一起登樓',
-      roles:[{name:'噴火龍',desc:'走紅橋'},{name:'水箭龜',desc:'走藍橋'}],
-      footnote:'只能踏上同色且開啟的橋。腳下的橋關閉也會墜落，重來本層。',
+      roles:[{name:'噴火龍',desc:'走紅橋，切換藍橋'},{name:'水箭龜',desc:'走藍橋，切換紅橋'}],
+      footnote:'你每走一步，隊友的橋就切換一次。看隊友的畫面找自己的橋，方向鍵亮「!」時先讓隊友下橋。',
     },
     'gear-vault': {
       icon:'⚙️', title:'齒輪密室', subtitle:'連動齒輪，送耿鬼抵達出口',
       diagram:'gear 轉動齒輪|key 前兩層取鑰匙|tile 末層推核心',
-      roles:[{name:'齒輪怪',desc:'點齒輪順轉'},{name:'耿鬼',desc:'移動、推動核心'}],
-      footnote:'咬合的齒輪會一起轉。第三層先把核心推入方形底座。',
+      roles:[{name:'齒輪怪',desc:'沿輪緣左右轉'},{name:'耿鬼',desc:'移動、推動核心'}],
+      footnote:'輕點順轉，沿輪緣滑動可逆轉。咬合的鄰輪會反轉。',
     },
     'twin-cube': {
       icon:'◈', title:'雙面立方體', subtitle:'讓日月雙珠同時落入各自的環',
@@ -6346,7 +6346,7 @@
       if (gaAudioCtx.state === 'suspended') gaAudioCtx.resume();
       const ctx = gaAudioCtx;
       const t0 = ctx.currentTime;
-      const rollSec = Math.min(0.42, 0.14 + Math.max(1, dist) * 0.068);
+      const rollSec = .055 + Math.sqrt(dist) * .172;
 
       // 1. 機台微傾撥桿機械聲
       const pivOsc = ctx.createOscillator();
@@ -6442,73 +6442,18 @@
     } catch (_) {}
   }
 
-  function renderGaRockSvg() {
-    return `<svg viewBox="0 0 36 36" class="mg-mt-wall-svg">
-      <polygon points="5,11 18,4 31,11 31,26 18,32 5,26" fill="#1e293b" stroke="#0f172a" stroke-width="1.3" stroke-linejoin="round"/>
-      <polygon points="6,11 18,5 30,11 18,17.5" fill="#64748b" stroke="#cbd5e1" stroke-width="0.9" stroke-linejoin="round"/>
-      <polygon points="6,11 18,17.5 18,30.5 6,25" fill="#475569" stroke="#1e293b" stroke-width="0.9" stroke-linejoin="round"/>
-      <polygon points="30,11 18,17.5 18,30.5 30,25" fill="#334155" stroke="#1e293b" stroke-width="0.9" stroke-linejoin="round"/>
-      <path d="M12 10 L18 7 L24 10" fill="none" stroke="#e2e8f0" stroke-width="1" stroke-linecap="round" opacity="0.7"/>
-    </svg>`;
-  }
-
-  function renderGaGoalSvg(role, docked) {
-    const c = role === 'A' ? '#ef4444' : '#3b82f6';
-    const hi = role === 'A' ? '#fca5a5' : '#93c5fd';
-    return `<svg viewBox="0 0 36 36" class="mg-ga-goal-svg ${docked ? 'docked' : ''}">
-      <circle cx="18" cy="18" r="13" fill="${c}" fill-opacity="${docked ? '0.38' : '0.18'}" stroke="${hi}" stroke-width="${docked ? '2' : '1.4'}" stroke-dasharray="3.5 2.4"/>
-      <circle cx="18" cy="18" r="8.2" fill="#090f1d" stroke="${c}" stroke-width="1.5"/>
-      <polygon points="18,11.5 20.2,15.8 24.5,18 20.2,20.2 18,24.5 15.8,20.2 11.5,18 15.8,15.8" fill="${hi}" opacity="${docked ? '1' : '0.88'}"/>
-    </svg>`;
-  }
-
-  function renderGaOrbSvg(role) {
-    const isA = role === 'A';
-    const gid = isA ? 'gaOrbA' : 'gaOrbB';
-    const hi = isA ? '#fecaca' : '#bfdbfe';
-    const main = isA ? '#ef4444' : '#3b82f6';
-    const dark = isA ? '#7f1d1d' : '#1e3a8a';
-    const mark = isA
-      ? '<circle cx="18" cy="18" r="4.8" fill="none" stroke="#fff" stroke-width="1.6" opacity="0.92"/><circle cx="18" cy="18" r="1.7" fill="#fff"/>'
-      : '<path d="M12.2 14.5 L18 21.5 L23.8 14.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>';
-    return `<svg viewBox="0 0 36 36" class="mg-ga-orb-svg">
-      <defs>
-        <radialGradient id="${gid}" cx="34%" cy="28%" r="70%">
-          <stop offset="0%" stop-color="${hi}"/>
-          <stop offset="48%" stop-color="${main}"/>
-          <stop offset="100%" stop-color="${dark}"/>
-        </radialGradient>
-      </defs>
-      <circle cx="18" cy="18" r="13.2" fill="url(#${gid})" stroke="${hi}" stroke-width="1" stroke-opacity="0.65"/>
-      <ellipse cx="13.5" cy="12" rx="4.4" ry="2.2" fill="#ffffff" opacity="0.58" transform="rotate(-24 13.5 12)"/>
-      ${mark}
-    </svg>`;
-  }
-
   function renderGravityAstrolabe(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
-    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A' }));
     const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
     const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
     const disabled = !isOwner || isSolved;
 
-    const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
-    const hasPos = (list, p) => (list || []).some((q) => samePos(q, p));
     const floorIdx = st.floorIdx || 0;
-    const cols = 'ABCDE';
-    const defaultWhisper =
-      activeRole === 'A'
-        ? `南北重力：你的 🔴 紅星洞在 ${cols[st.goalA[0]]}${st.goalA[1] + 1}，請向巨金怪確認藍洞並協力卡位！`
-        : `東西重力：你的 🔵 藍星洞在 ${cols[st.goalB[0]]}${st.goalB[1] + 1}，請向代歐奇希斯確認紅洞並協力卡位！`;
-
     const sc = !isSolved ? st.stageClear : null;
-    const mountKey = `${card.code}|${floorIdx}|${activeRole}`;
-    const existingBoard = container.querySelector('#mg-ga-board');
-    const isSameMount = !!(existingBoard && ui.mountKey === mountKey);
-
     const buildControlsHtml = () => {
       if (sc) {
-        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-ga-highfive');
+        return renderCoopStageBanner(st.floorTitle, sc.praise) +
+          renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-ga-highfive');
       }
       return activeRole === 'A'
         ? `
@@ -6543,363 +6488,129 @@
           </div>`;
     };
 
-    const bindInteractions = () => {
-      const doTilt = (dir) => {
-        if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
-        onAction('tilt', { role: activeRole, dir });
-      };
-
-      container.querySelectorAll('[data-ga-dir]').forEach((btn) => {
-        btn.onclick = () => doTilt(btn.dataset.gaDir);
-      });
-
-      const rockerEl = container.querySelector('#mg-ga-rocker');
-      if (rockerEl && !disabled) {
-        rockerEl.onpointerdown = (e) => {
-          ui.dragStartPt = { x: e.clientX, y: e.clientY };
-        };
-        rockerEl.onpointerup = (e) => {
-          if (!ui.dragStartPt) return;
-          const dx = e.clientX - ui.dragStartPt.x;
-          const dy = e.clientY - ui.dragStartPt.y;
-          ui.dragStartPt = null;
-          if (activeRole === 'A' && Math.abs(dy) >= 24 && Math.abs(dy) > Math.abs(dx)) {
-            doTilt(dy < 0 ? 'up' : 'down');
-          } else if (activeRole === 'B' && Math.abs(dx) >= 24 && Math.abs(dx) > Math.abs(dy)) {
-            doTilt(dx < 0 ? 'left' : 'right');
-          }
-        };
-      }
-
-      const swBtn = container.querySelector('#mg-ga-switch');
-      if (swBtn) {
-        swBtn.onclick = () => {
-          ui.previewRole = activeRole === 'A' ? 'B' : 'A';
-          playSfx('gate-click');
-          renderIntoSlot(container, card, isOwner, isSolved, onAction, null, isPreview);
-        };
-      }
-
-      const gaResetBtn = container.querySelector('#mg-ga-reset');
-      if (gaResetBtn) {
-        gaResetBtn.onclick = () => {
-          playSfx('pop');
-          onAction('reset', {});
-        };
-      }
-
-      const hfBtn = container.querySelector('#mg-ga-highfive');
-      if (hfBtn) {
-        hfBtn.onclick = () => {
-          if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
-          playSfx('gate-click');
-          onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
-        };
-      }
-
-      if (!disabled && !sc) {
-        activeMazeKeyHandler = (e) => {
-          if (!container.isConnected || !container.getClientRects().length || document.querySelector('.mg-guide-overlay')) return;
-          const map = activeRole === 'A' ? { ArrowUp: 'up', ArrowDown: 'down' } : { ArrowLeft: 'left', ArrowRight: 'right' };
-          if (map[e.key]) {
-            e.preventDefault();
-            doTilt(map[e.key]);
-          }
-        };
-        window.addEventListener('keydown', activeMazeKeyHandler);
-      }
-    };
-
-    if (isSameMount) {
-      // 原地更新訊息槽與步數，避免連續廣播＋回呼重建 DOM 吃掉盤面微傾與滾動動畫
-      const msgEl = container.querySelector('.mg-msg-slot');
-      if (msgEl) {
-        msgEl.className = `mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}`;
-        const span = msgEl.querySelector('span');
-        if (span) span.textContent = feedback ? feedback.text : defaultWhisper;
-      }
-      const stepEl = container.querySelector('#mg-ga-steps-pill');
-      if (stepEl) stepEl.textContent = `傾倒 ${st.steps || 0} 步`;
-
-      const prevA = ui.prevPosA || st.posA;
-      const prevB = ui.prevPosB || st.posB;
-      const posChanged = !samePos(prevA, st.posA) || !samePos(prevB, st.posB);
-      const isNewStep = (st.steps || 0) > (ui.prevSteps || 0);
-      const isReset = (st.steps || 0) === 0 && (ui.prevSteps || 0) > 0;
-
-      if (isNewStep || isReset || posChanged) {
-        const distA = Math.abs(st.posA[0] - prevA[0]) + Math.abs(st.posA[1] - prevA[1]);
-        const distB = Math.abs(st.posB[0] - prevB[0]) + Math.abs(st.posB[1] - prevB[1]);
-        const maxDist = Math.max(distA, distB, 1);
-        const rollMs = isReset ? 180 : Math.min(400, 140 + maxDist * 65);
-
-        const rotDelta = (dir, dist) => {
-          if (!dist || !dir) return 0;
-          const sign = dir === 'right' || dir === 'down' ? 1 : -1;
-          return sign * dist * 115;
-        };
-        const nextRotA = isReset ? 0 : (ui.rotA || 0) + rotDelta(st.lastDir, distA);
-        const nextRotB = isReset ? 0 : (ui.rotB || 0) + rotDelta(st.lastDir, distB);
-
-        const orbAEl = container.querySelector('#mg-ga-orb-a');
-        const orbBEl = container.querySelector('#mg-ga-orb-b');
-        const rockerEl = container.querySelector('#mg-ga-rocker');
-        const sparkEl = container.querySelector('#mg-ga-clack-spark');
-
-        if (orbAEl) {
-          orbAEl.classList.remove('no-anim');
-          orbAEl.style.setProperty('--ga-dur', `${rollMs}ms`);
-          orbAEl.style.setProperty('--gx', st.posA[0]);
-          orbAEl.style.setProperty('--gy', st.posA[1]);
-          const spinA = orbAEl.querySelector('.mg-ga-orb-spin');
-          if (spinA) spinA.style.setProperty('--grot', `${nextRotA}deg`);
-        }
-        if (orbBEl) {
-          orbBEl.classList.remove('no-anim');
-          orbBEl.style.setProperty('--ga-dur', `${rollMs}ms`);
-          orbBEl.style.setProperty('--gx', st.posB[0]);
-          orbBEl.style.setProperty('--gy', st.posB[1]);
-          const spinB = orbBEl.querySelector('.mg-ga-orb-spin');
-          if (spinB) spinB.style.setProperty('--grot', `${nextRotB}deg`);
-        }
-
-        // 更新終點星洞停駐發光狀態
-        const cells = existingBoard.querySelectorAll('.mg-ga-cell');
-        const goalIdx = activeRole === 'A' ? st.goalA[1] * 5 + st.goalA[0] : st.goalB[1] * 5 + st.goalB[0];
-        const isDockedNow = activeRole === 'A' ? samePos(st.posA, st.goalA) : samePos(st.posB, st.goalB);
-        cells.forEach((c, idx) => {
-          if (idx === goalIdx) {
-            c.classList.toggle('docked', isDockedNow);
-            const gSvg = c.querySelector('.mg-ga-goal-svg');
-            if (gSvg) gSvg.classList.toggle('docked', isDockedNow);
-          }
-        });
-
-        if (isNewStep && st.lastDir) {
-          const tiltCls = `tilt-${st.lastDir}`;
-          const rockCls = `rock-${st.lastDir}`;
-          const isAdj =
-            (st.lastDir === 'left' || st.lastDir === 'right')
-              ? st.posA[1] === st.posB[1] && Math.abs(st.posA[0] - st.posB[0]) === 1
-              : st.posA[0] === st.posB[0] && Math.abs(st.posA[1] - st.posB[1]) === 1;
-          const hitBall = !!(feedback?.hitBall || isAdj);
-
-          existingBoard.classList.remove('tilt-up', 'tilt-down', 'tilt-left', 'tilt-right');
-          void existingBoard.offsetWidth;
-          existingBoard.classList.add(tiltCls);
-          if (rockerEl) {
-            rockerEl.classList.remove('rock-up', 'rock-down', 'rock-left', 'rock-right');
-            void rockerEl.offsetWidth;
-            rockerEl.classList.add(rockCls);
-          }
-
-          playGaRollSfx(maxDist, hitBall, isDockedNow);
-
-          if (hitBall && sparkEl) {
-            slotLater(container, () => {
-              const mx = (st.posA[0] + st.posB[0]) / 2;
-              const my = (st.posA[1] + st.posB[1]) / 2;
-              sparkEl.classList.remove('burst');
-              void sparkEl.offsetWidth;
-              sparkEl.style.setProperty('--gx', mx);
-              sparkEl.style.setProperty('--gy', my);
-              sparkEl.classList.add('burst');
-            }, Math.max(80, rollMs - 25));
-          }
-
-          clearTimeout(ui.tiltTimer);
-          ui.tiltTimer = setTimeout(() => {
-            existingBoard.classList.remove(tiltCls);
-            if (rockerEl) rockerEl.classList.remove(rockCls);
-          }, rollMs + 140);
-        }
-
-        ui.prevPosA = [...st.posA];
-        ui.prevPosB = [...st.posB];
-        ui.prevSteps = st.steps || 0;
-        ui.rotA = nextRotA;
-        ui.rotB = nextRotB;
-      }
-
-      container.querySelectorAll('.mg-ga-paddle, #mg-ga-reset').forEach((btn) => {
-        btn.disabled = disabled;
-      });
-
-      const controlsEl = container.querySelector('.mg-ga-controls');
-      if (sc) {
-        const justEnteredClear = ui.lastStageAt !== sc.at;
-        ui.lastStageAt = sc.at;
-        const applyClearVisual = () => {
-          existingBoard.classList.add('stage-clear');
-          const orbAEl = container.querySelector('#mg-ga-orb-a');
-          const orbBEl = container.querySelector('#mg-ga-orb-b');
-          if (orbAEl) orbAEl.classList.add('celebrate');
-          if (orbBEl) orbBEl.classList.add('celebrate');
-          if (!existingBoard.querySelector('.mg-coop-clear-banner')) {
-            existingBoard.insertAdjacentHTML('beforeend', renderCoopStageBanner(st.floorTitle, sc.praise));
-          }
-          if (controlsEl) controlsEl.innerHTML = buildControlsHtml();
-          bindInteractions();
-        };
-        if (justEnteredClear) {
-          slotLater(container, () => {
-            playStageClearSfx();
-            applyClearVisual();
-          }, 340);
-        } else {
-          applyClearVisual();
-        }
-        return;
-      }
-
-      if (isSolved) {
-        const orbAEl = container.querySelector('#mg-ga-orb-a');
-        const orbBEl = container.querySelector('#mg-ga-orb-b');
-        slotLater(container, () => {
-          existingBoard.classList.add('solved');
-          if (orbAEl) orbAEl.classList.add('celebrate');
-          if (orbBEl) orbBEl.classList.add('celebrate');
-        }, 320);
-      }
-
-      bindInteractions();
-      return;
-    }
-
-    const gridN = st.gridSize || 5;
-    let boardHtml = '';
-    for (let y = 0; y < gridN; y++) {
-      for (let x = 0; x < gridN; x++) {
-        const p = [x, y];
-        const isRock = hasPos(st.rocks, p);
-        const showGoalA = activeRole === 'A' && samePos(p, st.goalA);
-        const showGoalB = activeRole === 'B' && samePos(p, st.goalB);
-        const isDockedA = showGoalA && samePos(st.posA, st.goalA);
-        const isDockedB = showGoalB && samePos(st.posB, st.goalB);
-        const cls = ['mg-ga-cell', isRock ? 'rock' : '', isDockedA || isDockedB ? 'docked' : ''].filter(Boolean).join(' ');
-
-        let inner = '';
-        if (isRock) inner += renderGaRockSvg();
-        if (showGoalA) inner += renderGaGoalSvg('A', isDockedA);
-        if (showGoalB) inner += renderGaGoalSvg('B', isDockedB);
-
-        boardHtml += `<div class="${cls}">${inner}</div>`;
-      }
-    }
-
-    const orbLayerHtml = `
-      <div class="mg-ga-orb-layer" aria-hidden="true">
-        <div class="mg-ga-orb role-a ${activeRole === 'A' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}" id="mg-ga-orb-a" style="--gx:${st.posA[0]};--gy:${st.posA[1]};--ga-dur:240ms;">
-          <span class="mg-ga-orb-shadow"></span>
-          <span class="mg-ga-orb-spin" style="--grot:${ui.rotA || 0}deg;">${renderGaOrbSvg('A')}</span>
-        </div>
-        <div class="mg-ga-orb role-b ${activeRole === 'B' ? 'mine' : ''} ${isSolved ? 'celebrate' : ''}" id="mg-ga-orb-b" style="--gx:${st.posB[0]};--gy:${st.posB[1]};--ga-dur:240ms;">
-          <span class="mg-ga-orb-shadow"></span>
-          <span class="mg-ga-orb-spin" style="--grot:${ui.rotB || 0}deg;">${renderGaOrbSvg('B')}</span>
-        </div>
-        <span class="mg-ga-clack-spark" id="mg-ga-clack-spark"></span>
-      </div>`;
-
-    const rolePill = isGmPreview
-      ? `<button type="button" class="mg-tut-pill-btn" id="mg-ga-switch">⇄ ${activeRole==="A"?"南北":"東西"}</button>`
-      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '🔴 南北重力' : '🔵 東西重力'}</span>`;
-
-    if (ui.lastFloorIdx === undefined) {
-      ui.lastFloorIdx = floorIdx;
-    } else if (floorIdx > ui.lastFloorIdx || feedback?.floorCleared) {
-      ui.bannerUntil = Date.now() + 1450;
-      ui.bannerTitle = st.floorTitle || `${floorIdx + 1}F`;
-      ui.lastFloorIdx = floorIdx;
-    } else if (floorIdx < ui.lastFloorIdx) {
-      ui.lastFloorIdx = floorIdx;
-      ui.bannerUntil = 0;
-    }
-    const showFloorBanner = !isSolved && ui.bannerUntil && Date.now() < ui.bannerUntil;
-    const rawTitle = String(ui.bannerTitle || st.floorTitle || `${floorIdx + 1}F`);
-    const [bMain, bSub] = rawTitle.includes(' ') ? [rawTitle.split(' ')[0], rawTitle.split(' ').slice(1).join(' ')] : [rawTitle, '重力共鳴'];
-
-    const controlsHtml = buildControlsHtml();
-    if (sc && ui.lastStageAt !== sc.at) {
-      ui.lastStageAt = sc.at;
-      playStageClearSfx();
-    }
-
-    container.innerHTML = `
-      <div class="mg-apparatus mg-ga-lab">
-        <div class="mg-top-bar">
-          <strong class="mk-level">${(st.floorIdx||0)+1}/3　${esc((st.floorTitle||'雙向重力星盤').replace(/^\d+F[・\s]*/,""))}</strong>
-          <div class="mg-top-right">
-            ${rolePill}
-            <button type="button" class="mg-tut-pill-btn" id="mg-ga-reset" ${disabled ? 'disabled' : ''}>↺ 重置</button>
-            ${tutBtnHtml()}
+    const mountKey = card.code + '|' + floorIdx;
+    let board = container.querySelector('#mg-ga-board');
+    const viewKey = JSON.stringify([st, activeRole, disabled, isSolved, feedback?.type === 'err' && feedback.text]);
+    if (board?._viewKey === viewKey && board?._mountKey === mountKey) return;
+    clearMazeKeyboard();
+    if (!board || board._mountKey !== mountKey) {
+      const entering = !!board;
+      board?._scene?.dispose();
+      container.innerHTML = `
+        <div class="mg-apparatus mg-ga-lab">
+          <div class="mg-top-bar">
+            <strong class="mk-level">${floorIdx+1}/3　${esc((st.floorTitle||'重力星盤').replace(/^\d+F[・\s]*/,""))}</strong>
+            <div class="mg-top-right">
+              ${isGmPreview ? '<button type="button" class="mg-tut-pill-btn" id="mg-ga-switch"></button>' : ''}
+              <button type="button" class="mg-tut-pill-btn" id="mg-ga-reset">↺ 重置</button>
+              ${tutBtnHtml()}
+            </div>
           </div>
-        </div>
-
-        <div class="mg-mt-status">
-
-          <span class="mg-led-pill" id="mg-ga-steps-pill">傾倒 ${st.steps || 0} 步</span>
-        </div>
-
-        <div class="mg-ga-board-wrap">
-          <div class="mg-opt-col-axis mg-ga-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
-          <div class="mg-opt-body">
-            <div class="mg-opt-row-axis mg-ga-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
-            <div class="mg-ga-stage">
-              <div class="mg-ga-board ${showFloorBanner ? 'floor-enter' : ''} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" id="mg-ga-board">
-                <span class="mg-ga-rivet tl"></span><span class="mg-ga-rivet tr"></span>
-                <span class="mg-ga-rivet bl"></span><span class="mg-ga-rivet br"></span>
-                <span class="mg-ga-sheen"></span>
-                ${boardHtml}
-                ${orbLayerHtml}
-                ${
-                  sc
-                    ? renderCoopStageBanner(st.floorTitle, sc.praise)
-                    : showFloorBanner
-                    ? `<div class="mg-mt-floor-banner"><strong>✨ 星盤共振</strong><span>${esc(bMain)}・${esc(bSub)}</span></div>`
-                    : ''
-                }
+          <div class="mg-mt-status">
+            <span class="mg-ga-target"></span>
+            <span class="mg-led-pill" id="mg-ga-steps-pill"></span>
+          </div>
+          <div class="mg-ga-board-wrap">
+            <div class="mg-opt-col-axis mg-ga-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span></div>
+            <div class="mg-opt-body">
+              <div class="mg-opt-row-axis mg-ga-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+              <div class="mg-ga-board" id="mg-ga-board">
+                <canvas role="img"></canvas>
               </div>
             </div>
           </div>
-        </div>
+          <div class="mg-msg-slot"></div>
+          <div class="mg-ga-controls"></div>
+        </div>`;
+      board = container.querySelector('#mg-ga-board');
+      board._mountKey = mountKey;
+      board._scene = window.AstrolabeScene.create(board.querySelector('canvas'), playGaRollSfx);
+      if (entering && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        board.animate([{opacity:.25,scale:'.94'},{opacity:1,scale:'1'}],{duration:280,easing:'ease-out'});
+      }
+    }
+    const changed = board._steps < st.steps;
+    board._steps = st.steps;
+    board._viewKey = viewKey;
+    const vertical = activeRole === 'A';
+    const goal = vertical ? st.goalA : st.goalB;
+    const coord = p => 'ABCDE'[p[0]] + (p[1]+1);
+    const target = container.querySelector('.mg-ga-target');
+    target.className = 'mg-ga-target ' + (vertical ? 'red' : 'blue');
+    target.textContent = (vertical ? '紅星洞 ' : '藍星洞 ') + coord(goal);
+    board.querySelector('canvas').setAttribute('aria-label',
+      `紅球 ${coord(st.posA)}，藍球 ${coord(st.posB)}，${target.textContent}，石柱 ${st.rocks.map(coord).join('、')}`);
+    board._scene.update(st, vertical ? 0 : 1);
+    container.querySelector('#mg-ga-steps-pill').textContent = `傾倒 ${st.steps} 步`;
+    const message = container.querySelector('.mg-msg-slot');
+    message.className = 'mg-msg-slot err';
+    message.textContent = feedback?.type === 'err' ? feedback.text : '';
+    const controls = container.querySelector('.mg-ga-controls');
+    const controlKey = JSON.stringify([activeRole,disabled,sc]);
+    if (controls._key !== controlKey) {
+      controls._key = controlKey;
+      controls.innerHTML = buildControlsHtml();
+      const rocker = controls.querySelector('.mg-ga-rocker');
+      if (rocker) window.CoopBoards.bindSwipe(rocker, dir =>
+        rocker.querySelector(`[data-ga-dir="${dir}"]`)?.click());
+    }
+    if (sc && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      slotLater(container, () => {
+        if (board.isConnected && controls.querySelector('.mg-coop-clear-banner')) playStageClearSfx();
+      },changed ? 600 : 0);
+    }
 
-        ${
-          feedback
-            ? `<div class="mg-msg-slot ${feedback.type || ''}"><span>${esc(feedback.text)}</span></div>`
-            : `<div class="mg-msg-slot whisper"><span>${esc(defaultWhisper)}</span></div>`
+    const sw = container.querySelector('#mg-ga-switch');
+    if (sw) {
+      sw.textContent = vertical ? '⇄ 南北' : '⇄ 東西';
+      sw.onclick = () => {
+        ui.previewRole = vertical ? 'B' : 'A';
+        playSfx('gate-click');
+        renderIntoSlot(container,card,isOwner,isSolved,onAction,null,isPreview);
+      };
+    }
+    const reset = container.querySelector('#mg-ga-reset');
+    reset.disabled = disabled;
+    reset.onclick = () => { playSfx('pop'); onAction('reset', {}); };
+    const hf = container.querySelector('#mg-ga-highfive');
+    if (hf) hf.onclick = () => {
+      if (disabled) return;
+      playSfx('gate-click');
+      onAction('readyNext', {role:activeRole,previewAll:isGmPreview});
+    };
+    if (disabled || sc) return;
+    const doTilt = dir => {
+      const [dx,dy] = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[dir];
+      const blocked = ([x,y],other) => {
+        const nx=x+dx, ny=y+dy;
+        return nx<0 || ny<0 || nx>=5 || ny>=5 ||
+          [other,...st.rocks].some(([a,b]) => nx===a && ny===b);
+      };
+      if (blocked(st.posA,st.posB) && blocked(st.posB,st.posA)) {
+        playSfx('gate-click');
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          board.animate([{translate:'0 0'},{translate:`${dx*4}px ${dy*4}px`},{translate:'0 0'}],160);
         }
-
-        <div class="mg-ga-controls">
-          ${controlsHtml}
-        </div>
-      </div>`;
-
-    ui.mountKey = mountKey;
-    ui.prevPosA = [...st.posA];
-    ui.prevPosB = [...st.posB];
-    ui.prevSteps = st.steps || 0;
-    ui.prevFloorIdx = floorIdx;
-    bindInteractions();
+        return;
+      }
+      const rocker = controls.querySelector('.mg-ga-rocker');
+      rocker.classList.add('rock-' + dir);
+      slotLater(container, () => rocker.classList.remove('rock-' + dir), 155);
+      onAction('tilt', {role:activeRole,dir});
+    };
+    controls.querySelectorAll('[data-ga-dir]').forEach(btn => {
+      btn.onclick = () => doTilt(btn.dataset.gaDir);
+    });
+    const keys = vertical ? {ArrowUp:'up',ArrowDown:'down'} : {ArrowLeft:'left',ArrowRight:'right'};
+    activeMazeKeyHandler = e => {
+      if (!board.isConnected || !board.getClientRects().length || document.querySelector('.mg-guide-overlay')) return;
+      if (keys[e.key]) {
+        e.preventDefault();
+        doTilt(keys[e.key]);
+      }
+    };
+    window.addEventListener('keydown',activeMazeKeyHandler);
   }
 
   const renderAbraSvg = () => `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
@@ -7130,7 +6841,6 @@
   }
 
   function renderPhaseBridge(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
-    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({ previewRole: card.twinRole || 'A', lastPlayedFxId: 0 }));
     const isGmPreview = isPreview || document.body.classList.contains('is-gm-preview');
     const activeRole = isGmPreview ? ui.previewRole : card.twinRole || 'A';
@@ -7162,6 +6872,10 @@
 
     const fallShow = ui.fallShow || null;
     const disabled = !isOwner || isSolved || !!fallShow;
+    const oldBoard = container.querySelector('#mg-phb-board');
+    const viewKey = JSON.stringify([card.code, st, activeRole, disabled, isSolved, fallShow, feedback?.type === 'err' && feedback.text]);
+    if (oldBoard?._viewKey === viewKey) return;
+    clearMazeKeyboard();
 
     const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
     const floorIdx = st.floorIdx || 0;
@@ -7171,15 +6885,10 @@
     const showPosA = fallShow ? fallShow.prevPosA : st.posA;
     const showPosB = fallShow ? fallShow.prevPosB : st.posB;
     const sc = !isSolved && !fallShow ? st.stageClear : null;
-    const goalLabel = isFinalFloor ? '🚩 終點旗幟' : '🪜 上樓樓梯';
-    const defaultWhisper =
-      activeRole === 'A'
-        ? `🔥 噴火龍：與水箭龜互報路況，兩人同抵 ${goalLabel}！`
-        : `💧 水箭龜：與噴火龍互報路況，兩人同抵 ${goalLabel}！`;
-
     const buildControlsHtml = () => {
       if (sc) {
-        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-phb-highfive');
+        return renderCoopStageBanner(st.floorTitle, sc.praise) +
+          renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-phb-highfive');
       }
       return `
         <div class="mg-stone-dpad mg-mt-dpad">
@@ -7197,7 +6906,7 @@
         tokEl.classList.remove('bump-up', 'bump-down', 'bump-left', 'bump-right', 'tether-up', 'tether-down', 'tether-left', 'tether-right');
         void tokEl.offsetWidth;
         tokEl.classList.add(clsName);
-        setTimeout(() => tokEl.classList.remove(clsName), durMs);
+        slotLater(container, () => tokEl.classList.remove(clsName), durMs);
       }
       if (alsoChainSnap) {
         const chainEl = container.querySelector('.mg-phb-chain-svg');
@@ -7205,55 +6914,20 @@
           chainEl.classList.remove('snap-shake');
           void chainEl.offsetWidth;
           chainEl.classList.add('snap-shake');
-          setTimeout(() => chainEl.classList.remove('snap-shake'), durMs);
+          slotLater(container, () => chainEl.classList.remove('snap-shake'), durMs);
         }
       }
     };
 
     const bindInteractions = () => {
       const doMove = (dir) => {
-        if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
-        const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-        const [dx, dy] = dirs[dir] || [0, 0];
-        const myPos = activeRole === 'A' ? st.posA : st.posB;
-        const matePos = activeRole === 'A' ? st.posB : st.posA;
-        const nx = myPos[0] + dx;
-        const ny = myPos[1] + dy;
-        const g = st.grid || [];
-        const gh = g.length || 6;
-        const gw = g[0]?.length || 6;
-        const gp = st.goal || st.goalA;
-        const isGoal = gp && nx === gp[0] && ny === gp[1];
-
-        // 前端即時演繹碰撞／鎖鏈拉緊（Show, Don't Just Tell）
-        if (nx < 0 || nx >= gw || ny < 0 || ny >= gh || g[ny][nx] === '#' || (!isGoal && nx === matePos[0] && ny === matePos[1])) {
-          playPhbSfx('bump');
-          triggerLocalAnim(`bump-${dir}`, 480, false);
+        if (disabled || sc) return;
+        const block = obstruction(dir);
+        if (block) {
+          playPhbSfx(block);
+          triggerLocalAnim(`${block}-${dir}`, block === 'tether' ? 580 : 480, block === 'tether');
           return;
         }
-        const ch = g[ny][nx];
-        if ((activeRole === 'A' && ch === 'B') || (activeRole === 'B' && ch === 'R')) {
-          playPhbSfx('bump');
-          triggerLocalAnim(`bump-${dir}`, 480, false);
-          return;
-        }
-        const mDist = st.maxDist || 3;
-        if (Math.abs(nx - matePos[0]) + Math.abs(ny - matePos[1]) > mDist) {
-          playPhbSfx('tether');
-          triggerLocalAnim(`tether-${dir}`, 580, true);
-          return;
-        }
-
         playSfx('pop');
         onAction('move', { role: activeRole, dir });
       };
@@ -7296,17 +6970,7 @@
       const hfBtn = container.querySelector('#mg-phb-highfive');
       if (hfBtn) {
         hfBtn.onclick = () => {
-          if (feedback?.type === 'err') {
-      const roomEls = container.querySelectorAll('.mg-dm-room');
-      roomEls.forEach((el, idx) => {
-        setTimeout(() => {
-          el.classList.add('rollcall-err');
-          setTimeout(() => el.classList.remove('rollcall-err'), 520);
-        }, idx * 75);
-      });
-    }
-
-    if (disabled) return;
+          if (disabled) return;
           playSfx('gate-click');
           onAction('readyNext', { role: activeRole, previewAll: isGmPreview });
         };
@@ -7334,6 +6998,28 @@
     const coStand = samePos(showPosA, showPosB);
     const dockedCount = (samePos(showPosA, goalPos) ? 1 : 0) + (samePos(showPosB, goalPos) ? 1 : 0);
     const showKeyBurst = !!(ui.keyBurst && Date.now() < ui.keyBurst.until);
+
+    const mine = activeRole === 'A' ? showPosA : showPosB;
+    const mate = activeRole === 'A' ? showPosB : showPosA;
+    const controlled = activeRole === 'A' ? 'B' : 'R';
+    const bridgeOn = controlled === 'B' ? blueOn : redOn;
+    const bridgeName = controlled === 'B' ? '藍橋' : '紅橋';
+    const mateOnBridge = bridgeOn && grid[mate[1]][mate[0]] === controlled;
+    const dirs = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+    // 只用本機可見的橋判斷風險，不暗示深淵下的橋能否通行。
+    function obstruction(dir) {
+      const [dx, dy] = dirs[dir];
+      const x = mine[0] + dx, y = mine[1] + dy;
+      const tile = grid[y]?.[x];
+      if (!tile || tile === '#' || tile === controlled ||
+          (samePos([x, y], mate) && !samePos([x, y], goalPos))) return 'bump';
+      if (Math.abs(x - mate[0]) + Math.abs(y - mate[1]) > maxDist) return 'tether';
+      return '';
+    }
+    const prev = oldBoard?._phase;
+    const moved = prev && prev.floorIdx === floorIdx && !prev.fall && !fallShow &&
+      prev.steps + 1 === st.steps && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pulse = moved && prev.role === activeRole && prev.bridgeOn !== bridgeOn;
 
     let cellsHtml = '';
     for (let y = 0; y < H; y++) {
@@ -7369,15 +7055,27 @@
       }
     }
 
-    const axC = showPosA[0] * 100 + 50;
-    const ayC = showPosA[1] * 100 + 50;
-    const bxC = showPosB[0] * 100 + 50;
-    const byC = showPosB[1] * 100 + 50;
-    const chainColor = curDist >= maxDist ? '#f87171' : curDist === maxDist - 1 ? '#fbbf24' : '#38bdf8';
+    // 兩端跟著棋子移動。距離短時鏈節下垂，三格時拉直。
+    const chainColor = curDist >= maxDist ? '#ff946b' : curDist === maxDist - 1 ? '#ffda84' : '#c4e5ff';
+    const links = Math.ceil(Math.hypot(showPosA[0]-showPosB[0], showPosA[1]-showPosB[1]) * 5);
+    function linkAt(a, b, i) {
+      const t = (i + .5) / links;
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const slack = Math.max(0, maxDist - Math.abs(dx) - Math.abs(dy)) * 13;
+      const bow = 4 * t * (1 - t) * slack;
+      const side = Math.abs(dy) > Math.abs(dx);
+      const x = (a[0] + dx * t) * 100 + 50 + (side ? bow : 0);
+      const y = (a[1] + dy * t) * 100 + 50 + (side ? 0 : bow);
+      const slope = 4 * (1 - 2 * t) * slack;
+      const angle = Math.atan2(dy * 100 + (side ? 0 : slope), dx * 100 + (side ? slope : 0));
+      return `translate(${x}px,${y}px) rotate(${angle}rad)`;
+    }
     const chainSvgHtml = !coStand
       ? `<svg class="mg-phb-chain-svg ${curDist >= maxDist ? 'tense' : ''}" viewBox="0 0 ${W * 100} ${H * 100}" preserveAspectRatio="none" aria-hidden="true">
-          <line x1="${axC}" y1="${ayC}" x2="${bxC}" y2="${byC}" stroke="${chainColor}" stroke-width="14" stroke-opacity="0.26" stroke-linecap="round"/>
-          <line x1="${axC}" y1="${ayC}" x2="${bxC}" y2="${byC}" stroke="${chainColor}" stroke-width="6" stroke-dasharray="14 9" stroke-linecap="round"/>
+          ${Array.from({length: links}, (_, i) => `<g style="transform:${linkAt(showPosA,showPosB,i)}">
+            <ellipse rx="13" ry="${i%2 ? 3 : 7}" fill="none" stroke="#0b101e" stroke-width="9"/>
+            <ellipse rx="13" ry="${i%2 ? 3 : 7}" fill="none" stroke="${chainColor}" stroke-width="5"/>
+          </g>`).join('')}
         </svg>`
       : '';
 
@@ -7404,6 +7102,10 @@
 
     const chainPill = `<span class="mg-led-pill ${curDist >= maxDist ? 'warn' : 'lit'}"><span class="mk-links" aria-hidden="true">${Array.from({length:maxDist},(_,i)=>`<i class="${i<curDist?'lit':''}"></i>`).join('')}</span> 鎖鏈 ${curDist}/${maxDist}</span>`;
 
+    if (sc && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
     container.innerHTML = `
       <div class="mg-apparatus mg-phb-temple">
         <div class="mg-top-bar">
@@ -7417,9 +7119,9 @@
 
         <div class="mg-mt-status mg-phb-status">
 
-          ${activeRole === 'B'
-            ? `<span class="mg-led-pill ${redOn ? 'warn' : ''}">🔴 紅橋 ${redOn ? '開' : '關'}</span>`
-            : `<span class="mg-led-pill ${blueOn ? 'lit' : ''}">🔵 藍橋 ${blueOn ? '開' : '關'}</span>`}
+          <span class="mg-led-pill phb-switch ${mateOnBridge ? 'at-risk' : ''} ${controlled === 'B' ? 'blue' : 'red'}" aria-live="polite">
+            ${mateOnBridge ? '先讓隊友下橋' : `一步 ⇄ ${bridgeName}・${bridgeOn ? '開' : '關'}`}
+          </span>
           ${chainPill}
           ${keyPill}
         </div>
@@ -7428,16 +7130,14 @@
           <div class="mg-opt-col-axis mg-phb-col-axis"><span></span><span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span></div>
           <div class="mg-opt-body">
             <div class="mg-opt-row-axis mg-phb-row-axis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-            <div class="mg-phb-board ${activeRole === 'B' ? (redOn ? 'phase-red' : '') : (blueOn ? 'phase-blue' : '')} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" id="mg-phb-board">
+            <div class="mg-phb-board ${controlled === 'B' ? 'blue' : 'red'} ${activeRole === 'B' ? (redOn ? 'phase-red' : '') : (blueOn ? 'phase-blue' : '')} ${sc ? 'stage-clear' : ''} ${isSolved ? 'solved' : ''}" id="mg-phb-board">
               ${cellsHtml}
               ${tokenLayerHtml}
             </div>
           </div>
         </div>
 
-        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
-          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
-        </div>
+        ${feedback?.type === 'err' ? `<div class="mg-msg-slot err"><span>${esc(feedback.text)}</span></div>` : ''}
 
         <div class="mg-phb-controls">
           ${buildControlsHtml()}
@@ -7445,6 +7145,41 @@
       </div>
     `;
 
+    const board = container.querySelector('#mg-phb-board');
+    board._viewKey = viewKey;
+    board._phase = { floorIdx, role: activeRole, steps: st.steps, bridgeOn,
+      a: [...showPosA], b: [...showPosB], fall: !!fallShow };
+    if (mateOnBridge && !disabled) {
+      container.querySelectorAll('[data-phb-dir]').forEach(btn => {
+        if (obstruction(btn.dataset.phbDir)) return;
+        btn.classList.add('bridge-risk');
+        btn.title = `移動會關閉隊友腳下的${bridgeName}`;
+        btn.setAttribute('aria-label', btn.textContent + ' ' + btn.title);
+      });
+    }
+    if (moved) {
+      const timing = { duration: 185, easing: 'ease-out' };
+      for (const [role, pos] of [['a', showPosA], ['b', showPosB]]) {
+        const [x, y] = prev[role];
+        if (samePos(prev[role], pos)) continue;
+        const token = board.querySelector('#mg-phb-tok-' + role);
+        const shift = (token.parentElement.clientWidth + 4) / W;
+        token.animate([{ translate: `${(x-pos[0])*shift}px ${(y-pos[1])*shift}px` }, { translate: '0 0' }], timing);
+      }
+      board.querySelectorAll('.mg-phb-chain-svg g').forEach((el, i) => {
+        el.animate([{transform:linkAt(prev.a,prev.b,i)}, {transform:el.style.transform}], timing);
+      });
+      if (pulse) {
+        board.querySelectorAll('.mg-phb-cell:not(.abyss,.wall)').forEach(cell => {
+          const delay = 75 + 48 * Math.hypot(cell.dataset.x - mine[0], cell.dataset.y - mine[1]);
+          const bridge = cell.matches('.bridge-b,.bridge-r');
+          cell.animate([{opacity:0}, {opacity:bridge ? .95 : .36}, {opacity:0}],
+            {pseudoElement:'::after', delay, duration:bridge ? 350 : 210});
+          if (bridge) cell.animate([{ opacity: bridgeOn ? .23 : 1 }, { opacity: bridgeOn ? 1 : .23 }],
+            {pseudoElement:'::before', fill:'backwards', delay, duration:180});
+        });
+      }
+    }
     bindInteractions();
   }
 
@@ -7621,7 +7356,6 @@
   }
 
   function renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview) {
-    clearMazeKeyboard();
     const ui = getUiState(card.code, () => ({
       previewRole: card.twinRole || 'A',
       prevAngles: null,
@@ -7634,6 +7368,9 @@
     const disabled = !isOwner || isSolved;
 
     const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
+    const viewKey = JSON.stringify([card.code, st, activeRole, disabled, isSolved, feedback?.type === 'err' && feedback.text]);
+    if (container.querySelector('#mg-gv-board')?._viewKey === viewKey) return;
+    clearMazeKeyboard();
     const N = st.gridSize || (st.grid ? st.grid.length : 5);
     const floorIdx = st.floorIdx || 0;
     const isFinalFloor = floorIdx >= (st.totalFloors || 3) - 1;
@@ -7645,7 +7382,7 @@
     const coreDocked = !!(st.socketPos && samePos(st.corePos, st.socketPos));
     const goalUnlocked = (!st.keyPos || st.hasKey) && (!st.socketPos || coreDocked);
 
-    if (ui.prevFloorIdx !== floorIdx) {
+    if (!container.querySelector('#mg-gv-board') || ui.prevFloorIdx !== floorIdx) {
       ui.prevAngles = (st.gearAngles || gears.map(() => 0)).slice();
       ui.prevFloorIdx = floorIdx;
       ui.prevClutchActive = clutchActive;
@@ -7698,27 +7435,16 @@
     const meshedGearSet = new Set();
     meshes.forEach(([a, b]) => { meshedGearSet.add(a); meshedGearSet.add(b); });
 
-    const goalName = isFinalFloor ? '終點傳送門' : '上樓樓梯';
-    const defaultWhisper =
-      activeRole === 'A'
-        ? hasMesh
-          ? clutchActive
-            ? '⚙️ 離合拉桿已扳開！按住任一齒輪或黃銅曲柄滑轉 90°'
-            : '⚙️ 齒牙咬合連動中！按住齒輪或曲柄滑轉，會帶動相鄰齒輪逆轉'
-          : '⚙️ 按住齒輪或黃銅曲柄順／逆時針滑轉 90°，載耿鬼跨過斷崖！'
-        : st.socketPos
-          ? `👻 把 💠 能量核推上齒輪運進發光底座，再抵達${goalName}！`
-          : `👻 走進齒輪讓隊友載你過斷崖，拿 🔑 鑰匙後抵達${goalName}！`;
-
     const buildControlsHtml = () => {
       if (sc) {
-        return renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-gv-highfive');
+        return renderCoopStageBanner(st.floorTitle, sc.praise) +
+          renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-gv-highfive');
       }
       if (activeRole === 'A') {
         return `
           <div class="mg-gv-crank-plaque">
             <div class="mg-gv-plaque-icon">${MissionKit.icon("gear")}</div>
-          <div class="mg-gv-plaque-title">點齒輪　↻ 90°</div>
+            <div class="mg-gv-plaque-title">↺　沿輪緣滑動　↻<small>輕點順轉 90°</small></div>
           </div>`;
       }
       // 完全對齊磁極雙子／光影迷宮／雙向傳送／相位神殿的 3×3 Grid 石磚十字鍵
@@ -7807,8 +7533,8 @@
               ? `<button type="button" class="mg-gv-spin-zone color-${g.color || 'gold'}"
                       data-gv-spin="${idx}"
                       style="--gx:${g.x};--gy:${g.y};"
-                      aria-label="順時針旋轉 ${esc(g.label)} 90 度"
-                      title="點擊順時針旋轉 ${esc(g.label)} 90°"></button>`
+                      aria-label="旋轉${esc(g.label)} 90 度，左鍵逆轉，右鍵順轉"
+                      title="輕點順轉，沿輪緣滑動可逆轉"></button>`
               : ''
           }
           <div class="mg-gv-crank color-${g.color || 'gold'} ${isInteractive ? 'interactive' : 'passive'}"
@@ -7916,6 +7642,10 @@
         ? `<span class="mg-led-pill ${coreDocked ? 'lit' : 'warn'}">${coreDocked ? '💠 已入槽' : '💠 未入槽'}</span>`
         : '';
 
+    if (sc && ui.lastStageAt !== sc.at) {
+      ui.lastStageAt = sc.at;
+      playStageClearSfx();
+    }
     container.innerHTML = `
       <div class="mg-apparatus mg-gv-chamber">
         <div class="mg-top-bar">
@@ -7947,9 +7677,7 @@
           </div>
         </div>
 
-        <div class="mg-msg-slot ${feedback ? feedback.type || '' : 'whisper'}">
-          <span>${esc(feedback ? feedback.text : defaultWhisper)}</span>
-        </div>
+        ${feedback?.type === 'err' ? `<div class="mg-msg-slot err"><span>${esc(feedback.text)}</span></div>` : ''}
 
         <div class="mg-gv-controls">
           ${buildControlsHtml()}
@@ -7957,64 +7685,67 @@
       </div>
     `;
 
-    // ===== FLIP 剛體同步旋轉（齒輪盤＋黃銅機械圓柱＋耿鬼＋能量核＋鑰匙全部 100% 同向 90° 公轉且保持水平！） =====
-    gears.forEach((g, idx) => {
-      const oldStep = prevAngles[idx] ?? curAngles[idx];
-      const newStep = curAngles[idx] ?? 0;
-      const deltaStep = newStep - oldStep;
-      if (deltaStep === 0) return;
-      const phase = gearParity[idx] ? 11.25 : 0;
-      const startDiscDeg = oldStep * 90 + phase;
-      const endDiscDeg = newStep * 90 + phase;
-      const rotInfo = lastRotMap.get(idx);
-      const delayMs = rotInfo && rotInfo.order > 0 ? 35 : 0;
-      // deltaStep > 0 為順時針轉 90°，故從 -90deg 順轉回 0deg；deltaStep < 0 為逆時針，從 +90deg 逆轉回 0deg
-      const payloadFromDeg = deltaStep > 0 ? -90 : 90;
-
-      const discEl = container.querySelector(`[data-gv-disc="${idx}"]`);
-      const payloadEl = container.querySelector(`[data-gv-payload="${idx}"]`);
-      const uprights = container.querySelectorAll(`[data-gv-upright="${idx}"]`);
-
-      if (discEl) {
-        discEl.style.transition = 'none';
-        discEl.style.transform = `rotate(${startDiscDeg}deg)`;
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            discEl.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
-            discEl.style.transform = `rotate(${endDiscDeg}deg)`;
-          });
-        });
+    // 相同角度套到輪盤和載物層，載物自身再反轉，保持直立。
+    const board = container.querySelector('#mg-gv-board');
+    board._viewKey = viewKey;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wheels = gears.map((g, idx) => ({
+      disc: board.querySelector(`[data-gv-disc="${idx}"]`),
+      load: board.querySelector(`[data-gv-payload="${idx}"]`),
+      upright: board.querySelectorAll(`[data-gv-upright="${idx}"]`),
+      hub: board.querySelector(`[data-gv-crank="${idx}"] .mg-gv-crank-hub`),
+    }));
+    function setOffset(idx, deg, duration = 0) {
+      const { disc, load, upright } = wheels[idx];
+      const turn = (el, angle) => {
+        if (!el) return;
+        el.style.transition = duration && !reduced
+          ? `transform ${duration}ms cubic-bezier(.21,.84,.32,1.09)` : 'none';
+        el.style.transform = `rotate(${angle}deg)`;
+      };
+      turn(disc, Number(disc.dataset.baseDeg) + deg);
+      turn(load, deg);
+      upright.forEach(el => turn(el, -deg));
+    }
+    const settling = [];
+    if (activeRole === 'B' && st.steps && curAngles.some((n, i) => n !== prevAngles[i])) {
+      playSfx(lastRotated.length > 1 ? 'gear-mesh' : 'gear-turn');
+    }
+    wheels.forEach(({ disc }, idx) => {
+      if (!reduced && meshedGearSet.has(idx) && ui.prevClutchActive !== clutchActive) {
+        disc.querySelector('svg').animate([
+          { transform: clutchActive ? 'scale(1.035)' : 'scale(.88)' },
+          { transform: clutchActive ? 'scale(.88)' : 'scale(1.035)' },
+        ], { duration: 260, easing: 'ease-out' });
       }
-      if (payloadEl) {
-        payloadEl.style.transition = 'none';
-        payloadEl.style.transform = `rotate(${payloadFromDeg}deg)`;
-        uprights.forEach((u) => {
-          u.style.transition = 'none';
-          u.style.transform = `rotate(${-payloadFromDeg}deg)`;
-        });
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            payloadEl.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
-            payloadEl.style.transform = 'rotate(0deg)';
-            uprights.forEach((u) => {
-              u.style.transition = `transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1) ${delayMs}ms`;
-              u.style.transform = 'rotate(0deg)';
-            });
-          });
-        });
-      }
+      const delta = curAngles[idx] - prevAngles[idx];
+      if (!delta || !st.steps || reduced) return;
+      const from = (ui.liveDragOffsets?.get(idx) || 0) - delta * 90;
+      setOffset(idx, from);
+      settling.push([idx, Math.min(360, 125 + Math.abs(from) * 2.6)]);
     });
-
+    if (settling.length) {
+      board.getBoundingClientRect();
+      settling.forEach(([idx, ms]) => setOffset(idx, 0, ms));
+    }
     ui.prevAngles = curAngles.slice();
     ui.prevClutchActive = clutchActive;
     ui.liveDragOffsets = null;
 
-    // ===== 互動綁定（點按齒輪固定順時針轉 90°） =====
-    const doRotate = (gearIdx) => {
+    const doRotate = (gearIdx, dir) => {
       if (disabled || sc || activeRole !== 'A') return;
-      const chain = getConnectedChain(gearIdx);
-      playSfx(chain.size > 1 ? 'gear-mesh' : 'gear-turn');
-      onAction('rotate', { role: 'A', gearIdx, dir: 'cw' });
+      // 連線中斷或指令未被接受時，別讓預覽角度殘留在舊盤面上。
+      if (ui.liveDragOffsets) slotLater(container, () => {
+        if (!board.isConnected || !ui.liveDragOffsets) return;
+        ui.liveDragOffsets.forEach((_, i) => {
+          setOffset(i, 0, 180);
+          wheels[i].hub.textContent = '↻';
+          wheels[i].hub.classList.remove('engaged');
+        });
+        ui.liveDragOffsets = null;
+      }, 900);
+      playSfx(getConnectedChain(gearIdx).size > 1 ? 'gear-mesh' : 'gear-turn');
+      onAction('rotate', { role: 'A', gearIdx, dir });
     };
     const doMove = (dir) => {
       if (disabled || sc || activeRole !== 'B') return;
@@ -8023,27 +7754,69 @@
     };
 
     if (activeRole === 'A' && !disabled && !sc) {
-      container.querySelectorAll('[data-gv-spin]').forEach((zoneEl) => {
-        const gearIdx = Number(zoneEl.dataset.gvSpin);
-        zoneEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          doRotate(gearIdx);
+      const target = e => e.target.closest('[data-gv-spin],[data-gv-crank],[data-gv-cell-gear]');
+      const index = el => Number(el.dataset.gvSpin ?? el.dataset.gvCrank ?? el.dataset.gvCellGear);
+      let drag;
+      board.onpointerdown = e => {
+        const el = target(e);
+        if (!el || drag || ui.liveDragOffsets || !e.isPrimary || e.button !== 0) return;
+        const idx = index(el);
+        const box = wheels[idx].hub.getBoundingClientRect();
+        const x = box.left + box.width / 2, y = box.top + box.height / 2;
+        const angle = p => Math.hypot(p.clientX - x, p.clientY - y) < 10 ? null
+          : Math.atan2(p.clientY - y, p.clientX - x);
+        drag = { id: e.pointerId, idx, x: e.clientX, y: e.clientY, angle, prev: angle(e),
+          chain: getConnectedChain(idx), moved: false, deg: 0, notch: 0 };
+        board.setPointerCapture(e.pointerId);
+      };
+      board.onpointermove = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6 && !drag.moved) return;
+        drag.moved = true;
+        const a = drag.angle(e), prev = drag.prev;
+        drag.prev = a;
+        if (a === null || prev === null) return;
+        const diff = Math.atan2(Math.sin(a - prev), Math.cos(a - prev)) * 180 / Math.PI;
+        drag.deg = Math.max(-90, Math.min(90, drag.deg + diff));
+        const notch = Math.abs(drag.deg) >= 30 ? Math.sign(drag.deg) : 0;
+        if (notch && notch !== drag.notch) playSfx('gate-click');
+        drag.notch = notch;
+        drag.chain.forEach((sign, i) => {
+          setOffset(i, drag.deg * sign);
+          wheels[i].hub.textContent = drag.deg * sign < 0 ? '↺' : '↻';
+          wheels[i].hub.classList.toggle('engaged', !!notch);
         });
-      });
-      container.querySelectorAll('[data-gv-crank]').forEach((hubEl) => {
-        const gearIdx = Number(hubEl.dataset.gvCrank);
-        hubEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          doRotate(gearIdx);
-        });
-      });
-      container.querySelectorAll('[data-gv-cell-gear]').forEach((cellEl) => {
-        const gearIdx = Number(cellEl.dataset.gvCellGear);
-        cellEl.addEventListener('click', (e) => {
-          e.stopPropagation();
-          doRotate(gearIdx);
-        });
-      });
+      };
+      const finish = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { idx, moved, chain, deg, notch } = drag;
+        drag = null;
+        if (e.type === 'pointerup' && (!moved || notch)) {
+          if (moved) {
+            ui.liveDragOffsets = new Map();
+            chain.forEach((sign, i) => ui.liveDragOffsets.set(i, sign * deg));
+          }
+          doRotate(idx, notch < 0 ? 'ccw' : 'cw');
+        } else {
+          chain.forEach((_, i) => {
+            setOffset(i, 0, 180);
+            wheels[i].hub.textContent = '↻';
+            wheels[i].hub.classList.remove('engaged');
+          });
+        }
+      };
+      board.onpointerup = board.onpointercancel = board.onlostpointercapture = finish;
+      // 指標在放開時已送出，click 只處理鍵盤和輔助工具。
+      board.onclick = e => {
+        const el = target(e);
+        if (el && !e.detail) doRotate(index(el), e.shiftKey ? 'ccw' : 'cw');
+      };
+      board.onkeydown = e => {
+        const el = target(e);
+        if (!el || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        e.preventDefault();
+        doRotate(index(el), e.key === 'ArrowLeft' ? 'ccw' : 'cw');
+      };
     }
 
     container.querySelectorAll('[data-gv-move]').forEach((btn) => {
@@ -9253,6 +9026,7 @@
     }
     clearInterval(cooldownTimers.get(code));
     cooldownTimers.delete(code);
+    container.querySelector('#mg-ga-board')?._scene?.dispose();
     hanoiViews.get(container)?.scene.dispose();
     hanoiViews.delete(container);
     for (const map of [starChartGestures, laserShots, mosaicViews, guideTargets]) map.delete(container);
