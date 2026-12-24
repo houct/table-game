@@ -33,6 +33,17 @@ function session(type) {
 }
 
 const cases={
+  'moving-day':[
+    ['move',{role:'A',dir:'right'}],['move',{role:'A',dir:'left'}],
+    ['turn',{role:'B',end:0,turn:-1}],
+  ],
+  'suntrail':[
+    ['walk',{role:'A',dir:'up'}],['walk',{role:'A',dir:'right'}],
+    ['sun',{role:'B',dir:'up',low:false}],
+  ],
+  'sandwich-flip':[
+    ['flip',{from:0,to:1}],['flip',{from:1,to:3}],['undo',{}],
+  ],
   'dorm-assign':[
     ['place',{pokeId:'pika',roomIdx:0}],['place',{pokeId:'char',roomIdx:1}],
     ['place',{pokeId:'pika',roomIdx:1}],['remove',{roomIdx:1}],['clear'],

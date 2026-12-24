@@ -2317,6 +2317,23 @@
       diagram:'hex 點數看鄰格|gem 標水晶|× 排除空格',
       footnote:'數字是周圍六格的水晶數。再點一次取消標記，標滿後開採。',
     },
+    'moving-day': {
+      icon:'🛋', title:'搬家大作戰', subtitle:'把沙發搬進金色虛線框',
+      diagram:'hand 平移一格|● 選轉軸|↻ 轉四分之一圈',
+      roles:[{name:'搬運員',desc:'滑動或按方向鍵'},{name:'領班',desc:'選一端，再按轉向'}],
+      footnote:'轉彎要空出 3 × 3 格。沙發任一端都能先進框。',
+    },
+    'sandwich-flip': {
+      icon:'🥪', title:'三明治翻翻樂', subtitle:'照訂單把食材疊成一份',
+      diagram:'hand 點一疊|↷ 上下顛倒|↓ 蓋到鄰盤',
+      footnote:'拖曳或點兩疊，只能翻到上下左右有食材的盤子。問號夾層請問隊友。',
+    },
+    'suntrail': {
+      icon:'☀', title:'踩著影子走', subtitle:'踩過石柱的影子，抵達光門',
+      diagram:'☀ 移太陽|↓ 影子往反向|hand 走上影橋',
+      roles:[{name:'探路員',desc:'走路，頂著石柱推'},{name:'引光員',desc:'調方位，低日拉長影子'}],
+      footnote:'石柱只能推到草地。小狐站穩後，再移開腳下的影子。',
+    },
     'lost-gallery': {
       icon:'▧', title:'消失的第七幅畫', subtitle:'讓相鄰畫作的物件相接',
       diagram:'frame 放進畫框|search 切換遠近|beam 投射光線',
@@ -7970,7 +7987,7 @@
     else if (st.type === 'gear-vault') renderGearVault(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'prism-relay') renderPrismRelay(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
     else if (st.type === 'seal-boundary') renderSealBoundary(container, card, st, isOwner, isSolved, onAction, feedback, isPreview);
-    else if (Object.hasOwn(window.DuoUI.names,st.type) || ['clockwork','crystal-mine','lost-gallery'].includes(st.type)) {
+    else if (Object.hasOwn(window.DuoUI.names,st.type) || ['clockwork','crystal-mine','lost-gallery','sandwich-flip'].includes(st.type)) {
       const signature=JSON.stringify([card.code,card.twinRole,isOwner,isSolved,isPreview,st]);
       const current=container.querySelector('.expedition');
       if(current&&expeditionViews.get(current)===signature)return;

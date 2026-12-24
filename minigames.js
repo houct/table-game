@@ -20,6 +20,9 @@ const floorGames = new Map([
   require('./clockwork'),
   require('./crystal-mine'),
   require('./lost-gallery'),
+  require('./moving-day'),
+  require('./sandwich-flip'),
+  require('./suntrail'),
 ].map(g => [g.TYPE,g]));
 
 const POTION_COLORS = {

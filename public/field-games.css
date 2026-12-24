@@ -1,0 +1,89 @@
+/* Moving day and the floating islands use the same fixed control deck. */
+.mg-apparatus.cb-station.moving-day { --air:#5e4431; --base:#201a1c; }
+.mg-apparatus.cb-station.suntrail { --air:#294773; --base:#101329; }
+.fg-field {
+  position:relative; width:min(100%,46svh,430px); margin-inline:auto; aspect-ratio:1;
+  border-radius:14px; touch-action:none; user-select:none;
+  box-shadow:0 0 0 3px #45332f,0 0 0 5px #c8a76f,0 8px 17px #050810be;
+}
+.suntrail .fg-field { box-shadow:0 0 0 3px #293761,0 0 0 5px #8494cc,0 8px 17px #070f2d; }
+.fg-map { display:block; width:100%; height:100%; border-radius:inherit; }
+.suntrail .fg-map { overflow:visible; }
+.suntrail .fg-field { width:min(96%,46svh,430px); }
+.suntrail .fg-map>rect { rx:18px; }
+.fg-sun { filter:drop-shadow(0 0 7px #ffaa17); }
+.fg-ring { opacity:0; }
+.is-pivot .fg-ring { opacity:1; filter:drop-shadow(0 0 6px #fee680); stroke-dasharray:11 5; }
+.fg-field .fg-grip {
+  position:absolute; transform:translate(-50%,-50%); width:16%; aspect-ratio:1;
+  border:0; background:none; border-radius:50%; padding:0;
+}
+.fg-hint:not(:empty) {
+  position:absolute; left:50%; bottom:-7px; transform:translateX(-50%);
+  max-width:100%; width:max-content; padding:6px 11px; border:1px solid #ffbc7c; color:#ffe9c5;
+  background:#191220f5; border-radius:8px; line-height:1.35; pointer-events:none;
+}
+.fg-caption, .fg-altitude { display:grid; gap:7px; line-height:1.4; }
+.fg-caption b,.fg-altitude b { font-size:1.12em; color:var(--brass); }
+.fg-caption span { color:#e7e3dc; }
+.fg-altitude i { margin-left:6px; color:#b496f2; font-style:normal; letter-spacing:-.1em; }
+.fg-altitude button[aria-pressed=true] { background:#51418b; color:#fff5cf; border-color:#fbe09b; }
+.fg-altitude button[aria-pressed=true] i { color:#fff5cf; }
+.fg-controls {
+  display:grid; grid-template-columns:1fr 1fr; gap:10px 6%; width:100%; align-items:center;
+  color:#f7d59b; font-weight:700;
+}
+.fg-controls div { display:flex; gap:5px; }
+.fg-controls small { grid-column:1/-1; font-weight:400; color:#ead6bc; }
+.fg-controls .ex-btn { flex:1; min-height:50px; padding:0; font-size:1.02em; }
+.fg-controls .ex-btn[data-turn] { font:700 33px/1 system-ui; background:linear-gradient(#ffdf9c,#c59253); color:#432415; }
+.fg-controls button[data-end="0"] { background:#903937; }
+.fg-controls button[data-end="1"] { background:#28579e; }
+.fg-controls button[aria-pressed=true] { border-color:#ffe591; box-shadow:0 0 0 2px #fcd78b,0 1px 10px #ffdf805e; }
+.moving-day .cb-pad>span { font-size:23px; }
+
+/* A clipped kitchen ticket, enamel plates and a serving board. */
+.mg-apparatus.expedition.sandwich-flip {
+  --air:#664334; --base:#261b1b; gap:clamp(5px,1.1svh,12px); padding:10px;
+}
+.fg-kitchen { display:flex; align-items:center; justify-content:space-evenly; height:clamp(122px,23svh,204px); }
+.fg-ticket {
+  display:flex; flex-direction:column; align-items:center; width:49%; height:100%; padding:4px;
+  color:#6a3821; background:linear-gradient(#f1d8aa,#fff4d5 20%,#f7e5bb);
+  border-radius:4px 4px 9px 9px; box-shadow:0 4px 7px #1f111294; transform:rotate(-2deg);
+}
+.fg-ticket b { width:86%; letter-spacing:.3em; padding-left:.3em; border-bottom:1px dashed #b08260; }
+.fg-ticket .fg-stack { flex:1; min-height:0; width:94%; margin:3px 0; }
+.fg-lesson { width:47%; color:#ffe8bc; }
+.fg-lesson div { display:flex; align-items:center; justify-content:space-between; margin:7px 0; }
+.fg-lesson .fg-stack { width:37%; }
+.fg-lesson span { font:700 25px/1 system-ui; }
+.fg-lesson small { color:#f4d4ae; font-size:.95em; }
+.fg-tray {
+  display:grid; grid-template-columns:repeat(var(--cols),1fr); grid-template-rows:repeat(var(--rows),1fr);
+  width:min(100%,calc(14svh * var(--cols)),394px); aspect-ratio:var(--cols) / var(--rows);
+  gap:5px; padding:7px; margin-inline:auto;
+  background:repeating-linear-gradient(3deg,#71381d20 2px,transparent 5px,transparent 17px),linear-gradient(110deg,#bc7951,#925533);
+  box-shadow:inset 0 0 0 2px #dda571,0 4px 0 #713b29,0 8px 10px #160a08aa;
+  border-radius:15px;
+}
+.fg-tray .fg-plate,.fg-plate.mg-drag-ghost {
+  position:relative; display:grid; place-items:center; width:100%; height:100%; min-height:0;
+  background:radial-gradient(circle,#fffdeb 53%,#d7cbb4 55%,#fffbdf 58%,#f4e1bc 64%,#857465 66%,transparent 67%);
+  border:0; border-radius:50%; user-select:none; touch-action:none; padding:0;
+}
+.fg-tray .fg-plate:disabled:empty { opacity:.38; }
+.fg-tray .fg-plate:not(:disabled) { cursor:grab; }
+.fg-tray .fg-plate[aria-pressed=true],.fg-tray .fg-plate.is-drop-hover { outline:3px solid #ffec70; background-color:#ffdd7840; }
+.fg-tray .fg-plate.is-near { outline:2px dashed #ffe5a8; }
+.fg-plate .fg-stack { position:absolute; width:88%; height:90%; filter:drop-shadow(0 2px 1px #63311777); pointer-events:none; }
+.fg-plate.mg-drag-ghost { background:none; }
+.fg-tray.fg-short { width:min(100%,calc(17svh * var(--cols)),375px); }
+.sandwich-flip .ex-note { color:#ffe7c4; }
+.sandwich-flip .ex-foot { width:min(100%,390px); margin-inline:auto; justify-content:space-evenly; }
+@media (max-height:680px) {
+  .mg-apparatus.cb-station:is(.moving-day,.suntrail) { gap:9px; --key:39px; padding:7px; }
+  .fg-field,.suntrail .fg-field { width:min(96%,41svh); }
+  .fg-kitchen { height:21svh; }
+  .fg-tray { width:min(100%,calc(12.5svh * var(--cols))); }
+}

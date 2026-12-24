@@ -4,11 +4,15 @@
 (function () {
   'use strict';
   const rules = typeof module !== 'undefined' ? require('./board-edits') : window.BoardEdits;
+  const field = typeof module !== 'undefined' ? require('./field-rules') : window.FieldRules;
   const flows = new WeakMap();
   const edits = {
     'dorm-assign': ['place','remove','clear'],
     'moon-circus': ['place','reset'],
     'lost-gallery': ['place','zoom','reset'],
+    'moving-day': ['move','turn'],
+    'suntrail': ['walk','sun'],
+    'sandwich-flip': ['flip','undo'],
     'river-crossing': ['board'],
     'water-jugs': ['pour'],
     'parallel-mosaic': ['placePiece','returnPiece'],
@@ -25,6 +29,19 @@
     if (!edits[base.type]?.includes(op) || base.completed || base.stageClear) return null;
     const next=structuredClone(base);
     switch (next.type) {
+      case 'moving-day':
+      case 'suntrail':
+      case 'sandwich-flip': {
+        if (next.revision!==p.revision || next.floorIdx!==p.floorIdx) return null;
+        const apply={'moving-day':field.moving, suntrail:field.trail, 'sandwich-flip':field.sandwich}[next.type];
+        const result=apply(next,op,p);
+        // Only the server may judge the finished order or promote the team.
+        if (result.error || result.finished || result.cleared) return null;
+        if (next.type==='sandwich-flip') next.notice=result.message||'';
+        else next.resetBy=null;
+        next.revision++;
+        break;
+      }
       case 'dorm-assign':
         if (op==='clear') next.rooms.fill(null);
         else if (op==='remove') next.rooms[p.roomIdx]=null;
