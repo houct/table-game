@@ -82,6 +82,11 @@ body #view-home.active {
 .entry-panel .reconnect-banner { display:flex; align-items:center; gap:10px;flex-wrap:wrap; margin:0 0 14px; padding:10px; border:1px solid #75dfc955;background:#122e3c;color:#a7f4e1;border-radius:12px; }
 .entry-panel .reconnect-banner span { display:block;font-size:13px; }
 .entry-panel .reconnect-banner strong { font-size:14px; }
+.host-home #reconnect-banner .reconnect-actions { flex:1 0 auto; justify-content:flex-end; }
+.host-home #reconnect-banner button { min-height:42px; }
+.host-home #reconnect-banner #btn-reconnect { color:#0c2832; background:#9ee9d9; border-color:#baf6e8; }
+.host-home #reconnect-banner #btn-clear-session { color:#c3d7e1; }
+.host-home #reconnect-banner:has(button[aria-busy="true"]) { pointer-events:none; }
 body.host-home #view-home.active { justify-content:flex-start; }
 .host-home .entry-panel { margin:clamp(0px,calc(10svh - 68px),60px) auto 0; width:min(100%,430px); }
 .host-home .entry-head { display:flex;align-items:center;gap:10px;text-align:left;margin-bottom:16px; }

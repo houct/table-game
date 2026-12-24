@@ -165,6 +165,58 @@ async function previews(url, key) {
   return traits;
 }
 
+async function hostRecovery(url, clients) {
+  const page = await fetch(url+'/gm');
+  const cookie = page.headers.get('set-cookie');
+  assert.match(cookie,/HttpOnly/i);
+  assert.match(cookie,/SameSite=Lax/i);
+  assert.match(page.headers.get('cache-control'),/no-store/);
+  const handle = cookie.split(';')[0];
+  function open(Cookie=handle, hostPortal=true) {
+    const socket=io(url,{forceNew:true,reconnection:false,transports:['websocket'],
+      extraHeaders:{ Cookie, Origin:url },auth:{hostPortal}});
+    clients.push(socket);
+    socket.on('room:state',state=>{socket.state=state;});
+    return socket;
+  }
+  const request=(s,event,data)=>s.timeout(5000).emitWithAck(event,data);
+  const recover=(s,action,roomId)=>request(s,'gm:recovery',{action,roomId});
+  const first=open();
+  const {roomId}=await request(first,'room:create',{playerName:'主持',deckId:'minigame-lab'});
+  await until(()=>first.state?.me?.isGM,'original GM');
+  const pin=first.state.gmPin;
+  first.disconnect();
+  for (const other of [open(''),open(handle,false),open(handle.slice(0,-1)+'x')]) {
+    assert.equal((await recover(other,'info')).roomId,undefined);
+    assert.ok((await recover(other,'resume',roomId)).error);
+    other.disconnect();
+  }
+  const board=open();
+  await request(board,'board:join',{roomId});
+  assert.ok((await recover(board,'resume',roomId)).error);
+  assert.ok((await recover(board,'clear',roomId)).error);
+  const again=open();
+  assert.deepEqual(await recover(again,'info'),{ok:true,roomId,status:'lobby'});
+  assert.equal(again.state,undefined);
+  assert.ok((await recover(again,'resume','0000')).error);
+  assert.ok((await recover(again,'resume',roomId)).ok);
+  await until(()=>again.state?.me?.isGM && again.state.roomId===roomId,'recover host');
+  const fresh=open();
+  await recover(again,'clear',roomId);
+  assert.equal((await recover(fresh,'info')).roomId,undefined);
+  assert.ok((await recover(fresh,'resume',roomId)).expired);
+  assert.ok((await request(fresh,'gm:syncJoin',{roomId,gmPin:pin})).ok);
+  const other=open();
+  assert.equal((await recover(other,'info')).roomId,roomId);
+  const latest=await request(other,'room:create',{playerName:'新主持',deckId:'minigame-lab'});
+  await recover(again,'clear',roomId);
+  const last=open();
+  assert.equal((await recover(last,'info')).roomId,latest.roomId);
+  assert.ok((await recover(last,'resume',roomId)).expired);
+  for (const s of [again,board,fresh,other,last]) s.disconnect();
+  console.log('GM recovery: device isolation, active lobby, board, clear, PIN, latest room OK');
+}
+
 async function multiplayer(url, clients, key, traits) {
   function client() {
     const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'] });
@@ -746,6 +798,7 @@ async function main() {
     await until(() => ready || app.exitCode !== null, 'server startup');
     assert.ok(ready, 'server stopped before startup');
     const url = 'http://127.0.0.1:' + port;
+    await hostRecovery(url, clients);
     const traits = await previews(url, key);
     await multiplayer(url, clients, key, traits);
     await simulator(url, key);

@@ -34,8 +34,9 @@ function answerSummary(state) {
   return '一組拼法（# 為窗框） 天空城 ' + floor.A.join(' / ') + '　海底城 ' + floor.B.join(' / ');
 }
 
+const { editMosaic } = require('./public/board-edits');
 function handleAction(st, action, payload) {
-  const { role, floorIdx, id, x, y, turn, revision } = payload || {};
+  const { role, floorIdx, revision } = payload || {};
   if (!['A','B'].includes(role) || floorIdx !== st.floorIdx || st.completed)
     return { error: '請確認目前層數與角色。' };
   if (st.stageClear) {
@@ -45,7 +46,6 @@ function handleAction(st, action, payload) {
     Object.assign(st, createState(floorIdx + 1, st.revision + 1));
     return { solved:false, floorCleared:true, message:'下一扇彩窗已開啟！' };
   }
-  const board = [...st.boards[role]];
   if (action === 'confirmMosaic') {
     if (revision !== st.revision || Object.values(st.boards).some(b => b.includes('.')))
       return { error:'請先確認兩扇彩窗都已拼滿。' };
@@ -58,26 +58,6 @@ function handleAction(st, action, payload) {
     st.stageClear = { readyA:false, readyB:false, nextFloorTitle:FLOORS[floorIdx+1].title };
     return { solved:false, stageCleared:true, message:'彩窗修復成功！' };
   }
-  const piece = st.pieces.find(p => p.id === id);
-  if (!piece) return { error:'未知的碎片。' };
-  if (action === 'returnPiece') {
-    if (!board.includes(id)) return { error:'只能歸還自己放置的碎片。' };
-    st.boards[role] = board.join('').replaceAll(id,'.');
-  } else if (action === 'placePiece') {
-    // Independent placements can arrive together. Check ownership at commit time.
-    if (Object.values(st.boards).some(b => b.includes(id))) return { error:'這塊碎片已被取用。' };
-    if (![x,y,turn].every(Number.isInteger) || turn < 0 || turn > 3) return { error:'位置或方向無效。' };
-    for (const [dx,dy] of piece.turns[turn]) {
-      const col = x + dx, row = y + dy;
-      if (col < 0 || col >= 5 || row < 0 || row >= 5 || board[row*5+col] !== '.')
-        return { error:'碎片超出窗格或與其他碎片重疊。' };
-      board[row*5+col] = id;
-    }
-    st.boards[role] = board.join('');
-  } else return { error:'未知的拼圖操作。' };
-  st.revision++;
-  st.confirmed = [];
-  return { solved:false };
+  return editMosaic(st, action, payload);
 }
-
 module.exports = { TYPE, FLOORS, createState, answerSummary, handleAction };

@@ -30,6 +30,10 @@ window.Riverside = (() => {
   }
   function jump(el, from, duration = 290, height = 16) {
     if (!from || reduce()) return;
+    if (from.landing) {
+      el.animate([{transform:'translateY(-6px) scale(1.05)'},{transform:'none'}],{duration:125,easing:'ease-out'});
+      return;
+    }
     const to = el.getBoundingClientRect();
     const dx = from.left+from.width/2-to.left-to.width/2;
     const dy = from.top+from.height/2-to.top-to.height/2;
@@ -91,7 +95,13 @@ window.Riverside = (() => {
       const over=moved&&drop?target(e):null;
       cancel();
       if (held || v.busy) return;
-      if (over) drop.place(over);
+      if (over) {
+        // A drag already covered the trip. Only a tap or the displaced
+        // occupant of a room should travel all the way from the old spot.
+        v.landing=source.dataset.token;
+        drop.place(over);
+        v.landing=null;
+      }
       else if (!moved) tap?.();
     };
     el.onlostpointercapture=el.onpointercancel=cancel;
@@ -114,6 +124,7 @@ window.Riverside = (() => {
       const same=v?.code===card.code && v.st.variantId===st.variantId && v.st.attempts===st.attempts;
       const prev=same?v.st:null;
       const rects=same?positions(v.root):new Map();
+      if (same && v.landing) rects.set(v.landing,{landing:true});
       const won=solved && same && !v.solved;
       dispose(container);
       const mode={'bridge-path':'bridge','river-crossing':'river','dorm-assign':'inn'}[st.type];

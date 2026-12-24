@@ -17,7 +17,7 @@ window.Hall = (() => {
     button.setAttribute('aria-busy',String(pending));
     button.classList.toggle('pending',pending);
   }
-  function submit(button, event, data, done) {
+  function submit(button, event, data, done, expired) {
     if(button.disabled) return;
     if(!socket.connected) return signal('連線尚未就緒，請稍後再試。',true);
     busy(button,true);
@@ -26,7 +26,12 @@ window.Hall = (() => {
       busy(button,false);
       signal();
       if(err || !res) return signal('連線逾時，資料已保留，請再試一次。',true);
-      if(res.error) { signal(res.error,true); SoundDesk.cue('error'); return; }
+      if(res.error) {
+        if (res.expired) expired?.();
+        signal(res.error,true);
+        SoundDesk.cue('error');
+        return;
+      }
       done(res);
     });
   }

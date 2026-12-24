@@ -114,7 +114,7 @@ window.Workbench = (() => {
     if(event && old.st.variantId===st.variantId) {
       if(event.to==='ph' && st.lastPhTest) {
         soakPaper(view);
-      } else if (event.from) {
+      } else if (event.from && event.to!=='ph') {
         const units=chemistry ? old.st.vessels[event.from]?.items.length || 1 : st.lastPour?.moved;
         glass.animate({...event,units,before:old.items,failed});
         if (event.to) {
@@ -170,13 +170,35 @@ window.Workbench = (() => {
       }
       glass.select(id,drag);
     }
+    function react(op,payload) {
+      const event=view.pending;
+      event.liftedAt=performance.now();
+      const target=controls.find(el=>el.dataset.wbId===(event.to || event.from));
+      target.classList.add('wb-wait');
+      root.setAttribute('aria-busy','true');
+      root.inert=true;
+      if (event.to!=='ph') glass.prepare(event);
+      // Chemistry results are private. Hold the bottle at the rim until the
+      // server supplies the new scene. A rejected or unchanged action has no scene.
+      view.send(op,payload,res=>queueMicrotask(()=>{
+        if (!root.isConnected) return;
+        root.inert=false;
+        root.removeAttribute('aria-busy');
+        target.classList.remove('wb-wait');
+        if (view.pending===event) {
+          glass.select(null);
+          if (!res?.error && event.to==='ph' && res?.clientState?.lastPhTest) soakPaper(view);
+          view.pending=null;
+        }
+      }));
+    }
     function transfer(from,to,drop) {
       select(null);
       view.pending={from,to,drop};
       if(!chemistry) view.send('pour',{from:Number(from),to:Number(to)});
-      else if(reagent(from)) view.send('pourReagent',{reagentId:from.slice(3),vesselId:to});
-      else if(to==='ph') view.send('testPh',{vesselId:from});
-      else view.send('pourBeaker',{fromId:from,toId:to});
+      else if(reagent(from)) react('pourReagent',{reagentId:from.slice(3),vesselId:to});
+      else if(to==='ph') react('testPh',{vesselId:from});
+      else react('pourBeaker',{fromId:from,toId:to});
     }
     function tap(id) {
       if(selected===id) return select(null);
@@ -230,7 +252,7 @@ window.Workbench = (() => {
         select(null);
         const vesselId=btn.dataset.chemClear;
         view.pending={from:vesselId};
-        view.send('clearVessel',{vesselId});
+        react('clearVessel',{vesselId});
       };
     });
   }

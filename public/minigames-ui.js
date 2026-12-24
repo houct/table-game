@@ -7153,6 +7153,10 @@
 
     if (etching) {
       const send = (edges, draw) => {
+        if (draw && st.walls.length+edges.length>floor.limit) {
+          root.querySelector('.mg-seal-message').textContent='刻線已達上限，請先磨去部分刻線。';
+          return;
+        }
         playSfx('gate-click');
         apply('etch', { edges, draw });
       };
@@ -7203,6 +7207,17 @@
     };
     const place = (id, socket) => {
       select(id);
+      const stamp=st.stamps.find(item=>item.id===id);
+      const note=root.querySelector('.mg-seal-message');
+      if (stamp.coord===socket) return;
+      if (floor.sockets[socket]!=='both' && floor.sockets[socket]!==stamp.kind) {
+        note.textContent='這枚印章與凹槽形狀不符。';
+        return;
+      }
+      if (st.stamps.some(item=>item.coord===socket)) {
+        note.textContent='該凹槽已有印章。';
+        return;
+      }
       playSfx('gate-click');
       apply('placeStamp', { id, coord: socket });
     };
@@ -7922,6 +7937,7 @@
 
   function disposeSlot(container) {
     if (!container) return;
+    window.InstantMoves?.dispose(container);
     const target = guideTargets.get(container);
     if (!target && !container.dataset.mission) return;
     cancelDrags(container);
@@ -7969,6 +7985,15 @@
     const st = isPreview && !card.minigameState ? getPreviewMinigameState(card) : card.minigameState;
     const prev = guideTargets.get(container);
     if (prev && (prev.card.code !== card.code || prev.type !== st?.type)) disposeSlot(container);
+    if (isOwner && !isSolved && card.minigameState && window.InstantMoves?.supports(st.type)) {
+      return InstantMoves.render(container,st,onAction,feedback,(view,send,msg)=>
+        paintSlot(container,card,view,isOwner,isSolved,send,msg,isPreview));
+    }
+    window.InstantMoves?.dispose(container);
+    paintSlot(container,card,st,isOwner,isSolved,onAction,feedback,isPreview);
+  }
+
+  function paintSlot(container,card,st,isOwner,isSolved,onAction,feedback,isPreview) {
     if (st && !guideTargets.has(container)) window.GameHealth?.record('開啟', card);
     container.dataset.mission=st?.type||'';
     if (st?.type !== 'hanoi-tower' && hanoiViews.has(container)) {

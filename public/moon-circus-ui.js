@@ -66,7 +66,8 @@ window.MoonCircusUI = (() => {
     const locked=!isOwner || isSolved || st.completed;
     const same=prev && prev.root===container.firstElementChild && prev.code===card.code && prev.state.floorIdx===st.floorIdx;
     // Socket broadcasts and the action's acknowledgement can arrive in either order.
-    if (same && prev.state.revision===st.revision && prev.locked===locked) {
+    if (same && prev.state.revision===st.revision && prev.locked===locked &&
+        prev.state.seats.every((id,i)=>id===st.seats[i])) {
       prev.onAction=onAction;
       return;
     }
@@ -165,7 +166,11 @@ window.MoonCircusUI = (() => {
     function bindActor(button,id,tap) {
       bindDragAndTap(button,{
         dragButton:true,dropSelector:'[data-mc-drop]',dropRoot:root,dropSlop:1,
-        onTap:tap,onDrop:zone=>move(id,Number(zone.dataset.mcDrop)),
+        onTap:tap,onDrop:zone=>{
+          view.landing=id;
+          move(id,Number(zone.dataset.mcDrop));
+          view.landing=null;
+        },
       });
       button.onclick=e=>{if (!e.detail) tap();};
     }
@@ -295,6 +300,11 @@ window.MoonCircusUI = (() => {
           slotsUI.forEach((slot,i)=>{
             const id=seats[i];
             if (!id || id===prev.state.seats[i]) return;
+            if (prev.landing===id) {
+              slot.querySelector('svg').animate([{transform:'translateY(-7px)'},{transform:'none'}],
+                {duration:130,easing:'ease-out'});
+              return;
+            }
             const from=prev.state.seats.indexOf(id);
             const origin=(from<0?cards.find(b=>b.dataset.mcActor===id):slotsUI[from]).getBoundingClientRect();
             const dest=slot.getBoundingClientRect();

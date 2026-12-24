@@ -30,11 +30,48 @@ const {
 const PORT = process.env.PORT || (process.argv.includes('--dev-cards') ? 3222 : 3000);
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
+// One opaque, signed browser handle per site. The GM token and PIN never go
+// into the persistent cookie. A grant exists only after hosting or pairing.
+const recoveryLifetime = 24 * 60 * 60 * 1000;
+const recoverySecret = crypto.randomBytes(32);
+const recoveries = new Map();
+const deviceCookie = 'gm_device_' + PORT;
+function signDevice(id) {
+  return crypto.createHmac('sha256', recoverySecret).update(id).digest('hex');
+}
+function readDevice(headers) {
+  const cookie = (headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(deviceCookie + '='));
+  const value = cookie?.slice(deviceCookie.length + 1);
+  if (!value || !/^[a-f0-9]{64}\.[a-f0-9]{64}$/.test(value)) return;
+  const [id, signature] = value.split('.');
+  if (crypto.timingSafeEqual(Buffer.from(signDevice(id)), Buffer.from(signature))) return id;
+}
+function rememberHost(socket, room) {
+  const id = socket.hostDevice;
+  if (!id || !room.gmMode || room.deck.isDevelopmentDeck) return;
+  recoveries.set(id, { roomId: room.id, hostId: room.hostId, until: Date.now() + recoveryLifetime });
+}
+function rememberedRoom(id) {
+  const grant = recoveries.get(id);
+  if (!grant) return;
+  const room = rooms.get(grant.roomId);
+  if (grant.until > Date.now() && room?.hostId === grant.hostId && room.gmMode) return room;
+  recoveries.delete(id);
+}
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 主持人專屬入口路由（與玩家入口 / 分離）
 app.get(['/gm', '/sim/play'], (req, res) => {
   if (req.path === '/sim/play') res.set('Content-Security-Policy', "frame-ancestors 'self'");
+  else if (!req.query.board) {
+    const id = readDevice(req.headers) || crypto.randomBytes(32).toString('hex');
+    res.set('Cache-Control','no-store');
+    res.cookie(deviceCookie, id + '.' + signDevice(id), {
+      httpOnly: true, sameSite: 'lax', maxAge: recoveryLifetime, path: '/',
+      secure: req.secure || req.get('x-forwarded-proto') === 'https',
+    });
+  }
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
@@ -367,6 +404,7 @@ const rooms = new Map();
 setInterval(() => {
   gmPreviewStore.sweep();
   sweepEmptyRooms(rooms, io.sockets.adapter.rooms);
+  for (const id of recoveries.keys()) rememberedRoom(id);
 }, 5 * 60 * 1000).unref();
 io.sockets.adapter.on('join-room', id => {
   const room = rooms.get(id);
@@ -1336,6 +1374,11 @@ function getRoomAndPlayer(socket) {
 }
 
 io.on('connection', (socket) => {
+  const headers = socket.handshake.headers;
+  if (socket.handshake.auth?.hostPortal && (!headers.origin ||
+      headers.origin === 'https://' + headers.host || headers.origin === 'http://' + headers.host)) {
+    socket.hostDevice = readDevice(headers);
+  }
   // Keep a single failed room command from taking down every other room.
   function onRequest(event, handler) {
     socket.on(event, (...args) => {
@@ -1430,6 +1473,7 @@ io.on('connection', (socket) => {
     };
 
     rooms.set(roomId, room);
+    rememberHost(socket, room);
     socket.join(roomId);
     socket.data = { roomId, playerToken };
 
@@ -1445,7 +1489,7 @@ io.on('connection', (socket) => {
   onRequest('room:join', ({ roomId, playerName, playerToken, resumeOnly }, callback) => {
     const normalizedRoomId = (roomId || '').trim().toUpperCase();
     const room = rooms.get(normalizedRoomId);
-    if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確' });
+    if (!room) return callback?.({ error: '找不到此房間代碼，請確認房號是否正確', expired: !!resumeOnly });
 
     // 1. 檢查是否為原本玩家（或主持人）斷線重連
     if (playerToken) {
@@ -1468,7 +1512,7 @@ io.on('connection', (socket) => {
       }
     }
 
-    if (resumeOnly) return callback?.({ error: '找不到原本的玩家資料，請重新加入房間。' });
+    if (resumeOnly) return callback?.({ error: '找不到原本的玩家資料，請重新加入房間。', expired: true });
 
     // 2. 新玩家加入（一般玩家身分）
     const name = (playerName || '').trim().slice(0, 16);
@@ -1599,7 +1643,26 @@ io.on('connection', (socket) => {
     if (String(gmPin || '').trim() !== String(room.gmPin)) {
       return callback?.({ error: '主持人同步碼錯誤，請向原主持人裝置確認 4 碼同步碼' });
     }
+    joinHost(room, callback, true);
+  });
 
+  onRequest('gm:recovery', ({ action, roomId }, callback) => {
+    const id = socket.hostDevice;
+    const room = id && rememberedRoom(id);
+    if (socket.data.boardRoomId) return callback({ error: '請先返回主持人入口。' });
+    if (action === 'clear') {
+      if (room && room.id === roomId) recoveries.delete(id);
+      return callback({ ok: true });
+    }
+    if (socket.data.roomId) return callback({ error: '已在房間內。' });
+    if (action === 'info') return callback({ ok: true, roomId: room?.id, status: room?.status });
+    if (action !== 'resume' || !room || room.id !== roomId) {
+      return callback({ expired: true, error: '主持紀錄已失效，若房間仍在，請用同步控場。' });
+    }
+    joinHost(room, callback, false);
+  });
+
+  function joinHost(room, callback, remember) {
     const gm = room.players.find((p) => p.role === 'gm');
     if (!gm) return callback?.({ error: '找不到此房間的主持人帳號' });
 
@@ -1610,10 +1673,11 @@ io.on('connection', (socket) => {
 
     socket.join(room.id);
     socket.data = { ...(socket.data || {}), roomId: room.id, playerToken: gm.token };
+    if (remember) rememberHost(socket, room);
 
     callback?.({ ok: true, roomId: room.id, playerToken: gm.token, playerName: gm.name });
     broadcastRoomState(room);
-  });
+  }
 
   // 現場一鍵交出線索：將我手牌上的「給他人線索」自動抄錄到目標卡牌的「我的謎題提示」槽位
   onRequest('game:deliverClue', ({ fromCardCode, clueId }, callback) => {

@@ -6,7 +6,11 @@ if(IS_STUDIO) {
 const IS_GM_PORTAL = IS_STUDIO || window.location.pathname.startsWith('/gm');
 // Keep local preview requests independent of the long-polling connection during startup.
 const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-const socket = localGm ? io({ transports: ['websocket', 'polling'], tryAllTransports: true }) : io();
+const hostPortal = IS_GM_PORTAL && !IS_STUDIO && !new URLSearchParams(location.search).has('board');
+const socket = io({
+  ...(localGm ? { transports: ['websocket', 'polling'], tryAllTransports: true } : {}),
+  auth: { hostPortal },
+});
 window.MinigameUI?.bindShadowPings(socket);
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
 
@@ -957,6 +961,7 @@ async function init() {
     return;
   }
 
+  if (hostPortal && params.has('sync')) return;
   // 檢查同分頁上次的 session
   const session = loadSession();
   if (session && session.roomId && session.playerToken && (!urlRoom || el.inputRoomId.value===session.roomId)) {
@@ -965,7 +970,37 @@ async function init() {
     }
     el.reconnectInfo.textContent = `房號 ${session.roomId}（暱稱：${session.playerName || '成員'}）`;
     el.reconnectBanner.classList.remove('hidden');
+    if (hostPortal) el.btnClearSession.textContent='清除紀錄';
+  } else if (hostPortal) {
+    findHostedRoom();
   }
+}
+
+let previousHostRoom;
+function findHostedRoom() {
+  if (!socket.connected) return socket.once('connect',findHostedRoom);
+  socket.timeout(8000).emit('gm:recovery',{action:'info'},(err,res)=>{
+    if (err || !res?.roomId || currentState || isBoardMode || loadSession()?.playerToken) return;
+    previousHostRoom=res.roomId;
+    const status={lobby:'等待入座',playing:'遊戲中',finished:'已結束'}[res.status];
+    el.reconnectBanner.querySelector('strong').textContent='繼續主持上次遊戲';
+    el.reconnectInfo.textContent=`房號 ${res.roomId} · ${status}`;
+    el.btnReconnect.textContent='恢復主持';
+    el.btnClearSession.textContent='清除紀錄';
+    el.reconnectBanner.classList.remove('hidden');
+  });
+}
+
+function forgetHost(button,roomId,done) {
+  if (!hostPortal || !roomId) return done();
+  if (!socket.connected) return showToast('請等重新連線後再清除主持紀錄。','error');
+  Hall.busy(button,true);
+  socket.timeout(5000).emit('gm:recovery',{action:'clear',roomId},(err,res)=>{
+    Hall.busy(button,false);
+    if (err || !res?.ok) return showToast('尚未清除主持紀錄，請確認連線後再試。','error');
+    previousHostRoom=null;
+    done();
+  });
 }
 
 async function loadDecksForRoom() {
@@ -1490,14 +1525,16 @@ el.btnSyncGm.addEventListener('click', () => {
     Hall.signal('請確認 4 碼房號與同步碼',true);
     return;
   }
-  Hall.submit(el.btnSyncGm,'gm:syncJoin',{roomId,gmPin}, res => {
-    if (res.error) return showToast(res.error, 'error');
-    saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName: res.playerName });
-    victoryShownForRoom = false;
-    isBoardMode = false;
-    SoundDesk.cue('join');
-  });
+  Hall.submit(el.btnSyncGm,'gm:syncJoin',{roomId,gmPin}, enterHostedRoom);
 });
+
+function enterHostedRoom({roomId,playerToken,playerName}) {
+  saveSession({roomId,playerToken,playerName});
+  if (location.search) history.replaceState(null,'',location.pathname);
+  victoryShownForRoom = false;
+  isBoardMode = false;
+  SoundDesk.cue('join');
+}
 
 // GM 畫面一鍵切換大螢幕記分板
 function enterBoardModeFromGM() {
@@ -1523,7 +1560,7 @@ el.btnBoardBackGm.addEventListener('click', () => {
   if (currentState) {
     switchView(currentState.status === 'lobby' ? 'lobby' : 'game');
   } else {
-    if(new URLSearchParams(location.search).has('board'))history.replaceState(null,'',location.pathname);
+    if(new URLSearchParams(location.search).has('board')) return location.replace(location.pathname);
     switchView('home');
   }
 });
@@ -1562,6 +1599,7 @@ function createHostedRoom(deckId, gmMode, developmentCardCode) {
     if (err) return showToast('開房未收到回覆，請確認連線。', 'error');
     if (res.error) return showToast(res.error, 'error');
     if (developmentCardCode && isGmPreviewMode) exitGmPlayerPreview(true);
+    if (hostPortal && location.search) history.replaceState(null,'',location.pathname);
     saveSession({ roomId: res.roomId, playerToken: res.playerToken, playerName });
     victoryShownForRoom = false;
     SoundDesk.cue('join');
@@ -1596,22 +1634,50 @@ el.btnJoinRoom.addEventListener('click', () => {
   });
 });
 
+function expiredHostSession() {
+  previousHostRoom=null;
+  clearSession();
+  el.reconnectBanner.classList.add('hidden');
+  findHostedRoom();
+}
+
 el.btnReconnect.addEventListener('click', () => {
+  if (el.btnClearSession.disabled) return;
+  if (hostPortal && previousHostRoom) {
+    return Hall.submit(el.btnReconnect,'gm:recovery',{action:'resume',roomId:previousHostRoom},
+      enterHostedRoom,expiredHostSession);
+  }
   const session = loadSession();
   if (!session) return;
   Hall.submit(el.btnReconnect,
     'room:join',
     { roomId: session.roomId, playerName: session.playerName, playerToken: session.playerToken, resumeOnly: true },
-    (res) => {
-      SoundDesk.cue('join');
-    }
+    () => SoundDesk.cue('join'),
+    hostPortal ? expiredHostSession : null
   );
 });
 
 el.btnClearSession.addEventListener('click', () => {
-  clearSession();
-  el.reconnectBanner.classList.add('hidden');
+  if (el.btnReconnect.disabled) return;
+  forgetHost(el.btnClearSession,previousHostRoom || loadSession()?.roomId,()=>{
+    clearSession();
+    el.reconnectBanner.classList.add('hidden');
+    if (hostPortal) Hall.signal('已清除本機主持紀錄，房間仍會保留。');
+  });
 });
+
+const forgetButton=document.getElementById('btn-forget-host');
+let activeHostOnly;
+if (hostPortal) {
+  forgetButton.classList.remove('hidden');
+  forgetButton.onclick=()=>forgetHost(forgetButton,currentState?.roomId,()=>{
+    // Retain only in memory for a brief network interruption on this page.
+    activeHostOnly=loadSession();
+    clearSession();
+    forgetButton.textContent='已清除，重開或重整後需用同步碼';
+    forgetButton.disabled=true;
+  });
+}
 
 // ===== 事件綁定：大廳與 QR Code =====
 el.btnCopyInvite.addEventListener('click', () => {
@@ -1846,9 +1912,11 @@ socket.on('room:gmAlert', (alert) => {
 });
 
 el.btnLeaveLobby.addEventListener('click', () => {
-  clearSession();
-  if (IS_STUDIO) return parent.TeacherStudio.close();
-  window.location.href = IS_GM_PORTAL ? '/gm' : '/';
+  forgetHost(el.btnLeaveLobby,currentState?.roomId,()=>{
+    clearSession();
+    if (IS_STUDIO) return parent.TeacherStudio.close();
+    window.location.href = IS_GM_PORTAL ? '/gm' : '/';
+  });
 });
 
 // ===== 事件綁定：遊戲互動（一頁一張手牌翻頁與觸控滑動） =====
@@ -3743,6 +3811,7 @@ function getPlayerArsStyle(seed) {
 
 // ===== Socket 接收最新房間狀態 =====
 socket.on('room:kicked', ({ reason }) => {
+  activeHostOnly=null;
   clearSession();
   pendingLightboxCelebrate = null;
   closePropViewer();
@@ -4049,7 +4118,7 @@ socket.on('disconnect', () => {
 // Socket 斷線後自動嘗試重連
 socket.on('connect', () => {
   if (isGmPreviewMode) return;
-  const session = loadSession();
+  const session = loadSession() || activeHostOnly;
   const restoreBoard = () => {
     if (!isBoardMode || !boardState?.roomId) return;
     socket.timeout(10000).emit('board:join', LiveCast.request(boardState.roomId), (err, res) => {

@@ -191,7 +191,8 @@ window.Glassware = (() => {
       let front = drag?.id || selected;
       if (motion && !reduced()) {
         const {from,to,before,drop,failed,duration,start} = motion;
-        const elapsed=t-start, phase=clamp((elapsed-170)/duration);
+        const elapsed=motion.waiting ? min(t-start,170) : t-start;
+        const phase=clamp((elapsed-170)/duration);
         const lift=ease(elapsed/170)*(1-ease((elapsed-170-duration)/190));
         const a=scene.get(from), b=scene.get(to);
         if (elapsed < duration+360 && a) {
@@ -259,6 +260,7 @@ window.Glassware = (() => {
         const f=(t-motion.start-210)/530;
         if(f>0 && f<1) steam(scene.get(motion.to),f);
       }
+      if (motion?.waiting && t-motion.start>=170) return;
       if(!reduced() && (motion || (selected && t-last<1050) || (drag && t-drag.time<850))) raf=requestAnimationFrame(paint);
     }
     const observer=new ResizeObserver(measure);
@@ -272,10 +274,16 @@ window.Glassware = (() => {
         drag=pointer;
         paint(last);
       },
+      prepare(action) {
+        if (reduced() || !vessels.has(action.from)) return;
+        motion={...action,waiting:true,before:items,units:1,duration:1,start:action.liftedAt};
+        paint(motion.start);
+      },
       animate(action) {
         if (!action || !vessels.has(action.from)) return;
         const duration = 195 + min(215,action.units*32);
-        if (!reduced()) motion={...action,duration,start:performance.now()};
+        const now=performance.now();
+        if (!reduced()) motion={...action,duration,start:max(now-170,action.liftedAt ?? now)};
         const size=action.units;
         tone(1120,760,72,0,.04,'triangle');
         for(let i=0;i<duration/50;i++) {
@@ -283,7 +291,7 @@ window.Glassware = (() => {
           tone(hz,hz*1.66,105,160+i*49,.038+min(size,6)*.004);
         }
         tone(1350,1100,125,duration+306,.04);
-        if (motion) paint(motion.start);
+        if (motion) paint(now);
       },
       dispose() { observer.disconnect(); cancelAnimationFrame(raf); },
     };
