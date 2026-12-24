@@ -1,0 +1,126 @@
+/* The exchange and pocket envelope share the hand's paper and brass palette. */
+#exchange-setting {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  color:#f5e4bc; font-weight:bold; white-space:nowrap;
+}
+#exchange-setting { margin-block:6px 10px; }
+#view-lobby .lobby-controls #exchange-seconds { width:116px; flex:none; padding:9px; border-radius:9px; }
+.exchange-band {
+  --time-left:1; position:relative; display:flex; align-items:center; justify-content:center;
+  gap:8px 16px; flex-wrap:wrap; flex:none; padding:11px 12px 15px;
+  background:radial-gradient(ellipse at 60% 0%,#205654,transparent 75%),#0b2830;
+  color:#fff2cc; border-bottom:1px solid #926336; line-height:1.2;
+}
+.exchange-band::after {
+  content:""; position:absolute; inset:auto 0 0; height:4px; background:linear-gradient(90deg,#c88b42,#ffe8a3);
+  transform-origin:left; transform:scaleX(var(--time-left));
+}
+.exchange-band strong, #mail-title {
+  font:900 21px/1.3 "Noto Serif TC","PMingLiU",serif; color:#ffe6ac; letter-spacing:.08em;
+}
+.exchange-band time { color:#ffdb8b; font:bold 34px/1.1 Georgia,serif; font-variant-numeric:tabular-nums; }
+#exchange-host { border-radius:13px; overflow:hidden; }
+#exchange-host button,#clue-wallet header button {
+  border:1px solid #cead72; border-radius:9px; padding:8px 12px; background:#ffffff0d;
+  color:#ffebc4; font-size:15px; line-height:1.25; font-weight:700; cursor:pointer; min-height:42px;
+}
+#exchange-host button:last-child { background:#ffdc93; color:#392917; }
+#exchange-board { gap:clamp(8px,2vw,34px); padding:1vh 8px calc(1vh + 4px); }
+#exchange-board strong { font-size:clamp(18px,3.6vh,52px); }
+#exchange-board time { font-size:clamp(36px,7.8vh,100px); }
+#exchange-board span { font-size:clamp(14px,2.45vh,36px); }
+#view-board:has(#exchange-board:not(.hidden)) :is(.board-timer-box,.board-progress-center) { display:none; }
+#view-game:has(:is(#exchange-host,#exchange-start):not(.hidden)) :is(.stat-timer-chip,#hand-page-indicator) { display:none; }
+#view-game #hand-section.exchanging > :is(.hand-compact-bar,.single-card-stage) { display:none; }
+#exchange-start,#clue-wallet {
+  padding:0; border-radius:16px; border:2px solid #d6b273; background:#f3dfb7; color:#382514;
+  overflow:hidden; box-shadow:0 10px 30px #0005; text-align:left; flex-direction:column;
+}
+#exchange-start { display:flex; height:100%; max-height:calc(100dvh - 106px); min-height:0; }
+#exchange-start small { color:#e1ead7; font-size:14px; }
+#clue-wallet {
+  position:fixed; inset:0; margin:auto; width:min(94vw,480px); height:auto;
+  max-height:min(86dvh,780px); color-scheme:light;
+}
+#clue-wallet[open] { display:flex; }
+#clue-wallet::backdrop { background:rgba(1,9,16,.70); }
+body:has(#clue-wallet[open]) { overflow:hidden; }
+#clue-wallet header {
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  padding:8px 12px 8px 18px; background:linear-gradient(125deg,#10423f,#0a242f); flex:none;
+}
+#clue-wallet [role=status]:not(:empty) { background:#7c3123; color:#fff7e3; padding:8px 16px; }
+.mail-pages {
+  overflow:auto; overscroll-behavior:contain; min-height:0; flex:1 1 auto; padding:16px; line-height:1.5;
+  background:linear-gradient(110deg,#fff2d5c9,#f5dfb5),repeating-linear-gradient(0deg,#c79557 0 1px,transparent 1px 28px);
+  overflow-wrap:anywhere;
+}
+.mail-pages h3 { font:bold 18px/1.4 "Noto Serif TC","PMingLiU",serif; color:#6a401e; margin:0; }
+.mail-pages > :not(nav) + h3 { margin-top:20px; padding-top:12px; border-top:3px double #ae8856; }
+.mail-pages nav { display:flex; position:sticky; top:-16px; background:#f9e7c2; gap:6px; padding:10px 0; margin-top:-8px; z-index:1; }
+.mail-pages nav button { flex:1; padding:4px; }
+.mail-pages:has(nav) :is(h3,.mail-entry) { scroll-margin-top:62px; }
+.mail-pages p { margin:4px 0 0; font-size:16px; white-space:pre-line; text-wrap:pretty; }
+.mail-pages > p { color:#674622; font-size:14px; }
+.mail-pages img { max-width:100%; border-radius:8px; }
+.mail-pages summary { cursor:pointer; font-size:15px; font-weight:600; padding-block:4px; color:#175455; }
+.mail-identity,.mail-entry {
+  margin-top:9px; border:1px solid #bd995f; border-radius:10px; padding:9px 11px;
+  background:#fff8e7; box-shadow:0 2px 1px #98632c2b;
+}
+.mail-identity { background:#f8eac9; }
+.mail-entry { border-left:4px solid #b2652d; }
+.mail-identity>div,.mail-entry>div { display:flex; align-items:center; justify-content:space-between; gap:7px; flex-wrap:wrap; }
+.mail-identity strong,.mail-entry strong { margin-right:auto; font-size:17px; }
+.mail-identity .mail-receipts { justify-content:flex-start; padding-top:4px; font-size:14px; color:#654319; }
+.mail-receipts button { padding:0; width:36px; min-height:36px; border-radius:50%; }
+.mail-identity .role-seal { width:34px; height:34px; }
+.mail-entry:has([aria-pressed=true]) { background:#eeecd6; border-color:#8a9a76; }
+.mail-entry.calling { outline:3px solid #ba5e16; background:#fff3bd; }
+.mail-entry.calling::before { content:"隊友正在找這條情報"; display:block; color:#8a340b; font-weight:700; font-size:14px; }
+.mail-pages button, .atlas-card button.mail-ask {
+  font-size:14px; font-weight:700; min-height:40px; border:1px solid #966333;
+  border-radius:8px; padding:6px 10px; background:#ffe8b9; color:#5a3214; cursor:pointer;
+}
+.mail-pages button[aria-pressed=true],.mail-pages button.mail-ask,.atlas-card button.mail-ask {
+  background:#195850; border:1px solid #153e39; color:#fff4d7;
+}
+.mail-pages button:disabled,.atlas-card button.mail-ask:disabled { background:#dbdcca; color:#34534a; opacity:1; }
+.atlas-card button.mail-ask { margin-block:4px; font-size:15px; width:100%; }
+button.mail-toggle,.atlas-card button.mail-toggle,#mail-notice {
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  color:#ffdfa0; border-radius:10px; border:1px solid #b8955a; background:linear-gradient(#284542,#112e32);
+  flex:none; min-width:44px; min-height:42px; padding:6px 8px; cursor:pointer;
+}
+.atlas-card button.mail-toggle { min-width:50px; min-height:46px; }
+.mail-toggle svg,.atlas-card button.mail-toggle svg,#mail-notice svg {
+  fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; width:25px; height:22px;
+}
+.mail-toggle b {
+  position:absolute; top:-5px; right:-5px; font:bold 13px/18px system-ui; min-width:20px;
+  padding-inline:3px; border:1px solid #ffda8b; border-radius:99px; background:#9f3523; color:white;
+}
+.pv-header:has(#mail-pv:not(.hidden)) { align-items:center; gap:8px; }
+.pv-header:has(#mail-pv:not(.hidden)) .pv-title-group { margin-right:auto; }
+.pv-header:has(#mail-pv:not(.hidden)) #pv-title { font-size:clamp(13px,3.8vw,16px); line-height:1.28; text-wrap:balance; }
+#mail-hand { align-self:flex-end; }
+#mail-notice {
+  position:fixed; z-index:100000; top:max(10px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+  gap:10px; width:max-content; max-width:94vw; padding:11px 14px; font-size:16px; font-weight:bold;
+  border-radius:16px; box-shadow:0 6px 24px #0006;
+}
+#mail-notice b { color:#392714; background:#ffe0a1; border-radius:6px; padding:4px 9px; flex:none; }
+@media (prefers-reduced-motion:no-preference) {
+  #mail-notice svg { animation:mail-arrives .36s ease-in-out 2 alternate; }
+  #clue-wallet[open] { animation:mail-reveal .16s ease-out; }
+  @keyframes mail-arrives { to { transform:rotate(-13deg) scale(1.12); } }
+  @keyframes mail-reveal { from { opacity:.4; translate:0 12px; } }
+}
+@media (max-width:480px) {
+  #exchange-start small { width:100%; text-align:center; }
+  #exchange-host { display:grid; grid-template-columns:auto auto; align-items:center; text-align:center; gap:6px 14px; }
+  .mail-pages { padding:12px; }
+  .atlas-card .atlas-actions:has(.atlas-complete) { flex-wrap:wrap; }
+  .atlas-card .atlas-actions:has(.atlas-complete) .atlas-open { min-width:130px; }
+  #modal-puzzle:has(#mail-puzzle:not(.hidden)) #pm-status-badge { display:none; }
+}

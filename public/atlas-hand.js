@@ -82,6 +82,7 @@ window.AtlasHand = (() => {
       ${card.hintRevealed && !card.solved ? `<aside>主持人提示　${escapeHtml(card.hint)}</aside>` : ''}
       <div class="atlas-actions">
         ${card.solved ? '<strong class="atlas-complete">任務達成</strong>' : ''}
+        ${ClueExchange.handButton(state)}
         <button type="button" class="atlas-open" data-action="open" ${waiting ? 'disabled' : ''}>
           ${icon(compass)}${action}${icon(chevron)}
         </button>
@@ -105,7 +106,9 @@ window.AtlasHand = (() => {
       </button>`);
     return `<section class="atlas-tally">
       <h5 aria-live="polite">${done ? '情報已集齊' : '待收集情報'} <b>${checks.size}/${total}</b></h5>
-      <div>${buttons.join('')}</div></section>`;
+      <div>${buttons.join('')}</div>
+      ${done ? '' : ClueExchange.requestButton(state,card)}
+    </section>`;
   }
 
   function clue(state, card, cl, i, ctx) {
@@ -202,7 +205,7 @@ window.AtlasHand = (() => {
       style="--enamel:${badge[1]};--gem:${badge[2]}">
       ${identity(card,badge)}
       <div class="atlas-page">
-        ${mission(state,card)}
+        ${card.type === 'clue-only' ? ClueExchange.handButton(state) : mission(state,card)}
         ${tally(state,card)}
         ${letters(state,card,ctx)}
         <div class="atlas-tail" aria-hidden="true"></div>
@@ -238,5 +241,5 @@ window.AtlasHand = (() => {
     }
   }
 
-  return {render, celebrate, insignia};
+  return {render, celebrate, insignia, tallyKey};
 })();

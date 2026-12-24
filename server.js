@@ -294,6 +294,7 @@ app.get('/api/gm/development-cards', (req, res) => {
 
 // 教師工作室：預覽小遊戲真題庫引擎（支援切換變體、重置與執行真實操作）
 const { PreviewStore, sweepEmptyRooms } = require('./runtime-store');
+const exchange = require('./clue-exchange');
 const gmPreviewStore = new PreviewStore();
 
 function runMissionAction(state, action, payload) {
@@ -554,6 +555,7 @@ function dealCodesSeparatingLinked(room, codes, players) {
 
 // 防斷鏈核心：開局或重發時，將每張已選卡牌的 0~3 條 requiredClues 動態分散掛載到「其他玩家、不同牌卡」上
 function mountCluesForActiveCards(room) {
+  room.clueCalls = new Map();
   const activeCards = getActiveCards(room);
   const runtimeClues = {};
   room.minigameStates = {};
@@ -816,6 +818,7 @@ function roleOverview(room, missions, entries, screen = false) {
 
 function roundInfo(room, missions, batch, host = false) {
   const party = batch.party ??= getPartyState(room, missions);
+  if (room.exchangeUntil) party.exchange = exchange.stage(room);
   // Only the private GM channel selector needs the remaining mission groups.
   return host || !party.last ? party : {...party,last:party.last.map(()=>({}))};
 }
@@ -838,6 +841,14 @@ function buildClientState(room, playerToken, batch = {}) {
 
   // 我的完整手牌（不含 answers；GM 手牌為空）
   const myHandCodes = me && !isGM ? me.hand : [];
+  const now = Date.now();
+  const calls = room.clueCalls;
+  const external = new Set();
+  if (myHandCodes.length) {
+    for (const [carrier, clues] of Object.entries(room.runtimeClues)) {
+      if (!myHandCodes.includes(carrier)) for (const cl of clues) external.add(cl.targetCode);
+    }
+  }
   const myCards = myHandCodes
     .map((code) => {
       const c = cardMap.get(code);
@@ -880,6 +891,8 @@ function buildClientState(room, playerToken, batch = {}) {
         const deliveredList = (room.deliveredClues && room.deliveredClues[cl.targetCode]) || [];
         return {
           ...cl,
+          ...(calls?.get(cl.targetCode) > now && !myHandCodes.includes(cl.targetCode)
+            ? {callMs:calls.get(cl.targetCode) - now} : {}),
           delivered: deliveredList.some((d) => d.id === cl.id),
         };
       });
@@ -905,7 +918,7 @@ function buildClientState(room, playerToken, batch = {}) {
         tool: c.tool || null,
         minigame: c.minigame || null,
         twinRole: c.twinRole || null,
-        minigameState: getClientMinigameState(dynamicMgState,c.twinRole),
+        minigameState: exchange.active(room,now) ? null : getClientMinigameState(dynamicMgState,c.twinRole),
         puzzle: c.puzzle,
         story: c.story || '',
         detailRule: c.detailRule || '',
@@ -913,6 +926,8 @@ function buildClientState(room, playerToken, batch = {}) {
         wrongCooldownMs: c.wrongCooldownMs || 1800,
         propImages: c.propImages || [],
         requiredClueCount: reqClueTotal,
+        canRequestClue: external.has(code) && !progress.solved,
+        callMs: Math.max(0, (calls?.get(code) || 0) - now),
         receivedClues: (room.deliveredClues && room.deliveredClues[c.code]) || [],
         clues: carriedClues,
         steleText: solvedSteleText(c, progress),
@@ -978,7 +993,7 @@ function buildClientState(room, playerToken, batch = {}) {
         tool: c.tool || null,
         minigame: c.minigame || null,
         twinRole: c.twinRole || null,
-        minigameState: getClientMinigameState(room.minigameStates && room.minigameStates[c.code],c.twinRole),
+        minigameState: exchange.active(room,now) ? null : getClientMinigameState(room.minigameStates && room.minigameStates[c.code],c.twinRole),
         puzzle: c.puzzle,
         story: c.story || '',
         detailRule: c.detailRule || '',
@@ -1124,6 +1139,7 @@ function buildClientState(room, playerToken, batch = {}) {
     deckDescription: deck ? deck.description : '',
     deckTotalCards: deck ? deck.cards.length : 0,
     selectedCardCount: (room.selectedCardCodes || []).length,
+    exchangeSeconds: room.exchangeSeconds ?? 60,
     deckCards,
     dealMode: room.dealMode || 'random',
     manualAssignments: me && me.id === room.hostId ? { ...(room.manualAssignments || {}) } : {},
@@ -1405,6 +1421,9 @@ io.on('connection', (socket) => {
             ['gm:pushHint', 'gm:forceSolve', 'gm:finishGame'].includes(event)) {
           const { room } = getRoomAndPlayer(socket);
           if (room?.startedAt > Date.now()) return respond({ error: '發牌中，請稍候。' });
+          if (exchange.active(room) && !['game:requestClue', 'game:deliverClue', 'gm:finishGame'].includes(event)) {
+            return respond({error:'情報交換中，請先找隊友交換情報。'});
+          }
         }
         handler(data, respond);
       } catch (err) {
@@ -1601,6 +1620,7 @@ io.on('connection', (socket) => {
   });
 
   function applyLiveControl(room, payload, callback) {
+    if (payload.action === 'show' && exchange.active(room)) return callback({error:'交換結束後即可轉播任務。'});
     const error = relay.control(room, getActiveMissions(room), payload);
     if (error) return callback({error});
     callback({ok:true});
@@ -1710,6 +1730,30 @@ io.on('connection', (socket) => {
     callback?.({ ok: true, roomId: room.id, playerToken: gm.token, playerName: gm.name });
     broadcastRoomState(room);
   }
+
+  onRequest('game:requestClue', ({cardCode}, callback) => {
+    const {room, player} = getRoomAndPlayer(socket);
+    callback(exchange.request(room, player, cardCode, (holder, message) => {
+      for (const id of holder.socketIds || [holder.socketId]) {
+        const receiver = io.sockets.sockets.get(id);
+        if (receiver?.data.roomId === room.id && receiver.data.playerToken === holder.token) {
+          receiver.emit('room:clueCall', message);
+        }
+      }
+    }));
+  });
+
+  onRequest('room:exchange', ({action, startedAt}, callback) => {
+    const {room, player} = getRoomAndPlayer(socket);
+    if (!room || !player || player.id !== room.hostId) return callback({error:'限主持人調整時間。'});
+    if (room.startedAt !== startedAt || Date.now() < startedAt || !exchange.active(room)) {
+      return callback({error:'目前不在情報交換階段。'});
+    }
+    if (action !== 'end' && action !== 'extend') return callback({error:'無效的交換操作。'});
+    exchange.schedule(room, action === 'end' ? 0 : room.exchangeUntil + 30000, broadcastRoomState);
+    callback({ok:true});
+    broadcastRoomState(room);
+  });
 
   // 現場一鍵交出線索：將我手牌上的「給他人線索」自動抄錄到目標卡牌的「我的謎題提示」槽位
   onRequest('game:deliverClue', ({ fromCardCode, clueId }, callback) => {
@@ -1832,12 +1876,16 @@ io.on('connection', (socket) => {
   });
 
   // 設定發牌模式與手動指派（限大廳 & 房主／主持人）
-  onRequest('room:setDealConfig', ({ dealMode, manualAssignments }, callback) => {
+  onRequest('room:setDealConfig', ({ dealMode, manualAssignments, exchangeSeconds }, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以設定發牌方式' });
     if (room.status !== 'lobby') return callback?.({ error: '遊戲進行中無法變更發牌設定' });
 
+    if (exchangeSeconds !== undefined) {
+      if (!exchange.durations.includes(exchangeSeconds)) return callback({error:'請選擇有效的交換時間。'});
+      room.exchangeSeconds = exchangeSeconds;
+    }
     if (dealMode === 'random' || dealMode === 'manual') {
       room.dealMode = dealMode;
     }
@@ -1863,6 +1911,7 @@ io.on('connection', (socket) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以開始遊戲' });
+    if (room.status !== 'lobby') return callback({error:'這一局已經開始。'});
 
     // 重新從硬碟載入最新劇本
     const latestDeck = getDeckById(room.deckId);
@@ -1968,6 +2017,8 @@ io.on('connection', (socket) => {
     room.finalParty = null;
     // The live UI requests an opening. Simulations can still deal immediately.
     room.startedAt = Date.now() + (payload.countdown === true ? 3700 : 0);
+    const seconds = room.deck.deckMode === 'badge' ? 0 : room.exchangeSeconds ?? (payload.countdown === true ? 60 : 0);
+    exchange.schedule(room, seconds ? room.startedAt + seconds * 1000 : 0, broadcastRoomState);
     room.finishedAt = null;
     room.wrongAttempts = 0;
     room.hintsUsed = 0;
@@ -2492,6 +2543,7 @@ io.on('connection', (socket) => {
     if (replacedNext) {
       room.minigameStates[mCode] = replacedNext;
       const updatedCarriers = syncRuntimeCluesForCard(room, mCode, replacedNext.clues);
+      room.clueCalls?.delete(mCode);
       // The owner keeps a local tally of collected clues. A new board starts a fresh tally.
       const progress = room.cardProgress[mCode] ??= {};
       progress.clueRevision = (progress.clueRevision || 0) + 1;
@@ -2840,6 +2892,7 @@ io.on('connection', (socket) => {
     if (!room || !player) return callback?.({ error: '未加入房間' });
     if (player.role !== 'gm') return callback?.({ error: '只有主持人可以結束本局' });
     if (room.status === 'lobby') return callback?.({ error: '尚未開始遊戲' });
+    exchange.schedule(room, 0);
 
     if (room.status !== 'finished') {
       room.status = 'finished';
@@ -3036,6 +3089,8 @@ io.on('connection', (socket) => {
     if (player.id !== room.hostId) return callback?.({ error: '只有主持人／房主可以回到大廳' });
 
     room.status = 'lobby';
+    exchange.schedule(room, 0);
+    room.clueCalls?.clear();
     room.cardProgress = {};
     room.sharedSlots = [];
     room.runtimeClues = {};

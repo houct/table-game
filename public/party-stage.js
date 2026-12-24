@@ -39,7 +39,7 @@ window.PartyStage = (() => {
         prior=n;
         count.textContent=n||'✦';
         intro.classList.toggle('dealt', n===0);
-        title.textContent=n?'準備出發':player ? names||'應援團就位' : '挑戰開始';
+        title.textContent=n?'準備出發':player ? names||'應援團就位' : state.party.exchange?'情報交換':'挑戰開始';
         sub.textContent=!n && player ? (cards.length?'收到 '+cards.length+' 張牌':'為隊友加油！') : size;
         if (!still()) count.animate([{opacity:0,transform:'scale(.74)'},{opacity:1,transform:'scale(1)'}],
           {duration:260,easing:'ease-out'});

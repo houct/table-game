@@ -324,6 +324,7 @@ function showToast(msg, type = 'info', durationMs = 3200) {
 }
 
 function switchView(name) {
+  if (name !== 'game') ClueExchange.close();
   document.body.classList.toggle('board-mode', name === 'board');
   Object.entries(views).forEach(([key, node]) => {
     node.classList.toggle('active', key === name);
@@ -1737,6 +1738,7 @@ el.lobbySelectDeck.addEventListener('change', () => {
   });
 });
 
+ClueExchange.bind(socket);
 el.btnStartGame.addEventListener('click', () => {
   socket.emit('game:start', {countdown:true}, (res) => {
     if (res.error) showToast(res.error, 'error');
@@ -3846,6 +3848,7 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  ClueExchange.sync(state,previous);
   LiveCast.desk(state);
   if (previous?.dealRevision !== state.dealRevision) clueUpdateMeta.clear();
   document.getElementById('btn-party-result').classList.toggle('hidden',state.status!=='finished');
@@ -3908,6 +3911,7 @@ socket.on('board:state', (bState) => {
   PartyStage.opening(bState);
   const previousBoard=boardState;
   boardState = bState;
+  ClueExchange.board(bState);
   if ((bState.party.last?.length && !previousBoard?.party?.last?.length) ||
       (bState.party.clear && !previousBoard?.party?.clear)) window.scrollTo(0,0);
   if (bState.status !== 'playing') {
@@ -4153,6 +4157,7 @@ function renderLobby(state) {
     : `${state.players.length} 位玩家`;
 
   const isHost = state.me && state.me.isHost;
+  ClueExchange.lobby(state);
   let hasNewLobbyPlayer = false;
   el.lobbyPlayerList.classList.add('ars-lobby-wall');
   el.lobbyPlayerList.innerHTML = state.players
@@ -4984,6 +4989,7 @@ function getVisibleHandCards(state) {
 function renderMyCards(state, opts = {}) {
   const targetEl = opts.targetEl || el.myCardsContainer;
   const skipChrome = !!opts.skipChrome;
+  if (!skipChrome) ClueExchange.refresh(state);
   const totalMy = (state.myCards || []).length;
   const cards = getVisibleHandCards(state);
   const singleAtlas = isPokemonDeck(state) && cards.length <= 1;
@@ -5588,7 +5594,7 @@ window.revealHint = (cardCode) => {
 };
 
 window.openPuzzleModal = (code) => {
-  if (!currentState) return;
+  if (!currentState || ClueExchange.blocked(currentState)) return;
   const targetCard =
     (currentState.myCards || []).find((x) => x.code === code) ||
     (currentState.sharedCards || []).find((x) => x.code === code);
@@ -5897,7 +5903,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
 }
 
 window.openMinigameLightbox = (cardCode) => {
-  if (!currentState) return;
+  if (!currentState || ClueExchange.blocked(currentState)) return;
   const card =
     (currentState.myCards || []).find((c) => c.code === cardCode) ||
     (currentState.sharedCards || []).find((c) => c.code === cardCode);
@@ -5935,7 +5941,7 @@ window.openClueImage = (imageUrl, title) => {
 };
 
 window.openCardPropImages = (cardCode) => {
-  if (!currentState) return;
+  if (!currentState || ClueExchange.blocked(currentState)) return;
   const card =
     (currentState.myCards || []).find((c) => c.code === cardCode) ||
     (currentState.sharedCards || []).find((c) => c.code === cardCode);

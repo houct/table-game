@@ -219,12 +219,12 @@ window.LiveCast = (() => {
   };
 
   function tile(state, item) {
-    return state.authorized && !item.solved && state.status === 'playing'
+    return state.authorized && !state.party?.exchange && !item.solved && state.status === 'playing'
       ? `role="button" tabindex="0" data-live="show" data-code="${escapeHtml(item.code)}" aria-label="轉播 ${escapeHtml(item.character || item.title)} · ${escapeHtml(item.ownerName)}"` : '';
   }
 
   function button(state, item) {
-    if (!state.liveDesk || state.status !== 'playing' || item.solved) return '';
+    if (!state.liveDesk || state.party?.exchange || state.status !== 'playing' || item.solved) return '';
     return state.liveDesk.codes.includes(item.code)
       ? '<button class="live-switch on" data-live="stop">停止轉播</button>'
       : `<button class="live-switch" data-live="show" data-code="${escapeHtml(item.code)}">▷ ${item.linkedGroup ? '雙人並排' : '轉播'}</button>`;
@@ -486,7 +486,7 @@ window.LiveCast = (() => {
   function render(state) {
     const {live, director, screenNumber, authorized} = state;
     const access = byId('live-access');
-    const hint = state.status==='lobby' ? '開局後可點角色轉播' : '點角色轉播';
+    const hint = state.party?.exchange ? '交換結束後可轉播' : state.status==='lobby' ? '開局後可點角色轉播' : '點角色轉播';
     access.textContent = director ? hint : screenNumber
       ? '投影編號 ' + screenNumber + (authorized?' · '+hint:' · 僅記分板') : '';
     access.hidden = !access.textContent || state.status !== 'playing';
