@@ -2223,7 +2223,7 @@
     'water-jugs': {
       icon:'💧', title:'精靈量杯調水台', subtitle:'互倒三座量杯，量出指定水量',
       diagram:'beaker 點來源杯|drop 倒入另一杯|check 驗證水量',
-      footnote:'向隊友確認水量、指定壺和步數。點兩壺或直接拖曳，倒空或裝滿才會停。',
+      footnote:'向隊友確認目標水量和指定量杯。倒水不限次數。點兩壺或直接拖曳，倒空或裝滿才會停。',
     },
     'rune-fifteen': {
       icon:'🎨', title:'符文彩磚陣', subtitle:'依線索排好彩磚，把最後一片嵌入空位',
@@ -2801,9 +2801,9 @@
     } else if (card.minigame === 'water-jugs') {
       init = {
         type: 'water-jugs',
-        variantId: 'wj1',
-        caps: [10, 7, 3],
-        amounts: [10, 0, 0],
+        variantId: 'wj4',
+        caps: [11, 7, 4],
+        amounts: [11, 0, 0],
         poursUsed: 0,
         lastPour: null,
       };
@@ -3238,10 +3238,7 @@
       }
       if (action === 'submit') {
         const okVol = st.amounts[1] === 5;
-        const okSteps = (st.poursUsed || 0) <= 8;
-        if (okVol && okSteps) return { solved: true, message: `✨（預覽試玩）共傾倒 ${st.poursUsed} 次，成功在 7L 中壺量出 5L 純水！` };
-        if (okVol && !okSteps) return { solved: false, wrongSubmit: true, message: '❌（預覽）水量正確，但傾倒次數已超過規定上限！' };
-        if (!okVol && !okSteps) return { solved: false, wrongSubmit: true, message: '❌（預覽）尚未在指定量杯量出目標水量，且傾倒次數已超過規定上限！' };
+        if (okVol) return { solved: true, message: `✨（預覽試玩）共傾倒 ${st.poursUsed} 次，成功在 7L 中壺量出 5L 純水！` };
         return { solved: false, wrongSubmit: true, message: '❌（預覽）尚未在指定量杯量出目標水量，請再核對隊友線索！' };
       }
     }

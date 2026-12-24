@@ -431,66 +431,17 @@ const RIVER_VARIANTS = [
 
 const WATER_JUG_LABELS = ['大壺', '中壺', '小壺'];
 
-// 經 BFS 驗證最短解之 6 組三壺調水變體（一致偏難 8～10 步，無方向禁忌）
+// 最短解分別為 8、9、10 次，實際遊玩不限次數。
 const WATER_JUG_VARIANTS = [
-  {
-    id: 'wj1',
-    caps: [10, 7, 3],
-    targetJug: 1,
-    targetAmt: 5,
-    maxPours: 8,
-    solution: '大→中、中→小、小→大、中→小、小→大、中→小、大→中、中→小',
-    clues: [
-      '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
-    ],
-  },
-  {
-    id: 'wj2',
-    caps: [12, 7, 5],
-    targetJug: 1,
-    targetAmt: 6,
-    maxPours: 10,
-    solution: '大→中、中→小、小→大、中→小、大→中、中→小、小→大、中→小、大→中、中→小',
-    clues: [
-      '必須精準量出「6 公升」純水！',
-      '目標水量須裝在「7L 中壺」，且最多倒 10 次！',
-    ],
-  },
-  {
-    id: 'wj3',
-    caps: [10, 7, 4],
-    targetJug: 1,
-    targetAmt: 5,
-    maxPours: 8,
-    solution: '大→小、大→中、小→大、中→小、小→大、中→小、大→中、中→小',
-    clues: [
-      '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
-    ],
-  },
   {
     id: 'wj4',
     caps: [11, 7, 4],
     targetJug: 1,
     targetAmt: 5,
-    maxPours: 8,
     solution: '大→小、小→中、大→小、小→中、中→大、小→中、大→小、小→中',
     clues: [
       '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「7L 中壺」，且最多倒 8 次！',
-    ],
-  },
-  {
-    id: 'wj5',
-    caps: [12, 9, 5],
-    targetJug: 1,
-    targetAmt: 6,
-    maxPours: 8,
-    solution: '大→小、大→中、小→大、中→小、小→大、中→小、大→中、中→小',
-    clues: [
-      '必須精準量出「6 公升」純水！',
-      '目標水量須裝在「9L 中壺」，且最多倒 8 次！',
+      '目標水量須裝在「7L 中壺」！',
     ],
   },
   {
@@ -498,11 +449,21 @@ const WATER_JUG_VARIANTS = [
     caps: [10, 7, 3],
     targetJug: 0,
     targetAmt: 5,
-    maxPours: 9,
     solution: '大→中、中→小、小→大、中→小、小→大、中→小、大→中、中→小、小→大',
     clues: [
       '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「10L 大壺」，且最多倒 9 次！',
+      '目標水量須裝在「10L 大壺」！',
+    ],
+  },
+  {
+    id: 'wj2',
+    caps: [12, 7, 5],
+    targetJug: 1,
+    targetAmt: 6,
+    solution: '大→中、中→小、小→大、中→小、大→中、中→小、小→大、中→小、大→中、中→小',
+    clues: [
+      '必須精準量出「6 公升」純水！',
+      '目標水量須裝在「7L 中壺」！',
     ],
   },
 ];
@@ -1112,7 +1073,7 @@ function getMinigameAnswerSummary(st) {
   if (st.type === 'water-jugs') {
     const v = WATER_JUG_VARIANTS.find((x) => x.id === st.variantId);
     return v
-      ? `變體 ${v.id}｜目標：${v.caps[v.targetJug]}L ${WATER_JUG_LABELS[v.targetJug]} ${v.targetAmt}L（限 ${v.maxPours} 步）｜解：${v.solution}`
+      ? `變體 ${v.id}｜目標：${v.caps[v.targetJug]}L ${WATER_JUG_LABELS[v.targetJug]} ${v.targetAmt}L｜解：${v.solution}`
       : '';
   }
   if (st.type === 'rune-fifteen') {
@@ -2122,7 +2083,6 @@ function createMinigameState(type, prevState = null, options = {}) {
       caps: [...v.caps],
       amounts: [v.caps[0], 0, 0],
       poursUsed: 0,
-      maxPours: v.maxPours,
       lastPour: null,
       clues: v.clues,
       wrongPolicy: 'fixed-retry',
@@ -3339,25 +3299,10 @@ function applyMinigameAction(st, action, payload = {}) {
 
     if (action === 'submit') {
       const okVol = st.amounts[v.targetJug] === v.targetAmt;
-      const okSteps = (st.poursUsed || 0) <= v.maxPours;
-      if (okVol && okSteps) {
+      if (okVol) {
         return {
           solved: true,
           message: `✨ 精準調配完成！共傾倒 ${st.poursUsed} 次，成功在 ${v.caps[v.targetJug]}L ${WATER_JUG_LABELS[v.targetJug]} 量出 ${v.targetAmt}L 純水！`,
-        };
-      }
-      if (okVol && !okSteps) {
-        return {
-          solved: false,
-          wrongSubmit: true,
-          message: '❌ 水量正確，但傾倒次數已超過規定上限！請按「↺ 重新嘗試」再挑戰。',
-        };
-      }
-      if (!okVol && !okSteps) {
-        return {
-          solved: false,
-          wrongSubmit: true,
-          message: '❌ 尚未在指定量杯量出目標水量，且傾倒次數已超過規定上限！',
         };
       }
       return {
