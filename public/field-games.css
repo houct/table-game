@@ -81,6 +81,9 @@
 .fg-tray .fg-plate[aria-pressed=true],.fg-tray .fg-plate.is-drop-hover { outline:3px solid #ffec70; background-color:#ffdd7840; }
 .fg-tray .fg-plate.is-near { outline:2px dashed #ffe5a8; }
 .fg-plate .fg-stack { position:absolute; width:88%; height:90%; filter:drop-shadow(0 2px 1px #63311777); pointer-events:none; }
+.fg-tray .fg-plate.is-turning { z-index:1; box-shadow:0 0 0 2px #ffdf86; }
+.fg-plate.is-turning .fg-stack { transform-origin:50% 75%; }
+.fg-plate .fg-flight { overflow:visible; }
 .fg-plate.mg-drag-ghost { background:none; }
 .fg-tray.fg-short { width:min(100%,calc(17svh * var(--cols)),375px); }
 .sandwich-flip .ex-note { color:#ffe7c4; }

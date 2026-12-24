@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const moving = require('../moving-day');
 const trail = require('../suntrail');
 const kitchen = require('../sandwich-flip');
+const {adjacent,sandwich}=require('../public/field-rules');
 const deck = require('../puzzles/minigame-lab.json');
 const {preparePokemonCards,getDevelopmentMissions,getDevelopmentSelection} = require('../pokemon-deck');
 
@@ -13,15 +14,14 @@ assert.deepEqual(movers.map(c=>[c.code,c.twinRole,c.fixedCharacter]),[
 ]);
 assert(movers.every(c=>c.linkedGroup==='moving-day-1'&&c.releaseStatus==='released'));
 assert(!drafts.some(m=>m.cardCodes.some(code=>movers.some(c=>c.code===code))));
-for(const [game,codes] of [[kitchen,['MG86']],[trail,['MG87','MG88']]]){
-  assert(!official.some(c=>codes.includes(c.code)));
-  const entry=drafts.find(m=>m.code===codes[0]);
-  assert.deepEqual(entry.cardCodes,codes);
-  const selected=getDevelopmentSelection(development,entry);
-  assert.equal(selected.length,game===kitchen?3:2);
-  assert.deepEqual(development.filter(c=>selected.includes(c.code)&&c.minigame).map(c=>c.minigame),
-    codes.map(()=>game.TYPE));
-}
+const cook=official.find(c=>c.minigame===kitchen.TYPE);
+assert.deepEqual([cook.code,cook.cardNumber,cook.fixedCharacter,cook.releaseStatus],['MG86','12','閃電鳥','released']);
+assert(!drafts.some(m=>m.code===cook.code));
+assert(!official.some(c=>c.minigame===trail.TYPE));
+const entry=drafts.find(m=>m.code==='MG87');
+assert.deepEqual(entry.cardCodes,['MG87','MG88']);
+assert.deepEqual(getDevelopmentSelection(development,entry),entry.cardCodes);
+assert(development.filter(c=>entry.cardCodes.includes(c.code)).every(c=>c.minigame===trail.TYPE));
 function act(game,state,op,data={}){
   return game.handleAction(state,op,{floorIdx:state.floorIdx,revision:state.revision,...data});
 }
@@ -161,11 +161,42 @@ for(const dir of ['up','right','right'])act(trail,fox,'walk',{role:'A',dir});
 assert(fox.shade.includes(fox.pos));
 reject(trail,fox,'sun',{role:'B',dir:'right',low:false});
 
+// Enumerate all legal merges, keeping distinct opening moves as well as
+// sequences. Each masked ticket must still allow BOTH orders without its clue.
+function checkTicket(floor,clue,openings,count){
+  const initial=kitchen.createState(floor);
+  const {order,ticket}=kitchen.FLOORS[floor];
+  const first=new Set(),matches=new Set();
+  let wins=0;
+  function visit({stacks,cols},opening){
+    for(const [from,source] of stacks.entries())for(const [to,target] of stacks.entries()){
+      if(!source||!target||!adjacent(from,to,cols))continue;
+      const next={stacks:[...stacks],cols,history:[],ticket};
+      const r=sandwich(next,'flip',{from,to});
+      const start=opening||String(from)+to;
+      if(!r.finished){
+        if(!r.message)visit(next,start);
+        continue;
+      }
+      const dish=next.stacks[to];
+      if([...ticket].every((c,i)=>c==='?'||dish[i]===c))matches.add(dish);
+      if(dish===order){wins++;first.add(start);}
+    }
+  }
+  visit(initial);
+  assert.deepEqual(first,new Set(openings));
+  assert.equal(wins,count);
+  assert.equal(matches.size,2);
+  assert.deepEqual([...matches].filter(s=>s.includes(clue)),[order]);
+  console.log(initial.floorTitle,first.size,'openings,',wins,'solutions, clue required');
+}
+checkTicket(1,'ct',['01','10'],2);
+checkTicket(2,'em',['03','30','25'],8);
 const s=kitchen.createState();
 reject(kitchen,s,'flip',{from:1,to:2});
 reject(kitchen,s,'flip',{from:0,to:3});
 reject(kitchen,s,'flip',{from:0,to:1,revision:-1});
-for(const [n,solution] of ['01 13 32','01 14 34 45 25','01 21 14 34 54 47 67'].entries()){
+for(const [n,solution] of ['01 13 32','01 14 34 45 25','30 01 14 25 54 47 67'].entries()){
   assert.equal(s.floorIdx,n);
   const initial=kitchen.clientState(s);
   assert(!('order' in initial));
@@ -192,4 +223,4 @@ act(kitchen,wrong,'undo');
 assert.equal(wrong.stacks.filter(Boolean).length,2);
 act(kitchen,wrong,'reset');
 assert.deepEqual(wrong.stacks,kitchen.createState().stacks);
-console.log('Moving day release, sandwich and suntrail drafts, order, undo and hidden fillings OK');
+console.log('Moving day and sandwich releases, suntrail draft, order, undo and hidden fillings OK');

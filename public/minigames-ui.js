@@ -144,7 +144,7 @@
     timers.add(id);
   }
 
-  function bindDragAndTap(el, { dropSelector, onTap, onDrop, onHover, disabled, dropRoot = document, dragButton = false, dropSlop = 8 }) {
+  function bindDragAndTap(el, { dropSelector, onTap, onDrop, onHover, disabled, dropRoot = document, dragButton = false, dropSlop = 8, preferTouchTarget }) {
     if (!el || disabled) return;
     el.addEventListener('pointerdown', (e) => {
       const button = e.target.closest('button, [data-chem-clear]');
@@ -176,6 +176,16 @@
         return null;
       };
 
+      const offsetY = isTouch ? -44 : 0;
+      const dropAt = (ev) => {
+        // On dense grids a fingertip and the lifted ghost can span two rows.
+        if (isTouch && preferTouchTarget) {
+          const underFinger = findDropZone(ev.clientX, ev.clientY);
+          if (underFinger && preferTouchTarget(underFinger)) return underFinger;
+        }
+        return findDropZone(ev.clientX, ev.clientY + offsetY);
+      };
+
       const onMove = (ev) => {
         if (e.pointerId !== ev.pointerId) return;
         const dx = ev.clientX - startX;
@@ -192,13 +202,10 @@
           playSfx('pop');
         }
         if (dragging && ghost) {
-          const offsetY = isTouch ? -44 : 0;
-          const gx = ev.clientX;
-          const gy = ev.clientY + offsetY;
-          ghost.style.left = `${gx}px`;
-          ghost.style.top = `${gy}px`;
+          ghost.style.left = `${ev.clientX}px`;
+          ghost.style.top = `${ev.clientY + offsetY}px`;
 
-          const hit = findDropZone(gx, gy);
+          const hit = dropAt(ev);
           if (hit !== currentHover) {
             onHover?.(hit);
             clearHover();
@@ -223,8 +230,7 @@
 
       const onUp = (ev) => {
         if (e.pointerId !== ev.pointerId) return;
-        const offsetY = isTouch ? -44 : 0;
-        const hit = dragging ? findDropZone(ev.clientX, ev.clientY + offsetY) : null;
+        const hit = dragging ? dropAt(ev) : null;
         const wasDragging = dragging;
         cleanup();
         if (!wasDragging) {

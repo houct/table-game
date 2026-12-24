@@ -71,14 +71,14 @@ async function previews(url, key) {
   for (const [name, trait] of traits) {
     assert.ok(trait?.trim() && [...trait].length <= 16, `Missing or long role caption: ${name}`);
   }
-  assert.equal(deck.cards.length, 29);
-  assert.equal(deck.missionCount, 20);
-  assert.equal(deck.cards.filter(c => !c.linkedGroup).length, 11);
+  assert.equal(deck.cards.length, 30);
+  assert.equal(deck.missionCount, 21);
+  assert.equal(deck.cards.filter(c => !c.linkedGroup).length, 12);
   assert(deck.cards.every((c,i) => c.type !== 'clue-only' && c.releaseStatus === 'released' &&
     c.cardNumber === String(i + 1).padStart(2, '0')));
-  assert.deepEqual(deck.cards.slice(9,11).map(c=>c.code), ['MG57','MG68']);
+  assert.deepEqual(deck.cards.slice(9,12).map(c=>c.code), ['MG57','MG68','MG86']);
   assert.deepEqual(deck.cards.slice(-6).map(c=>c.code), ['MG54','MG55','MG71','MG72','MG84','MG85']);
-  for (let i=11; i<deck.cards.length; i+=2) {
+  for (let i=12; i<deck.cards.length; i+=2) {
     const [a,b] = deck.cards.slice(i,i+2);
     assert(a.linkedGroup && a.linkedGroup === b.linkedGroup);
     assert.deepEqual([a.twinRole,b.twinRole], ['A','B']);
@@ -86,12 +86,12 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 22);
+  assert.equal(dev.missions.length, 21);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
   assert.equal(publicDecks.find(d => d.deckId === deck.deckId).cardCount, deck.cards.length);
-  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 20);
+  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 21);
   const hand = await get('deck/' + dev.deckId + '?all=1');
   assert.deepEqual(hand.candidateRoles, deck.candidateRoles);
   assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
@@ -325,14 +325,14 @@ async function multiplayer(url, clients, key, traits) {
   assert(!afterRevoke.board.authorized && !device());
   afterRevoke.disconnect();
   console.log('Display memory: signed browser, new tabs, fixed deadline and online/offline revoke OK');
-  const players = Array.from({ length: 29 }, () => client());
+  const players = Array.from({ length: 30 }, () => client());
   const credentials = await Promise.all(players.map((socket, i) =>
     request(socket, 'room:join', { roomId, playerName: 'Player' + i })));
   await request(gm, 'game:start');
   await until(() => gm.state?.status === 'playing' && board.board?.status === 'playing' &&
     players.every(s => s.state?.status === 'playing'), 'game start');
   assert.ok(gm.state.gmPin && gm.state.gmCards.length);
-  assert.equal(board.board.party.total, 20);
+  assert.equal(board.board.party.total, 21);
   assert.deepEqual(board.board.party, gm.state.party);
   assert(!board.board.party.cast);
   for (const { state } of players) {
@@ -375,13 +375,13 @@ async function multiplayer(url, clients, key, traits) {
     for (const field of ['puzzle','story','detailRule']) assert(!c[field]?.includes(peer.character));
     assert.notEqual(peer.twinRole,c.twinRole);
   }
-  for (const type of ['deep-dive','moon-circus','moving-day']) {
+  for (const type of ['deep-dive','moon-circus','moving-day','sandwich-flip']) {
     const cards = hands().filter(c=>c.minigame===type);
     assert(cards.length && cards.every(c=>c.minigameState?.type===type));
     if (cards.length === 2) assert.deepEqual(cards.map(c=>c.twinRole).sort(), ['A','B']);
     else assert.equal(hands().filter(c=>c.clues.some(cl=>cl.targetCode===cards[0].code)).length, 2);
   }
-  console.log('Official deck: 29 players, 29 unique roles, 11 solos and 9 pairs OK');
+  console.log('Official deck: 30 players, 30 unique roles, 12 solos and 9 pairs OK');
   const reader = players.find(p => p.state.myCards[0].code === 'MG02');
   const featured = reader.state.myCards[0];
   const cardCode = featured.code;

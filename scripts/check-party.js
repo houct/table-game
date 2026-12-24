@@ -15,11 +15,11 @@ const stage = () => partyRound(room, missions);
 const solve = (i, at) => {
   room.cardProgress[official[i].code] = { solved:true, solvedAt:at, creditedId:'id'+i };
 };
-const total=20;
+const total=21;
 assert.equal(stage().total,total);
 assert(!stage().cast);
 for(let i=0; i<official.length; i++){
-  const done = i<11 ? i+1 : 11+Math.floor((i-10)/2);
+  const done = i<12 ? i+1 : 12+Math.floor((i-11)/2);
   solve(i,done*1000);
   const s = stage();
   assert.equal(s.solved, done);
@@ -30,17 +30,17 @@ for(let i=0; i<official.length; i++){
 room.status='finished';
 room.finishedAt=total*1000;
 const photo = stage();
-assert.equal(photo.cast.length,29);
-assert.deepEqual(photo.awards.map(a=>a.names),[['玩家0'],['玩家11','玩家12'],['玩家27','玩家28']]);
+assert.equal(photo.cast.length,30);
+assert.deepEqual(photo.awards.map(a=>a.names),[['玩家0'],['玩家12','玩家13'],['玩家28','玩家29']]);
 assert(!JSON.stringify(photo).includes('secret'));
 assert(!JSON.stringify(photo).includes('creditedId'));
 // Moving cards doesn't rewrite the completion history.
 [room.players[0].hand,room.players[1].hand]=[room.players[1].hand,room.players[0].hand];
 assert.deepEqual(stage().awards,photo.awards);
 room.cardProgress[official.at(-1).code].forceSolved=true;
-assert(!stage().awards.some(a=>a.names.includes('玩家28') || a.names.includes('玩家27')));
+assert(!stage().awards.some(a=>a.names.includes('玩家29') || a.names.includes('玩家28')));
 for(const progress of Object.values(room.cardProgress))progress.forceSolved=true;
 assert.deepEqual(stage().awards,[]);
 delete room.cardProgress[official.at(-1).code];
 assert(!stage().clear && !stage().cast && !stage().awards);
-console.log('Party: 20 missions, quarters, final three, duo credits, transfers and early finish OK');
+console.log('Party: 21 missions, quarters, final three, duo credits, transfers and early finish OK');

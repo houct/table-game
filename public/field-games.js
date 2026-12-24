@@ -315,13 +315,83 @@ window.FieldGames=(()=>{
       <text x="60" y="23" text-anchor="middle" fill="#5c321f" font-size="25" font-weight="bold">?</text>`],
   };
   const list=s=>[...s].map(k=>foods[k][0]).join('、');
-  function stack(s,order=false){
+  const stackHeight=(count,gap=21)=>28+(count-1)*gap;
+  function layers(s,order=false){
     const gap=order?29:21;
-    const layers=[...s].map((k,i)=>{
+    return [...s].map((k,i)=>{
       const label=order&&k!=='?'?`<text x="129" y="23" fill="#54331d" font-size="25" font-weight="bold">${foods[k][0]}</text>`:'';
       return `<g transform="translate(0 ${i*gap})">${foods[k][1]}${label}</g>`;
-    });
-    return `<svg class="fg-stack" viewBox="0 0 ${order?186:120} ${28+(s.length-1)*gap}" aria-hidden="true">${layers.reverse().join('')}</svg>`;
+    }).reverse().join('');
+  }
+  function stack(s,order=false){
+    return `<svg class="fg-stack" viewBox="0 0 ${order?186:120} ${stackHeight(s.length,order?29:21)}" aria-hidden="true">${layers(s,order)}</svg>`;
+  }
+
+  // A side-on half turn keeps the edges of every filling visible, even at 90°.
+  // The real, already playable stack stays underneath the two animated pieces.
+  const shownTurn=new WeakSet();
+  function flipStack(source,target,top,bottom,cols){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const result=target.querySelector('.fg-stack');
+    const a=source.getBoundingClientRect(), b=target.getBoundingClientRect();
+    const box=result.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    const slot=target.closest('[data-mission]')||target.parentElement;
+    const demo=top.length>1&&!shownTurn.has(slot);
+    if(demo)shownTurn.add(slot);
+    const duration=demo?600:350;
+
+    // Work in the final SVG's units. Tall stacks shrink to fit the plate.
+    const h=stackHeight(top.length+bottom.length);
+    const fit=height=>Math.min(box.width/120,box.height/height);
+    const unit=fit(h),width=b.width/unit;
+    const dx=(a.left-b.left)/unit,dy=(a.top-b.top)/unit;
+    const vertical=Math.abs(dy)>Math.abs(dx);
+    const side=+target.dataset.plate%cols<cols/2?1:-1;
+    const sign=vertical?-side*Math.sign(dy):-Math.sign(dx);
+    const topH=stackHeight(top.length),baseH=stackHeight(bottom.length);
+    const topScale=fit(topH)/unit,baseScale=fit(baseH)/unit;
+    target.insertAdjacentHTML('beforeend',`<svg class="fg-stack fg-flight" aria-hidden="true" viewBox="-60 ${-h/2} 120 ${h}">
+      <g>${layers(bottom)}</g><g>${layers(top)}</g></svg>`);
+    target.classList.add('is-turning');
+    const flight=target.lastElementChild;
+    const [base,piece]=flight.children;
+    const slices=[...piece.children].reverse();
+    function finish(){
+      target.removeEventListener('pointerdown',finish);
+      target.classList.remove('is-turning');
+      flight.remove();
+      result.style.opacity='';
+      result.style.transform='';
+    }
+    // Starting another drag should pick up the complete sandwich immediately.
+    target.addEventListener('pointerdown',finish);
+    const start=performance.now();
+    function draw(now){
+      if(!flight.isConnected)return;
+      const t=Math.max(0,(now-start)/duration);
+      if(t>=1)return finish();
+      const u=Math.min(1,t/.82),arc=Math.sin(Math.PI*u);
+      const p=(1-Math.cos(Math.PI*u))/2;
+      const x=dx*(1-p)+(vertical?side*width*.46*arc:0);
+      const y=dy*(1-p)-bottom.length*10.5*p-width*arc*(vertical ? .24 : .5);
+      const scale=topScale+(1-topScale)*p;
+      piece.setAttribute('transform',`translate(${x} ${y}) rotate(${sign*u*180}) scale(${scale})`);
+      const gap=21+arc*Math.min(8,24/top.length);
+      slices.forEach((layer,i)=>layer.setAttribute('transform',`translate(-60 ${(i-(top.length-1)/2)*gap-14})`));
+
+      // The receiving ingredients settle straight down without turning over.
+      const settle=Math.max(0,2*p-1);
+      base.setAttribute('transform',`translate(0 ${top.length*10.5*settle}) scale(${baseScale+(1-baseScale)*settle}) translate(-60 ${-baseH/2})`);
+      const landed=Math.max(0,(t-.82)/.18);
+      const squash=Math.sin(landed*Math.PI);
+      const press=`scale(${1+.035*squash},${1-.10*squash})`;
+      flight.style.transform=result.style.transform=press;
+      result.style.opacity=Math.min(1,landed*2);
+      flight.style.opacity=1-Math.min(1,landed*2);
+      requestAnimationFrame(draw);
+    }
+    draw(start);
   }
   function sandwich({st,locked,disabled,send,helpers,button,prev,changed}){
     const {cols,stacks,ticket,history}=st;
@@ -342,20 +412,7 @@ window.FieldGames=(()=>{
         if(changed&&prev.history.length+1===history.length){
           const from=stacks.findIndex((s,i)=>!s&&prev.stacks[i]);
           const to=stacks.findIndex((s,i)=>s&&prev.stacks[i]!==s);
-          if(from>=0&&to>=0){
-            const a=all[from].getBoundingClientRect(), b=all[to].getBoundingClientRect();
-            const going=stack(prev.stacks[from]);
-            const base=all[to].innerHTML;
-            all[to].innerHTML=stack(prev.stacks[to])+going;
-            const piece=all[to].lastElementChild;
-            piece.style.position='absolute';
-            const axis=from%cols===to%cols?'X':'Y';
-            motion(piece,[{transform:`translate(${a.left-b.left}px,${a.top-b.top}px)`},
-              {transform:`translate(${(a.left-b.left)/2}px,${(a.top-b.top)/2-18}px) rotate${axis}(88deg)`},
-              {transform:'translateY(-8px)'}],225);
-            if(matchMedia('(prefers-reduced-motion: reduce)').matches)all[to].innerHTML=base;
-            else setTimeout(()=>all[to].innerHTML=base,225);
-          }
+          if(from>=0&&to>=0)flipStack(all[from],all[to],prev.stacks[from],prev.stacks[to],cols);
         }
         if(locked)return;
         let picked=-1;
@@ -383,6 +440,7 @@ window.FieldGames=(()=>{
             select(picked===i?-1:i);
           };
           helpers.bindDragAndTap(b,{dragButton:true,dropRoot:root,dropSelector:'[data-plate]',dropSlop:2,
+            preferTouchTarget:el=>!!stacks[+el.dataset.plate]&&near(i,+el.dataset.plate),
             onTap:tap,onDrop:el=>flip(i,+el.dataset.plate)});
           b.onclick=e=>{if(!e.detail)tap();};
         });

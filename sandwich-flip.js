@@ -4,7 +4,7 @@ const solo = require('./solo-mission');
 const floors = [
   {title:'田園吐司', cols:2, tray:'tlbb', order:'btlb', ticket:'btlb'},
   {title:'雙色牛堡', cols:3, tray:'ctbmlb', order:'blctmb', ticket:'bl??mb'},
-  {title:'招牌總匯', cols:3, tray:'mteolcbb-', order:'blemtocb', ticket:'bl??tocb'},
+  {title:'招牌總匯', cols:3, tray:'etomlcbb-', order:'blemtocb', ticket:'bl??tocb'},
 ];
 const names={b:'吐司',t:'番茄',l:'生菜',c:'起司',m:'肉排',e:'煎蛋',o:'洋蔥'};
 const {sandwich} = require('./public/field-rules');
