@@ -57,11 +57,30 @@ for (let i = 0; i < count(lab); i++) {
 }
 
 const water = 'water-jugs';
+const jugCases = [
+  ['wj4', [11, 7, 4], 5, '7L 中壺'],
+  ['wj6', [10, 7, 3], 5, '10L 大壺'],
+  ['wj2', [12, 7, 5], 6, '7L 中壺'],
+];
+assert.equal(count(water), jugCases.length);
 for (let i = 0; i < count(water); i++) {
   const st = create(water, null, { variantIndex: i });
+  const [id, caps, amount, jug] = jugCases[i];
+  assert.equal(st.variantId, id);
+  assert.deepEqual(st.caps, caps);
+  assert.deepEqual(st.clues, [
+    `必須精準量出「${amount} 公升」純水！`,
+    `目標水量須裝在「${jug}」！`,
+  ]);
   assert(!('targetAmt' in client(st)));
   assert(act(st, 'pour', { from: 1, to: 0 }).error);
   assert.equal(st.poursUsed, 0);
+  // Exceed every former pour limit without changing the starting volumes.
+  for (let round = 0; round < 6; round++) {
+    assert(act(st, 'pour', { from: 0, to: 1 }).poured);
+    assert(act(st, 'pour', { from: 1, to: 0 }).poured);
+  }
+  assert(act(st, 'submit').wrongSubmit);
   const steps = answer(st).split('解：')[1].split('、');
   for (const step of steps) {
     const [from, to] = step.split('→').map(s => '大中小'.indexOf(s));
@@ -70,7 +89,7 @@ for (let i = 0; i < count(water); i++) {
     assert.deepEqual(client(st).lastPour, { from, to, moved });
     assert.equal(st.amounts.reduce((a, b) => a + b), st.caps[0]);
   }
-  assert.equal(st.poursUsed, steps.length);
+  assert.equal(st.poursUsed, 12 + steps.length);
   assert(act(st, 'submit').solved);
   act(st, 'reset');
   assert.deepEqual(st.amounts, [st.caps[0], 0, 0]);

@@ -326,7 +326,9 @@ app.post('/api/gm/preview-minigame', (req, res) => {
   const count = getMinigameVariantCount(type);
   if (!count) return res.status(400).json({ error: '不支援的小遊戲類型' });
   const index = Number.isSafeInteger(Number(variantIndex)) ? Number(variantIndex) : 0;
-  const normIdx = ((index % count) + count) % count;
+  const normIdx = type === 'water-jugs' && mode === 'init'
+    ? Math.floor(Math.random() * count)
+    : ((index % count) + count) % count;
 
   const group = sessionKey.split('_', 1)[0];
   const initializing = ['init', 'reset', 'switch', 'resume'].includes(mode);
