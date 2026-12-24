@@ -2534,7 +2534,7 @@ io.on('connection', (socket) => {
       return callback?.({ error: `冷卻中，請稍候 ${waitSec} 秒再試！`, cooldownMs: remMs });
     }
 
-    if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony', 'moving-day', 'suntrail'].includes(minigameState.type)) {
+    if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony', 'moving-day', 'suntrail', 'twin-lift'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
     const res = runMissionAction(minigameState, action, payload);

@@ -2307,6 +2307,12 @@
         {name:'工程員',desc:'分配五點能源，加速走兩格'},
       ],footnote:'雙方確認才航行。每段耗一格氧氣，受阻不耗氧。',
     },
+    'twin-lift': {
+      icon:'⚙', title:'雙子升降梯', subtitle:'送齊貨物，讓 A 梯到 L5、B 梯到 L1',
+      diagram:'hand 點或拖貨物|scale 重梯下降|check 雙方確認',
+      roles:[{name:'A 梯',desc:'選檢測箱，操作左梯'},{name:'B 梯',desc:'定起步重量，操作右梯'}],
+      footnote:'兩梯相差 1～2 kg 才能移動，每次一站。到站自動卸貨。打開貨單看各站設備，搬貨後要重新確認。',
+    },
     'twin-water': {
       icon:'≈', title:'雙城水利局', subtitle:'供足城市用水，達成季末目標',
       diagram:'drop 直放當天到|gear 發電隔天到|loop 回收隔天用',

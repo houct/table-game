@@ -322,6 +322,13 @@ window.StudioTrials = (() => {
         conflictSide:result.conflictSide,
       } : null;
       ui.renderIntoSlot(slot,card,true,!!card.solved,send,feedback,false);
+      if (result.solved && trial.type==='twin-lift') {
+        const board=slot.querySelector('.twin-lift');
+        const win=pane.frame.contentWindow;
+        setTimeout(()=>{
+          if (active===trial && board?.isConnected) win.mountVictoryCard(board,card,'兩梯到站，貨物已送齊。',false);
+        },win.completionDelay(card,950));
+      }
     }
   }
 

@@ -86,7 +86,8 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 21);
+  assert.equal(dev.missions.length, 22);
+  assert.deepEqual(dev.missions.find(m=>m.code==='MG89')?.cardCodes,['MG89','MG90']);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
@@ -682,6 +683,37 @@ async function multiplayer(url, clients, key, traits) {
   await request(packer, 'game:minigameAction', {cardCode:bag().code, action:'clear', payload:{}});
   await until(() => !bag().minigameState.placements.bottle, 'unpacked gear');
   console.log('Verse stamps, rapid slides, rotated gear and stable clues OK');
+  const liftRoom = await startDraft('MG89',2);
+  const liftCard = p => p.state.myCards.find(c=>c.minigame==='twin-lift');
+  const drivers = ['A','B'].map(role=>liftRoom.players.find(p=>liftCard(p)?.twinRole===role));
+  assert(drivers.every(Boolean) && drivers[0]!==drivers[1]);
+  const lift = (i,action,payload)=>drivers[i].timeout(5000).emitWithAck('game:minigameAction',{
+    cardCode:liftCard(drivers[i]).code,action,payload:{floorIdx:0,role:i?'A':'B',...payload},
+  });
+  assert((await lift(0,'set',{id:'base3',revision:0})).error);
+  const solveLift = require('./check-twin-lift');
+  for (let floorIdx=0; floorIdx<3; floorIdx++) {
+    let revision=liftCard(drivers[0]).minigameState.revision;
+    for (const leg of solveLift(floorIdx)) {
+      for (const [side,id] of leg.actions) {
+        const res=await lift(side==='A'?0:1,'set',{floorIdx,id,revision});
+        assert(res.ok,res.error);
+        revision=res.clientState.revision;
+      }
+      const votes=await Promise.all([0,1].map(i=>lift(i,'confirm',{floorIdx,revision,ready:true})));
+      assert(votes.every(v=>v.ok));
+      revision+=2;
+      await until(()=>drivers.every(p=>liftCard(p).minigameState.revision===revision),'paired lift movement');
+      for (const p of drivers) assert.deepEqual(liftCard(p).minigameState.position,JSON.parse(leg.to));
+    }
+    if (floorIdx<2) {
+      await Promise.all([0,1].map(i=>lift(i,'readyNext',{floorIdx,revision})));
+      await until(()=>drivers.every(p=>liftCard(p).minigameState.floorIdx===floorIdx+1),'twin lift high five');
+    }
+  }
+  assert(drivers.every(p=>liftCard(p).solved));
+  await until(()=>liftRoom.gm.state.status==='finished','joint lift completion');
+  console.log('Twin lift: enforced roles, 20 synchronized moves, two high fives and joint completion OK');
   const starRoom = await startDraft('MG60', 2);
   const starBoard = client();
   await request(starBoard, 'board:join', {roomId:starRoom.roomId});

@@ -1,6 +1,6 @@
 // Shared protocol for two-player, three-stage missions. The room server
 // supplies the card owner's role; only the GM sandbox can choose either role.
-function mission({type, floors, init, action, summary, project}) {
+function mission({type, floors, init, action, summary, project, onResetVote}) {
   function createState(floorIdx=0,revision=0) {
     return {type,floorIdx,revision,floorTitle:floors[floorIdx].title,
       completed:false,stageClear:null,resetBy:null,...init(floors[floorIdx],revision)};
@@ -23,6 +23,7 @@ function mission({type, floors, init, action, summary, project}) {
         return {solved:false,message:'兩人已同意重新開始本層。'};
       }
       st.resetBy=st.resetBy?null:role;
+      onResetVote?.(st);
       st.revision++;
       return {solved:false};
     }

@@ -1308,6 +1308,38 @@
       "requiredClues": []
     },
     {
+      "code": "MG89",
+      "story": "鉚釘鼴扣好車門，左梯還在井底。頭頂傳來搭檔試拉鋼索的聲音。",
+      "title": "雙子升降梯・左梯司機",
+      "fixedCharacter": "鉚釘鼴",
+      "trait": "挖到地心才想起要搭電梯。",
+      "type": "minigame",
+      "minigame": "twin-lift",
+      "linkedGroup": "twin-lift-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "和右梯司機送齊貨物，將左梯升到頂。",
+      "detailRule": "操作 A 梯。輕點或拖曳裝貨，打開貨單查目的地。重梯下降，兩梯相差 1～2 kg 才能啟動。雙方確認後走一站，到站自動卸貨。換貨會解除確認。",
+      "hint": "先算下次卸貨後的重量差。遇到聯動貨站，兩件貨要同時送到。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG90",
+      "story": "銅輪獺在塔頂拉緊鋼索。井底亮起一盞青燈，搭檔已經就位。",
+      "title": "雙子升降梯・右梯司機",
+      "fixedCharacter": "銅輪獺",
+      "trait": "每顆螺帽都藏過一條魚。",
+      "type": "minigame",
+      "minigame": "twin-lift",
+      "linkedGroup": "twin-lift-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "和左梯司機送齊貨物，將右梯降到底。",
+      "detailRule": "操作 B 梯。選起步配重，輕點或拖曳裝貨。重梯下降，兩梯相差 1～2 kg 才能啟動。雙方確認後走一站，到站自動卸貨。換貨會解除確認。",
+      "hint": "有貨不一定要立刻拿。中央平台只能放一箱，兩梯也能直接交貨。",
+      "requiredClues": []
+    },
+    {
       "code": "MG14",
       "title": "協力情報卡",
       "type": "clue-only",

@@ -3602,7 +3602,7 @@ function completionDelay(card, fallback) {
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'hanoi-tower') return 1950;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
-  if(['magnet-twins','portal-box','deep-dive','balance-scale'].includes(card?.minigame))return 1150;
+  if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
   if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
     return [...st.plans.B.line].reduce((ms,n)=>ms+300*(Number(n)+1),320);
@@ -3625,9 +3625,13 @@ function mountVictoryCard(host, card, message, viewer) {
     </div>`;
   if (coin) ov.querySelector('.mg-victory-title').before(coin.cloneNode(true));
   const back = ov.querySelector('.mg-victory-back');
-  back.onclick = viewer ? closePropViewer : closePuzzleModal;
+  if (studioTrial?.side) {
+    back.textContent = '返回工作室';
+    back.onclick = () => parent.StudioTrials.close();
+  } else back.onclick = viewer ? closePropViewer : closePuzzleModal;
   ov.querySelector('.mg-victory-stay').onclick = () => {
     ov.remove();
+    if (studioTrial?.side) return host.querySelector('button:enabled')?.focus({preventScroll:true});
     const close = viewer ? el.btnClosePv : el.btnClosePuzzle;
     setHandReturn(close, true);
     close.focus({ preventScroll: true });
