@@ -510,5 +510,5 @@ window.CoopBoards=(()=>{
     if(!examples)return '';
     return `<div class="cb-examples">${examples.map(([icon,caption])=>`<div><b aria-hidden="true">${icon}</b>${caption}</div>`).join('')}</div>`;
   }
-  return {magnet,portal,dive,diagram,bindSwipe};
+  return {magnet,portal,dive,diagram,bindSwipe,pad};
 })();

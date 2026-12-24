@@ -15,7 +15,7 @@ window.SoloUI=(()=>{
       const index=actions.push(fn)-1;
       return `<button class="ex-btn ${on?'on':''} ${primary?'ex-primary':''}" data-act="${index}" ${locked||block?'disabled':''}>${name}</button>`;
     }
-    const view={'clockwork':workshop,'crystal-mine':mine,'lost-gallery':gallery}[st.type](
+    const view={'clockwork':workshop,'crystal-mine':mine,'lost-gallery':gallery,'sandwich-flip':FieldGames.sandwich}[st.type](
       {st,ui,send,helpers,locked,disabled,button,changed,prev:previous?.state});
     container.innerHTML=`<section class="mg-apparatus expedition ${st.type}">
       <div class="mg-top-bar"><strong>${st.floorIdx+1}/3　${st.floorTitle}</strong>${view.title}${tutBtnHtml()}</div>

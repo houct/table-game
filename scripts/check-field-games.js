@@ -1,0 +1,134 @@
+const assert = require('node:assert/strict');
+const moving = require('../moving-day');
+const trail = require('../suntrail');
+const kitchen = require('../sandwich-flip');
+const deck = require('../puzzles/minigame-lab.json');
+const {preparePokemonCards,getDevelopmentMissions,getDevelopmentSelection} = require('../pokemon-deck');
+
+const {official,development} = preparePokemonCards(deck.cards);
+const drafts = getDevelopmentMissions(development);
+for(const [game,codes] of [[moving,['MG84','MG85']],[kitchen,['MG86']],[trail,['MG87','MG88']]]){
+  assert(!official.some(c=>codes.includes(c.code)));
+  const entry=drafts.find(m=>m.code===codes[0]);
+  assert.deepEqual(entry.cardCodes,codes);
+  const selected=getDevelopmentSelection(development,entry);
+  assert.equal(selected.length,game===kitchen?3:2);
+  assert.deepEqual(development.filter(c=>selected.includes(c.code)&&c.minigame).map(c=>c.minigame),
+    codes.map(()=>game.TYPE));
+}
+function act(game,state,op,data={}){
+  return game.handleAction(state,op,{floorIdx:state.floorIdx,revision:state.revision,...data});
+}
+function reject(game,state,op,data){
+  const before=structuredClone(state);
+  assert(act(game,state,op,data).error,op);
+  assert.deepEqual(state,before);
+}
+function solve(game,initial,allowed=()=>true){
+  const options=[];
+  for(const dir of ['up','left','right','down']){
+    options.push([game===moving?'move':'walk',{role:'A',dir}]);
+    if(game===trail)for(const low of [false,true])options.push(['sun',{role:'B',dir,low}]);
+  }
+  if(game===moving)for(const end of [0,1])for(const turn of [-1,1])options.push(['turn',{role:'B',end,turn}]);
+  const seen=new Set();
+  const queue=[[initial,[]]];
+  for(const [st,path] of queue){
+    for(const [op,p] of options){
+      const next={...st};
+      if(st.pillars)next.pillars=[...st.pillars];
+      const result=act(game,next,op,p);
+      if(result.error||!allowed(st,next,op,p))continue;
+      const key=JSON.stringify(next.ends||[next.pos,next.pillars,next.sun,next.low]);
+      if(seen.has(key))continue;
+      seen.add(key);
+      const plan=[...path,[op,p]];
+      if(result.solved||result.stageCleared)return plan;
+      queue.push([next,plan]);
+    }
+  }
+  return null;
+}
+
+for(const game of [moving,trail]){
+  const state=game.createState();
+  const lengths=[];
+  for(let n=0;n<3;n++){
+    assert.equal(state.floorIdx,n);
+    assert(!game.clientState(state,'A').solution);
+    const plan=solve(game,state);
+    assert(plan,game.TYPE+' '+n);
+    lengths.push(plan.length);
+    for(const role of ['A','B']){
+      assert.equal(solve(game,state,(_a,_b,_op,p)=>p.role===role),null,'one role alone');
+    }
+    if(game===trail&&n>0){
+      assert.equal(solve(game,state,(a,b)=>String(a.pillars)===String(b.pillars)),null,'must push');
+      assert.equal(solve(game,state,(_a,b)=>!b.low),null,'must change altitude');
+    }
+    const [op,p]=plan[0];
+    reject(game,state,op,{...p,revision:state.revision-1});
+    reject(game,state,op,{...p,role:p.role==='A'?'B':'A'});
+    const before=structuredClone(state);
+    act(game,state,op,p);
+    act(game,state,'restart',{role:'A'});
+    assert.equal(state.resetBy,'A');
+    act(game,state,'restart',{role:'B'});
+    assert.deepEqual(state,{...before,revision:before.revision+3});
+    for(const [name,args] of plan){
+      reject(game,state,name,{...args,role:args.role==='A'?'B':'A'});
+      const r=act(game,state,name,args);
+      assert(!r.error,r.error);
+    }
+    if(n<2){
+      for(const role of ['A','A','B'])act(game,state,'readyNext',{role});
+      assert.equal(state.floorIdx,n+1);
+    }
+  }
+  assert(state.completed);
+  console.log(game.TYPE,'both roles required, shortest routes',lengths);
+}
+
+const sofa=moving.createState();
+sofa.map=[...sofa.map];
+sofa.map[2]='..#...'; // the obstruction is between two otherwise clear positions
+reject(moving,sofa,'turn',{role:'B',end:0,turn:-1});
+reject(moving,sofa,'move',{role:'A',dir:['up']});
+const fox=trail.createState();
+act(trail,fox,'sun',{role:'B',dir:'up',low:false});
+for(const dir of ['up','right','right'])act(trail,fox,'walk',{role:'A',dir});
+assert(fox.shade.includes(fox.pos));
+reject(trail,fox,'sun',{role:'B',dir:'right',low:false});
+
+const s=kitchen.createState();
+reject(kitchen,s,'flip',{from:1,to:2});
+reject(kitchen,s,'flip',{from:0,to:3});
+reject(kitchen,s,'flip',{from:0,to:1,revision:-1});
+for(const [n,solution] of ['01 13 32','01 14 34 45 25','01 21 14 34 54 47 67'].entries()){
+  assert.equal(s.floorIdx,n);
+  const initial=kitchen.clientState(s);
+  assert(!('order' in initial));
+  if(n)assert.equal(initial.ticket.slice(2,4),'??');
+  const moves=solution.split(' ').map(step=>({from:+step[0],to:+step[1]}));
+  for(const p of moves){
+    const old=[...s.stacks];
+    assert(!act(kitchen,s,'flip',p).error);
+    assert.equal(s.stacks[p.to],[...old[p.from]].reverse().join('')+old[p.to]);
+    if(!s.completed&&!s.stageClear){
+      reject(kitchen,s,'flip',p);
+      act(kitchen,s,'undo');
+      assert.deepEqual(s.stacks,old);
+      act(kitchen,s,'flip',p);
+    }
+  }
+  if(n<2)assert(act(kitchen,s,'nextFloor').floorCleared);
+}
+assert(s.completed);
+const wrong=kitchen.createState();
+for(const [from,to] of [[1,0],[0,2],[2,3]])act(kitchen,wrong,'flip',{from,to});
+assert(wrong.notice&&!wrong.stageClear);
+act(kitchen,wrong,'undo');
+assert.equal(wrong.stacks.filter(Boolean).length,2);
+act(kitchen,wrong,'reset');
+assert.deepEqual(wrong.stacks,kitchen.createState().stacks);
+console.log('Three orders, reversal, adjacency, undo, reset, hidden fillings and draft selection OK');
