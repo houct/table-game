@@ -920,9 +920,9 @@ async function init() {
     else if (launch.playNow && card && isSteleMission(card)) window.openCardPropImages(card.code);
     return;
   }
-  Hall.init(IS_GM_PORTAL);
   el.panelPlayerJoin.classList.toggle('hidden', IS_GM_PORTAL);
   el.panelGmCreate.classList.toggle('hidden', !IS_GM_PORTAL);
+  Hall.init(IS_GM_PORTAL);
   if (IS_GM_PORTAL) {
     document.title='主持人控制台｜共同協力解謎';
     el.homeBrandBadge.textContent='星夜冒險';

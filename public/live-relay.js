@@ -12,6 +12,8 @@ window.LiveCast = (() => {
     node.innerHTML = markup;
   };
   const toolbar = byId('host-display');
+  const setup = byId('live-setup');
+  const more = byId('btn-gm-more');
   const toggle = byId('btn-gm-live');
   const project = byId('btn-gm-popout-board');
   const devices = byId('live-devices');
@@ -50,8 +52,12 @@ window.LiveCast = (() => {
   function expand(open) {
     toggle.setAttribute('aria-expanded',String(open));
     remote.classList.toggle('hidden',!open);
-    if (open) byId('host-actions').open = false;
+    if (open) {
+      byId('host-actions').open = false;
+      more.setAttribute('aria-expanded','false');
+    }
   }
+  more.onclick = () => more.setAttribute('aria-expanded',String(more.getAttribute('aria-expanded')!=='true'));
   toggle.onclick = () => expand(remote.classList.contains('hidden'));
 
   function finishOpening() {
@@ -116,7 +122,18 @@ window.LiveCast = (() => {
       }
     });
   }
-  const start = code => send('show',{code});
+  function start(code) {
+    const data = currentState?.liveDesk;
+    // Keep the phone at the controls if a scoreboard hasn't been paired yet.
+    if (!isBoardMode && !displayCount(data) && data?.screens.some(s=>s.online)) {
+      expand(true);
+      devices.open = true;
+      devices.scrollIntoView({block:'center'});
+      showToast('請先核對筆電的投影編號，再按「授權轉播」。','info');
+      return;
+    }
+    send('show',{code});
+  }
   let captureTimer;
   function focus(camera) {
     clearInterval(captureTimer);
@@ -200,7 +217,9 @@ window.LiveCast = (() => {
     if (toolbar.parentNode !== slot) slot.append(toolbar);
     if (toolbar.dataset.room !== state.roomId || (lobby && toolbar.dataset.phase !== state.status)) {
       expand(false);
+      more.setAttribute('aria-expanded','false');
       devices.open = false;
+      devices.dataset.waiting = '';
       filter.value = '';
       toolbar.dataset.room = state.roomId;
     }
@@ -210,38 +229,48 @@ window.LiveCast = (() => {
     const connected = displayCount(data);
     const waiting = screens.filter(s=>!s.authorized && s.online);
     const waitingIds = waiting.map(s=>s.number).join(',');
-    if (waitingIds && waitingIds !== devices.dataset.waiting) devices.open = true;
+    const scoresOnly = !connected && waiting.length > 0;
+    setup.hidden = !lobby || !!connected || scoresOnly;
+    if (!setup.hidden) setup.querySelector('b').textContent = state.roomId;
+    if (waitingIds && waitingIds !== devices.dataset.waiting) {
+      // In the lobby the first laptop can be paired right where it appears.
+      // Another viewer joining during a game must not displace the controls.
+      if (lobby && scoresOnly && !devices.dataset.waiting) expand(true);
+      if (!connected) devices.open = true;
+    }
     if (!waitingIds && devices.dataset.waiting) devices.open = false;
     devices.dataset.waiting = waitingIds;
-    if (popup && popup.roomId === state.roomId && screens.some(s=>s.number===popup.number && s.online)) {
+    if (project.disabled && popup?.roomId === state.roomId && screens.some(s=>s.number===popup.number && s.online)) {
       finishOpening();
     }
     const cards = state.gmCards || [];
     const live = cards.find(c=>codes.includes(c.code));
     const title = live?.title.split('・')[0];
     const hint = byId('live-remote-hint');
-    hint.textContent = live ? '正在播 ' + title : waiting.length ? '有螢幕待授權' :
-      connected ? connected+' 台已連線' : lobby ? '連接其他螢幕' : '選擇播哪一關';
+    hint.textContent = live ? '正在播 ' + title : scoresOnly ? '記分板已連線' :
+      connected ? connected+' 台可轉播' : lobby ? '管理投影' : '選擇播哪一關';
     toggle.classList.toggle('has-screen',connected > 0);
-    toggle.classList.toggle('needs-grant',waiting.length > 0);
+    toggle.classList.toggle('needs-grant',scoresOnly);
     toggle.classList.toggle('on-air',!!live);
     remote.classList.toggle('on-air',!!live);
     remote.querySelector('.live-stop').hidden = !live;
     byId('live-current').textContent = live ? '正在播 ' + title :
-      !playing ? (connected ? '記分板已連線' : '等待投影連線') + (lobby ? '，開局後就能選台' : '') :
+      scoresOnly ? '只看分數免授權' :
+      !playing ? (connected ? '已授權轉播' : '尚未連接記分板') + (lobby && connected ? '，開局後就能選台' : '') :
       connected ? '點任務，播給大家看' : '點任務，在這台播放';
     const summary = devices.querySelector('summary');
-    summary.textContent = waiting.length ? '核對投影編號，再授權轉播' :
+    summary.textContent = scoresOnly ? '想播任務？核對筆電上的投影編號' :
+      waiting.length ? `管理螢幕 · ${connected} 台可轉播，${waiting.length} 台僅記分板` :
       connected ? `管理螢幕 · ${connected} 台已連線` : screens.length ? '管理投影裝置' : '用另一台電腦投影';
     html(byId('live-screens'),screens.map(s =>
       `<div class="live-device">
-        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'已授權':'僅顯示進度'}</span>
+        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'已授權':'僅記分板'}</span>
         <button type="button" data-live="${s.authorized?'revoke':'grant'}" data-number="${s.number}"
           aria-label="${s.authorized?'撤回授權':'授權轉播'} 投影 ${s.number}">${!s.online?'移除':s.authorized?'撤回授權':'授權轉播'}</button>
       </div>`).join('') +
       (data.hostDisplays ? '<div>主持人記分板 · 已連線</div>' : '') +
-      (!connected && !waiting.length ? `<p>在投影電腦打開主持人首頁，選「記分板」，輸入房號 ${escapeHtml(state.roomId)}，再回來按「授權轉播」。</p>` : ''));
-    byId('live-channels').hidden = !playing;
+      (!connected && !waiting.length ? `<p>在筆電開啟主持人首頁，選「記分板」並輸入房號 ${escapeHtml(state.roomId)}。</p>` : ''));
+    byId('live-channels').hidden = !playing || scoresOnly;
     if (!playing) {
       html(channels,'');
       return;
@@ -406,7 +435,7 @@ window.LiveCast = (() => {
     const {live, director, screenNumber, authorized} = state;
     const access = byId('live-access');
     access.textContent = director ? '點選任務轉播' : screenNumber
-      ? '投影 ' + screenNumber + (authorized?' · 已授權':' · 僅進度') : '';
+      ? '投影編號 ' + screenNumber + (authorized?' · 已授權轉播':' · 僅記分板') : '';
     access.hidden = !access.textContent || state.status !== 'playing';
     const lobbyAccess = byId('live-lobby-access');
     lobbyAccess.textContent = access.textContent;

@@ -2,7 +2,7 @@
 window.Hall = (() => {
   const $ = id => document.getElementById(id);
   const icons = {
-    create:'M4 20h16V8L12 2 4 8z M12 10v7 M8.5 13.5h7',
+    create:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2z M10 19h4 M9 10h6 M12 7v6',
     board:'M2 4h20v13H2z M12 17v4 M7 21h10 M7 13v-2m5 2V7m5 6V9',
     sync:'M5 7a8 8 0 0 1 14-1l2 3m0-6v6h-6 M19 17a8 8 0 0 1-14 1l-2-3m0 6v-6h6',
   };
@@ -36,9 +36,9 @@ window.Hall = (() => {
     const join=$('input-room-id');
     const room=$('input-gm-room-id');
     const pin=$('input-gm-pin');
-    const nav=$('gm-modes');
     document.body.classList.toggle('host-home',host);
     show('gm-modes',host);
+    show('home-subtitle',host);
     let mode='create';
     const clean=value=>value.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,4);
     for(const input of [join,room,pin]) {
@@ -62,28 +62,38 @@ window.Hall = (() => {
       name.enterKeyHint='go';
     }
     if(host) {
-      for(const button of nav.children) {
+      const options=document.querySelectorAll('[data-hall]');
+      for(const button of options) {
         const key=button.dataset.hall;
         button.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[key]+'"/></svg>');
         button.onclick=()=>{
           mode=key;
-          for(const b of nav.children) b.setAttribute('aria-pressed',String(b===button));
+          for(const b of options) b.setAttribute('aria-pressed',String(b===button));
           show('name-field',key==='create');
           show('gm-create-fields',key==='create');
           show('gm-connect-fields',key!=='create');
           show('btn-join-board',key==='board');
           show('gm-sync-fields',key==='sync');
+          show('gm-sync-option',key!=='sync');
+          show('home-subtitle',key!=='sync');
+          $('gm-room-label').textContent=key==='board'?'輸入主持人手機上的四碼房號':'房間代碼';
           room.enterKeyHint=key==='sync'?'next':'go';
           signal();
           if(key==='create') selectCover($('select-deck').value);
         };
       }
-    }
-    const sync=clean(new URLSearchParams(location.search).get('sync')||'');
-    if(host && sync.length===4){
-      nav.querySelector('[data-hall="sync"]').click();
-      room.value=sync;
-      pin.focus();
+      // Choose an initial tab only. A resize must not interrupt typing.
+      const params=new URLSearchParams(location.search);
+      const sync=clean(params.get('sync')||'');
+      if(sync.length===4) {
+        $('gm-sync-option').click();
+        room.value=sync;
+        pin.focus();
+      } else if(params.has('board') || (!loadSession()?.playerToken &&
+                matchMedia('(min-width: 721px) and (orientation: landscape)').matches)) {
+        document.querySelector('[data-hall="board"]').click();
+        if(!params.has('board')) room.focus();
+      }
     }
     $('view-home').addEventListener('keydown',e=>{
       if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;
