@@ -94,7 +94,7 @@ const MAZE_VARIANTS = [
   maxConsecutiveDir: 1,
   clues: [
     '地刺：' + traps.map(p => '(' + p + ')').join('、') + '；禁連' + (forbiddenDir === 'up' ? '上' : '右') + ' 2 步。',
-    '須先踩 (' + keyPos + ') 取鑰匙，(6,6) 大門才會開！',
+    '鑰匙在 (' + keyPos + ')。',
   ],
 }));
 
@@ -393,7 +393,7 @@ const RIVER_VARIANTS = [
     bank: ['EF', 'FG'],
     boat: [],
     clues: [
-      '僅「水系」可開拉普拉斯渡輪，最多 7 趟。',
+      '僅「水系」能開船。',
       '無人看管時，電系與火系、火系與草系不可同岸。',
     ],
   },
@@ -403,7 +403,7 @@ const RIVER_VARIANTS = [
     bank: ['FG', 'GW'],
     boat: [],
     clues: [
-      '僅「電系」可開拉普拉斯渡輪，最多 7 趟。',
+      '僅「電系」能開船。',
       '無人看管時，火系與草系、草系與水系不可同岸。',
     ],
   },
@@ -413,7 +413,7 @@ const RIVER_VARIANTS = [
     bank: ['EW', 'WG'],
     boat: [],
     clues: [
-      '僅「火系」可開拉普拉斯渡輪，最多 7 趟。',
+      '僅「火系」能開船。',
       '無人看管時，電系與水系、水系與草系不可同岸。',
     ],
   },
@@ -423,7 +423,7 @@ const RIVER_VARIANTS = [
     bank: ['EF', 'EW'],
     boat: [],
     clues: [
-      '僅「草系」可開拉普拉斯渡輪，最多 7 趟。',
+      '僅「草系」能開船。',
       '無人看管時，電系與火系、電系與水系不可同岸。',
     ],
   },
@@ -439,10 +439,7 @@ const WATER_JUG_VARIANTS = [
     targetJug: 1,
     targetAmt: 5,
     solution: '大→小、小→中、大→小、小→中、中→大、小→中、大→小、小→中',
-    clues: [
-      '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「7L 中壺」！',
-    ],
+    clues: ['在 7L 中壺量出 5 公升純水。'],
   },
   {
     id: 'wj6',
@@ -450,10 +447,7 @@ const WATER_JUG_VARIANTS = [
     targetJug: 0,
     targetAmt: 5,
     solution: '大→中、中→小、小→大、中→小、小→大、中→小、大→中、中→小、小→大',
-    clues: [
-      '必須精準量出「5 公升」純水！',
-      '目標水量須裝在「10L 大壺」！',
-    ],
+    clues: ['在 10L 大壺量出 5 公升純水。'],
   },
   {
     id: 'wj2',
@@ -461,10 +455,7 @@ const WATER_JUG_VARIANTS = [
     targetJug: 1,
     targetAmt: 6,
     solution: '大→中、中→小、小→大、中→小、大→中、中→小、小→大、中→小、大→中、中→小',
-    clues: [
-      '必須精準量出「6 公升」純水！',
-      '目標水量須裝在「7L 中壺」！',
-    ],
+    clues: ['在 7L 中壺量出 6 公升純水。'],
   },
 ];
 
@@ -980,10 +971,7 @@ function createCoinRound(prevFake, direction) {
     weighsUsed: 0,
     maxWeighs: 2,
     history: [],
-    clues: [
-      '9 枚金幣僅 1 枚假幣，其餘等重。每次兩盤放相同枚數，必須秤滿 2 次。',
-      `本局的假幣重量「${fakeDir === 'lighter' ? '比真幣輕' : '比真幣重'}」！`,
-    ],
+    clues: [`本局假幣比真幣${fakeDir === 'lighter' ? '輕' : '重'}。`],
   };
 }
 
@@ -1904,10 +1892,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       pegs,
       moves: 0,
       minMoves: 31,
-      clues: [
-        `必須將全部 5 個圓環完整移動到「${pegNames[targetIdx]}」！`,
-        '最少 31 步！大環不可壓小環，最小環先指目標柱。',
-      ],
+      clues: [`目標是${pegNames[targetIdx]}。`],
       wrongPolicy: 'reset-position',
       maxRetries: 0,
       retriesUsed: 0,

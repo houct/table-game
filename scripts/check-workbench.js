@@ -68,10 +68,7 @@ for (let i = 0; i < count(water); i++) {
   const [id, caps, amount, jug] = jugCases[i];
   assert.equal(st.variantId, id);
   assert.deepEqual(st.caps, caps);
-  assert.deepEqual(st.clues, [
-    `必須精準量出「${amount} 公升」純水！`,
-    `目標水量須裝在「${jug}」！`,
-  ]);
+  assert.deepEqual(st.clues, [`在 ${jug}量出 ${amount} 公升純水。`]);
   assert(!('targetAmt' in client(st)));
   assert(act(st, 'pour', { from: 1, to: 0 }).error);
   assert.equal(st.poursUsed, 0);

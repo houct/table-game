@@ -2157,14 +2157,14 @@
       ],
     },
     'balance-scale': {
-      icon:'⚖️', title:'天平秤重找假幣', subtitle:'九枚裡找出唯一假幣',
+      icon:'⚖️', title:'天平秤重找假幣', subtitle:'8 枚真幣等重，找出唯一假幣',
       diagram:'coin 點幣上秤|scale 提秤兩次|target 選幣指認',
       footnote:'點秤盤可固定方向，再點恢復交替。兩盤放相同枚數。秤滿兩次且開啟任務滿 60 秒，才能點幣指認。',
     },
     'blind-maze': {
       icon:'🗺️', title:'暗室盲走迷宮', subtitle:'聽隊友導航，帶鑰匙走到右上角',
       diagram:'pad 走一格|key 取鑰匙|door 到達出口',
-      footnote:'報座標，聽隊友指路。觸發機關回到起點，地圖不變。',
+      footnote:'向隊友確認地刺、鑰匙與連走禁忌。觸發機關回到起點，地圖不變。',
     },
     'monster-diner': {
       icon: '🍽️',
@@ -2186,7 +2186,7 @@
       ],
     },
     'hanoi-tower': {
-      icon:'🗼', title:'五環河內塔', subtitle:'向隊友確認目標柱與步數，再移動五環',
+      icon:'🗼', title:'五環河內塔', subtitle:'向隊友確認目標柱，31 步內移完五環',
       diagram:'rings 取頂環|hand 拖到另一柱|rings 小環疊上方',
       footnote:'先點來源柱，再點落點。可預存三步，點最後一筆撤回。步數用盡可重置。',
     },
@@ -2223,7 +2223,7 @@
     'water-jugs': {
       icon:'💧', title:'精靈量杯調水台', subtitle:'互倒三座量杯，量出指定水量',
       diagram:'beaker 點來源杯|drop 倒入另一杯|check 驗證水量',
-      footnote:'向隊友確認目標水量和指定量杯。倒水不限次數。點兩壺或直接拖曳，倒空或裝滿才會停。',
+      footnote:'向隊友取得調水目標。倒水不限次數。點兩壺或直接拖曳，倒空或裝滿才會停。',
     },
     'rune-fifteen': {
       icon:'🎨', title:'符文彩磚陣', subtitle:'依線索排好彩磚，把最後一片嵌入空位',

@@ -109,6 +109,7 @@ async function previews(url, key) {
       const data = await post({ ...base, mode, variantIndex: mode === 'switch' ? 1 : 0 });
       assert.ok(data.ok, [mode, card.code, card.minigame, data.error].join(' '));
       assert.equal(data.clientState.type, card.minigame);
+      if (['balance-scale', 'hanoi-tower', 'water-jugs'].includes(card.minigame)) assert.equal(data.clues.length, 1);
       assert.equal(data.restored, mode === 'resume');
       if (mode === 'init' && card.minigame === 'water-jugs') {
         assert.ok(Number.isInteger(data.variantIndex) && data.variantIndex >= 0 && data.variantIndex < data.variantCount);
@@ -629,8 +630,8 @@ async function multiplayer(url, clients, key, traits) {
     const carried = () => roomHands().flatMap(card => card.clues
       .filter(cl => cl.targetCode === code).map(cl => ({...cl, carrier:card.code})));
     const previous = carried();
-    assert.equal(previous.length, 2);
-    const last = previous.find(cl => cl.id.endsWith('_1'));
+    assert.equal(previous.length, type === 'water-jugs' ? 1 : 2);
+    const last = previous.find(cl => cl.id.endsWith('_' + (previous.length - 1)));
     const holder = participants.find(s => s.state.myCards.some(c => c.code === last.carrier));
     await request(holder, 'game:deliverClue', {fromCardCode:last.carrier, clueId:last.id});
     const move = (action, payload = {}) => request(owner, 'game:minigameAction', {cardCode:code, action, payload});
