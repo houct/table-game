@@ -134,7 +134,7 @@
     },
     {
       "name": "風速狗",
-      "trait": "傳說寶可夢，看到肉乾秒坐下。"
+      "trait": "一招神速，沙發比貨車早到。"
     },
     {
       "name": "拉普拉斯",
@@ -142,7 +142,7 @@
     },
     {
       "name": "急凍鳥",
-      "trait": "暴雪照常出勤，落石立刻請假。"
+      "trait": "搬家送冷氣，退冰另計。"
     },
     {
       "name": "閃電鳥",
@@ -1251,15 +1251,14 @@
     },
     {
       "code": "MG84",
-      "story": "新家鑰匙拿到了，客人也到了。唯一還在樓梯間的，是全家最舒服的沙發。",
+      "story": "風速狗把沙發從倉庫拖到新家只花了三分鐘。接下來半小時，全花在同一個轉角。",
       "title": "搬家大作戰・搬運員",
-      "fixedCharacter": "棕熊搬運工",
-      "trait": "扛得起沙發，扛不起樓梯加價。",
+      "fixedCharacter": "風速狗",
       "type": "minigame",
       "minigame": "moving-day",
       "linkedGroup": "moving-day-1",
       "twinRole": "A",
-      "releaseStatus": "draft",
+      "releaseStatus": "released",
       "puzzle": "合力搬動沙發，對準金色虛線框。",
       "detailRule": "滑動或按方向鍵平移整張沙發。請領班轉向，讓直排、小 L、大 L 依序入框。",
       "hint": "看哪一端要繞過牆角。卡住就換個支點，或先往回挪。",
@@ -1267,15 +1266,14 @@
     },
     {
       "code": "MG85",
-      "story": "新家鑰匙拿到了，客人也到了。唯一還在樓梯間的，是全家最舒服的沙發。",
+      "story": "急凍鳥凍住一隻沙發腳，讓另一端輕巧地轉過牆角。屋主開始擔心地板了。",
       "title": "搬家大作戰・領班",
-      "fixedCharacter": "浣熊領班",
-      "trait": "每次說再一點，都還有一層樓。",
+      "fixedCharacter": "急凍鳥",
       "type": "minigame",
       "minigame": "moving-day",
       "linkedGroup": "moving-day-1",
       "twinRole": "B",
-      "releaseStatus": "draft",
+      "releaseStatus": "released",
       "puzzle": "合力搬動沙發，對準金色虛線框。",
       "detailRule": "點圓點端或菱形端，再按彎箭頭轉 90°。轉動途中也不能碰牆。",
       "hint": "看哪一端要繞過牆角。卡住就換個支點，或先往回挪。",

@@ -7,7 +7,13 @@ const {preparePokemonCards,getDevelopmentMissions,getDevelopmentSelection} = req
 
 const {official,development} = preparePokemonCards(deck.cards);
 const drafts = getDevelopmentMissions(development);
-for(const [game,codes] of [[moving,['MG84','MG85']],[kitchen,['MG86']],[trail,['MG87','MG88']]]){
+const movers=official.filter(c=>c.minigame===moving.TYPE);
+assert.deepEqual(movers.map(c=>[c.code,c.twinRole,c.fixedCharacter]),[
+  ['MG84','A','風速狗'],['MG85','B','急凍鳥'],
+]);
+assert(movers.every(c=>c.linkedGroup==='moving-day-1'&&c.releaseStatus==='released'));
+assert(!drafts.some(m=>m.cardCodes.some(code=>movers.some(c=>c.code===code))));
+for(const [game,codes] of [[kitchen,['MG86']],[trail,['MG87','MG88']]]){
   assert(!official.some(c=>codes.includes(c.code)));
   const entry=drafts.find(m=>m.code===codes[0]);
   assert.deepEqual(entry.cardCodes,codes);
@@ -186,4 +192,4 @@ act(kitchen,wrong,'undo');
 assert.equal(wrong.stacks.filter(Boolean).length,2);
 act(kitchen,wrong,'reset');
 assert.deepEqual(wrong.stacks,kitchen.createState().stacks);
-console.log('Three orders, reversal, adjacency, undo, reset, hidden fillings and draft selection OK');
+console.log('Moving day release, sandwich and suntrail drafts, order, undo and hidden fillings OK');

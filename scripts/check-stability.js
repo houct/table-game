@@ -71,14 +71,14 @@ async function previews(url, key) {
   for (const [name, trait] of traits) {
     assert.ok(trait?.trim() && [...trait].length <= 16, `Missing or long role caption: ${name}`);
   }
-  assert.equal(deck.cards.length, 27);
-  assert.equal(deck.missionCount, 19);
+  assert.equal(deck.cards.length, 29);
+  assert.equal(deck.missionCount, 20);
   assert.equal(deck.cards.filter(c => !c.linkedGroup).length, 11);
   assert(deck.cards.every((c,i) => c.type !== 'clue-only' && c.releaseStatus === 'released' &&
     c.cardNumber === String(i + 1).padStart(2, '0')));
   assert.deepEqual(deck.cards.slice(9,11).map(c=>c.code), ['MG57','MG68']);
-  assert.deepEqual(deck.cards.slice(-4).map(c=>c.code), ['MG54','MG55','MG71','MG72']);
-  for (let i=11; i<27; i+=2) {
+  assert.deepEqual(deck.cards.slice(-6).map(c=>c.code), ['MG54','MG55','MG71','MG72','MG84','MG85']);
+  for (let i=11; i<deck.cards.length; i+=2) {
     const [a,b] = deck.cards.slice(i,i+2);
     assert(a.linkedGroup && a.linkedGroup === b.linkedGroup);
     assert.deepEqual([a.twinRole,b.twinRole], ['A','B']);
@@ -86,12 +86,12 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 23);
+  assert.equal(dev.missions.length, 22);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
   assert.equal(publicDecks.find(d => d.deckId === deck.deckId).cardCount, deck.cards.length);
-  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 19);
+  assert.equal(publicDecks.find(d => d.deckId === deck.deckId).missionCount, 20);
   const hand = await get('deck/' + dev.deckId + '?all=1');
   assert.deepEqual(hand.candidateRoles, deck.candidateRoles);
   assert.deepEqual(hand.cards.map(c => c.code), dev.missions.flatMap(m => m.cardCodes));
@@ -324,14 +324,14 @@ async function multiplayer(url, clients, key, traits) {
   assert(!afterRevoke.board.authorized && !device());
   afterRevoke.disconnect();
   console.log('Display memory: signed browser, new tabs, fixed deadline and online/offline revoke OK');
-  const players = Array.from({ length: 27 }, () => client());
+  const players = Array.from({ length: 29 }, () => client());
   const credentials = await Promise.all(players.map((socket, i) =>
     request(socket, 'room:join', { roomId, playerName: 'Player' + i })));
   await request(gm, 'game:start');
   await until(() => gm.state?.status === 'playing' && board.board?.status === 'playing' &&
     players.every(s => s.state?.status === 'playing'), 'game start');
   assert.ok(gm.state.gmPin && gm.state.gmCards.length);
-  assert.equal(board.board.party.total, 19);
+  assert.equal(board.board.party.total, 20);
   assert.deepEqual(board.board.party, gm.state.party);
   assert(!board.board.party.cast);
   for (const { state } of players) {
@@ -357,15 +357,15 @@ async function multiplayer(url, clients, key, traits) {
   await until(()=>music.at(-1)===true,'board resumes audio');
   assert.deepEqual(music,[true,false,true]);
   const hands = () => players.flatMap(socket => socket.state.myCards);
-  assert.equal(new Set(hands().map(c=>c.code)).size, 27);
-  assert.equal(new Set(hands().map(c=>c.character)).size, 27);
+  assert.equal(new Set(hands().map(c=>c.code)).size, players.length);
+  assert.equal(new Set(hands().map(c=>c.character)).size, players.length);
   assert.deepEqual(hands().map(c=>c.cardNumber).sort(),
-    Array.from({length:27}, (_,i)=>String(i+1).padStart(2,'0')));
-  assert.equal(hands().filter(c=>c.twinRole).length,16);
+    Array.from({length:players.length}, (_,i)=>String(i+1).padStart(2,'0')));
+  assert.equal(hands().filter(c=>c.twinRole).length,18);
   assert(hands().every(c=>!('partnerCode' in c)));
   const wall = board.board.overview;
-  assert.equal(wall.length,27);
-  assert.equal(new Set(wall.map(c=>c.code)).size,27);
+  assert.equal(wall.length,players.length);
+  assert.equal(new Set(wall.map(c=>c.code)).size,players.length);
   assert(wall.every(c=>!c.title && !c.partner && !c.mgFloor && c.code.startsWith('slot-')));
   assert(players.every(p=>p.state.overview.every(c=>!c.title && !c.partner)));
   for (const c of hands()) {
@@ -374,13 +374,13 @@ async function multiplayer(url, clients, key, traits) {
     for (const field of ['puzzle','story','detailRule']) assert(!c[field]?.includes(peer.character));
     assert.notEqual(peer.twinRole,c.twinRole);
   }
-  for (const type of ['deep-dive','moon-circus']) {
+  for (const type of ['deep-dive','moon-circus','moving-day']) {
     const cards = hands().filter(c=>c.minigame===type);
     assert(cards.length && cards.every(c=>c.minigameState?.type===type));
     if (cards.length === 2) assert.deepEqual(cards.map(c=>c.twinRole).sort(), ['A','B']);
     else assert.equal(hands().filter(c=>c.clues.some(cl=>cl.targetCode===cards[0].code)).length, 2);
   }
-  console.log('Official deck: 27 players, 27 unique roles, 11 solos and 8 pairs OK');
+  console.log('Official deck: 29 players, 29 unique roles, 11 solos and 9 pairs OK');
   const reader = players.find(p => p.state.myCards[0].code === 'MG02');
   const featured = reader.state.myCards[0];
   const cardCode = featured.code;
@@ -431,7 +431,7 @@ async function multiplayer(url, clients, key, traits) {
   }
   assert((await screenA.timeout(5000).emitWithAck('gm:live',{action:'show',code:cardCode})).error);
   await denyCast(screenA,{action:'show',code:cardCode});
-  await denyCast(screenA,{action:'show',code:'slot-27'});
+  await denyCast(screenA,{action:'show',code:'slot-'+wall.length});
   await denyCast(screenA,{action:'show',code:slotFor(featured),startedAt:round.startedAt-1});
   await denyCast(screenA,{action:'show',code:slotFor(featured),roomId:'0000'});
   assert(!screenA.board.live);
@@ -558,7 +558,7 @@ async function multiplayer(url, clients, key, traits) {
     await denyCast(screenB,{action:'show',code:slotFor(stele())});
     screenB.disconnect();
     await direction('revoke',{number});
-    console.log('Live relay: projector and phone handoff, eight dual views, reconnect, revoke, stele and return OK');
+    console.log('Live relay: projector and phone handoff, nine dual views, reconnect, revoke, stele and return OK');
     for (const card of [stele(), sharedStele()]) {
       assert.equal(card.steleText, answers[0]);
       assert(!('answers' in card));
@@ -796,7 +796,7 @@ async function multiplayer(url, clients, key, traits) {
   await until(() => players.every(p=>p.state?.status==='playing'), '40 connected');
   assert.ok(players[0].state.party.opensIn > 0);
   assert.ok((await gm.timeout(5000).emitWithAck('gm:forceSolve',{cardCode:'MG02'})).error);
-  assert.equal(players.filter(p=>!p.state.myCards.length).length, 13);
+  assert.equal(players.filter(p=>!p.state.myCards.length).length, 40-wall.length);
   await request(gm, 'game:returnLobby');
   await until(() => players.every(p=>p.state.status==='lobby'), '40 in lobby');
   const selection = await request(gm, 'room:selectCards', {cardCodes:['MG08','MG09','MG10','MG13','MG53','MG56','MG60','MG61','MG62','MG63','MG67','MG02','MG03','MG05','MG06','MG14']});
