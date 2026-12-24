@@ -2321,7 +2321,7 @@
       icon:'🛋', title:'搬家大作戰', subtitle:'把沙發搬進金色虛線框',
       diagram:'hand 平移一格|● 選轉軸|↻ 轉四分之一圈',
       roles:[{name:'搬運員',desc:'滑動或按方向鍵'},{name:'領班',desc:'選一端，再按轉向'}],
-      footnote:'轉彎要空出 3 × 3 格。沙發任一端都能先進框。',
+      footnote:'轉彎時整張沙發都要避開牆。卡住就換一端，或先挪出空間。',
     },
     'sandwich-flip': {
       icon:'🥪', title:'三明治翻翻樂', subtitle:'照訂單把食材疊成一份',
@@ -2421,7 +2421,7 @@
       : [{ sections: guide.sections || [], roles: guide.roles || null }];
     const crewRole=container.querySelector(".expedition")?.dataset.role ||
       localSelections.get(card?.code)?.previewRole || card?.twinRole;
-    const storageKey = `mg_guide_${guide.diagram?"v8":crewRole?"v7":"v5"}_${type}`;
+    const storageKey = `mg_guide_${type==='moving-day'?'v9':guide.diagram?"v8":crewRole?"v7":"v5"}_${type}`;
     if (!force) {
       try {
         if (localStorage.getItem(storageKey) === '1') return;

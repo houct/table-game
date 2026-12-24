@@ -20,47 +20,85 @@ window.FieldGames=(()=>{
   const star='<path d="M0 -19 Q3 -3 16 0 Q3 3 0 19 Q-3 3 -16 0 Q-3 -3 0 -19" fill="#fff4bf"/>';
   const sun=`<g fill="#ffdb74" stroke="#ffef99" stroke-width="3">
     <circle r="16"/><path d="M0-32V-22M0 22V32M-32 0H-22M22 0H32M-23-23L-16-16M16 16L23 23M23-23L16-16M-16 16L-23 23" stroke-width="5" stroke-linecap="round"/></g>`;
+  const boardPoint=([x,y])=>[100*x+50,100*y+50];
+  const pose=p=>'translate('+boardPoint(p).join(' ')+')';
+  const outlinePath=seats=>'M'+SofaGeometry.outline(seats).map(p=>boardPoint(p).join(' ')).join('L')+'Z';
+
   function sofa(st){
-    const [a,b]=st.ends;
-    const angle=b-a===2?0:b-a===-2?180:b>a?90:-90;
-    const vertical=Math.abs(st.goal[1]-st.goal[0])===12;
+    const {seats,map,goal}=st;
+    const size=map.length*100;
+    const target=outlinePath(goal), shape=outlinePath(seats);
+    const [light,midtone,dark,piping]=[
+      ['#90ebd2','#30aa96','#074a49','#66d9bf'],
+      ['#8bdbf9','#348bc1','#183857','#6cd0ed'],
+      ['#d6affd','#8c5abb','#402256','#d694f3'],
+    ][seats.length-3];
+    const [x,y]=seats.at(-3), [bx,by]=seats.at(-1);
+    const heading=Math.atan2(by-y,bx-x)*180/Math.PI;
+    const wall=(c,r)=>map[r]?.[c]==='#';
+    const floor=map.map((row,r)=>[...row].map((cell,c)=>{
+      const transform=pose([c,r]);
+      if(cell==='.')return `<g transform="${transform}">
+        <rect x="-49" y="-49" width="98" height="98" rx="6" fill="${(r+c)%2?'#ffeab015':'#57290c0d'}" stroke="#6030205d" stroke-width="2"/>
+        <path d="M0-5 5 0 0 5-5 0Z" fill="#f3c999"/></g>`;
+      return `<g transform="${transform}">
+        <path d="M-50 -50H50V50H-50Z" fill="#252431"/>
+        <path d="M-45-47H45V35H-45Z" fill="#514e57" stroke="#89818a" stroke-width="4"/>
+        <path d="M-44-6H44M0-45V-6" stroke="#272334" stroke-width="6"/>
+        <path d="M-41-1H41M-40-41H-6M7-41H40" stroke="#a59a8f" stroke-width="3" opacity=".65"/>
+        <path d="${!wall(c-1,r)?'M-49-49V49':''} ${!wall(c+1,r)?'M49-49V49':''} ${!wall(c,r-1)?'M-49-49H49':''} ${!wall(c,r+1)?'M-49 49H49':''}"
+          stroke="#352530" fill="none" stroke-width="4"/></g>`;
+    }).join('')).join('');
+    const arm=seats.length-3;
+    const cushions=seats.map((p,i)=>{
+      const angle=i<arm?-90:0;
+      return `<g transform="${pose(p)}">
+        <g transform="rotate(${heading+angle})">
+          <rect x="-44" y="-42" width="88" height="84" rx="24" fill="url(#velvet)" stroke="${dark}" stroke-width="3"/>
+          <rect x="-36" y="-33" width="72" height="67" rx="16" fill="none" stroke="#fff7db83" stroke-width="2" stroke-dasharray="5 4"/>
+          <path d="M-18-12L18 16M18-12L-18 16" stroke="${dark}" stroke-width="4" opacity=".34"/>
+          <circle r="7" cy="2" fill="${dark}"/><circle r="3.5" cy="4" fill="${light}"/>
+        </g>
+      </g>`;
+    }).join('');
+    const grips=[0,1].map(i=>`<g data-handle="${i}" transform="${pose(SofaGeometry.grip(seats,i))}">
+      <circle r="36" class="fg-ring" stroke="#fff19b" stroke-width="6" fill="none"/>
+      <rect x="-24" y="-23" width="48" height="49" rx="11" fill="#1d172180"/>
+      <rect x="-23" y="-23" width="46" height="46" rx="11" transform="rotate(${i?9:-9})" fill="${i?'#244490':'#c33335'}" stroke="#fff2cb" stroke-width="3"/>
+      ${i?'<path d="M0-16L14 0 0 16-14 0Z" fill="#ecf5ff"/>':'<circle r="12" fill="#fff1d2"/>'}
+    </g>`).join('');
     return `<defs>
       <pattern id="oak" width="200" height="100" patternUnits="userSpaceOnUse">
-       <rect width="200" height="100" fill="#b77c50"/><path d="M0 25H140M80 75H200" stroke="#efc08b" stroke-width="47" opacity=".22"/>
-       <path d="M0 1H200M0 50H200M140 0V50M80 50V100" stroke="#6a392d" fill="none" opacity=".5" stroke-width="3"/>
-       <path d="M5 15Q28 11 106 17M66 34L125 36M93 64Q140 69 191 61M4 79H65M110 88L174 86" fill="none" stroke="#804028" opacity=".35" stroke-width="2"/>
+        <rect width="200" height="100" fill="#b77c50"/>
+        <path d="M0 25H140M80 75H200" stroke="#efc08b" stroke-width="47" opacity=".22"/>
+        <path d="M0 1H200M0 50H200M140 0V50M80 50V100" stroke="#6a392d" fill="none" opacity=".5" stroke-width="3"/>
+        <path d="M5 15Q28 11 106 17M66 34L125 36M93 64Q140 69 191 61M4 79H65M110 88L174 86" fill="none" stroke="#804028" opacity=".35" stroke-width="2"/>
       </pattern>
-      <linearGradient id="velvet" x2="0" y2="1"><stop stop-color="#94eee0"/><stop offset=".2" stop-color="#47bfae"/><stop offset=".8" stop-color="#188579"/><stop offset="1" stop-color="#075a53"/></linearGradient>
-      <linearGradient id="crate" x2="0" y2="1"><stop stop-color="#80523d"/><stop offset="1" stop-color="#492c29"/></linearGradient>
+      <linearGradient id="velvet" x2="0" y2="1">
+        <stop stop-color="${light}"/><stop offset=".24" stop-color="${midtone}"/>
+        <stop offset=".7" stop-color="${midtone}"/><stop offset="1" stop-color="${dark}"/>
+      </linearGradient>
+      <clipPath id="fg-upholstery"><path d="${shape}"/></clipPath>
     </defs>
-    <rect width="600" height="600" fill="url(#oak)"/>
-    ${tiles(st,(c,p)=>c==='.'?`<rect x="-49" y="-49" width="98" height="98" rx="6" fill="${p%2?'#ffeab012':'#57290c09'}" stroke="#6b38264d" stroke-width="2"/><circle r="3" fill="#ffdda3"/>`:
-      `<rect x="-50" y="-50" width="100" height="100" fill="#382326"/>
-      <rect x="-46" y="-48" width="92" height="86" rx="7" fill="url(#crate)" stroke="#9b6951" stroke-width="4"/>
-      <path d="M-38-40L38 30M-38 30L38-40" stroke="#402223" stroke-width="19"/><path d="M-38-42L38 28M-38 28L38-42" stroke="#a7744b" stroke-width="13"/>
-      ${[-36,36].map(x=>[-39,28].map(y=>`<circle cx="${x}" cy="${y}" r="4" fill="#e3b679"/>`).join('')).join('')}`)}
-    <g transform="${at((st.goal[0]+st.goal[1])/2)} rotate(${vertical?90:0})">
-      <rect x="-147" y="-47" width="294" height="94" fill="#663810b8" rx="18"/>
-      <rect x="-142" y="-42" width="284" height="84" fill="#ffd82c45" stroke="#fff093" stroke-width="6" stroke-dasharray="14 8" rx="15"/>
-      ${[-100,0,100].map(x=>`<g transform="translate(${x} 0)">${star}</g>`).join('')}
+    <rect width="${size}" height="${size}" fill="url(#oak)"/>${floor}
+    <path d="${target}" fill="#83501c" stroke="#74401e" stroke-width="7" stroke-linejoin="round"/>
+    <path d="${target}" fill="#f6ab1d70" stroke="#fff09b" stroke-dasharray="15 8" stroke-width="6" stroke-linejoin="round"/>
+    ${goal.map(p=>`<g transform="${pose(p)}">${star}</g>`).join('')}
+    <g class="fg-sofa">
+      <path d="${shape}" transform="translate(0 6)" fill="#301b21ad"/>
+      <g clip-path="url(#fg-upholstery)">
+        <path d="${shape}" fill="${dark}"/>
+        ${cushions}
+        <g transform="${pose([x,y])} rotate(${heading})">
+          <path d="M-33 ${arm?100*arm+13:23}V-34H233V23" fill="none" stroke="${dark}" stroke-width="23" stroke-linejoin="round"/>
+          <path d="M-33 ${arm?100*arm+13:23}V-35H233V23" fill="none" stroke="${piping}" stroke-width="14" stroke-linejoin="round"/>
+          <path d="M-36 ${arm?100*arm+13:23}V-38H233" fill="none" stroke="#fff3d9a6" stroke-width="3"/>
+        </g>
+        <path d="${shape}" fill="none" stroke="${dark}" stroke-width="6"/>
+      </g>
+      ${grips}
     </g>
-    <g class="fg-sofa"><g transform="${at((a+b)/2)} rotate(${angle})">
-      <rect x="-147" y="-39" width="294" height="91" rx="23" fill="#38211f" opacity=".68"/>
-      <rect x="-145" y="-44" width="290" height="88" rx="20" fill="#074d4c" stroke="#062f32" stroke-width="5"/>
-      ${[-78,0,78].map(x=>`<g transform="translate(${x} 4)">
-        <rect x="-38" y="-34" width="76" height="68" rx="12" fill="url(#velvet)" stroke="#0e605e" stroke-width="2"/>
-        <path d="M-30 21Q-35 29-20 29H20Q34 29 31 18" fill="none" stroke="#6ed9c8" stroke-dasharray="4 3" stroke-width="2"/>
-        <path d="M-18-14L18 14M18-14L-18 14" stroke="#207565" stroke-width="3" opacity=".55"/>
-        <circle r="6" fill="#116961"/><circle r="3" cy="2" fill="#7ad2b7"/>
-      </g>`).join('')}
-      <rect x="-133" y="-44" width="266" height="23" rx="11" fill="url(#velvet)" stroke="#115048" stroke-width="2"/>
-      ${[-128,128].map(x=>`<rect x="${x-16}" y="-42" width="32" height="80" rx="13" fill="url(#velvet)" stroke="#104a4a" stroke-width="3"/>`).join('')}
-      ${[-100,100].map((x,i)=>`<g transform="translate(${x} 0)" data-handle="${i}">
-        <circle r="35" class="fg-ring" stroke="#fff19b" stroke-width="6" fill="none"/>
-        <rect x="-23" y="-23" width="46" height="46" rx="11" transform="rotate(${i?10:-10})" fill="${i?'#3266b8':'#c84340'}" stroke="#ffebc2" stroke-width="3"/>
-        ${i?'<path d="M0-16L14 0 0 16-14 0Z" fill="#ecf5ff"/>':'<circle r="12" fill="#fff1d2"/>'}
-      </g>`).join('')}
-    </g></g>`;
+    <rect class="fg-contact" opacity="0" width="100" height="100" fill="#ff404071" stroke="#ff4334" stroke-width="12"/>`;
   }
 
   const fox=`<ellipse cy="31" rx="39" ry="12" fill="#15233877"/>
@@ -105,17 +143,49 @@ window.FieldGames=(()=>{
       <circle r="36" fill="#283555" stroke="#ffd189" stroke-width="3"/>${sun}</g>`;
   }
 
+  function setOrigin(el,pivot){
+    const [x,y]=boardPoint(pivot);
+    el.style.transformOrigin=`${x}px ${y}px`;
+  }
+  function bump(root,st,result,end){
+    const piece=root.querySelector('.fg-sofa'),flash=root.querySelector('.fg-contact');
+    const [x,y]=result.wall,n=st.map.length;
+    // For a boundary hit, place the red stripe along the inside of the rim.
+    const clamp=c=>Math.min(n-1,Math.max(0,c));
+    flash.setAttribute('x',100*clamp(x)+(x>=n?94:0));
+    flash.setAttribute('y',100*clamp(y)+(y>=n?94:0));
+    flash.setAttribute('width',clamp(x)===x?100:6);
+    flash.setAttribute('height',clamp(y)===y?100:6);
+    for(const el of [piece,flash])el.getAnimations().forEach(a=>a.cancel());
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      flash.setAttribute('opacity','1');
+      setTimeout(()=>flash.setAttribute('opacity','0'),390);
+      return;
+    }
+    const swing=result.angle!==undefined;
+    if(swing)setOrigin(piece,SofaGeometry.grip(st.seats,end));
+    const duration=swing?320+Math.abs(result.angle)*112:290;
+    const transform=t=>swing?`rotate(${t*result.angle}rad)`:
+      `translate(${t*result.delta[0]*5}px,${t*result.delta[1]*5}px)`;
+    piece.animate([{transform:transform(0),easing:'ease-out'},
+      {transform:transform(1),offset:.42,easing:'ease-in-out'},
+      {transform:transform(0)}],duration);
+    flash.animate([{opacity:0},{opacity:0,offset:.34},{opacity:1,offset:.42},{opacity:0}],duration+75);
+  }
   function animateMove(root,st,prev){
     if(st.type==='moving-day'){
       const el=root.querySelector('.fg-sofa');
-      const pivot=st.ends.findIndex((p,i)=>prev.ends[i]===p);
-      if(pivot===-1) movePiece(el,prev.ends[0],st.ends[0]);
-      else {
-        const [x,y]=xy(st.ends[pivot]),[u,v]=xy(prev.ends[1-pivot]),[s,t]=xy(st.ends[1-pivot]);
+      const pivot=st.seats.findIndex(([x,y],i)=>prev.seats[i][0]===x&&prev.seats[i][1]===y);
+      if(pivot===-1){
+        const [x,y]=boardPoint(prev.seats[0]),[u,v]=boardPoint(st.seats[0]);
+        motion(el,[{transform:`translate(${x-u}px,${y-v}px)`},{transform:'none'}],185);
+      }else{
+        const [x,y]=st.seats[pivot],opposite=pivot?0:st.seats.length-1;
+        const [u,v]=prev.seats[opposite],[s,t]=st.seats[opposite];
         const sign=Math.sign((u-x)*(t-y)-(v-y)*(s-x));
         if(!sign)return;
-        el.style.transformOrigin=`${x}px ${y}px`;
-        motion(el,[{transform:`rotate(${-sign*90}deg)`},{transform:'rotate(0deg)'}],350);
+        setOrigin(el,st.seats[pivot]);
+        motion(el,[{transform:`rotate(${-sign*90}deg)`},{transform:'rotate(0deg)'}],370);
       }
     }else{
       movePiece(root.querySelector('.fg-fox'),prev.pos,st.pos);
@@ -130,9 +200,10 @@ window.FieldGames=(()=>{
     const core=room?'✥':a?`<svg viewBox="-50 -50 100 100">${fox}</svg>`:`<svg viewBox="-38 -38 76 76">${sun}</svg>`;
     if(ui.pivotFloor!==st.floorIdx){ui.end=0;ui.pivotFloor=st.floorIdx;}
     const pad=()=>CoopBoards.pad(core,(k,svg)=>`<button class="ex-btn ${!a&&st.sun===k?'on':''}" data-dir="${k}" aria-label="${a?'往':'太陽在'}${direction[k]}" ${disabled}>${svg}</button>`);
-    const grips=()=>st.ends.map((p,i)=>{
-      const [x,y]=xy(p);
-      return `<button class="fg-grip" style="left:${x/6}%;top:${y/6}%" data-end="${i}" aria-label="${i?'菱形':'圓點'}端" ${disabled}></button>`;
+    const size=st.map.length*100;
+    const grips=()=>[0,1].map(i=>{
+      const [x,y]=boardPoint(SofaGeometry.grip(st.seats,i));
+      return `<button class="fg-grip" style="left:${100*x/size}%;top:${100*y/size}%;width:${100/st.map.length}%" data-end="${i}" aria-label="${i?'菱形':'圓點'}端" ${disabled}></button>`;
     }).join('');
     const icon=room?'▭':'✦';
     const help=room?'移進金框':'踩影子進光門';
@@ -140,13 +211,13 @@ window.FieldGames=(()=>{
       <span>① 選支點</span><span>② 轉向</span>
       <div><button data-end="0" class="ex-btn" ${disabled}>● 圓</button><button data-end="1" class="ex-btn" ${disabled}>◆ 菱</button></div>
       <div><button data-turn="-1" class="ex-btn" aria-label="逆時針" ${disabled}>↶</button><button data-turn="1" class="ex-btn" aria-label="順時針" ${disabled}>↷</button></div>
-      <small>轉彎要空出 3 × 3 格</small></div>`:
-      pad()+(a?`<div class="fg-caption"><b>${icon} ${help}</b><span>${room?'滑動平移':'滑動走路'}</span><span>${room?'請領班轉彎':'頂住石柱推'}</span></div>`:
+      <small role="status" data-contact-note>選一端固定，另一端繞著轉</small></div>`:
+      pad()+(a?`<div class="fg-caption"><b>${icon} ${help}</b><span>${room?'滑動平移':'滑動走路'}</span><span role="status" data-contact-note>${room?'請領班轉彎':'頂住石柱推'}</span></div>`:
       `<div class="fg-altitude"><b>太陽方位 ${arrow[st.sun]}</b>${['高日','低日'].map((l,i)=>
         `<button class="ex-btn" data-low="${i}" aria-pressed="${st.low===!!i}" ${disabled}>${l}<i>${i?'▰▰':'▰'}</i></button>`).join('')}</div>`);
     return {
       body:`<div class="fg-field">
-        <svg class="fg-map" viewBox="0 0 600 600" role="img" aria-label="${help}">${room?sofa(st):trail(st)}</svg>
+        <svg class="fg-map" viewBox="0 0 ${size} ${size}" role="img" aria-label="${help}">${room?sofa(st):trail(st)}</svg>
         ${pivot?grips():''}<span class="fg-hint" role="status"></span></div>`,
       foot:buttons,
       bind(root){
@@ -163,16 +234,23 @@ window.FieldGames=(()=>{
         if(pivot)select(ui.end);
         if(disabled)return;
         let timer;
+        const hint=room?root.querySelector('[data-contact-note]'):field.querySelector('.fg-hint');
+        const idleText=hint.textContent;
         function propose(op,data){
           const check=room?FieldRules.moving:FieldRules.trail;
           const result=check(structuredClone(st),op,{role,revision:st.revision,...data});
           if(!result.error)return send(op,data);
           playSfx('cb-stop');
-          const hint=field.querySelector('.fg-hint');
           hint.textContent=result.error;
+          hint.classList.add('is-blocked');
           clearTimeout(timer);
-          timer=setTimeout(()=>hint.textContent='',1700);
-          const piece=field.querySelector(room?'.fg-sofa':'.fg-fox');
+          timer=setTimeout(()=>{
+            hint.textContent=idleText;
+            hint.classList.remove('is-blocked');
+          },1400);
+          if(room&&result.wall)return bump(root,st,result,ui.end);
+          if(room)return;
+          const piece=field.querySelector('.fg-fox');
           motion(piece,[0,-8,6,-3,0].map(d=>({transform:`translateX(${d}px)`})),330);
         }
         if(pivot){
@@ -180,7 +258,7 @@ window.FieldGames=(()=>{
           const turn=dir=>propose('turn',{end:ui.end,turn:dir});
           root.querySelectorAll('[data-turn]').forEach(el=>el.onclick=()=>turn(+el.dataset.turn));
           helpers.bindKeys(root,e=>{
-          if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
+            if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
             e.preventDefault();
             if(e.key==='ArrowLeft'||e.key==='ArrowRight')turn(e.key==='ArrowLeft'?-1:1);
             else select(1-ui.end);
@@ -200,8 +278,9 @@ window.FieldGames=(()=>{
         field.onclick=e=>{
           if(!a||e.target.closest('button'))return;
           const r=field.getBoundingClientRect();
-          const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*600/r.height;
-          const [px,py]=xy(room?(st.ends[0]+st.ends[1])/2:st.pos);
+          const x=(e.clientX-r.left)*size/r.width,y=(e.clientY-r.top)*size/r.height;
+          const [px,py]=room?st.seats.map(boardPoint).reduce(([a,b],[u,v])=>
+            [a+u/st.seats.length,b+v/st.seats.length],[0,0]):xy(st.pos);
           if(Math.hypot(x-px,y-py)<32)return;
           move(Math.abs(x-px)>Math.abs(y-py)?x<px?'left':'right':y<py?'up':'down');
         };

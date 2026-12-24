@@ -39,7 +39,7 @@ function solve(game,initial,allowed=()=>true){
       if(st.pillars)next.pillars=[...st.pillars];
       const result=act(game,next,op,p);
       if(result.error||!allowed(st,next,op,p))continue;
-      const key=JSON.stringify(next.ends||[next.pos,next.pillars,next.sun,next.low]);
+      const key=JSON.stringify(next.seats||[next.pos,next.pillars,next.sun,next.low]);
       if(seen.has(key))continue;
       seen.add(key);
       const plan=[...path,[op,p]];
@@ -61,6 +61,26 @@ for(const game of [moving,trail]){
     lengths.push(plan.length);
     for(const role of ['A','B']){
       assert.equal(solve(game,state,(_a,_b,_op,p)=>p.role===role),null,'one role alone');
+    }
+    if(game===moving){
+      assert.equal(state.seats.length,n+3);
+      assert.equal(state.map.length,n===2?7:6);
+      assert(plan.length>=[6,10,14][n]&&plan.length<=[8,14,20][n]);
+      const demo=moving.createState(n);
+      const directions={'←':'left','→':'right','↑':'up','↓':'down'};
+      const steps=moving.FLOORS[n].solution.split(' ');
+      assert.equal(steps.length,plan.length,'teacher route is shortest');
+      for(const step of steps){
+        const result=directions[step]
+          ?act(moving,demo,'move',{role:'A',dir:directions[step]})
+          :act(moving,demo,'turn',{role:'B',end:step[0]==='●'?0:1,turn:step[1]==='順'?1:-1});
+        assert(!result.error,result.error);
+      }
+      assert(demo.stageClear||demo.completed);
+      if(n>0)for(const end of [0,1]){
+        assert.equal(solve(game,state,(_a,_b,op,p)=>op!=='turn'||p.end===end),null,'must switch grip');
+        assert.equal(solve(game,state,(_a,_b,op,p)=>op!=='turn'||p.turn===2*end-1),null,'must change turn direction');
+      }
     }
     if(game===trail&&n>0){
       assert.equal(solve(game,state,(a,b)=>String(a.pillars)===String(b.pillars)),null,'must push');
@@ -90,10 +110,45 @@ for(const game of [moving,trail]){
 }
 
 const sofa=moving.createState();
-sofa.map=[...sofa.map];
-sofa.map[2]='..#...'; // the obstruction is between two otherwise clear positions
-reject(moving,sofa,'turn',{role:'B',end:0,turn:-1});
 reject(moving,sofa,'move',{role:'A',dir:['up']});
+reject(moving,sofa,'turn',{role:'B',end:1,turn:0});
+reject(moving,sofa,'turn',{role:'B',end:2,turn:1});
+// A corner of the long return sweeps OUTSIDE the square between its
+// start and finish. The first wall touches it only during the rotation.
+const geometry=require('../public/sofa-geometry');
+const blank=Array(8).fill('........');
+const long=geometry.layout(3,3,2,0);
+const testWall=(x,y)=>{
+  const map=[...blank];
+  map[y]='.'.repeat(x)+'#'+'.'.repeat(7-x);
+  return map;
+};
+const hitMap=testWall(2,2);
+const finish=geometry.swing(blank,long,0,-1).seats;
+for(const [x,y] of [...long,...finish])assert.equal(hitMap[y][x],'.');
+const hit=geometry.swing(hitMap,long,0,-1);
+assert.deepEqual(hit.wall,[2,2]);
+assert(hit.angle<0&&hit.angle>-Math.PI/2);
+const atWall={...sofa,seats:long,map:hitMap};
+reject(moving,atWall,'turn',{role:'B',end:0,turn:-1});
+// A pillar in the empty notch does not block turning away from it.
+const notch=testWall(4,4);
+assert.deepEqual(geometry.swing(notch,long,0,-1).seats,finish);
+assert.deepEqual(geometry.swing(notch,long,0,1).wall,[4,4]);
+assert.deepEqual(geometry.slide(notch,long,[1,0]).wall,[4,4]);
+assert.deepEqual(geometry.swing(testWall(3,2),long,0,-1).wall,[3,2]);
+assert(geometry.swing(blank,geometry.layout(0,0,1,0),1,1).wall);
+for(let arm=0;arm<=2;arm++)for(let angle=0;angle<4;angle++){
+  const start=geometry.layout(5,5,arm,angle);
+  const room=Array(11).fill('.'.repeat(11));
+  for(const end of [0,1])for(const dir of [-1,1]){
+    const next=geometry.swing(room,start,end,dir).seats;
+    assert.deepEqual(geometry.grip(next,end),geometry.grip(start,end));
+    assert.deepEqual(geometry.swing(room,next,end,-dir).seats,start);
+    assert(!geometry.fits(next,start));
+  }
+}
+console.log('Sofa sweep, boundary, notch, slide and reversible grips OK');
 const fox=trail.createState();
 act(trail,fox,'sun',{role:'B',dir:'up',low:false});
 for(const dir of ['up','right','right'])act(trail,fox,'walk',{role:'A',dir});

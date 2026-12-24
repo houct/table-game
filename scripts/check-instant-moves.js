@@ -34,8 +34,8 @@ function session(type) {
 
 const cases={
   'moving-day':[
-    ['move',{role:'A',dir:'right'}],['move',{role:'A',dir:'left'}],
-    ['turn',{role:'B',end:0,turn:-1}],
+    ['move',{role:'A',dir:'left'}],['move',{role:'A',dir:'left'}],
+    ['turn',{role:'B',end:1,turn:1}],
   ],
   'suntrail':[
     ['walk',{role:'A',dir:'up'}],['walk',{role:'A',dir:'right'}],

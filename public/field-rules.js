@@ -3,31 +3,18 @@
   'use strict';
   const steps = {up:[0,-1],right:[1,0],down:[0,1],left:[-1,0]};
   const validDir = dir=>typeof dir==='string' && Object.hasOwn(steps,dir);
-  const x = p => p%6, y = p => Math.floor(p/6);
+  const sofa=typeof module!=='undefined'?require('./sofa-geometry'):window.SofaGeometry;
   function moving(st,op,{role,revision,dir,end,turn}) {
     if(revision!==st.revision) return {error:'沙發已移動，請再試一次。'};
-    const free = (c,r) => st.map[r]?.[c]==='.';
-    const [a,b] = st.ends;
-    let next;
+    let result;
     if(op==='move' && role==='A' && validDir(dir)){
-      const [dx,dy] = steps[dir];
-      if(![a,(a+b)/2,b].every(p=>free(x(p)+dx,y(p)+dy)))
-        return {error:'撞牆了，先往旁邊挪。'};
-      next = st.ends.map(p=>p+dx+6*dy);
-    } else if(op==='turn' && role==='B' && [0,1].includes(end) && [-1,1].includes(turn)){
-      const p = st.ends[end], q = st.ends[1-end];
-      const dx = (x(q)-x(p))/2, dy = (y(q)-y(p))/2;
-      const rx = -turn*dy, ry = turn*dx;
-      // A padded three-seat sofa needs clearance for its outer corner too.
-      for(let i=0;i<3;i++) for(let j=0;j<3;j++){
-        if(!free(x(p)+dx*i+rx*j,y(p)+dy*i+ry*j))
-          return {error:'轉角太窄，轉彎要空出 3 × 3 格。'};
-      }
-      next = [...st.ends];
-      next[1-end] = p+2*(rx+6*ry);
-    } else return {error:'搬運員平移，領班選端轉向。'};
-    st.ends = next;
-    return {cleared:next.every(p=>st.goal.includes(p))};
+      result=sofa.slide(st.map,st.seats,steps[dir]);
+    }else if(op==='turn' && role==='B' && [0,1].includes(end) && [-1,1].includes(turn)){
+      result=sofa.swing(st.map,st.seats,end,turn);
+    }else return {error:'搬運員平移，領班選端轉向。'};
+    if(result.wall)return {...result,error:op==='turn'?'轉彎擦到牆了。':'前面是牆。'};
+    st.seats=result.seats;
+    return {cleared:sofa.fits(st.seats,st.goal)};
   }
 
   function offset(pos,[dx,dy],distance){
