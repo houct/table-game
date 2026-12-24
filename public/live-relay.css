@@ -66,6 +66,7 @@ button.gm-pin-pill:hover {border-style:solid;}
 #live-screens { display:grid; gap:6px; padding:5px 0; }
 #live-screens p,#live-empty { font-size:14px; margin:0; line-height:1.6; }
 .live-device { background:#172b40; border-radius:10px; padding:5px 7px 5px 12px; }
+.live-device small {display:block;color:#9cdbd2;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;}
 .live-device button,#live-desk .live-stop,.live-switch,#live-stage button {
   color:#e2eff7; background:#1d364c; border:1px solid #587796; border-radius:9px;
   padding:7px 12px; font:700 14px/1.45 system-ui; cursor:pointer;

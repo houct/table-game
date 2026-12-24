@@ -1,16 +1,46 @@
-// One channel per room. Screen numbers identify displays to the host, never
-// authenticate them. Only a server-issued reconnect key can resume a grant.
+// One channel per room. Screen numbers are labels, never credentials.
+// A browser can rejoin for three hours from the grant, without a rolling renewal.
 const crypto = require('node:crypto');
 const { getClientMinigameState } = require('./minigames');
+const memoryLifetime = 3 * 60 * 60 * 1000;
 
 function newScreen(room) {
   const screens = room.projectors ??= new Map();
   // Never reuse a number: a delayed grant must not attach to a new window.
   room.nextScreen ??= crypto.randomInt(1000,9000);
   const number = String(room.nextScreen++);
-  const screen = {number, authorized:false, key:crypto.randomUUID()};
+  const screen = {number, authorized:false, sids:new Set(), key:crypto.randomUUID()};
   screens.set(number,screen);
   return screen;
+}
+
+// Existing tabs can finish a live projection after the rejoin window closes.
+function sweep(room, now = Date.now()) {
+  let deskChanged = false;
+  for (const [number,s] of room.projectors || []) {
+    if (s.pendingUntil <= now) room.projectors.delete(number);
+    if (s.resumeUntil <= now) {
+      delete s.resumeUntil;
+      if (!s.sids.size) room.projectors.delete(number);
+      deskChanged = true;
+    }
+  }
+  return deskChanged;
+}
+
+function grant(room, screen, automatic, now) {
+  // A new GM popout or a fresh grant after expiry replaces the old entry
+  // for this browser. One revoke must always reach every connected tab.
+  if (screen.device) {
+    for (const other of room.projectors.values()) {
+      if (other === screen || other.device !== screen.device) continue;
+      for (const sid of other.sids) screen.sids.add(sid);
+      room.projectors.delete(other.number);
+    }
+  }
+  screen.authorized = true;
+  screen.automatic = automatic;
+  screen.resumeUntil = now + memoryLifetime;
 }
 
 // Only a host can reserve a display. The single-use key is never a GM
@@ -27,39 +57,52 @@ function reserve(room, sid) {
   return {screenNumber:screen.number, screenKey:screen.key};
 }
 
-function attach(room, socket, director, resumeKey) {
-  if (director || !room.gmMode) return null;
+function attach(room, socket, director, resumeKey, now = Date.now()) {
+  if (director || !room.gmMode) return {};
+  sweep(room,now);
   const screens = room.projectors ??= new Map();
-  let screen = [...screens.values()].find(s => s.sid === socket.id);
-  if (!screen && typeof resumeKey === 'string') {
-    screen = [...screens.values()].find(s => !s.sid && s.key === resumeKey &&
-      (s.authorized || s.pendingUntil > Date.now()));
-    if (screen?.pendingUntil) {
-      delete screen.pendingUntil;
-      delete screen.reservedBy;
-      screen.key = crypto.randomUUID();
-      screen.authorized = screen.automatic = true;
-    }
+  const device = socket.boardDevice;
+  const all = [...screens.values()];
+  let screen = projector(room,socket);
+  const launch = !screen && typeof resumeKey === 'string' &&
+    all.find(s=>s.pendingUntil > now && s.key === resumeKey);
+  if (launch) {
+    screen = launch;
+    delete screen.pendingUntil;
+    delete screen.reservedBy;
+    screen.key = crypto.randomUUID();
+    screen.device = device;
+    grant(room,screen,true,now);
+  } else if (!screen) {
+    // Cookie-backed screens never accept a key copied from session storage.
+    // Keep the tab-only reconnect path for browsers that block cookies.
+    screen = device
+      ? all.find(s=>s.device === device && (!s.authorized || s.resumeUntil > now))
+      : all.find(s=>!s.device && !s.sids.size && s.authorized && s.resumeUntil > now && s.key === resumeKey);
   }
   screen ??= newScreen(room);
-  screen.sid = socket.id;
-  return screen;
+  const restored = !launch && !!device && screen.authorized && !screen.sids.has(socket.id);
+  screen.device = device;
+  screen.sids.add(socket.id);
+  return {screenNumber:screen.number, screenKey:device ? undefined : screen.key, restored};
 }
 
 function detach(room, socket, disconnected) {
   for (const screen of room?.projectors?.values() || []) {
-    if (screen.sid !== socket.id) continue;
-    if (disconnected && screen.authorized) screen.sid = null;
-    else room.projectors.delete(screen.number);
+    if (!screen.sids.delete(socket.id) || screen.sids.size) continue;
+    if (screen.authorized && (screen.device || disconnected) && screen.resumeUntil > Date.now()) continue;
+    room.projectors.delete(screen.number);
   }
 }
 
 function desk(room) {
+  sweep(room);
   return {
     ...pageState(room),
     codes: room.onAir || [],
     screens: Array.from(room.projectors?.values() || []).filter(s=>!s.pendingUntil).map(s => ({
-      number:s.number, online:!!s.sid, authorized:s.authorized, automatic:!!s.automatic,
+      number:s.number, online:s.sids.size>0, authorized:s.authorized, automatic:!!s.automatic,
+      resumeUntil:s.device && s.authorized ? s.resumeUntil : undefined,
     })),
   };
 }
@@ -68,7 +111,7 @@ function pageState(room) {
   return {page:room.boardPage || 'wall', pageRevision:room.pageRevision || 0};
 }
 
-function control(room, missions, {action, code, number, page}) {
+function control(room, missions, {action, code, number, page}, now = Date.now()) {
   if (action === 'page') {
     if (room.status === 'lobby' || !['wall','rank','feed'].includes(page)) return '無法切換到這個畫面';
     // Repeating a command also brings back screens changed locally.
@@ -79,10 +122,14 @@ function control(room, missions, {action, code, number, page}) {
   }
   if (action === 'grant' || action === 'revoke') {
     const screen = room.projectors?.get(number);
-    if (!screen || (action === 'grant' && !screen.sid)) return '這台投影已離線';
-    screen.authorized = action === 'grant';
-    if (!screen.authorized) screen.automatic = false;
-    if (!screen.sid) room.projectors.delete(number);
+    if (!screen || screen.pendingUntil || (action === 'grant' && !screen.sids.size)) return '這台投影已離線';
+    if (action === 'grant') {
+      if (!screen.authorized) grant(room,screen,false,now);
+    } else {
+      screen.authorized = screen.automatic = false;
+      delete screen.resumeUntil;
+      if (!screen.sids.size) room.projectors.delete(number);
+    }
     return;
   }
   if (action === 'stop') {
@@ -182,7 +229,7 @@ function program(room, overview, batch) {
 }
 
 function projector(room,socket) {
-  return [...(room.projectors?.values() || [])].find(s=>s.sid===socket.id);
+  return [...(room.projectors?.values() || [])].find(s=>s.sids.has(socket.id));
 }
 
 function forScreen(room, socket, director, board, batch) {
@@ -193,4 +240,4 @@ function forScreen(room, socket, director, board, batch) {
   return {...board, ...pageState(room), overview, live, director, screenNumber:screen?.number || null, authorized:allowed};
 }
 
-module.exports = {reserve, attach, detach, desk, control, settle, forScreen, projector, notify, motion};
+module.exports = {reserve, attach, detach, desk, control, settle, forScreen, projector, notify, motion, sweep};

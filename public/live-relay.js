@@ -51,10 +51,15 @@ window.LiveCast = (() => {
     return payload;
   }
 
-  function connected({roomId, screenKey:key}) {
-    if (!key) return;
-    try { sessionStorage.setItem(screenKey(roomId),key); } catch {}
+  function connected({roomId, screenKey:key, restored}) {
+    // The launch key is single-use. Only the cookie-less fallback needs
+    // a per-tab key to reconnect. No persistent secrets in web storage.
+    try {
+      if (key) sessionStorage.setItem(screenKey(roomId),key);
+      else sessionStorage.removeItem(screenKey(roomId));
+    } catch {}
     document.title = '記分板 · ' + roomId;
+    if (restored) showToast('已恢復轉播權限','info',2000);
   }
 
   function expand(open) {
@@ -236,6 +241,15 @@ window.LiveCast = (() => {
   }
   filter.oninput = () => { search(); channels.scrollTop = 0; };
 
+  const clock = new Intl.DateTimeFormat('zh-TW',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  function memoryLabel(screen) {
+    if (!screen.authorized) return '';
+    const end = screen.resumeUntil;
+    if (!end || end<=Date.now()) return '<small>僅限目前連線</small>';
+    const nextDay = new Date(end).toDateString()!==new Date().toDateString();
+    return `<small>免重新授權至 ${nextDay?'明天 ':''}${clock.format(end)}</small>`;
+  }
+
   function desk(state) {
     const data = state.liveDesk;
     if (pair.open && (!data || toolbar.dataset.room !== state.roomId || state.status !== toolbar.dataset.phase)) pair.close();
@@ -298,11 +312,11 @@ window.LiveCast = (() => {
       connected ? `管理螢幕 · ${connected} 台已連線` : screens.length ? '管理投影裝置' : '用另一台電腦投影';
     html(byId('live-screens'),screens.map(s =>
       `<div class="live-device">
-        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'可點角色轉播':'僅記分板'}</span>
+        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'可點角色轉播':'僅記分板'}${memoryLabel(s)}</span>
         <button type="button" data-live="${s.authorized?'revoke':'grant'}" data-number="${s.number}"
-          aria-label="${s.authorized?'撤回授權':'授權轉播'} 投影 ${s.number}">${!s.online?'移除':s.authorized?'撤回授權':'授權轉播'}</button>
+          aria-label="${s.authorized?'撤回授權':'授權轉播'} 投影 ${s.number}">${s.authorized?'撤回授權':'授權轉播'}</button>
       </div>`).join('') +
-      (waiting.length ? '<p>授權後，筆電也能選台和停止全場轉播。</p>' : '') +
+      (waiting.length ? '<p>授權後，筆電可選台和停止全場轉播。同一瀏覽器 3 小時內重回本房免再授權。</p>' : '') +
       (data.hostDisplays ? '<div>主持人記分板 · 已連線</div>' : '') +
       (!connected && !waiting.length ? `<p>在筆電開啟主持人首頁，選「記分板」並輸入房號 ${escapeHtml(state.roomId)}。</p>` : ''));
     byId('live-channels').hidden = !playing || scoresOnly;

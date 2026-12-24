@@ -218,8 +218,8 @@ async function hostRecovery(url, clients) {
 }
 
 async function multiplayer(url, clients, key, traits) {
-  function client() {
-    const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'] });
+  function client(options={}) {
+    const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'], ...options });
     clients.push(socket);
     socket.on('room:state', state => { socket.state = state; });
     socket.on('board:state', state => { socket.board = state; });
@@ -265,6 +265,47 @@ async function multiplayer(url, clients, key, traits) {
   await until(()=>!restored.board.authorized,'revoke an automatically paired display');
   restored.disconnect();
   console.log('GM projector: automatic grant, one-use launch, reconnect and revoke OK');
+  // A new tab has no sessionStorage. It joins by room number and the browser
+  // cookie only, with no room login or projector key in the join payload.
+  const portal = await fetch(url+'/gm?board='+roomId);
+  const cookie = portal.headers.get('set-cookie').split(';')[0];
+  const returned = await fetch(url+'/gm',{headers:{Cookie:cookie}});
+  assert.equal(returned.headers.get('set-cookie').split(';')[0],cookie);
+  const laptop = () => client({auth:{boardPortal:true},extraHeaders:{Cookie:cookie,Origin:url}});
+  const laptopA=laptop();
+  const entry=await request(laptopA,'board:join',{roomId});
+  assert(!entry.screenKey && !entry.restored);
+  const grantDisplay = action=>request(gm,'gm:live',{action,number:entry.screenNumber});
+  const device = ()=>gm.state.liveDesk.screens.find(s=>s.number===entry.screenNumber);
+  await grantDisplay('grant');
+  await until(()=>laptopA.board?.authorized && device()?.resumeUntil,'remember granted display');
+  const deadline=device().resumeUntil;
+  assert(Math.abs(deadline-Date.now()-10800000)<10000);
+  laptopA.disconnect();
+  await until(()=>device()?.online===false,'browser closed');
+  const laptopB=laptop(), laptopC=laptop();
+  for (const tab of [laptopB,laptopC]) {
+    const res = await request(tab,'board:join',{roomId});
+    assert.equal(res.screenNumber,entry.screenNumber);
+    assert(res.restored && !res.screenKey);
+    await until(()=>tab.board?.authorized,'new tab automatically restored');
+    assert(!tab.state && !tab.board.director && !board.board.authorized);
+  }
+  assert.equal(device().resumeUntil,deadline);
+  await grantDisplay('revoke');
+  await until(()=>[laptopB,laptopC].every(tab=>!tab.board.authorized),'revoke all tabs');
+  await grantDisplay('grant');
+  await until(()=>[laptopB,laptopC].every(tab=>tab.board.authorized),'regrant shared display');
+  laptopB.disconnect();
+  laptopC.disconnect();
+  await until(()=>device()?.online===false,'no remaining tabs');
+  await grantDisplay('revoke');
+  const afterRevoke=laptop();
+  assert(!(await request(afterRevoke,'board:join',{roomId})).restored);
+  await until(()=>afterRevoke.board,'reopen after offline revoke');
+  assert(!afterRevoke.board.authorized && !device());
+  afterRevoke.disconnect();
+  console.log('Display memory: signed browser, new tabs, fixed deadline and online/offline revoke OK');
   const players = Array.from({ length: 38 }, () => client());
   const credentials = await Promise.all(players.map((socket, i) =>
     request(socket, 'room:join', { roomId, playerName: 'Player' + i })));

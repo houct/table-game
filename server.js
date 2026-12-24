@@ -31,7 +31,7 @@ const PORT = process.env.PORT || (process.argv.includes('--dev-cards') ? 3222 : 
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
 // One opaque, signed browser handle per site. The GM token and PIN never go
-// into the persistent cookie. A grant exists only after hosting or pairing.
+// into the persistent cookie. Projector and GM grants are stored separately.
 const recoveryLifetime = 24 * 60 * 60 * 1000;
 const recoverySecret = crypto.randomBytes(32);
 const recoveries = new Map();
@@ -64,7 +64,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 // 主持人專屬入口路由（與玩家入口 / 分離）
 app.get(['/gm', '/sim/play'], (req, res) => {
   if (req.path === '/sim/play') res.set('Content-Security-Policy', "frame-ancestors 'self'");
-  else if (!req.query.board) {
+  else {
     const id = readDevice(req.headers) || crypto.randomBytes(32).toString('hex');
     res.set('Cache-Control','no-store');
     res.cookie(deviceCookie, id + '.' + signDevice(id), {
@@ -404,6 +404,9 @@ const rooms = new Map();
 setInterval(() => {
   gmPreviewStore.sweep();
   sweepEmptyRooms(rooms, io.sockets.adapter.rooms);
+  for (const room of rooms.values()) {
+    if (relay.sweep(room)) broadcastRoomState(room,true);
+  }
   for (const id of recoveries.keys()) rememberedRoom(id);
 }, 5 * 60 * 1000).unref();
 io.sockets.adapter.on('join-room', id => {
@@ -1377,9 +1380,11 @@ function getRoomAndPlayer(socket) {
 
 io.on('connection', (socket) => {
   const headers = socket.handshake.headers;
-  if (socket.handshake.auth?.hostPortal && (!headers.origin ||
+  const { hostPortal, boardPortal } = socket.handshake.auth || {};
+  if ((hostPortal || boardPortal) && (!headers.origin ||
       headers.origin === 'https://' + headers.host || headers.origin === 'http://' + headers.host)) {
-    socket.hostDevice = readDevice(headers);
+    socket.boardDevice = readDevice(headers);
+    if (hostPortal) socket.hostDevice = socket.boardDevice;
   }
   // Keep a single failed room command from taking down every other room.
   function onRequest(event, handler) {
@@ -1643,8 +1648,8 @@ io.on('connection', (socket) => {
     socket.join(room.id);
     socket.data = { ...(socket.data || {}), boardRoomId: room.id };
 
-    const screen = relay.attach(room,socket,isDirector(room,socket),screenKey);
-    callback({ok:true,roomId:room.id,screenKey:screen?.key,screenNumber:screen?.number});
+    const display = relay.attach(room,socket,isDirector(room,socket),screenKey);
+    callback({ok:true,roomId:room.id,...display});
     broadcastRoomState(room,true);
   });
 

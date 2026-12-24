@@ -9,7 +9,7 @@ const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(loc
 const hostPortal = IS_GM_PORTAL && !IS_STUDIO && !new URLSearchParams(location.search).has('board');
 const socket = io({
   ...(localGm ? { transports: ['websocket', 'polling'], tryAllTransports: true } : {}),
-  auth: { hostPortal },
+  auth: { hostPortal, boardPortal: IS_GM_PORTAL && !IS_STUDIO },
 });
 window.MinigameUI?.bindShadowPings(socket);
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
