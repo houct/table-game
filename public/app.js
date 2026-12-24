@@ -1,4 +1,5 @@
 const IS_STUDIO = location.pathname === '/sim/play' && parent !== window && !!parent.TeacherStudio;
+const studioTrial = IS_STUDIO && parent.StudioTrials?.context(window);
 if(IS_STUDIO) {
   const tools=parent.document.getElementById('trial-tools');
   document.getElementById('trial-tools-slot').replaceWith(document.importNode(tools.content,true));
@@ -8,6 +9,7 @@ const IS_GM_PORTAL = IS_STUDIO || window.location.pathname.startsWith('/gm');
 const localGm = IS_GM_PORTAL && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const hostPortal = IS_GM_PORTAL && !IS_STUDIO && !new URLSearchParams(location.search).has('board');
 const socket = io({
+  autoConnect: !studioTrial?.side,
   ...(localGm ? { transports: ['websocket', 'polling'], tryAllTransports: true } : {}),
   auth: { hostPortal, boardPortal: IS_GM_PORTAL && !IS_STUDIO },
 });
@@ -32,7 +34,7 @@ const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
     window.visualViewport.addEventListener('resize', syncAppVh, { passive: true });
   }
 })();
-const STORAGE_KEY = IS_STUDIO ? 'studio-room' : IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
+const STORAGE_KEY = studioTrial?.host ? 'studio-rehearsal' : IS_STUDIO ? 'studio-room' : IS_GM_PORTAL ? 'coop_puzzle_gm_session_v2' : 'coop_puzzle_player_session_v2';
 const USED_CLUES_PREFIX = 'coop_used_clues_';
 const CARD_NOTE_PREFIX = 'coop_card_note_';
 const CLUE_DOTS_PREFIX = 'coop_clue_dots_';
@@ -910,6 +912,22 @@ async function init() {
     document.body.classList.add('studio-player');
     SoundDesk.scene('studio');
     views.home.classList.remove('active');
+    if (studioTrial?.side) {
+      document.body.classList.add('studio-side');
+      const slot = document.createElement('main');
+      slot.className = 'pv-minigame-wrap';
+      document.body.append(slot);
+      studioTrial.mount(slot);
+      return;
+    }
+    if (studioTrial?.host) {
+      Hall.init(true);
+      socket.timeout(15000).emit('gm:syncJoin', studioTrial.host, (err, result) => {
+        if (err || !result?.ok) return studioTrial.failed(result?.error || '同步控場失敗，請再試一次。');
+        enterHostedRoom(result);
+      });
+      return;
+    }
     const launch = parent.TeacherStudio.current();
     if (!launch) return parent.TeacherStudio.close();
     const {deck,selected,onlyMissions,resume} = launch;
@@ -1918,6 +1936,7 @@ socket.on('room:gmAlert', (alert) => {
 });
 
 el.btnLeaveLobby.addEventListener('click', () => {
+  if (studioTrial?.host) return parent.StudioTrials.close();
   forgetHost(el.btnLeaveLobby,currentState?.roomId,()=>{
     clearSession();
     if (IS_STUDIO) return parent.TeacherStudio.close();
@@ -3856,6 +3875,7 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  if (studioTrial?.host) studioTrial.update(state);
   ClueExchange.sync(state,previous);
   LiveCast.desk(state);
   if (previous?.dealRevision !== state.dealRevision) clueUpdateMeta.clear();

@@ -8053,7 +8053,7 @@
     MissionKit.bindPad(container);
     container.addEventListener('click', openGuide);
     guideTargets.set(container, {type:st.type,card});
-    if (isOwner && !isSolved && !feedback) {
+    if (isOwner && !isSolved && !feedback && !document.body.classList.contains('studio-side')) {
       startTutorial(container, st.type, false, card.story, card);
     }
   }

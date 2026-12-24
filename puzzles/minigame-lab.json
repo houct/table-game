@@ -311,6 +311,7 @@
     },
     {
       "code": "MG08",
+      "releaseStatus": "draft",
       "story": "溫室裡的花一夜之間全蔫了。妙蛙花守著空藥瓶，等你調出救急的配方。",
       "title": "盲測溶液調配室",
       "fixedCharacter": "妙蛙花",
@@ -330,6 +331,7 @@
     },
     {
       "code": "MG09",
+      "releaseStatus": "draft",
       "story": "廣場整修前，洛奇亞留下了一張拓印。那是舊石碑最後的紀錄。",
       "title": "鯨魚廣場的神祕碑文",
       "fixedCharacter": "洛奇亞",
@@ -357,6 +359,7 @@
     },
     {
       "code": "MG10",
+      "releaseStatus": "draft",
       "story": "舊校刊裡夾著一封給竹北高中後輩的信。夢幻守著封印，等人念出那句箴言。",
       "title": "基因守護箴言",
       "type": "minigame",
@@ -438,6 +441,7 @@
     },
     {
       "code": "MG13",
+      "releaseStatus": "draft",
       "story": "固拉多翻了個身，測站的筆尖同時劇烈抖動。廣播室正等著你的第一份速報。",
       "title": "地震波定位台",
       "fixedCharacter": "固拉多",
@@ -449,7 +453,10 @@
       "puzzle": "與持有波速、規模手冊的隊友合作定位震央並發布速報。",
       "detailRule": "請唸出甲、乙、丙三站的「地質代號、Δt、最大振幅」與「震源深度 h」。\n・持有「地質波速手冊」的隊友負責換算水平震央距 D。\n・持有「場址與規模手冊」的隊友負責還原振幅並查出芮氏規模。\n・調整三圓滑桿找交會點並標記震央，選好規模後按下發布速報！",
       "hint": "深源地震須先將 R = k × Δt 透過 D = √(R² − h²) 換算水平震央距；規模則找還原後剛好為 1、10 或 100 mm 的測站查表。",
-      "requiredClues": []
+      "requiredClues": [
+        "地質波速手冊",
+        "場址與規模手冊"
+      ]
     },
     {
       "code": "MG51",
@@ -491,6 +498,7 @@
     },
     {
       "code": "MG53",
+      "releaseStatus": "draft",
       "story": "迎新夜，宿舍門牌全掉了。沙奈朵拿著點名簿，門外已經排起長隊。",
       "fixedCharacter": "沙奈朵",
       "title": "寶可夢宿舍分配表",
@@ -512,6 +520,7 @@
     },
     {
       "code": "MG56",
+      "releaseStatus": "draft",
       "story": "探險隊就要出發了。路卡利歐拉了兩次拉鍊，背包裡還是露出一角裝備。",
       "fixedCharacter": "路卡利歐",
       "title": "探險家背包塞箱",
@@ -570,7 +579,7 @@
       "fixedCharacter": "甲賀忍蛙",
       "type": "minigame",
       "minigame": "folded-realm",
-      "releaseStatus": "released",
+      "releaseStatus": "draft",
       "puzzle": "摺起雙面古圖，依隊友的手記接通小旗與鳥居之間的山徑。",
       "detailRule": "選擇摺幾格，拖曳紙邊或點箭頭向內摺。透光可看紙背。摺到上下左右的道路相接，按探路驗證。",
       "hint": "交叉摺時，後摺的那一邊會蓋住先前的角。路通了卻沒過關，可以交換兩邊的先後順序。",
@@ -979,7 +988,7 @@
       "minigame": "star-chart",
       "linkedGroup": "star-chart-1",
       "twinRole": "A",
-      "releaseStatus": "released",
+      "releaseStatus": "draft",
       "puzzle": "平移橫向星帶，與隊友校準三層星圖。",
       "detailRule": "左右拖動橫列，或點箭頭微調。兩層重合才亮星。依左側星群從左往右讀，星群之間至少隔一格，首尾分開計算。\n・所有橫列與直欄達標後，兩人各擊掌一次換層或通關。",
       "hint": "先看固定星帶能排除哪些亮格，再利用連亮的長段推位置。",
@@ -994,7 +1003,7 @@
       "minigame": "star-chart",
       "linkedGroup": "star-chart-1",
       "twinRole": "B",
-      "releaseStatus": "released",
+      "releaseStatus": "draft",
       "puzzle": "平移直向星帶，與隊友校準三層星圖。",
       "detailRule": "上下拖動直欄，或點箭頭微調。兩層重合才亮星。依上方星群從上往下讀，星群之間至少隔一格，首尾分開計算。\n・所有橫列與直欄達標後，兩人各擊掌一次換層或通關。",
       "hint": "如果一欄可能有兩種排法，核對換位會影響哪些橫列。",
@@ -1009,7 +1018,7 @@
       "minigame": "parallel-mosaic",
       "linkedGroup": "parallel-mosaic-1",
       "twinRole": "A",
-      "releaseStatus": "released",
+      "releaseStatus": "draft",
       "puzzle": "和隊友分配共用彩窗碎片，修復兩座城的三層彩窗。",
       "detailRule": "點選或拖曳碎片填滿自己的玻璃格。可旋轉、不可翻面。點已放的碎片可歸還。兩座城同時拼滿後各自確認。",
       "hint": "先找只有少數形狀能填的角落，再向隊友報出需要的字母。",
@@ -1024,7 +1033,7 @@
       "minigame": "parallel-mosaic",
       "linkedGroup": "parallel-mosaic-1",
       "twinRole": "B",
-      "releaseStatus": "released",
+      "releaseStatus": "draft",
       "puzzle": "和隊友分配共用彩窗碎片，修復兩座城的三層彩窗。",
       "detailRule": "點選或拖曳碎片填滿自己的玻璃格。可旋轉、不可翻面。點已放的碎片可歸還。兩座城同時拼滿後各自確認。",
       "hint": "先找只有少數形狀能填的角落，再向隊友報出需要的字母。",

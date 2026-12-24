@@ -15,11 +15,12 @@ window.TeacherStudio = (() => {
     frame=launch=null;
     if(root.open)root.close();
     if(typeof message==='string')showErr('global-err',message);
-    visible('continue-hand',!!bookmark());
+    visible('continue-hand',screen==='library' && !!bookmark());
     if(el('game-health').open)refreshLog();
   }
   function lock() {
     generation++;
+    StudioTrials.close();
     close();
     const last=bookmark();
     if(last?.seed)api('/api/gm/preview-minigame',{method:'POST',body:JSON.stringify({mode:'release',sessionKey:last.seed})}).catch(()=>{});
@@ -83,11 +84,15 @@ window.TeacherStudio = (() => {
     if(filter==='clue'&&!showClues)filter='all';
     document.querySelectorAll('[data-filter]').forEach(btn=>{
       btn.setAttribute('aria-pressed',String(filter===btn.dataset.filter));
-      btn.classList.toggle('hidden',btn.dataset.filter==='clue'&&!showClues);
+      const singleType = screen==='practice' || screen==='pair';
+      btn.classList.toggle('hidden', (btn.dataset.filter==='clue'&&!showClues) ||
+        (singleType && ['solo','pair'].includes(btn.dataset.filter)));
     });
     for(const cards of groups(deck)){
       const c=cards[0],type=clue(c)?'clue':cards.length>1?'pair':'solo';
       const key=deck.deckId+'/'+(c.linkedGroup||c.code);
+      if(screen==='pair' && type!=='pair')continue;
+      if(screen==='practice' && type!=='solo')continue;
       if(screen!=='library' && type==='clue')continue;
       if(filter==='favorite'?!stars.has(key):filter!=='all'&&filter!==type)continue;
       if(!cards.some(x=>[x.code,code(x),label(x),name(x),x.mission?.code].join(' ').toLowerCase().includes(phrase)))continue;
@@ -107,7 +112,18 @@ window.TeacherStudio = (() => {
         try{localStorage.setItem('studio-stars',JSON.stringify([...stars]));}catch{}
         draw();
       };
-      for(const [idx,card] of cards.entries()){
+      if(type==='pair'){
+        const play=document.createElement('button');
+        play.className='play-pair';
+        play.textContent='左右並排試玩';
+        play.onclick=()=>StudioTrials.pair(groups(deck).filter(group=>group.length===2),c.linkedGroup);
+        tile.querySelector('.roles').append(play);
+      }
+      if(screen==='pair'){
+        const actors=document.createElement('p');
+        actors.textContent=cards.map(label).join(' × ');
+        tile.querySelector('.roles').prepend(actors);
+      }else for(const [idx,card] of cards.entries()){
         const b=document.createElement('button');
         b.textContent=cards.length>1 ? (card.twinRole||'AB'[idx])+' · '+label(card) :
           label(card)===title ? (type==='clue'?'查看提示卡':'查看任務')+' →' : label(card)+' →';
@@ -126,7 +142,8 @@ window.TeacherStudio = (() => {
   }
   const readDeck=id=>api('/api/gm/deck/'+encodeURIComponent(id)+(id===draft?'?all=1':''));
   async function load(){
-    const id=screen==='draft'?draft:select.value;
+    const id=screen==='pair' ? (el('pair-source').value==='draft' ? draft : 'minigame-lab') :
+      screen==='draft'?draft:select.value;
     const ticket=++generation;
     deck=null;
     el('catalog-cards').textContent='正在整理牌庫…';
@@ -140,11 +157,15 @@ window.TeacherStudio = (() => {
     }catch(e){if(ticket===generation)problem(e);}
   }
   function page(key){
+    generation++;
     screen=key;
     filter='all'; search.value='';
     showErr('global-err','');
     document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===key)));
-    visible('library-deck',key!=='draft');
+    visible('library-deck',key==='library'||key==='practice');
+    visible('pair-source',key==='pair' && !!draft);
+    visible('browse-hand',key==='library'||key==='draft');
+    visible('continue-hand',key==='library' && !!bookmark());
     visible('catalog',key!=='simulation');
     visible('simulation',key==='simulation');
     if(key==='simulation'){
@@ -158,10 +179,11 @@ window.TeacherStudio = (() => {
       const [items,development]=await Promise.all([api('/api/decks'),api('/api/gm/development-cards')]);
       if(ticket!==generation)return;
       draft=development.enabled?development.deckId:null;
+      const size=items.find(item=>item.deckId==='minigame-lab')?.cardCount;
+      el('host-description').textContent='自動建立獨立測試房，安排 '+size+' 位虛擬學生各持一張正式卡。返回工作室即停止，最長 20 分鐘。';
       document.querySelector('[data-page=draft]').classList.toggle('hidden',!draft);
       select.replaceChildren(...items.map(d=>new Option(d.title.replace(/（.*$/,''),d.deckId)));
       if(items.some(d=>d.deckId==='minigame-lab'))select.value='minigame-lab';
-      visible('continue-hand',!!bookmark());
       page('library');
     }catch(e){if(ticket===generation)problem(e);}
   }
@@ -169,6 +191,7 @@ window.TeacherStudio = (() => {
   document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;draw();});
   search.oninput=draw;
   select.onchange=load;
+  el('pair-source').onchange=load;
   el('browse-hand').onclick=()=>open(deck,deck.cards);
   el('continue-hand').onclick=async()=>{
     const last=bookmark();

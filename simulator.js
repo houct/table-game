@@ -473,6 +473,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       } catch {}
     }
     sim.bots = [];
+    sim.absent = null;
 
     if (sim.gmSocket) {
       try {
@@ -508,6 +509,15 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       throw err;
     }
 
+    const rehearsal = rawConfig.rehearsal === true;
+    if (rehearsal) {
+      const deck = loadDecks().find(d => d.deckId === 'minigame-lab');
+      if (!deck?.cards.length) throw new Error('找不到正式任務卡');
+      rawConfig = {
+        roomMode: 'create', deckId: deck.deckId, botCount: deck.cards.length,
+        behaviorMode: 'companion', autoStartGame: rawConfig.autoStartGame !== false,
+      };
+    }
     const botCount = clamp(parseInt(rawConfig.botCount, 10) || 10, 1, MAX_BOTS);
     const roomMode = rawConfig.roomMode === 'join' ? 'join' : 'create';
     const behaviorMode = ['companion', 'realistic', 'stress'].includes(rawConfig.behaviorMode)
@@ -521,6 +531,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     const pace = ['slow', 'medium', 'fast'].includes(rawConfig.pace) ? rawConfig.pace : 'medium';
 
     const config = {
+      rehearsal,
       roomMode,
       roomId: String(rawConfig.roomId || '').trim().toUpperCase(),
       deckId: String(rawConfig.deckId || 'oz-fairytale').trim(),
@@ -671,6 +682,10 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     }
 
     addLog(sim, 'ok', `👥 已完成進房：${sim.stats.joinedCount} / ${botCount} 位 Bot 在線`);
+    if (rehearsal && (!sim.gmSocket?.connected || sim.bots.filter(bot => bot.socket.connected).length !== botCount)) {
+      stopSession(sim.id, '試玩連線未完成');
+      throw new Error('試玩連線未完成，請再試一次。');
+    }
 
     if (config.roomMode === 'create' && config.autoStartGame && sim.gmSocket?.connected) {
       const startRes = await emitWithAck(sim, sim.gmSocket, 'game:start', {});
@@ -678,9 +693,16 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         addLog(sim, 'ok', `🎮 虛擬 GM 已自動開局並發牌！`);
       } else {
         addLog(sim, 'err', `⚠️ 自動開局失敗：${startRes.error || '未知錯誤'}`);
+        if (rehearsal) {
+          stopSession(sim.id, '開局失敗');
+          throw new Error(startRes.error || '開局失敗');
+        }
       }
     }
 
+    // In a host rehearsal only the teacher advances the class.
+    if (!sim.running) throw new Error('模擬已停止');
+    if (rehearsal) return sim;
     const tickIntervalMs =
       config.behaviorMode === 'stress'
         ? 450
@@ -690,7 +712,6 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
         ? 3800
         : 2000;
 
-    if (!sim.running) throw new Error('模擬已停止');
     let busy = false;
     sim.tickTimer = setInterval(() => {
       if (busy) return;
@@ -807,11 +828,16 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
   app.post('/api/sim/start', requireSimKey, express.json(), async (req, res) => {
     try {
       const sim = await startSimulation(req.body || {});
+      if (sim.config.rehearsal && res.destroyed) {
+        stopSession(sim.id, '已離開試玩');
+        return;
+      }
       res.json({
         ok: true,
         simId: sim.id,
         roomId: sim.roomId,
         gmPin: sim.gmPin,
+        autoStopInSec: Math.max(1, Math.floor((sim.autoStopAt - Date.now()) / 1000)),
         activeCount: getRunningSessions().length,
         maxConcurrentSims: MAX_CONCURRENT_SIMS,
       });
@@ -833,6 +859,71 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     res.json({ ok: true, activeCount: getRunningSessions().length });
   });
 
+  async function rehearse(sim, action) {
+    const room = rooms.get(sim.roomId);
+    if (!room || room.status !== 'playing' || !sim.gmSocket?.connected) throw new Error('請先開始遊戲');
+    if (action === 'offline') {
+      if (sim.absent) throw new Error('請先讓離線學生重新加入');
+      const bot = pickRandom(sim.bots.filter(b => b.socket.connected && b.state?.myCards.length));
+      if (!bot) throw new Error('找不到持牌的虛擬學生');
+      sim.absent = bot;
+      bot.socket.disconnect();
+      return { absent: bot.name, message: bot.name + ' 已離線，原手牌保留。' };
+    }
+    if (action === 'rejoin') {
+      const bot = sim.absent;
+      if (!bot) throw new Error('請先模擬學生離線');
+      const socket = createBotSocket();
+      try {
+        await waitConnect(socket);
+        if (!sim.running) throw new Error('試玩已結束');
+        socket.on('room:state', state => { bot.state = state; });
+        const joined = await emitWithAck(sim, socket, 'room:join', {roomId:room.id, playerName:bot.name});
+        if (!joined.ok || !sim.running) throw new Error(joined.error || '試玩已結束');
+        bot.socket = socket;
+        bot.playerToken = joined.playerToken;
+        sim.absent = null;
+        return { absent: null, message: bot.name + ' 已同名加入，可在「玩家持牌狀態」練習移交。' };
+      } catch (err) {
+        socket.disconnect();
+        throw err;
+      }
+    }
+    if (action === 'burst') {
+      const laser = b => b.state?.myCards.find(c => c.minigame === 'laser-array' && !c.solved);
+      const bot = sim.bots.find(b => b.socket.connected && laser(b)?.minigameState?.mirrors?.length);
+      if (!bot) throw new Error('請在雷射光學陣有人持牌且未通關時測試');
+      const card = laser(bot);
+      const {r,c} = card.minigameState.mirrors[0];
+      const timings = [];
+      for (let i=0; i<18 && sim.running; i++) {
+        const start = Date.now();
+        const result = await emitWithAck(sim, bot.socket, 'game:minigameAction', {
+          cardCode:card.code, action:'toggleMirror', payload:{r,c},
+        });
+        if (!result.ok) throw new Error(result.error || '操作中斷');
+        timings.push(Date.now() - start);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      const mean = Math.round(timings.reduce((sum,t) => sum+t,0) / timings.length);
+      return {message:`虛擬學生操作 ${timings.length} 次，伺服器端往返平均 ${mean} ms，最長 ${Math.max(...timings)} ms。`};
+    }
+    const pending = new Map();
+    for (const card of sim.gmState?.gmCards || []) {
+      if (!card.solved) pending.set(card.linkedGroup || card.code, card.code);
+    }
+    const count = action === 'one' ? 1 : action === 'lastThree' ? pending.size - 3 : pending.size;
+    if (count <= 0) throw new Error('已進入最後三關');
+    const startedAt = room.startedAt;
+    for (const cardCode of [...pending.values()].slice(0,count)) {
+      if (!sim.running || startedAt !== room.startedAt) throw new Error('原場次已結束');
+      const result = await emitWithAck(sim, sim.gmSocket, 'gm:forceSolve', {cardCode});
+      if (!result.ok) throw new Error(result.error || '無法模擬通關');
+      sim.stats.gmForceSolved++;
+    }
+    return {message:`已由主持人標記 ${count} 關完成。`};
+  }
+
   app.post('/api/sim/action', requireSimKey, express.json(), async (req, res) => {
     const action = String(req.body?.action || '');
     const simId = String(req.body?.simId || '').trim();
@@ -843,6 +934,20 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     }
 
     const activeBots = sim.bots.filter((b) => b.socket?.connected && !b.reconnecting);
+
+    if (['offline','rejoin','one','lastThree','finish','burst'].includes(action)) {
+      if (!simId || !sim.config.rehearsal) return res.status(400).json({error:'僅限主持人試玩場次'});
+      if (sim.busy) return res.status(409).json({error:'上一個模擬操作進行中'});
+      sim.busy = true;
+      try {
+        const result = await rehearse(sim, action);
+        return res.json({ok:true, ...result});
+      } catch (err) {
+        return res.status(400).json({error:err.message});
+      } finally {
+        sim.busy = false;
+      }
+    }
 
     if (action === 'startGame') {
       if (!sim.gmSocket?.connected) {

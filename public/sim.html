@@ -296,7 +296,7 @@
     .hidden { display: none !important; }
   </style>
   <link rel="stylesheet" href="/hall.css?v=26a">
-  <link rel="stylesheet" href="/studio.css?v=26a">
+  <link rel="stylesheet" href="/studio.css?v=27">
 </head>
 <body class="studio"><div class="sky-map" aria-hidden="true"></div>
   <div class="wrap">
@@ -329,13 +329,18 @@
 
       <nav id="studio-nav" aria-label="工作區">
         <button data-page="library">牌庫瀏覽</button>
-        <button data-page="practice">任務試玩</button>
+        <button data-page="practice">單人試玩</button>
+        <button data-page="pair">雙人試玩</button>
+        <button data-page="simulation">主持人試玩</button>
         <button data-page="draft" class="hidden">開發測試</button>
-        <button data-page="simulation">多人模擬</button>
       </nav>
       <section id="catalog" class="hidden">
         <div class="catalog-tools">
           <select id="library-deck" aria-label="選擇劇本"></select>
+          <select id="pair-source" class="hidden" aria-label="雙人任務來源">
+            <option value="official">正式關卡</option>
+            <option value="draft">開發中關卡</option>
+          </select>
           <input type="search" id="library-search" placeholder="搜尋卡號、角色、任務" aria-label="搜尋牌庫">
           <button id="browse-hand" class="btn btn-primary">整副試玩</button>
           <button id="continue-hand" class="btn btn-ghost hidden">繼續上次試玩</button>
@@ -349,7 +354,20 @@
         <div id="catalog-cards"></div>
         <details id="game-health"><summary>本分頁執行紀錄</summary><pre></pre><button class="btn btn-ghost">清除紀錄</button></details>
       </section>
-      <div class="grid hidden" id="simulation">
+      <section id="simulation" class="hidden">
+        <div class="host-start">
+          <div>
+            <h2>主持人試玩</h2>
+            <p id="host-description"></p>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-primary" id="host-quick">一鍵試玩</button>
+            <button type="button" class="btn btn-ghost" id="host-lobby">從大廳開始</button>
+          </div>
+        </div>
+        <details id="advanced-simulation">
+          <summary>進階設定 · 多人模擬與連線監測</summary>
+          <div class="grid">
         <!-- 左欄：參數設定 -->
         <div>
           <div class="card">
@@ -512,9 +530,37 @@
             </div>
           </div>
         </div>
-      </div>
+          </div>
+        </details>
+      </section>
     </div>
   </div>
+
+  <dialog id="studio-trial" aria-labelledby="trial-title">
+    <div class="trial-bar">
+      <button type="button" id="trial-back">← 返回工作室</button>
+      <strong id="trial-title"></strong>
+      <div id="pair-tools" class="trial-tools" hidden>
+        <select id="pair-mission" aria-label="切換雙人任務"></select>
+        <select id="pair-level" aria-label="切換樓層"></select>
+        <button id="pair-reset">重置本層</button>
+        <button id="pair-restart">重新開始</button>
+        <button id="pair-answer" aria-expanded="false" aria-controls="pair-solution">提示與解法</button>
+        <button id="pair-audio">聲音</button>
+      </div>
+      <div id="host-tools" class="trial-tools" hidden>
+        <button data-drill="offline">隨機離線</button>
+        <button data-drill="rejoin" disabled>同名加入</button>
+        <button data-drill="burst">高頻操作</button>
+        <button data-drill="one">完成一關</button>
+        <button data-drill="lastThree">剩最後三關</button>
+        <button data-drill="finish">全部通關</button>
+      </div>
+    </div>
+    <div id="trial-message" role="status"></div>
+    <div id="pair-solution" hidden></div>
+    <div id="trial-frames"></div>
+  </dialog>
 
   <template id="trial-tools">
     <div id="gm-preview-bar" class="debug-hand-bar hidden">
@@ -538,7 +584,8 @@
   </template>
   <dialog id="play-shell"><div id="play-loading">正在準備牌面…</div><button id="close-studio-game" class="btn btn-ghost">返回工作室</button></dialog>
   <script src="/sound-desk.js?v=28"></script>
-  <script src="/studio.js?v=26j"></script>
+  <script src="/studio-trials.js?v=1"></script>
+  <script src="/studio.js?v=27"></script>
   <script>
     const KEY_STORAGE = 'table_game_sim_key';
     const SIM_ID_STORAGE = 'table_game_sim_selected_id';
@@ -583,7 +630,9 @@
       $('sim-key-input').value='';
       refreshStatus();
       if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(() => { if (!$('simulation').classList.contains('hidden') && !document.hidden) refreshStatus(); }, 1500);
+      pollTimer = setInterval(() => {
+        if (!$('simulation').classList.contains('hidden') && !$('studio-trial').open && !document.hidden) refreshStatus();
+      }, 1500);
     }
 
     function exitMain(errMsg = '') {

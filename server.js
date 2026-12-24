@@ -314,6 +314,10 @@ function runMissionAction(state, action, payload) {
 
 app.post('/api/gm/preview-minigame', (req, res) => {
   const { sessionKey, type, mode = 'init', variantIndex = 0, action, payload } = req.body || {};
+  // Both teacher panes share one board, but each receives its own player's view.
+  const views = state => req.body?.paired === true
+    ? { sides: { A: getClientMinigameState(state, 'A'), B: getClientMinigameState(state, 'B') } }
+    : { clientState: getClientMinigameState(state) };
   if (!sessionKey || typeof sessionKey !== 'string' || sessionKey.length > 160) {
     return res.status(400).json({ error: '預覽代碼有誤' });
   }
@@ -356,7 +360,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
     }
     return res.json({
       ok: true, restored, solved: entry.solved,
-      clientState: getClientMinigameState(entry.state),
+      ...views(entry.state),
       clues: entry.state.clues || [],
       answerSummary: getMinigameAnswerSummary(entry.state),
       variantIndex: entry.variantIndex,
@@ -375,7 +379,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       entry.state = nextPreviewState;
       entry.variantIndex = result.variantIndex ?? (entry.variantIndex + 1) % count;
     }
-    if (isFloorGame(type) || ['magnet-twins','portal-box','phase-bridge','prism-relay','shadow-maze'].includes(type)) entry.variantIndex = entry.state.floorIdx;
+    if (Number.isInteger(entry.state.floorIdx)) entry.variantIndex = entry.state.floorIdx;
     const response = {
       ok: true,
       solved: !!result.solved,
@@ -387,7 +391,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       conflictIds: result.conflictIds || [],
       conflictSide: result.conflictSide || null,
       message: result.message || '',
-      clientState: getClientMinigameState(entry.state),
+      ...views(entry.state),
       clues: entry.state.clues || [],
       answerSummary: getMinigameAnswerSummary(entry.state),
       variantIndex: entry.variantIndex,

@@ -15,31 +15,31 @@ const stage = () => partyRound(room, missions);
 const solve = (i, at) => {
   room.cardProgress[official[i].code] = { solved:true, solvedAt:at, creditedId:'id'+i };
 };
-assert.equal(stage().total,28);
+assert.equal(stage().total,19);
 assert(!stage().cast);
 for(let i=0; i<official.length; i++){
-  const done = i<18 ? i+1 : 18+Math.floor((i-17)/2);
+  const done = i<11 ? i+1 : 11+Math.floor((i-10)/2);
   solve(i,done*1000);
   const s = stage();
   assert.equal(s.solved, done);
-  assert.equal(s.quarter, Math.min(3,Math.floor(done/7)));
-  assert.equal(s.last?.length||0, done>=25 ? 28-done : 0);
+  assert.equal(s.quarter, Math.min(3,Math.floor(4*done/19)));
+  assert.equal(s.last?.length||0, done>=16 ? 19-done : 0);
   assert(!s.clear && !s.cast && !s.awards);
 }
 room.status='finished';
-room.finishedAt=28000;
+room.finishedAt=19000;
 const photo = stage();
-assert.equal(photo.cast.length,38);
-assert.deepEqual(photo.awards.map(a=>a.names),[['玩家0'],['玩家18','玩家19'],['玩家36','玩家37']]);
+assert.equal(photo.cast.length,27);
+assert.deepEqual(photo.awards.map(a=>a.names),[['玩家0'],['玩家11','玩家12'],['玩家25','玩家26']]);
 assert(!JSON.stringify(photo).includes('secret'));
 assert(!JSON.stringify(photo).includes('creditedId'));
 // Moving cards doesn't rewrite the completion history.
 [room.players[0].hand,room.players[1].hand]=[room.players[1].hand,room.players[0].hand];
 assert.deepEqual(stage().awards,photo.awards);
-room.cardProgress[official[37].code].forceSolved=true;
-assert(!stage().awards.some(a=>a.names.includes('玩家37') || a.names.includes('玩家36')));
+room.cardProgress[official[26].code].forceSolved=true;
+assert(!stage().awards.some(a=>a.names.includes('玩家26') || a.names.includes('玩家25')));
 for(const progress of Object.values(room.cardProgress))progress.forceSolved=true;
 assert.deepEqual(stage().awards,[]);
-delete room.cardProgress[official[37].code];
+delete room.cardProgress[official[26].code];
 assert(!stage().clear && !stage().cast && !stage().awards);
-console.log('Party: 28 missions, quarters, final three, duo credits, transfers and early finish OK');
+console.log('Party: 19 missions, quarters, final three, duo credits, transfers and early finish OK');

@@ -129,6 +129,9 @@ body.host-home #view-home.active { justify-content:flex-start; }
 #deck-extra { color:#b5cde1; font-size:13px;margin-bottom:10px; }
 #deck-extra summary { padding:6px 0;cursor:pointer; }
 .studio-player #view-home {display:none!important;}
+body.studio-side {height:100dvh;min-height:0;overflow:hidden;}
+.studio-side main.pv-minigame-wrap {height:100%;padding:6px;overscroll-behavior:contain;}
+.studio-side .landscape-lock-overlay,.studio-side .audio-button {display:none!important;}
 @media(max-width:355px) {
   #gm-modes button { font-size:13px;gap:4px; }
   #gm-modes svg {width:15px;}
