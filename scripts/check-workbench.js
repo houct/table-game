@@ -49,10 +49,11 @@ for (let i = 0; i < count(lab); i++) {
     assert.equal(retry.safetyLeft, n);
     assert.deepEqual(retry.vessels.beakerB.items, []);
   }
-  const { nextState: next, variantIndex } = act(retry, 'reset');
-  assert.equal(next.safetyLeft, 3);
-  assert.notEqual(next.variantId, retry.variantId);
-  assert.equal(create(lab, null, { variantIndex }).variantId, next.variantId);
+  const saved = structuredClone(retry);
+  assert(!act(retry,'reset').rerolled);
+  assert.equal(retry.safetyLeft,3);
+  assert.deepEqual(retry.reagents,saved.reagents);
+  assert.deepEqual(retry.clues,saved.clues);
 }
 
 const water = 'water-jugs';
@@ -76,9 +77,7 @@ for (let i = 0; i < count(water); i++) {
   assert.equal(st.poursUsed, 0);
   assert.equal(st.lastPour, null);
   assert(act(st, 'submit').wrongSubmit);
-  const { nextState, variantIndex } = act(st, 'reroll');
-  assert.notEqual(nextState.variantId, st.variantId);
-  assert.equal(create(water, null, { variantIndex }).variantId, nextState.variantId);
+  assert(act(st,'reroll').error);
 }
 
 const dial = create('dial-lock', null, { digits: 4, answers: ['0123'] });

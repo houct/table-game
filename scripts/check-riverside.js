@@ -6,12 +6,6 @@ const {
   getMinigameVariantCount: count, handleMinigameAction: act,
 } = require('../minigames');
 
-function checkChange(previous, result) {
-  assert(result.rerolled);
-  const { nextState, variantIndex } = result;
-  assert.notEqual(nextState.variantId, previous.variantId);
-  assert.deepEqual(nextState.clues, create(previous.type, null, { variantIndex }).clues);
-}
 
 // Enumerate all complete walks first. A forced bend must never count as one
 // of the two clues, even if there is exactly one winning walk.
@@ -53,7 +47,8 @@ function checkBridges(st) {
   const wrong = walks.find(w => !w.solved);
   const retry = structuredClone(st);
   assert(act(retry, 'submit', wrong).wrongSubmit);
-  checkChange(retry, act(retry, 'submit', wrong));
+  for(let i=0;i<5;i++) assert(act(retry,'submit',wrong).wrongSubmit);
+  assert(act(retry,'submit',win).solved);
   assert(act(st, 'submit', win).solved);
   assert.deepEqual(client(st).verifiedPath, win.path);
   console.log(st.variantId, walks.length, 'walks, single-clue counts', counts, 'one solution');
@@ -95,7 +90,9 @@ function checkFerry(st) {
   assert.equal(st.safetyLeft, 1);
   assert.deepEqual(st.left, start.left);
   assert(cross(st, [st.left[0]]).hitTrap);
-  checkChange(st, act(st, 'reset'));
+  assert(!act(st,'reset').rerolled);
+  assert.equal(st.safetyLeft,st.maxSafety);
+  assert.deepEqual(st.clues,start.clues);
   console.log(st.variantId, 'two seven-trip itineraries');
 }
 
@@ -157,7 +154,9 @@ function checkInn(st,i) {
   act(st, 'place', { roomIdx:plan[1], pokeId:ids[0] });
   assert.equal(st.rooms[plan[0]], ids[1]);
   assert(act(st, 'submit').wrongSubmit);
-  checkChange(st, act(structuredClone(st), 'submit'));
+  const saved = st.rooms.slice();
+  for(let i=0;i<5;i++) assert(act(st,'submit').wrongSubmit);
+  assert.deepEqual(st.rooms,saved);
   act(st, 'place', { roomIdx:plan[0], pokeId:ids[0] });
   assert.deepEqual(st.rooms, correct);
   assert(act(st, 'submit').solved);

@@ -1,7 +1,7 @@
 const mosaic = require('./parallel-mosaic');
 const timeEcho = require('./time-echo');
 // 4 款「操作在你這，規則在別人那」互動小遊戲引擎
-// 支援伺服器端狀態管理、防作弊驗證、猜錯重抽與動態線索即時更新
+// 支援伺服器端狀態管理、防作弊驗證、原題重試與動態線索管理
 
 const { randomUUID } = require('node:crypto');
 const sealBoundary = require('./seal-boundary');
@@ -1005,11 +1005,11 @@ const MAGNET_FLOORS = [
 
 const BALANCE_ANSWER_DELAY_MS = 60_000;
 
-function createCoinRound(prevFake) {
+function createCoinRound(prevFake, direction) {
   const coins = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const fakeCandidates = coins.filter((c) => c !== prevFake);
   const fakeCoin = fakeCandidates[Math.floor(Math.random() * fakeCandidates.length)];
-  const fakeDir = Math.random() < 0.5 ? 'lighter' : 'heavier';
+  const fakeDir = direction || (Math.random() < 0.5 ? 'lighter' : 'heavier');
   return {
     fakeCoin,
     fakeDir,
@@ -1024,13 +1024,7 @@ function createCoinRound(prevFake) {
 }
 
 function getDefaultWrongConfig(type) {
-  if (type === 'potion-bench' || type === 'monster-diner' || type === 'symbol-lock' || type === 'seismic-locator') {
-    return { wrongPolicy: 'retry-then-reroll', maxRetries: 1 };
-  }
-  if (type === 'blind-maze') {
-    return { wrongPolicy: 'retry-then-reroll', maxRetries: 2 };
-  }
-  return { wrongPolicy: 'immediate-reroll', maxRetries: 0 };
+  return { wrongPolicy: type === 'balance-scale' ? 'immediate-reroll' : type === 'blind-maze' ? 'reset-position' : 'fixed-retry', maxRetries: 0 };
 }
 
 function pickVariant(list, prevId, variantIndex) {
@@ -1850,14 +1844,7 @@ function createMinigameState(type, prevState = null, options = {}) {
     const count = game.FLOORS.length;
     return game.createState((index % count + count) % count, (prevState?.revision ?? -1) + 1);
   }
-  const defaults = getDefaultWrongConfig(type);
-  const wrongPolicy = options.wrongPolicy || prevState?.wrongPolicy || defaults.wrongPolicy;
-  const maxRetries =
-    typeof options.maxRetries === 'number'
-      ? options.maxRetries
-      : typeof prevState?.maxRetries === 'number'
-        ? prevState.maxRetries
-        : defaults.maxRetries;
+  const {wrongPolicy, maxRetries} = getDefaultWrongConfig(type);
 
   if (type === 'potion-bench') {
     const v = pickVariant(POTION_VARIANTS, prevState?.variantId, options.variantIndex);
@@ -1887,7 +1874,7 @@ function createMinigameState(type, prevState = null, options = {}) {
   }
 
   if (type === 'balance-scale') {
-    const round = createCoinRound(prevState?.fakeCoin || null);
+    const round = createCoinRound(prevState?.fakeCoin, prevState?.fakeDir);
     return {
       type,
       ...round,
@@ -1996,7 +1983,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       lastTrace: null,
       traceStale: false,
       clues: v.clues,
-      wrongPolicy: 'immediate-reroll',
+      wrongPolicy: 'fixed-retry',
       maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
@@ -2014,8 +2001,8 @@ function createMinigameState(type, prevState = null, options = {}) {
       variantId: variant.id,
       placements: {},
       clues: variant.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
+      wrongPolicy: 'fixed-retry',
+      maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -2028,8 +2015,8 @@ function createMinigameState(type, prevState = null, options = {}) {
       variantId: v.id,
       rooms: [null, null, null, null, null, null, null, null],
       clues: v.clues,
-      wrongPolicy: 'retry-then-reroll',
-      maxRetries: 2,
+      wrongPolicy: 'fixed-retry',
+      maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -2062,7 +2049,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       safetyLeft: 3,
       maxSafety: 3,
       clues: v.clues,
-      wrongPolicy: 'immediate-reroll',
+      wrongPolicy: 'fixed-retry',
       maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
@@ -2096,8 +2083,8 @@ function createMinigameState(type, prevState = null, options = {}) {
       b1Pos: [...v.b1.pos],
       b2Pos: [...v.b2.pos],
       clues: v.clues,
-      wrongPolicy: options.wrongPolicy || 'retry-then-reroll',
-      maxRetries: typeof options.maxRetries === 'number' ? options.maxRetries : 1,
+      wrongPolicy: 'fixed-retry',
+      maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
     };
@@ -2117,7 +2104,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       safetyLeft: 2,
       maxSafety: 2,
       clues: v.clues,
-      wrongPolicy: 'immediate-reroll',
+      wrongPolicy: 'fixed-retry',
       maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
@@ -2135,7 +2122,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       maxPours: v.maxPours,
       lastPour: null,
       clues: v.clues,
-      wrongPolicy: 'immediate-reroll',
+      wrongPolicy: 'fixed-retry',
       maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
@@ -2155,7 +2142,7 @@ function createMinigameState(type, prevState = null, options = {}) {
       inserted: false,
       moves: 0,
       clues: v.clues,
-      wrongPolicy: 'immediate-reroll',
+      wrongPolicy: 'fixed-retry',
       maxRetries: 0,
       retriesUsed: 0,
       attempts: (prevState?.attempts || 0) + (prevState ? 1 : 0),
@@ -2253,7 +2240,7 @@ function getClientMinigameState(st,viewer) {
     return { type: st.type, variantId: st.variantId, scenes: st.scenes, cast: curtainCall.cast, verifiedRoute: st.verifiedRoute };
   }
   const common = {
-    wrongPolicy: st.wrongPolicy || 'immediate-reroll',
+    wrongPolicy: st.wrongPolicy || 'fixed-retry',
     maxRetries: st.maxRetries || 0,
     retriesUsed: st.retriesUsed || 0,
     attempts: st.attempts || 0,
@@ -2744,28 +2731,8 @@ function applyMinigameAction(st, action, payload = {}) {
     if (isCorrect) {
       return { solved: true, message: '✨ 魔藥完美融合，散發出金色光芒！' };
     }
-    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-      st.retriesUsed = (st.retriesUsed || 0) + 1;
-      const rem = (st.maxRetries || 0) - st.retriesUsed;
-      return {
-        solved: false,
-        rerolled: false,
-        wrongSubmit: true,
-        retriesLeft: rem,
-        message:
-          rem > 0
-            ? `💨 魔藥比例不對！尚未洗牌，還有 ${rem} 次修正機會，請再與隊友核對規則！`
-            : '💨 魔藥比例不對！這是最後一次修正機會，下次再錯將重新洗牌！',
-      };
-    }
-    const nextState = createMinigameState('potion-bench', st);
-    return {
-      solved: false,
-      rerolled: true,
-      wrongSubmit: true,
-      nextState,
-      message: '💨 大釜冒出濃濃黑煙！配方已重新洗牌，請隊友確認更新後的魔藥規則！',
-    };
+    st.retriesUsed++;
+    return {solved:false, wrongSubmit:true, message:'比例不符，請再核對配方。'};
   }
 
   if (st.type === 'balance-scale') {
@@ -2813,7 +2780,7 @@ function applyMinigameAction(st, action, payload = {}) {
         solved: false,
         rerolled: true,
         nextState,
-        message: '🔄 金幣已重新洗牌！請隊友確認更新後的線索。',
+        message: '🔄 金幣已重新洗牌！輕重情報不變，請重新秤兩次。',
       };
     }
 
@@ -2830,22 +2797,13 @@ function applyMinigameAction(st, action, payload = {}) {
         st.verifiedCoin = guess;
         return { solved: true, message: `✨ 賓果！${guess} 號就是較${st.fakeDir === 'heavier' ? '重' : '輕'}的假幣！` };
       }
-      if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-        st.retriesUsed = (st.retriesUsed || 0) + 1;
-        return {
-          solved: false,
-          rerolled: false,
-          wrongSubmit: true,
-          message: `❌ ${guess} 號其實是真幣！還有修正機會，下次再錯將重新洗牌！`,
-        };
-      }
       const nextState = createMinigameState('balance-scale', st);
       return {
         solved: false,
         rerolled: true,
         wrongSubmit: true,
         nextState,
-        message: `❌ ${guess} 號其實是真幣！金幣已重新洗牌，請隊友確認更新後的線索！`,
+        message: `❌ ${guess} 號其實是真幣！金幣已重新洗牌，輕重情報不變，請重新秤兩次。`,
       };
     }
   }
@@ -2877,35 +2835,14 @@ function applyMinigameAction(st, action, payload = {}) {
       const nextConsec = dir === (st.forbiddenDir || 'up') ? (st.consecutiveDir || 0) + 1 : 0;
       const isTrap = st.traps.some(([tx, ty]) => tx === x && ty === y);
       if (nextConsec > (st.maxConsecutiveDir || 1) || isTrap) {
-        if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-          st.retriesUsed = (st.retriesUsed || 0) + 1;
-          const livesLeft = (st.maxRetries || 0) + 1 - st.retriesUsed;
-          st.pos = [...st.start];
-          st.hasKey = false;
-          st.consecutiveDir = 0;
-          st.visited = [`${st.start[0]},${st.start[1]}`];
-          st.lastTrapEvent = { pos: [x, y], kind: isTrap ? 'spike' : 'curse', at: Date.now() };
-          delete st.lastKeyAt;
-          return {
-            hitTrap: true,
-            rerolled: false,
-            retriesLeft: (st.maxRetries || 0) - st.retriesUsed,
-            message:
-              livesLeft > 1
-                ? `💥 觸發暗室機關傳回起點！燭火剩 ${livesLeft} 盞，請向隊友確認路線。`
-                : '🕯️ 觸發暗室機關傳回起點！僅剩最後 1 盞燭火，再錯將換圖重抽！',
-          };
-        }
-        const nextState = createMinigameState('blind-maze', st);
-        nextState.lastTrapEvent = { pos: [x, y], kind: isTrap ? 'spike' : 'curse', at: Date.now() };
-        return {
-          solved: false,
-          hitTrap: true,
-          rerolled: true,
-          variantIndex: MAZE_VARIANTS.findIndex(v => v.id === nextState.variantId),
-          nextState,
-          message: '🕯️ 燭火全數熄滅，暗室機關重組！地圖已切換，請隊友確認更新後的路線與禁忌！',
-        };
+        st.retriesUsed++;
+        st.pos = [...st.start];
+        st.hasKey = false;
+        st.consecutiveDir = 0;
+        st.visited = [st.start.join(',')];
+        delete st.lastKeyAt;
+        st.lastTrapEvent = { pos:[x,y], kind:isTrap?'spike':'curse', at:Date.now() };
+        return {hitTrap:true, solved:false, message:isTrap?'踩到陷阱，回到起點！':'違反方向禁忌，回到起點！'};
       }
 
       st.pos = [x, y];
@@ -2936,28 +2873,8 @@ function applyMinigameAction(st, action, payload = {}) {
     if (isCorrect) {
       return { solved: true, message: '🍽️ 完美上菜！怪獸客人超級滿意！' };
     }
-    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-      st.retriesUsed = (st.retriesUsed || 0) + 1;
-      const rem = (st.maxRetries || 0) - st.retriesUsed;
-      return {
-        solved: false,
-        rerolled: false,
-        wrongSubmit: true,
-        retriesLeft: rem,
-        message:
-          rem > 0
-            ? `💢 餐點順序有誤！尚未換菜單，還有 ${rem} 次修正機會！`
-            : '💢 餐點順序有誤！這是最後一次修正機會，下次再錯將重抽新菜單！',
-      };
-    }
-    const nextState = createMinigameState('monster-diner', st);
-    return {
-      solved: false,
-      rerolled: true,
-      wrongSubmit: true,
-      nextState,
-      message: '💢 送錯餐點了！怪獸換了一批新菜單，請隊友確認更新後的點餐規則！',
-    };
+    st.retriesUsed++;
+    return {solved:false, wrongSubmit:true, message:'餐點順序不符，請重新排列。'};
   }
 
   if (st.type === 'hanoi-tower') {
@@ -3001,26 +2918,8 @@ function applyMinigameAction(st, action, payload = {}) {
       st.verifiedCode = codeStr;
       return { solved: true, message: `🔓 喀嚓！密碼 ${codeStr} 正確，保險箱已開啟！` };
     }
-    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-      st.retriesUsed = (st.retriesUsed || 0) + 1;
-      const rem = (st.maxRetries || 0) - st.retriesUsed;
-      return {
-        solved: false,
-        rerolled: false,
-        wrongSubmit: true,
-        retriesLeft: rem,
-        message: '🔒 密碼錯誤！尚未更換題目，還有 1 次修正機會，請再與隊友核對算式！',
-      };
-    }
-    const nextState = createMinigameState('symbol-lock', st);
-    return {
-      variantIndex: LOCK_VARIANTS.findIndex(v => v.id === nextState.variantId),
-      solved: false,
-      rerolled: true,
-      wrongSubmit: true,
-      nextState,
-      message: '🔒 密碼鎖已自動重置！算式與隊友提示皆已更新，請重新推理！',
-    };
+    st.retriesUsed++;
+    return {solved:false, wrongSubmit:true, message:'密碼不符，請核對算式。'};
   }
 
   if (st.type === 'laser-array') {
@@ -3039,17 +2938,12 @@ function applyMinigameAction(st, action, payload = {}) {
       return { solved: false, message: '🧹 已收起全部鏡面' };
     }
     if (action === 'reset') {
-      const nextState = createMinigameState('laser-array', st);
-      return {
-        solved: false,
-        rerolled: true,
-        nextState,
-        message: '🔄 已切換新的光學陣並補滿 3 格能量，請隊友確認更新後的線索！',
-      };
+      st.energyLeft = st.maxEnergy;
+      return {solved:false, message:'能量已補滿，鏡面與筆記保留。'};
     }
     if (action === 'fire') {
       if (st.energyLeft <= 0) {
-        return { error: '試射能量已耗盡，請換一張光學陣重抽！' };
+        return { error: '試射能量已耗盡，請補充能量！' };
       }
       const segments = [];
       const sparks = [];
@@ -3144,7 +3038,7 @@ function applyMinigameAction(st, action, payload = {}) {
         message:
           st.energyLeft > 0
             ? `⚡ ${posHint}（剩餘 ${st.energyLeft} 次試射），請向隊友核對條件！`
-            : `💥 ${posHint}！試射能量已耗盡，請換一張光學陣重抽！`,
+            : `💥 ${posHint}！試射能量已耗盡，請補充能量！`,
       };
     }
   }
@@ -3160,18 +3054,14 @@ function applyMinigameAction(st, action, payload = {}) {
 
     if (action === 'reset') {
       if (st.safetyLeft > 0) return { error: '安全額度尚未耗盡，可先清空燒杯重調！' };
-      const nextState = createMinigameState('chemistry-lab', st);
-      return {
-        solved: false,
-        rerolled: true,
-        nextState,
-        variantIndex: CHEMISTRY_VARIANTS.findIndex(v => v.id === nextState.variantId),
-        message: '🔄 已更換新的盲測配方與實驗題組，請與隊友重新核對情報！',
-      };
+      for (const id of Object.keys(st.vessels)) st.vessels[id] = resetVessel(id);
+      st.lastPhTest = null;
+      st.safetyLeft = st.maxSafety;
+      return {solved:false, message:'容器已清空，原配方重新調配。'};
     }
 
     if (st.safetyLeft <= 0) {
-      return { error: '安全額度已耗盡，請換一組配方！' };
+      return { error: '安全額度已耗盡，請重新調配！' };
     }
 
     if (action === 'clearVessel') {
@@ -3212,7 +3102,7 @@ function applyMinigameAction(st, action, payload = {}) {
           message:
             st.safetyLeft > 0
               ? `${res.reason}（剩餘安全額度 ${st.safetyLeft}/${st.maxSafety}）`
-              : `💥 ${res.reason} 安全額度已耗盡，請換一組配方！`,
+              : `💥 ${res.reason} 安全額度已耗盡，請重新調配！`,
         };
       }
       st.vessels[vesselId] = { items: combined, state: res.state, label: res.label, ph: res.ph || null };
@@ -3306,41 +3196,14 @@ function applyMinigameAction(st, action, payload = {}) {
       return { solved: true, message: '✨ 完美渡橋！一筆畫走遍全圖並符合雙橋方向！' };
     }
 
-    if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
-      st.retriesUsed += 1;
-      return {
-        solved: false,
-        wrongSubmit: true,
-        retriesLeft: st.maxRetries - st.retriesUsed,
-        message: '再核對兩座橋的方向，還有一次機會。',
-      };
-    }
-    const nextState = createMinigameState('bridge-path', st, {
-      wrongPolicy: st.wrongPolicy,
-      maxRetries: st.maxRetries,
-    });
-    return {
-      solved: false,
-      rerolled: true,
-      nextState,
-      variantIndex: BRIDGE_VARIANTS.findIndex(v => v.id === nextState.variantId),
-      message: '🌊 河道已重新生成，請隊友確認新的渡橋密語！',
-    };
+    st.retriesUsed++;
+    return {solved:false, wrongSubmit:true, message:'請核對兩座橋的方向。'};
   }
 
   if (st.type === 'river-crossing') {
     const v = RIVER_VARIANTS.find((x) => x.id === st.variantId) || RIVER_VARIANTS[0];
     if (action === 'reset') {
-      if (st.safetyLeft <= 0) {
-        const nextState = createMinigameState('river-crossing', st);
-        return {
-          solved: false,
-          rerolled: true,
-          nextState,
-          variantIndex: RIVER_VARIANTS.findIndex(v => v.id === nextState.variantId),
-          message: '🔄 渡河規則已重新洗牌，請與隊友確認新的相剋與領航規則！',
-        };
-      }
+      if (!st.safetyLeft) st.safetyLeft = st.maxSafety;
       st.left = ['E', 'F', 'W', 'G'];
       st.right = [];
       st.boat = [];
@@ -3350,7 +3213,7 @@ function applyMinigameAction(st, action, payload = {}) {
     }
 
     if (st.safetyLeft <= 0) {
-      return { error: '安全額度已耗盡，請點擊下方「換題重抽」！' };
+      return { error: '安全額度已耗盡，請重回南岸！' };
     }
 
     if (action === 'board') {
@@ -3387,7 +3250,7 @@ function applyMinigameAction(st, action, payload = {}) {
           message:
             st.safetyLeft > 0
               ? `💥 ${reason}（剩餘安全額度 ${st.safetyLeft}/${st.maxSafety}）`
-              : `💥 ${reason} 安全額度已耗盡，請點擊「換題重抽」！`,
+              : `💥 ${reason} 安全額度已耗盡，請重回南岸！`,
         };
       };
 
@@ -3444,16 +3307,6 @@ function applyMinigameAction(st, action, payload = {}) {
       return { solved: false, message: '↺ 已倒回大壺、步數歸零，請重新嘗試！' };
     }
 
-    if (action === 'reroll') {
-      const nextState = createMinigameState('water-jugs', st);
-      return {
-        solved: false,
-        rerolled: true,
-        nextState,
-        variantIndex: WATER_JUG_VARIANTS.findIndex(v => v.id === nextState.variantId),
-        message: '🔄 已更換一組全新量杯題庫，隊友手上的線索也已即時更新！',
-      };
-    }
 
     if (action === 'pour') {
       const from = Number(payload?.from);
@@ -3531,16 +3384,6 @@ function applyMinigameAction(st, action, payload = {}) {
       return { solved: false, message: '↺ 已還原至初始彩磚排列、步數歸零！' };
     }
 
-    if (action === 'reroll') {
-      const nextState = createMinigameState('rune-fifteen', st);
-      return {
-        solved: false,
-        rerolled: true,
-        variantIndex: RUNE_FIFTEEN_VARIANTS.findIndex(v => v.id === nextState.variantId),
-        nextState,
-        message: '🔄 已更換一組全新符文彩磚陣，隊友手上的線索也已即時更新！',
-      };
-    }
 
     if (action === 'slide') {
       const r = Number(payload?.r);
@@ -3657,20 +3500,9 @@ function applyMinigameAction(st, action, payload = {}) {
     if (matches) return { solved: true, message: '🎒 拉鍊順利拉上，裝備已就緒！' };
 
     st.retriesUsed += 1;
-    if (st.retriesUsed >= st.maxRetries) {
-      return {
-        solved: false,
-        rerolled: true,
-        replacedState: createMinigameState(st.type, st, {
-          variantIndex: (BACKPACK_VARIANTS.indexOf(variant) + 1) % BACKPACK_VARIANTS.length,
-        }),
-        message: '驗證次數用盡，收納規則已重抽。請向隊友確認新線索！',
-      };
-    }
     return {
       solved: false,
       wrongSubmit: true,
-      retriesLeft: st.maxRetries - st.retriesUsed,
       message: '拉鍊卡住了，請再核對隊友的收納線索。',
     };
   }
@@ -3726,23 +3558,7 @@ function applyMinigameAction(st, action, payload = {}) {
         };
       }
       st.retriesUsed = (st.retriesUsed || 0) + 1;
-      const maxR = typeof st.maxRetries === 'number' ? st.maxRetries : 2;
-      if (st.retriesUsed >= maxR) {
-        const nextState = createMinigameState('dorm-assign', st);
-        return {
-          solved: false,
-          rerolled: true,
-          nextState,
-          variantIndex: DORM_ASSIGN_VARIANTS.findIndex(v => v.id === nextState.variantId),
-          message: '🔄 點名機會用盡！宿舍入住規則已重新洗牌，4 條線索也已即時更新！',
-        };
-      }
-      const left = maxR - st.retriesUsed;
-      return {
-        solved: false,
-        wrongSubmit: true,
-        message: `🚪 敲門後屋內傳來抗議聲，有人住錯房間了！（尚餘 ${left} 次點名機會）`,
-      };
+      return {solved:false, wrongSubmit:true, message:'有人住錯房間了，請調整床位。'};
     }
 
     return { error: '未知的宿舍操作' };
@@ -3767,24 +3583,8 @@ function applyMinigameAction(st, action, payload = {}) {
     if (!okMag) issues.push('芮氏規模誤差（請確認是否扣除場址放大倍率）');
     const diag = issues.join('；');
 
-    if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-      st.retriesUsed = (st.retriesUsed || 0) + 1;
-      return {
-        solved: false,
-        rerolled: false,
-        wrongSubmit: true,
-        message: `⚠️ ${diag}！僅剩最後 1 次修正機會！`,
-      };
-    }
-
-    const nextState = createMinigameState('seismic-locator', st);
-    return {
-      solved: false,
-      rerolled: true,
-      wrongSubmit: true,
-      nextState,
-      message: '📡 警報額度耗盡，已重新測報地震波參數！請重新與隊友核對數據。',
-    };
+    st.retriesUsed++;
+    return {solved:false, wrongSubmit:true, message:diag};
   }
 
   if (st.type === 'magnet-twins') {

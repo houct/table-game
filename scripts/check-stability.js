@@ -515,6 +515,16 @@ async function multiplayer(url, clients, key, traits) {
   await until(() => returningReader.state?.myCards.some(isStele), 'restoring the inscription');
   assert.equal(returningReader.state.myCards.find(isStele).steleText, answers[0]);
   console.log('Stele: private answer, owner-only submission, shared reveal and reconnect OK');
+  const lockOwner = players.find(p=>p.state.myCards.some(c=>c.minigame==='symbol-lock'));
+  const guessLock = () => lockOwner.timeout(5000).emitWithAck('game:minigameAction',
+    {cardCode:'MG06',action:'submit',payload:{code:'000'}});
+  for (const cooldown of [3000,5000,10000]) {
+    const miss = await guessLock();
+    assert(miss.wrongSubmit && !miss.rerolled);
+    assert.equal(miss.cooldownMs,cooldown);
+    assert((await guessLock()).error);
+    if (cooldown < 10000) await delay(cooldown+40);
+  }
   const scaleOwner = players.find(s => s.state.myCards.some(c => c.minigame === 'balance-scale'));
   const scale = () => scaleOwner.state.myCards.find(c => c.minigame === 'balance-scale').minigameState;
   const weigh = (action,payload={}) => scaleOwner.timeout(5000).emitWithAck('game:minigameAction',{
@@ -577,20 +587,16 @@ async function multiplayer(url, clients, key, traits) {
       const steps = (initial.maxConsecutiveDir + 1) * (initial.maxRetries + 1);
       for (let n = 0; n < steps && !result?.rerolled; n++) result = await move('move', {dir:initial.forbiddenDir});
     } else {
-      result = await move(['water-jugs','rune-fifteen'].includes(type) ? 'reroll' : 'reset');
+      result = await move('reset');
     }
-    assert(result.rerolled);
-    const id = result.clientState.variantId;
-    assert.notEqual(id, minigameState.variantId);
-    await until(() => hands().find(c => c.code === code).minigameState.variantId === id, 'new board');
-    const expected = createMinigameState(type, null, {variantIndex:Number(id.slice(-1)) - 1});
-    assert.equal(id, expected.variantId);
-    // One clue can have the same text after a reroll. Wait for both
-    // independent sockets to receive the revision before comparing text.
-    await until(() => carried().length === 2 && carried().every(cl => cl.revision === 1), 'both clue revisions');
-    assert(carried().every(cl => cl.text === expected.clues[Number(cl.id.slice(-1))]));
-    assert.equal(hands().find(c=>c.code===code).clueRevision,1);
-    assert.equal(hands().find(c => c.code === code).receivedClues[0].text, expected.clues[1]);
+    assert(!result.rerolled);
+    assert.equal(result.clientState.variantId,minigameState.variantId);
+    const ownerCard = () => hands().find(c=>c.code===code);
+    await until(()=>ownerCard().receivedClues.length===1,'delivery kept');
+    assert.equal(ownerCard().clueRevision,0);
+    assert.equal(ownerCard().receivedClues[0].text,last.text);
+    assert.deepEqual(carried().map(({id,carrier,text,revision})=>({id,carrier,text,revision})),
+      previous.map(({id,carrier,text,revision})=>({id,carrier,text,revision})));
   }
   const packer = players.find(s => s.state.myCards.some(c => c.minigame === 'backpack-pack'));
   const bag = () => packer.state.myCards.find(c => c.minigame === 'backpack-pack');
@@ -599,7 +605,7 @@ async function multiplayer(url, clients, key, traits) {
   await until(() => bag().minigameState.placements.bottle?.turn === 1, 'rotated gear');
   await request(packer, 'game:minigameAction', {cardCode:bag().code, action:'clear', payload:{}});
   await until(() => !bag().minigameState.placements.bottle, 'unpacked gear');
-  console.log('Verse stamps, rapid slides, rotated gear and replacement clues OK');
+  console.log('Verse stamps, rapid slides, rotated gear and stable clues OK');
   const chart = player => player.state.myCards.find(c => c.minigame === 'star-chart');
   const observers = ['A','B'].map(role => players.find(p => chart(p)?.twinRole === role));
   assert(observers.every(Boolean) && observers[0] !== observers[1]);

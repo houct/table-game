@@ -12,7 +12,6 @@ window.RuneBoard = (() => {
     const view = views.get(slot);
     if (!view) return;
     clearTimeout(view.timeout);
-    clearTimeout(view.confirm);
     window.removeEventListener('keydown', view.key);
     views.delete(slot);
   }
@@ -66,7 +65,6 @@ window.RuneBoard = (() => {
         </div>
         <button type="button" class="mg-key-amber mg-rf-insert-btn" id="mg-rf-insert-btn">嵌入驗證</button>
       </div>
-      <div class="mg-rf-foot"><button type="button" class="mg-wj-reroll-ghost" id="mg-rf-reroll"></button></div>
       <div class="mg-msg-slot" role="status"></div>
     </div>`;
 
@@ -76,7 +74,7 @@ window.RuneBoard = (() => {
     const layer = find('.mg-rf-tiles-layer');
     const slots = [...root.querySelectorAll('.mg-rf-slot')];
     const tiles = new Map([...layer.children].map(t => [t.dataset.rfTile, t]));
-    const reset = find('#mg-rf-reset'), reroll = find('#mg-rf-reroll'), insert = find('#mg-rf-insert-btn');
+    const reset = find('#mg-rf-reset'), insert = find('#mg-rf-insert-btn');
     const report = find('.mg-msg-slot');
     const palette = find('.rf-palette');
     const marks = [...root.querySelectorAll('[data-note]')];
@@ -122,7 +120,7 @@ window.RuneBoard = (() => {
     const controls = () => {
       const busy = locked || pending.length > 0;
       reset.disabled = busy || moves === 0;
-      reroll.disabled = insert.disabled = busy;
+      insert.disabled = busy;
       find('#mg-rf-relic')?.toggleAttribute('disabled', busy);
     };
     function paint() {
@@ -141,12 +139,6 @@ window.RuneBoard = (() => {
       });
       find('.mg-rf-tag strong').textContent = moves;
       controls();
-    }
-    function cancelConfirm() {
-      clearTimeout(view.confirm);
-      view.confirm = null;
-      reroll.classList.remove('is-confirming');
-      reroll.textContent = '🔀 更換彩磚';
     }
     function rollback() {
       pending.length = 0;
@@ -202,7 +194,6 @@ window.RuneBoard = (() => {
       current = next;
       pending.push(signature(++moves, current));
       report.textContent = '';
-      cancelConfirm();
       paint();
       clearTimeout(view.timeout);
       view.timeout = setTimeout(rollback, 10000);
@@ -255,7 +246,6 @@ window.RuneBoard = (() => {
     view = { root, round, locked, send, receive, key };
     views.set(slot, view);
     paint();
-    cancelConfirm();
     if (locked) return;
     window.addEventListener('keydown', key);
     board.onpointerdown = e => {
@@ -273,7 +263,6 @@ window.RuneBoard = (() => {
     };
     const seal = () => {
       if (!insert.disabled && !drag) {
-        cancelConfirm();
         playSfx('pop');
         view.send('insert', {});
       }
@@ -282,18 +271,7 @@ window.RuneBoard = (() => {
     bindDragAndTap(relic, { dropRoot:root, dragButton:true, dropSelector:'[data-rf-empty="1"]', onTap:seal, onDrop:seal });
     relic.onclick = e => { if (!e.detail) seal(); };
     insert.onclick = seal;
-    reset.onclick = () => { cancelConfirm(); playSfx('pop'); view.send('reset', {}); };
-    reroll.onclick = () => {
-      playSfx('pop');
-      if (view.confirm) {
-        cancelConfirm();
-        view.send('reroll', {});
-      } else {
-        reroll.classList.add('is-confirming');
-        reroll.textContent = '再點一次換題，隊友線索也會更新';
-        view.confirm = setTimeout(cancelConfirm, 3500);
-      }
-    };
+    reset.onclick = () => { playSfx('pop'); view.send('reset', {}); };
   }
   return { render, dispose };
 })();

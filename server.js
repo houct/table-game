@@ -2518,16 +2518,16 @@ io.on('connection', (socket) => {
     }
 
     const cardDef = room.deck && room.deck.cards.find((c) => c.code === mCode);
-    const cdMs = (cardDef && typeof cardDef.wrongCooldownMs === 'number' ? cardDef.wrongCooldownMs : 1800);
-
+    const minigameState = room.minigameStates[mCode];
+    const guard = ['symbol-lock','seismic-locator','curtain-call'].includes(minigameState.type);
+    const cdMs = guard ? [3000,5000,10000][Math.min(2,minigameState.failedChecks || 0)] : cardDef?.wrongCooldownMs ?? 1800;
     const now = Date.now();
-    if (action === 'submit' && player.lastWrongAt && now - player.lastWrongAt < cdMs) {
-      const remMs = cdMs - (now - player.lastWrongAt);
+    if (action === 'submit' && now < minigameState.submitAfter) {
+      const remMs = minigameState.submitAfter - now;
       const waitSec = Math.ceil(remMs / 1000);
       return callback?.({ error: `冷卻中，請稍候 ${waitSec} 秒再試！`, cooldownMs: remMs });
     }
 
-    const minigameState = room.minigameStates[mCode];
     if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
@@ -2542,14 +2542,16 @@ io.on('connection', (socket) => {
     const replacedNext = (res.rerolled && res.nextState) ? res.nextState : res.replacedState;
     if (replacedNext) {
       room.minigameStates[mCode] = replacedNext;
-      const updatedCarriers = syncRuntimeCluesForCard(room, mCode, replacedNext.clues);
-      room.clueCalls?.delete(mCode);
-      // The owner keeps a local tally of collected clues. A new board starts a fresh tally.
-      const progress = room.cardProgress[mCode] ??= {};
-      progress.clueRevision = (progress.clueRevision || 0) + 1;
+      const updatedCarriers = minigameState.type === 'balance-scale' ? [] :
+        syncRuntimeCluesForCard(room, mCode, replacedNext.clues);
+      if (updatedCarriers.length) {
+        room.clueCalls?.delete(mCode);
+        const progress = room.cardProgress[mCode] ??= {};
+        progress.clueRevision = (progress.clueRevision || 0) + 1;
+      }
       if (action === 'submit') {
         room.wrongAttempts += 1;
-        player.lastWrongAt = now;
+        replacedNext.submitAfter = now + cdMs;
         io.to(room.id).emit('board:wrong', {
           cardCode: mCode,
           playerName: player.name,
@@ -2584,7 +2586,8 @@ io.on('connection', (socket) => {
 
     if (res.wrongSubmit && !res.solved) {
       room.wrongAttempts += 1;
-      player.lastWrongAt = now;
+      minigameState.submitAfter = now + cdMs;
+      if (guard) minigameState.failedChecks = (minigameState.failedChecks || 0) + 1;
       io.to(room.id).emit('board:wrong', {
         cardCode: mCode,
         playerName: player.name,

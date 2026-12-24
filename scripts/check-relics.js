@@ -53,6 +53,9 @@ function checkScale() {
       assert(wrong.rerolled && wrong.wrongSubmit);
       assert.equal(client(wrong.nextState).answerWaitMs,60000);
       assert.deepEqual(wrong.nextState.history,[]);
+      assert.notEqual(wrong.nextState.fakeCoin,fakeCoin);
+      assert.equal(wrong.nextState.fakeDir,fakeDir);
+      assert.deepEqual(reset.clues,st.clues);
       assert(submit(round,guess).solved);
       assert.equal(client(round).verifiedCoin,guess);
     }
@@ -102,7 +105,9 @@ function checkReplay() {
     assert.equal(seen.energyLeft,2);
     assert(!seen.splitters && !seen.filters && !seen.walls);
     assert(seen.gems.every(g=>!g.required));
-    assert(!client(act(st,'reset').nextState).lastTrace);
+    assert(!act(st,'reset').rerolled);
+    assert.equal(st.energyLeft,3);
+    assert.deepEqual(client(st).lastTrace,seen.lastTrace);
   }
   console.log('Laser: previous shot retains mirror settings independently of edits OK');
 }

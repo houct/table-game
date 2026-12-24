@@ -210,7 +210,7 @@ window.Riverside = (() => {
       </div>
       <div class="rs-note" role="status"></div>
       <div class="rs-actions">
-        <button class="rs-tool" id="mg-rc-reset" ${v.disabled?'disabled':''}>${exhausted?'換題重抽':'↺ 重回南岸'}</button>
+        <button class="rs-tool" id="mg-rc-reset" ${v.disabled?'disabled':''}>${exhausted?'重回南岸':'↺ 重回南岸'}</button>
         <button class="mg-key-amber" id="mg-rc-sail" ${locked||!st.boat.length?'disabled':''}>${sailing?'航行中…':caption}</button>
       </div>`;
     const ship=find(root,'.rs-ship'), seats=find(root,'.rs-seats'), hull=find(root,'.rs-hull');
@@ -278,7 +278,7 @@ window.Riverside = (() => {
         replay(hull,'aground');
         notice(v,st.tripsLeft>prev?.tripsLeft?'航程用盡，已返回南岸':fb.conflictSide==='boat'?'缺少領航員':fb.text,true);
       }
-      if (exhausted) notice(v,'安全次數用盡，請換題重抽',true);
+      if (exhausted) notice(v,'安全次數用盡，請重回南岸',true);
     };
     if (v.won) later(v,()=>notice(v,'全員平安抵達北岸'),sailing?865:0);
   }
@@ -364,7 +364,7 @@ window.Riverside = (() => {
     }).join('');
     root.innerHTML=`<div class="mg-top-bar">
         <strong class="mg-bp-count mk-level"></strong>
-        <span class="rs-safe">機會 ${tag(st.maxRetries+1-st.retriesUsed,st.maxRetries+1)}</span>${api.tutBtnHtml()}
+        ${api.tutBtnHtml()}
       </div>
       <div id="mg-bp-grid" class="rs-map">
         ${cells}
@@ -606,7 +606,7 @@ window.Riverside = (() => {
     }).join('');
     root.innerHTML=`<div class="mg-top-bar">
         <strong class="mk-level">入住 ${count} / 8</strong>
-        <span class="rs-safe">點名 ${tag(st.maxRetries-st.retriesUsed,st.maxRetries)}</span>${api.tutBtnHtml()}
+        ${api.tutBtnHtml()}
       </div>
       <div class="rs-house">
         <div class="rs-roof"><span>長按房間</span><b>？ 暫定</b><b>${pin} 確認</b></div>
@@ -662,7 +662,7 @@ window.Riverside = (() => {
         if(success) [440,554,659,880].forEach((hz,i)=>api.instrumentTone(hz,hz,330,i*80));
         else {
           api.instrumentTone(238,125,350,0,.065,'triangle');
-          notice(v,'房間安排有誤，還能點名一次',true);
+          notice(v,'有人住錯了，調整後再點名',true);
         }
       },reduce()?0:8*step);
     }

@@ -66,7 +66,7 @@ window.Workbench = (() => {
       </div>
       <div class="wb-stage">${bench}</div>
       <div class="wb-rack" style="--bottles:${st.reagents.length}">${rack}</div>
-      ${!st.safetyLeft ? `<button type="button" id="mg-chem-reset" class="mg-key-amber" ${view.owner&&!solved?'':'disabled'}>換一組配方</button>` : ''}`;
+      ${!st.safetyLeft ? `<button type="button" id="mg-chem-reset" class="mg-key-amber" ${view.owner&&!solved?'':'disabled'}>重新調配</button>` : ''}`;
   }
 
   function jugMarkup(view) {
@@ -90,7 +90,6 @@ window.Workbench = (() => {
       <div class="wb-water-stage">${jugs}</div>
       <div class="wb-water-actions">
         <button type="button" class="mg-key-amber" id="mg-wj-submit">${solved?'調水完成':'驗證水量'}</button>
-        ${solved?'':`<button type="button" id="mg-wj-reroll" ${disabled?'disabled':''}>⇄ 更換量杯</button>`}
       </div>`;
   }
 
@@ -132,20 +131,13 @@ window.Workbench = (() => {
         }
       }
     }
-    if (failed) tip(view,st.safetyLeft?'反應失敗，已清空容器':'安全次數已用完，請換題',true);
+    if (failed) tip(view,st.safetyLeft?'反應失敗，已清空容器':'安全次數已用完，請重新調配',true);
     root.querySelector('#mg-chem-reset')?.addEventListener('click',()=>view.send('reset',{}));
     if (!chemistry) {
       const submit=root.querySelector('#mg-wj-submit');
       api.bindCooldownButton(view.code,submit,view.solved?'調水完成':'驗證水量',disabled);
       submit.onclick=()=>view.send('submit',{});
       root.querySelector('#mg-wj-refill').onclick=()=>{api.playSfx('chem-empty');view.send('reset',{});};
-      const reroll=root.querySelector('#mg-wj-reroll');
-      if(reroll) reroll.onclick=()=>{
-        if (reroll.dataset.confirm) return view.send('reroll',{});
-        reroll.dataset.confirm='yes';
-        reroll.textContent='再按一次換題，隊友線索也會更新';
-        api.slotLater(root.parentElement,()=>{delete reroll.dataset.confirm;reroll.textContent='⇄ 更換量杯';},3500);
-      };
     }
     if(disabled) return;
 
@@ -429,7 +421,7 @@ window.Workbench = (() => {
     }
     if(feedback?.type==='err') {
       const exhausted=st.safetyLeft===0;
-      const message=exhausted ? '安全次數已用完，請換一組配方' : feedback.text;
+      const message=exhausted ? '安全次數已用完，請重新調配' : feedback.text;
       tip(view,message,true);
       view.pending=null;
       const btn=view.root.querySelector('#mg-dial-submit,#mg-wj-submit');

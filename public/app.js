@@ -1853,7 +1853,7 @@ function showRerollAlertModal({ role = 'task', title = '', message = '', targetL
       <h3 class="mg-reroll-title">${escapeHtml(heading)}</h3>
       ${targetLabel ? `<div class="mg-reroll-target">${escapeHtml(targetLabel)}</div>` : ''}
       <p class="mg-reroll-msg">${escapeHtml(bodyText)}</p>
-      <button type="button" class="mg-reroll-confirm-btn" id="mg-reroll-confirm-btn">✅ 我知道了，重新核對</button>
+      <button type="button" class="mg-reroll-confirm-btn" id="mg-reroll-confirm-btn">✅ 我知道了</button>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -4529,9 +4529,9 @@ function renderPuzzleModal(state) {
           showRerollAlertModal({
             role: 'task',
             failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
-            title: '題目與線索已重新洗牌！',
+            title: '金幣已重新洗牌，輕重情報不變',
             targetLabel: card.title || '',
-            message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
+            message: res.message || '請重新秤重兩次。',
           });
         } else if (isErr) {
           playFxSound('wrong');
@@ -4571,9 +4571,9 @@ function renderPuzzleModal(state) {
           showRerollAlertModal({
             role: 'task',
             failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
-            title: '題目與隊友線索已重新洗牌！',
+            title: '金幣已重新洗牌，輕重情報不變',
             targetLabel: card.title || '',
-            message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
+            message: res.message || '請重新秤重兩次。',
           });
         } else if (res.hitTrap || res.wrongSubmit) {
           playFxSound('wrong');
@@ -5786,9 +5786,9 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         showRerollAlertModal({
           role: 'task',
           failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
-          title: '題目與線索已重新洗牌！',
+          title: '金幣已重新洗牌，輕重情報不變',
           targetLabel: card.title || '',
-          message: res.message || '本關卡已換成全新題目，請重新確認新線索！',
+          message: res.message || '請重新秤重兩次。',
         });
         if (res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
@@ -5840,9 +5840,9 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         showRerollAlertModal({
           role: 'task',
           failedAssay: card.minigame === 'balance-scale' && res.wrongSubmit,
-          title: '題目與隊友線索已重新洗牌！',
+          title: '金幣已重新洗牌，輕重情報不變',
           targetLabel: card.title || '',
-          message: res.message || '本關卡已換成全新題目，隊友手上的線索也已即時更新，請重新詢問隊友！',
+          message: res.message || '請重新秤重兩次。',
         });
         if (res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);

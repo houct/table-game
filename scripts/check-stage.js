@@ -90,9 +90,7 @@ function checkLock(st) {
   const code = st.answer === '000' ? '001' : '000';
   assert(act(st,'submit',{code}).wrongSubmit);
   assert(!client(st).verifiedCode);
-  const reroll = act(structuredClone(st),'submit',{code});
-  assert(reroll.rerolled && reroll.nextState.variantId !== st.variantId);
-  assert.equal(create(st.type,null,{variantIndex:reroll.variantIndex}).variantId,reroll.nextState.variantId);
+  for(let i=0;i<5;i++) assert(act(st,'submit',{code}).wrongSubmit);
   assert(act(st,'submit',{code:st.answer}).solved);
   assert.equal(client(st).verifiedCode,st.answer);
 }

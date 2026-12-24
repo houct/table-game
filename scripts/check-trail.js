@@ -5,11 +5,6 @@ const {
   getMinigameVariantCount: count, handleMinigameAction: act,
 } = require('../minigames');
 
-function verifyReroll(st, result) {
-  assert(result.rerolled);
-  assert.notEqual(result.nextState.variantId, st.variantId);
-  assert.equal(create(st.type, null, { variantIndex:result.variantIndex }).variantId, result.nextState.variantId);
-}
 
 function checkRunes(st) {
   const colors = { 紅:'R', 藍:'B', 綠:'G', 黃:'Y' };
@@ -39,7 +34,7 @@ function checkRunes(st) {
   act(st,'slide',end);
   assert(act(st,'insert').solved);
   assert.deepEqual(st.board, goal);
-  verifyReroll(st, act(st,'reroll'));
+  assert(act(st,'reroll').error);
 }
 
 function checkMaze(st) {
@@ -74,12 +69,13 @@ function checkMaze(st) {
     assert.deepEqual(state.pos,st.start);
     assert(!state.hasKey && !state.lastTrapEvent && !state.lastKeyAt);
   }
-  for (let i=0; i<=st.maxRetries; i++) {
+  for (let i=0; i<6; i++) {
     const dir = st.forbiddenDir;
     const first = move(st,dir);
     const result = first.hitTrap ? first : move(st,dir);
     assert(result.hitTrap);
-    if (i === st.maxRetries) verifyReroll(st, result);
+    assert(!result.rerolled && !result.nextState);
+    assert.deepEqual(st.pos,st.start);
   }
 }
 
@@ -123,8 +119,9 @@ function checkPack(st) {
   const fill = layout => layout.forEach(({place}) => assert(!act(st,'place',place).error));
   fill(layouts.find(l=>l !== matches[0]));
   assert(act(st,'submit').wrongSubmit);
-  const changed = act(structuredClone(st),'submit');
-  assert(changed.rerolled && changed.replacedState.variantId !== st.variantId);
+  const saved = structuredClone(st.placements);
+  for(let i=0;i<5;i++) assert(act(st,'submit').wrongSubmit);
+  assert.deepEqual(st.placements,saved);
   act(st,'clear');
   fill(matches[0]);
   assert(act(st,'submit').solved);

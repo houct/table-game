@@ -243,26 +243,6 @@
     });
   }
 
-  function retryDotsHtml(st) {
-    if (st.wrongPolicy !== 'retry-then-reroll' || !st.maxRetries) return '';
-    const totalLives = (st.maxRetries || 0) + 1;
-    const livesLeft = Math.max(0, totalLives - (st.retriesUsed || 0));
-    const themeMap = {
-      'blind-maze': { icon: '🕯️', label: '燭火' },
-      'monster-diner': { icon: '🍽️', label: '耐心' },
-      'potion-bench': { icon: '⚗️', label: '爐火' },
-      'chemical-mix': { icon: '🧪', label: '穩定' },
-      'symbol-lock': { icon: '🛡️', label: '安全' },
-      'seismic-locator': { icon: '📡', label: '額度' },
-    };
-    const meta = themeMap[st.type] || { icon: '🛡️', label: '穩定' };
-    const dots = Array.from({ length: totalLives }, (_, i) =>
-      `<span class="mg-life-dot ${i < livesLeft ? 'on' : 'off'}"></span>`
-    ).join('');
-    const isWarn = livesLeft <= 1;
-    return `<span class="mg-led-pill mg-life-pill ${isWarn ? 'warn' : ''}" title="共 ${totalLives} 次機會，熄滅歸零將重新洗牌">${meta.icon} ${meta.label} <span class="mg-life-dots">${dots}</span></span>`;
-  }
-
   function tutBtnHtml() {
     return `<button type="button" class="mg-tut-pill-btn" data-mg-tut="1" title="查看操作教學">❓ 教學</button>`;
   }
@@ -381,7 +361,6 @@
         <div class="mg-top-bar">
           <span class="mg-app-title">🧪 煉金魔藥台</span>
           <div class="mg-top-right">
-            ${retryDotsHtml(st)}
             ${tutBtnHtml()}
           </div>
         </div>
@@ -957,7 +936,6 @@
         <div class="mg-maze-status-strip">
           <span class="mg-led-pill">位置 (${px},${py})</span>
           <span class="mg-led-pill maze-key-slot ${st.hasKey ? 'lit' : ''}"><b>🗝️</b> ${st.hasKey ? '已持鑰匙' : '未取鑰匙'}</span>
-          ${retryDotsHtml(st)}
         </div>
 
         <div class="mg-stone-board ${isFreshTrap ? 'trap-flash' : ''}" id="mg-swipe-board" style="--maze-size:${ex}">
@@ -1184,7 +1162,6 @@
         <div class="mg-top-bar">
           <span class="mg-app-title">👾 奇幻酒館吧台</span>
           <div class="mg-top-right">
-            ${retryDotsHtml(st)}
             ${tutBtnHtml()}
           </div>
         </div>
@@ -1581,7 +1558,7 @@
     container.innerHTML = `<div class="mg-apparatus mg-vault-lock">
       <div class="mg-top-bar">
         <span class="mg-app-title">🔐 幾何密碼鎖</span>
-        <div class="mg-top-right">${retryDotsHtml(st)}${tutBtnHtml()}</div>
+        <div class="mg-top-right">${tutBtnHtml()}</div>
       </div>
       <div class="vault-case ${isSolved ? 'open' : ''} ${unlock ? 'unlocking' : jammed ? 'jammed' : ''}">
         <div class="vault-inside" aria-hidden="true"><span>✦</span></div>
@@ -1595,7 +1572,7 @@
         </div>
       </div>
       <div class="vault-status" role="status">${isSolved ? '保險箱已開啟' :
-        jammed ? (st.retriesUsed ? '密碼不符，還有一次機會' : '算式已更換') : '扳動把手解鎖'}</div>
+        jammed ? '密碼不符，請核對算式' : '扳動把手解鎖'}</div>
     </div>`;
     const root = container.firstElementChild;
     const submit = root.querySelector('#mg-lock-submit');
@@ -2053,7 +2030,7 @@
             <button type="button" class="mg-key-ghost" id="mg-laser-clear" ${disabled}>收鏡</button>
             <button type="button" class="mg-key-ghost" id="mg-laser-review" ${!trace || isSolved?'disabled':''}>↻ 回看</button>
             ${energy>0 ? '<button type="button" class="mg-key-amber" id="mg-laser-fire">試射</button>'
-              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${disabled}>換圖重抽</button>`}`}
+              : `<button type="button" class="mg-key-amber" id="mg-laser-reset" ${disabled}>補充能量</button>`}`}
         </div>
       </div>`;
     const lab = container.querySelector('.mg-laser-lab');
@@ -2174,7 +2151,7 @@
         {
           label: '規則限制',
           items: [
-            '共有 1 次修正機會；再次失敗將重新洗牌配方。',
+            '比例不符可重新排列。',
           ],
         },
       ],
@@ -2187,7 +2164,7 @@
     'blind-maze': {
       icon:'🗺️', title:'暗室盲走迷宮', subtitle:'聽隊友導航，帶鑰匙走到右上角',
       diagram:'pad 走一格|key 取鑰匙|door 到達出口',
-      footnote:'報座標，聽隊友指路。觸發機關會熄一盞燭火，回到起點。',
+      footnote:'報座標，聽隊友指路。觸發機關回到起點，地圖不變。',
     },
     'monster-diner': {
       icon: '🍽️',
@@ -2203,7 +2180,7 @@
         {
           label: '規則限制',
           items: [
-            '送餐錯誤超過修正次數後，菜單將重新洗牌。',
+            '送餐錯誤可重新排列。',
           ],
         },
       ],
@@ -2266,7 +2243,7 @@
     'dorm-assign': {
       icon:'🏠', title:'寶可夢宿舍分配表', subtitle:'依線索安排八個房間，住滿後點名',
       diagram:'hand 選住客|house 點房入住|⇄ 對調房間',
-      footnote:'長按房間切換「？暫定／圖釘確認／清除」。連點住客兩下可退房，點名有兩次機會。',
+      footnote:'長按房間切換「？暫定／圖釘確認／清除」。連點住客兩下可退房。',
     },
     'seismic-locator': {
       icon:'📡', title:'地震波定位台', subtitle:'依三站的紀錄，判斷震央與規模',
@@ -2616,7 +2593,7 @@
       init = {
         type: 'potion-bench',
         variantId: 'preview-v1',
-        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        wrongPolicy: card.wrongPolicy || 'fixed-retry',
         maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
         retriesUsed: 0,
         attempts: 0,
@@ -2655,7 +2632,7 @@
         visited: ['1,1'],
         _keyPos: [5, 2],
         _traps: [[1,5],[2,2],[2,6],[6,1],[6,4],[6,5]],
-        wrongPolicy: 'retry-then-reroll',
+        wrongPolicy: 'fixed-retry',
         maxRetries: 2,
         retriesUsed: 0,
       };
@@ -2663,7 +2640,7 @@
       init = {
         type: 'monster-diner',
         variantId: 'preview-d1',
-        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        wrongPolicy: card.wrongPolicy || 'fixed-retry',
         maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
         retriesUsed: 0,
         attempts: 0,
@@ -2690,7 +2667,7 @@
         type: 'symbol-lock',
         variantId: 'preview-l1',
         equation: '▲ × ● + ■ = 29',
-        wrongPolicy: card.wrongPolicy || 'retry-then-reroll',
+        wrongPolicy: card.wrongPolicy || 'fixed-retry',
         maxRetries: typeof card.maxRetries === 'number' ? card.maxRetries : 1,
         retriesUsed: 0,
         attempts: 0,
@@ -2762,7 +2739,7 @@
         b2Pos: [2, 4],
         _b1Type: 'NS',
         _b2Type: 'EN',
-        wrongPolicy: 'retry-then-reroll',
+        wrongPolicy: 'fixed-retry',
         maxRetries: 1,
         retriesUsed: 0,
         attempts: 0,
@@ -2850,7 +2827,7 @@
         ],
         _epicenter: 'D5',
         _magnitude: '3.2',
-        wrongPolicy: 'retry-then-reroll',
+        wrongPolicy: 'fixed-retry',
         maxRetries: 1,
         retriesUsed: 0,
         attempts: 0,
@@ -2892,13 +2869,8 @@
     if (st.type === 'potion-bench' && action === 'submit') {
       const ok = st._answer.every((c, i) => payload.sequence[i] === c);
       if (ok) return { solved: true, message: '✨（預覽試玩）魔藥煉製成功！' };
-      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
-        st.retriesUsed += 1;
-        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '💨（預覽試玩）配方有誤！還有 1 次修正機會！' };
-      }
-      st.retriesUsed = 0;
-      st.attempts += 1;
-      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '💨（預覽試玩）配方不對，大釜冒黑煙重置！' };
+      st.retriesUsed++;
+      return {solved:false,wrongSubmit:true,cooldownMs:cdMs,message:'請再核對配方。'};
     }
     if (st.type === 'balance-scale') {
       if (action === 'start') {
@@ -2963,24 +2935,7 @@
           st.hasKey = false;
           st.consecutiveUp = 0;
           st.visited = ['1,1'];
-          if (st.wrongPolicy === 'retry-then-reroll' && (st.retriesUsed || 0) < (st.maxRetries || 0)) {
-            st.retriesUsed = (st.retriesUsed || 0) + 1;
-            const livesLeft = (st.maxRetries || 0) + 1 - st.retriesUsed;
-            return {
-              hitTrap: true,
-              rerolled: false,
-              message:
-                livesLeft > 1
-                  ? `💥 觸發暗室機關傳回起點！燭火剩 ${livesLeft} 盞。`
-                  : '🕯️ 觸發暗室機關傳回起點！僅剩最後 1 盞燭火，再錯將換圖重抽！',
-            };
-          }
-          st.retriesUsed = 0;
-          return {
-            hitTrap: true,
-            rerolled: true,
-            message: '🕯️（預覽試玩）燭火全數熄滅，暗室機關已重組換圖！',
-          };
+          return {hitTrap:true,message:'觸發機關，回到起點。'};
         }
         st.pos = [x, y];
         st.consecutiveUp = nextUp;
@@ -2999,13 +2954,8 @@
     if (st.type === 'monster-diner' && action === 'submit') {
       const ok = st._answer.every((id, i) => payload.sequence[i] === id);
       if (ok) return { solved: true, message: '🍽️（預覽試玩）完美上菜！' };
-      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
-        st.retriesUsed += 1;
-        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '💢（預覽試玩）餐點順序有誤！還有 1 次修正機會！' };
-      }
-      st.retriesUsed = 0;
-      st.attempts += 1;
-      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '💢（預覽試玩）送錯餐點，菜單已重新洗牌！' };
+      st.retriesUsed++;
+      return {solved:false,wrongSubmit:true,cooldownMs:cdMs,message:'請重新排列餐點。'};
     }
     if (st.type === 'hanoi-tower') {
       if (action === 'reset') {
@@ -3035,13 +2985,8 @@
       if (String(payload.code) === st._answer) {
         return { solved: true, message: `🔓（預覽試玩）密碼 ${st._answer} 正確，保險箱已開啟！` };
       }
-      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
-        st.retriesUsed += 1;
-        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: '🔒（預覽試玩）密碼錯誤！還有 1 次修正機會！' };
-      }
-      st.retriesUsed = 0;
-      st.attempts += 1;
-      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '🔒（預覽試玩）密碼鎖已重置！' };
+      st.retriesUsed++;
+      return {solved:false,wrongSubmit:true,cooldownMs:cdMs,message:'請重新核對算式。'};
     }
     if (st.type === 'laser-array') {
       if (action === 'toggleMirror') {
@@ -3057,10 +3002,7 @@
       }
       if (action === 'reset') {
         st.energyLeft = 3;
-        st.mirrors.forEach((m) => { m.state = 0; });
-        st.lastTrace = null;
-        st.traceStale = false;
-        return { solved: false, message: '🔄（預覽試玩）已重置能量與鏡面！' };
+        return {solved:false,message:'能量已補滿。'};
       }
       if (action === 'fire') {
         if (st.energyLeft <= 0) return { error: '能量已耗盡，請重置！' };
@@ -3111,8 +3053,8 @@
     } else if (st.type === 'chemistry-lab') {
       const resetV = (id) => ({ items: [], state: 'EMPTY', label: id === 'finalFlask' ? '待合成' : '空燒杯', ph: null });
       if (action === 'reset') {
-        previewStates.delete(card.code);
-        getPreviewMinigameState(card);
+        for (const id of Object.keys(st.vessels)) st.vessels[id]=resetV(id);
+        st.lastPhTest=null; st.safetyLeft=3;
         return { solved: false, message: '🔄（預覽試玩）已重置實驗台' };
       }
       if (action === 'clearVessel') {
@@ -3207,7 +3149,7 @@
         st.safetyLeft = 2;
         return { solved: false, message: '🔄（預覽試玩）已重置南岸（航次 7/7）' };
       }
-      if (st.safetyLeft <= 0) return { error: '安全額度已耗盡，請點擊下方重抽！' };
+      if (st.safetyLeft <= 0) return { error: '安全額度已耗盡，請重回南岸！' };
       if (action === 'board') {
         const id = String(payload?.spiritId || '');
         const bank = st.boatSide === 'L' ? st.left : st.right;
@@ -3263,13 +3205,6 @@
         st.poursUsed = 0;
         st.lastPour = null;
         return { solved: false, message: '↺（預覽試玩）已倒回大壺、步數歸零！' };
-      }
-      if (action === 'reroll') {
-        st.amounts = [st.caps[0], 0, 0];
-        st.poursUsed = 0;
-        st.lastPour = null;
-        st.attempts = (st.attempts || 0) + 1;
-        return { solved: false, rerolled: true, message: '🔄（預覽試玩）已更換一組新題庫！' };
       }
       if (action === 'pour') {
         const from = Number(payload?.from);
@@ -3334,13 +3269,6 @@
         st.inserted = false;
         return { solved: false, message: '↺（預覽試玩）已還原至初始彩磚排列！' };
       }
-      if (action === 'reroll') {
-        st.board = (st._initBoard || st.board).map((row) => [...row]);
-        st.moves = 0;
-        st.inserted = false;
-        st.attempts = (st.attempts || 0) + 1;
-        return { solved: false, rerolled: true, message: '🔄（預覽試玩）已更換一組新彩磚陣！' };
-      }
       if (action === 'slide') {
         const r = Number(payload?.r);
         const c = Number(payload?.c);
@@ -3401,13 +3329,8 @@
       const issues = [];
       if (epi !== st._epicenter) issues.push('震央座標偏移');
       if (mag !== st._magnitude) issues.push('芮氏規模誤差');
-      if (st.wrongPolicy === 'retry-then-reroll' && st.retriesUsed < st.maxRetries) {
-        st.retriesUsed += 1;
-        return { solved: false, wrongSubmit: true, cooldownMs: cdMs, message: `⚠️（預覽）${issues.join('、')}，還有 1 次修正機會！` };
-      }
-      st.retriesUsed = 0;
-      st.attempts = (st.attempts || 0) + 1;
-      return { solved: false, rerolled: true, wrongSubmit: true, cooldownMs: cdMs, message: '📡（預覽）警報額度耗盡，已重新測報！' };
+      st.retriesUsed++;
+      return {solved:false,wrongSubmit:true,cooldownMs:cdMs,message:'請核對震央和規模。'};
     }
     if (st.type === 'magnet-twins') {
       const samePos = (p1, p2) => p1 && p2 && p1[0] === p2[0] && p1[1] === p2[1];
@@ -4073,7 +3996,6 @@
       </div>
       <div class="mg-pack-meters">${selected ? `<b class="mk-bag-selection">${selected.label} · ${turnFor(selected) * 90}°</b>` : ''}
         <span class="mg-led-pill lit">已裝 ${count} / ${st.items.length}</span>
-        <span class="mg-led-pill">剩餘驗證 ${st.maxRetries - st.retriesUsed} / ${st.maxRetries}</span>
       </div>
       <div class="mg-pack-workspace">
         <div class="mg-pack-case">
@@ -4470,7 +4392,6 @@
         <div class="mg-top-bar">
           <span class="mg-app-title">🌋 地震波定位台</span>
           <div class="mg-top-right">
-            ${retryDotsHtml(st)}
             ${tutBtnHtml()}
           </div>
         </div>
