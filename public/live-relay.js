@@ -5,6 +5,8 @@ window.LiveCast = (() => {
   const byId = id => document.getElementById(id);
   const stage = byId('live-stage');
   const panels = byId('live-views');
+  const picker = byId('live-picker');
+  const change = byId('live-change');
   const remote = byId('live-desk');
   const pages = byId('remote-pages');
   pages.innerHTML = byId('wall-pages').innerHTML;
@@ -121,7 +123,12 @@ window.LiveCast = (() => {
   }
   function send(action, options = {}) {
     if (!socket.connected) return showToast('連線中斷，請稍候再試','error');
-    socket.timeout(6000).emit('gm:live',{action,...options},(err,res)=>{
+    const display = isBoardMode && !boardState?.director;
+    if (display && !boardState?.authorized) return showToast('請先由主持人授權轉播。','info');
+    const command = display
+      ? {action,code:options.code,roomId:boardState.roomId,startedAt:boardState.startedAt}
+      : {action,...options};
+    socket.timeout(6000).emit(display ? 'board:live' : 'gm:live',command,(err,res)=>{
       if (err || !res?.ok) showToast(res?.error || '轉播指令未送達，請再試一次','error');
       else if (action === 'show' && !isBoardMode && !project.disabled && !displayCount(currentState?.liveDesk)) {
         enterBoardModeFromGM();
@@ -175,6 +182,7 @@ window.LiveCast = (() => {
     const button = e.target.closest('[data-live]');
     if (!button) return;
     const {live,code,number} = button.dataset;
+    if (picker.contains(button)) picker.close();
     if (live === 'show') start(code);
     else if (live === 'grant' || live === 'revoke') send(live,{number});
     else if (live === 'stop') send(live);
@@ -182,16 +190,32 @@ window.LiveCast = (() => {
   byId('board-case-grid').addEventListener('keydown',e=>{
     if (!e.target.dataset.live || !['Enter',' '].includes(e.key)) return;
     e.preventDefault();
-    e.target.click();
+    if (!e.repeat) e.target.click();
   });
   document.addEventListener('keydown',e=>{
-    if (e.key === 'Escape' && !stage.classList.contains('hidden') && boardState?.director) send('stop');
+    if (e.key === 'Escape' && !e.repeat && !picker.open &&
+        !stage.classList.contains('hidden') && boardState?.authorized) send('stop');
   });
   byId('live-leave').onclick = () => byId('btn-board-back-gm').click();
 
+  // Only show the role and holder names already visible on this scoreboard.
+  // In particular, the public selector never groups the two halves of a pair.
+  function renderChoices(state) {
+    const choices=state.overview.filter(item=>!item.solved).map(item=>
+      `<button type="button" data-live="show" data-code="${escapeHtml(item.code)}">
+        <strong>${escapeHtml(item.character || item.title)}</strong><span>${escapeHtml(item.ownerName)}</span>
+      </button>`);
+    html(byId('live-choices'),choices.join(''));
+  }
+  change.onclick = () => {
+    if (!boardState?.authorized || !boardState.live?.length) return;
+    renderChoices(boardState);
+    picker.showModal();
+  };
+
   function tile(state, item) {
-    return state.director && !item.solved && state.status === 'playing'
-      ? `role="button" tabindex="0" data-live="show" data-code="${escapeHtml(item.code)}" title="轉播這一關"` : '';
+    return state.authorized && !item.solved && state.status === 'playing'
+      ? `role="button" tabindex="0" data-live="show" data-code="${escapeHtml(item.code)}" aria-label="轉播 ${escapeHtml(item.character || item.title)} · ${escapeHtml(item.ownerName)}"` : '';
   }
 
   function button(state, item) {
@@ -267,17 +291,18 @@ window.LiveCast = (() => {
     byId('live-current').textContent = live ? '正在播 ' + title :
       scoresOnly ? '只看分數免授權' :
       !playing ? (connected ? '已授權轉播' : '尚未連接記分板') + (lobby && connected ? '，開局後就能選台' : '') :
-      connected ? '點任務，播給大家看' : '點任務，在這台播放';
+      connected ? '點任務，或在記分板點角色' : '點任務，在這台播放';
     const summary = devices.querySelector('summary');
     summary.textContent = scoresOnly ? '想播任務？核對筆電上的投影編號' :
       waiting.length ? `管理螢幕 · ${connected} 台可轉播，${waiting.length} 台僅記分板` :
       connected ? `管理螢幕 · ${connected} 台已連線` : screens.length ? '管理投影裝置' : '用另一台電腦投影';
     html(byId('live-screens'),screens.map(s =>
       `<div class="live-device">
-        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'已授權':'僅記分板'}</span>
+        <span>投影 ${s.number} · ${!s.online?'離線':s.automatic?'已自動授權':s.authorized?'可點角色轉播':'僅記分板'}</span>
         <button type="button" data-live="${s.authorized?'revoke':'grant'}" data-number="${s.number}"
           aria-label="${s.authorized?'撤回授權':'授權轉播'} 投影 ${s.number}">${!s.online?'移除':s.authorized?'撤回授權':'授權轉播'}</button>
       </div>`).join('') +
+      (waiting.length ? '<p>授權後，筆電也能選台和停止全場轉播。</p>' : '') +
       (data.hostDisplays ? '<div>主持人記分板 · 已連線</div>' : '') +
       (!connected && !waiting.length ? `<p>在筆電開啟主持人首頁，選「記分板」並輸入房號 ${escapeHtml(state.roomId)}。</p>` : ''));
     byId('live-channels').hidden = !playing || scoresOnly;
@@ -433,6 +458,9 @@ window.LiveCast = (() => {
 
   let views = [], showing = '';
   function clear() {
+    if (picker.open) picker.close();
+    html(byId('live-choices'),'');
+    byId('board-playing-stage').inert=false;
     views.forEach(v=>v.dispose());
     views = [];
     showing = '';
@@ -444,8 +472,9 @@ window.LiveCast = (() => {
   function render(state) {
     const {live, director, screenNumber, authorized} = state;
     const access = byId('live-access');
-    access.textContent = director ? '點角色轉播' : screenNumber
-      ? '投影編號 ' + screenNumber + (authorized?' · 已授權轉播':' · 僅記分板') : '';
+    const hint = state.status==='lobby' ? '開局後可點角色轉播' : '點角色轉播';
+    access.textContent = director ? hint : screenNumber
+      ? '投影編號 ' + screenNumber + (authorized?' · '+hint:' · 僅記分板') : '';
     access.hidden = !access.textContent || state.status !== 'playing';
     const lobbyAccess = byId('live-lobby-access');
     lobbyAccess.textContent = access.textContent;
@@ -457,16 +486,19 @@ window.LiveCast = (() => {
     const key = state.roomId + '/' + live.map(o=>o.code).join('/');
     const item = live[0];
     if (showing !== key) {
+      const keyboard = byId('board-case-grid').contains(document.activeElement);
       clear();
       showing = key;
       stage.classList.remove('hidden');
-      stage.querySelector('.live-stop').hidden = !director;
+      byId('board-playing-stage').inert=true;
+      if (keyboard) change.focus({preventScroll:true});
       byId('live-leave').textContent = director ? '返回控場' : '離開投影';
       document.body.classList.add('live-open');
       panels.classList.toggle('dual',live.length > 1);
       byId('live-title').textContent = item.title.split('・')[0];
       views = live.map(createView);
     }
+    if (picker.open) renderChoices(state);
     live.forEach((view,i)=>views[i].update(view));
     const st = item.minigameState;
     byId('live-floor').textContent = item.mgFloor || '';

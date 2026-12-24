@@ -27,7 +27,16 @@
 }
 .role-cell::before {content:"";position:absolute;inset:3px;z-index:-1;border:1px solid #aec9ed15;border-radius:inherit;}
 .role-cell[data-live] {cursor:pointer;}
-.role-cell[data-live]:hover {border-color:#ffdd8e;background:#2e4862;}
+.role-cell[data-live]:is(:hover,:focus-visible) {
+  z-index:1;outline:2px solid #ffdc88;outline-offset:-1px;border-color:#fff0b9;
+  background:linear-gradient(145deg,#3a5266,#172b41);box-shadow:0 6px 16px #0007,inset 0 0 16px #f9c35a24;
+}
+.role-cell[data-live]:is(:hover,:focus-visible)::after {
+  content:"▶ 轉播";position:absolute;bottom:4cqh;
+  color:#ffdf91;font:800 min(9cqw,14cqh,2vh)/1.15 system-ui;letter-spacing:.08em;
+}
+.role-cell[data-live]:is(:hover,:focus-visible) small {visibility:hidden;}
+.role-cell[data-live]:is(:hover,:focus-visible):not(:has(small)) :is(.role-identity,strong) {transform:translateY(-8cqh);}
 .role-identity {display:flex;align-items:center;justify-content:center;gap:4cqw;max-width:94%;font:850 min(13cqw,22cqh,3.1vh)/1.2 system-ui;color:#fff4d8;}
 .role-seal {
   flex:none;display:inline-grid;place-items:center;width:1.6em;aspect-ratio:1;border-radius:50%;border:1px solid var(--gem);
@@ -68,6 +77,8 @@
 #board-feed>div:first-child {background:#194542;color:#9df1d6;}
 #board-feed>div.announcement {color:#ffdf97;}
 @media (prefers-reduced-motion:no-preference) {
+  .role-cell[data-live],.role-cell[data-live] :is(.role-identity,strong) {transition:transform .14s ease-out,box-shadow .14s ease-out;}
+  .role-cell[data-live]:is(:hover,:focus-visible) {transform:translateY(-3px);}
   .role-cell.new-solve {animation:star-score .84s ease-out;}
   #wall-reveal line {stroke-dasharray:1;animation:wall-thread .56s ease-out;}
   #wall-reveal section {animation:wall-pair .42s .45s ease-out both;}

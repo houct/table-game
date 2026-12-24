@@ -18,8 +18,8 @@
   <link rel="stylesheet" href="/party-stage.css?v=3">
   <link rel="stylesheet" href="/atlas-hand.css?v=2">
   <link rel="stylesheet" href="/stele.css?v=26i">
-  <link rel="stylesheet" href="/live-relay.css?v=4">
-  <link rel="stylesheet" href="/role-wall.css?v=1">
+  <link rel="stylesheet" href="/live-relay.css?v=5">
+  <link rel="stylesheet" href="/role-wall.css?v=2">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -533,11 +533,19 @@
         <span class="live-lamp">現場轉播</span>
         <h2 id="live-title"></h2>
         <span id="live-floor"></span>
+        <button type="button" id="live-change" aria-haspopup="dialog" aria-controls="live-picker">換台</button>
         <button type="button" data-live="stop" class="live-stop">返回記分板</button>
         <button type="button" id="live-leave">離開投影</button>
       </header>
       <div id="live-views"></div>
       <footer><span id="live-note"></span><span id="live-score"></span></footer>
+      <dialog id="live-picker" aria-labelledby="live-picker-title" closedby="any">
+        <header>
+          <h3 id="live-picker-title">選擇轉播角色</h3>
+          <form method="dialog"><button type="submit">取消</button></form>
+        </header>
+        <div id="live-choices"></div>
+      </dialog>
     </section>
 
     <!-- 通關慶祝 -->
@@ -983,7 +991,7 @@
   <script data-camera src="/minigames-ui.js?v=29"></script>
   <script src="/stele.js?v=26i"></script>
   <script src="/atlas-hand.js?v=2"></script>
-  <script src="/live-relay.js?v=4"></script>
+  <script src="/live-relay.js?v=5"></script>
   <script src="/role-wall.js?v=1"></script>
   <script src="/app.js?v=29"></script>
 </body>

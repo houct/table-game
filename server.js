@@ -779,13 +779,15 @@ function floorInfo(stage) {
 
 // One shuffled order per round, independent of deck numbering and ownership.
 // Player actions still need their mission codes. Public screens get slot ids.
+const usesWallSlots = room => room.deck?.deckId === POKEMON_DECK_ID || room.deck?.isDevelopmentDeck;
+const wallSlot = index => 'slot-' + index;
 function roleOverview(room, missions, entries, screen = false) {
-  if (!(room.deck?.deckId === POKEMON_DECK_ID || room.deck?.isDevelopmentDeck)) return entries;
+  if (!usesWallSlots(room)) return entries;
   if (!room.startedAt) return [];
   if (room.wallOrder?.round !== room.startedAt) {
     room.wallOrder = {round:room.startedAt, codes:shuffle(missions.map(m=>m.missionCode))};
   }
-  const ids = new Map(room.wallOrder.codes.map((code,i)=>[code,screen ? 'slot-'+i : code]));
+  const ids = new Map(room.wallOrder.codes.map((code,i)=>[code,screen ? wallSlot(i) : code]));
   const cards = new Map(entries.map(c=>[c.code,c]));
   const partners = new Map();
   const groups = new Map();
@@ -1593,16 +1595,41 @@ io.on('connection', (socket) => {
     }
   });
 
+  function applyLiveControl(room, payload, callback) {
+    const error = relay.control(room, getActiveMissions(room), payload);
+    if (error) return callback({error});
+    callback({ok:true});
+    broadcastRoomState(room,true);
+  }
+
   onRequest('gm:live', (payload, callback) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || player?.role !== 'gm') return callback({error:'限本房主持人操作轉播'});
     if (payload.action === 'project') {
       return callback({ok:true, roomId:room.id, ...relay.reserve(room,socket.id)});
     }
-    const error = relay.control(room, getActiveMissions(room), payload);
-    if (error) return callback({error});
-    callback({ok:true});
-    broadcastRoomState(room,true);
+    applyLiveControl(room, payload, callback);
+  });
+
+  // A display can change the shared program only while its own socket is
+  // granted. It never gets a GM login, the private wall or device management.
+  onRequest('board:live', ({roomId, startedAt, action, code: publicCode}, callback) => {
+    const room = rooms.get(socket.data.boardRoomId);
+    if (!room || room.id !== roomId || !room.boardSockets.has(socket.id) ||
+        !relay.projector(room,socket)?.authorized) {
+      return callback({error:'這台記分板尚未取得轉播授權。'});
+    }
+    if (action !== 'show' && action !== 'stop') return callback({error:'記分板僅能選台或停止轉播。'});
+    if (room.status !== 'playing' || startedAt !== room.startedAt) {
+      return callback({error:'遊戲場次已變更，請重新選擇角色。'});
+    }
+    let code = publicCode;
+    if (action === 'show' && usesWallSlots(room)) {
+      const order = room.wallOrder;
+      code = order?.round === startedAt && order.codes.find((_,i) => wallSlot(i) === publicCode);
+      if (!code) return callback({error:'找不到這張角色卡，請重新選擇。'});
+    }
+    applyLiveControl(room, {action,code}, callback);
   });
 
   onRequest('board:join', ({ roomId, screenKey }, callback) => {

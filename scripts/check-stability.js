@@ -333,7 +333,16 @@ async function multiplayer(url, clients, key, traits) {
   const screenA = client();
   const {screenKey,screenNumber:number} = await request(screenA,'board:join',{roomId});
   assert(number && screenKey);
+  const round = {roomId,startedAt:board.board.startedAt};
+  const slotFor = card => wall.find(entry=>entry.character===card.character).code;
+  const castFromBoard = (screen,action,code) => request(screen,'board:live',{...round,action,code});
+  async function denyCast(screen, payload) {
+    const res=await screen.timeout(5000).emitWithAck('board:live',{...round,...payload});
+    assert.ok(res.error,'Unexpected display access for '+payload.action);
+  }
   for (const spectator of [board, reader, screenA]) {
+    await denyCast(spectator,{action:'show',code:slotFor(stele())});
+    await denyCast(spectator,{action:'stop'});
     for (const action of ['project','show','grant','stop','revoke','page']) {
       const denied = await spectator.timeout(5000).emitWithAck('gm:live',{action,number,code:cardCode});
       assert(denied.error);
@@ -358,11 +367,31 @@ async function multiplayer(url, clients, key, traits) {
   await request(phone,'gm:live',{action:'stop'});
   gm.emit('board:leave');
   await until(()=>phone.state.liveDesk.hostDisplays===0,'laptop returned to console');
-  phone.disconnect();
   await direction('grant',{number});
+  await until(()=>screenA.board?.authorized,'grant scoreboard channel controls');
+  assert.deepEqual(screenA.board.overview,wall,'grant does not expose private mission codes or partners');
+  assert(!screenA.state && !screenA.board.director);
+  for (const action of ['grant','revoke','project','page']) {
+    await denyCast(screenA,{action,number,page:'rank'});
+  }
+  assert((await screenA.timeout(5000).emitWithAck('gm:live',{action:'show',code:cardCode})).error);
+  await denyCast(screenA,{action:'show',code:cardCode});
+  await denyCast(screenA,{action:'show',code:'slot-38'});
+  await denyCast(screenA,{action:'show',code:slotFor(stele()),startedAt:round.startedAt-1});
+  await denyCast(screenA,{action:'show',code:slotFor(stele()),roomId:'0000'});
+  assert(!screenA.board.live);
+  await castFromBoard(screenA,'show',slotFor(stele()));
+  await until(()=>phone.state.liveDesk.codes.includes(cardCode) && screenA.board.live?.[0]?.code===cardCode,
+    'projector selects a shuffled card and updates the phone');
+  const twin=hands().find(c=>c.twinRole==='B');
+  await request(phone,'gm:live',{action:'show',code:twin.code});
+  await until(()=>screenA.board.live?.[1]?.code===twin.code,'phone takes over selection');
+  await castFromBoard(screenA,'stop');
+  await until(()=>!phone.state.liveDesk.codes.length && !screenA.board.live,'projector stops the phone program');
+  phone.disconnect();
   for (const player of players) player.on('live:focus',focus=>{player.onAir = focus;});
   for (const card of hands().filter(c=>c.twinRole==='B')) {
-    await direction('show',{code:card.code});
+    await castFromBoard(screenA,'show',slotFor(card));
     await until(()=>screenA.board?.live?.[1]?.code===card.code, 'A and B on the same screen');
     const views = screenA.board.live;
     assert.deepEqual(views.map(v=>v.twinRole),['A','B']);
@@ -404,8 +433,12 @@ async function multiplayer(url, clients, key, traits) {
   await request(screenB,'board:join',{roomId,screenKey});
   await until(()=>screenB.board?.live?.[0]?.code===cardCode,'signed-in projector reconnected');
   assert.deepEqual(screenB.board.live[0].motion,values);
+  await castFromBoard(screenB,'show',slotFor(stele()));
   await direction('revoke',{number});
   await until(()=>!screenB.board.authorized && !screenB.board.live,'screen permission removed');
+  await denyCast(screenB,{action:'show',code:slotFor(twin)});
+  await denyCast(screenB,{action:'stop'});
+  assert.deepEqual(gm.state.liveDesk.codes,[cardCode]);
   await direction('grant',{number});
   await until(()=>screenB.board.live?.length===1,'screen authorized again');
   const reading = {cardCode, answer:answers.at(-1)};
@@ -426,9 +459,10 @@ async function multiplayer(url, clients, key, traits) {
   await until(()=>!screenB.board.live && !gm.state.liveDesk.codes.length,'automatic return to scores');
   await until(()=>camera===null,'camera stopped after completion');
   assert((await gm.timeout(5000).emitWithAck('gm:live',{action:'show',code:cardCode})).error);
+  await denyCast(screenB,{action:'show',code:slotFor(stele())});
   screenB.disconnect();
   await direction('revoke',{number});
-  console.log('Live relay: access, ten dual views, reconnect, revoke, stele and return OK');
+  console.log('Live relay: projector and phone handoff, ten dual views, reconnect, revoke, stele and return OK');
   for (const card of [stele(), sharedStele()]) {
     assert.equal(card.steleText, answers[0]);
     assert(!('answers' in card));
@@ -651,12 +685,17 @@ async function multiplayer(url, clients, key, traits) {
   // Four text challenges let us check all the music thresholds and the final roster.
   const conductor=client(), screen=client(), cast=[client(),client()];
   const show=await request(conductor,'room:create',{playerName:'Host',gmMode:true,deckId:'demo-20'});
-  await request(screen,'board:join',{roomId:show.roomId});
+  const demoDisplay=await request(screen,'board:join',{roomId:show.roomId});
+  await request(conductor,'gm:live',{action:'grant',number:demoDisplay.screenNumber});
   for(const [i,s] of cast.entries())await request(s,'room:join',{roomId:show.roomId,playerName:'Crew'+i});
   const challenges=require('../puzzles/demo-20.json').cards.slice(0,4);
   await request(conductor,'room:selectCards',{cardCodes:challenges.map(c=>c.code)});
   await request(conductor,'game:start');
   await until(()=>cast.every(s=>s.state?.status==='playing'),'four missions');
+  await until(()=>screen.board?.status==='playing','public demo scoreboard');
+  await request(screen,'board:live',{roomId:show.roomId, startedAt:screen.board.startedAt,
+    action:'show',code:screen.board.overview[0].code});
+  await until(()=>screen.board.live?.[0]?.code===challenges[0].code,'non-shuffled demo selection');
   for(const [i,c] of challenges.entries()){
     const owner=cast.find(s=>s.state.myCards.some(m=>m.code===c.code));
     await request(owner,'game:submitAnswer',{cardCode:c.code,answer:c.answers[0]});
