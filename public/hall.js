@@ -248,14 +248,20 @@ window.Hall = (() => {
     const reviews=open.filter(c=>c.reviewAt);
     const offline=state.players.filter(p=>!p.isGM&&!p.online);
     const el=$('host-brief');
-    el.replaceChildren();
+    let index = 0;
     for(const [text,action] of [
       ['已完成 '+state.party.solved+' / '+state.party.total+' 關',()=>filter('solved')],
       ['待驗收 '+reviews.length,()=>filter('review')],
       ['需關注 '+open.filter(c=>idle(c,state)).length,()=>filter('idle')],
       ['離線 '+offline.length,()=>document.querySelector('[data-gm-subtab="players"]').click()],
     ]) {
-      const b=document.createElement('button');b.textContent=text;b.onclick=action;el.append(b);
+      let button = el.children[index++];
+      if (!button) {
+        button = document.createElement('button');
+        el.append(button);
+      }
+      if (button.textContent !== text) button.textContent = text;
+      button.onclick = action;
     }
     function filter(key) {
       document.querySelector('[data-gm-subtab="cases"]').click();

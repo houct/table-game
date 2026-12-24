@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/relics.css?v=26h">
   <link rel="stylesheet" href="/workbench.css?v=29">
   <link rel="stylesheet" href="/instruments.css?v=26c">
-  <link rel="stylesheet" href="/hall.css?v=29">
+  <link rel="stylesheet" href="/hall.css?v=30">
   <link rel="stylesheet" href="/party-stage.css?v=3">
   <link rel="stylesheet" href="/atlas-hand.css?v=2">
   <link rel="stylesheet" href="/stele.css?v=26i">
@@ -378,19 +378,19 @@
 
           <!-- 極簡控場切換：案件控場 / 玩家狀態 -->
           <div class="gm-subtabs">
-            <button type="button" class="gm-subtab active" data-gm-subtab="cases">📋 任務與救援</button>
-            <button type="button" class="gm-subtab" data-gm-subtab="players">👥 玩家持牌狀態</button>
+            <button type="button" class="gm-subtab active" data-gm-subtab="cases">任務與救援</button>
+            <button type="button" class="gm-subtab" data-gm-subtab="players">玩家持牌狀態</button>
           </div>
 
           <!-- 控場分頁 1：未解優先的案件列表 -->
           <div id="gm-subpane-cases" class="gm-subpane active">
             <div class="section-header hand-toolbar" style="margin-bottom: 10px;">
-              <h4>🔑 題目、答案與線索位置 <span class="badge" id="gm-cards-count">0 題</span></h4>
+              <span id="gm-cards-count" class="muted-text small"></span>
               <div class="toolbar-controls">
-                <input id="input-gm-filter" type="text" class="filter-input" placeholder="🔍 搜尋題號、玩家或答案..." autocomplete="off" />
-                <select id="select-gm-status" class="filter-select">
+                <input id="input-gm-filter" type="search" class="filter-input" placeholder="搜尋玩家、任務或卡號" aria-label="搜尋玩家、任務或卡號" autocomplete="off" />
+                <select id="select-gm-status" class="filter-select" aria-label="任務狀態">
                   <option value="unsolved" selected>未完成任務</option>
-                  <option value="all">顯示全部題目</option>
+                  <option value="all">全部任務</option>
                   <option value="review">等待驗收</option>
                   <option value="idle">5 分鐘無操作</option>
                   <option value="solved">已完成任務</option>
@@ -1003,7 +1003,7 @@
   <button id="mail-notice" type="button" class="hidden" aria-live="polite"></button>
   <script src="/stability.js?v=26a"></script>
   <script src="/sound-desk.js?v=28"></script>
-  <script src="/hall.js?v=29"></script>
+  <script src="/hall.js?v=30"></script>
   <script src="/party-photo.js?v=1"></script>
   <script src="/party-stage.js?v=4"></script>
   <script src="/socket.io/socket.io.js"></script>
@@ -1029,6 +1029,6 @@
   <script src="/live-relay.js?v=7"></script>
   <script src="/role-wall.js?v=1"></script>
   <script src="/clue-exchange.js?v=1"></script>
-  <script src="/app.js?v=31r"></script>
+  <script src="/app.js?v=32"></script>
 </body>
 </html>

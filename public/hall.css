@@ -317,6 +317,35 @@ body.is-gm-preview #btn-gm-preview-search {color:#ffe2a7;border-color:#b3884b;}
 
 .board-mode .board-header {flex-wrap:wrap;gap:12px;}
 .board-mode .board-progress-center {min-width:165px;}
+#gm-cards-container {grid-template-columns:minmax(0,1fr);gap:0;}
+.gm-task {border-bottom:1px solid var(--hall-line);color:#eff6ff;}
+.gm-task summary {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;
+  align-items:center;min-height:64px;cursor:pointer;list-style:none;padding:10px 6px;
+}
+.gm-task summary::-webkit-details-marker {display:none;}
+.gm-task summary::after {
+  content:"";width:7px;height:7px;border:solid #a8c2de;border-width:0 2px 2px 0;
+  transform:rotate(45deg);margin:0 5px 4px 0;
+}
+.gm-task[open] summary::after {transform:rotate(225deg);margin-bottom:-3px;}
+.gm-task summary:hover,.gm-task[open] {background:#96c8ff0d;}
+.gm-task strong,.gm-task small {display:block;overflow-wrap:anywhere;line-height:1.45;}
+.gm-task strong {font-size:15px;}
+.gm-task small,.gm-status,.gm-number {font-size:13px;color:#aec7e0;}
+.gm-number {font-variant-numeric:tabular-nums;}
+.gm-task.attention .gm-status {color:var(--hall-gold);}
+.gm-task.solved .gm-status {color:#7ce5c3;}
+.gm-tools {padding:0 8px 14px;}
+.gm-task-actions {display:flex;gap:8px;flex-wrap:wrap;}
+.gm-task-actions p {width:100%;font-size:14px;margin:0;color:#c7d9ea;overflow-wrap:anywhere;}
+.gm-console-section :is(.gm-task-actions button,.gm-subtab,.gm-transfer-select,.gm-hand-chip,#host-brief button,#input-gm-filter,#select-gm-status) {
+  min-height:44px;touch-action:manipulation;
+}
+.gm-tools .gm-transfer-select {width:100% !important;margin-top:10px;border-radius:8px;}
+#gm-subpane-cases .toolbar-controls {display:flex;flex:1;gap:8px;flex-wrap:wrap;}
+#input-gm-filter {min-width:0;flex:1 1 160px;}
+#select-gm-status {flex:0 1 auto;}
 .board-mode .board-header-right {flex-wrap:wrap;}
 .board-mode .board-header :is(.board-room-tag,.btn,.board-stat-pill,.board-progress-label) {white-space:nowrap;}
 @media(max-width:720px){

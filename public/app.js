@@ -1579,6 +1579,10 @@ document.querySelectorAll('.gm-subtab').forEach((btn) => {
     document.querySelectorAll('.gm-subtab').forEach((b) => b.classList.toggle('active', b === btn));
     document.getElementById('gm-subpane-cases').classList.toggle('hidden', target !== 'cases');
     document.getElementById('gm-subpane-players').classList.toggle('hidden', target !== 'players');
+    if (currentState?.me?.isGM) {
+      if (target === 'players') renderGmPlayersHands(currentState);
+      else renderGmCards(currentState);
+    }
   });
 });
 
@@ -3519,6 +3523,7 @@ window.openOverviewModal = () => {
   const modal = document.getElementById('modal-overview');
   if (modal) modal.classList.remove('hidden');
   if (currentState) {
+    renderOverview(currentState);
     lastSeenFeedCount = (currentState.chat || []).filter((m) => m.type === 'system' || m.type === 'gm').length;
   }
   document.getElementById('top-overview-dot')?.classList.add('hidden');
@@ -3750,7 +3755,10 @@ socket.on('notes:synced', ({ content, updatedBy }) => {
 });
 
 // 玩家管理彈窗
-el.btnOpenPlayers.addEventListener('click', () => el.modalPlayers.classList.remove('hidden'));
+el.btnOpenPlayers.addEventListener('click', () => {
+  el.modalPlayers.classList.remove('hidden');
+  if (currentState) renderPlayersModal(currentState);
+});
 el.btnClosePlayers.addEventListener('click', () => el.modalPlayers.classList.add('hidden'));
 el.modalPlayers.querySelector('.modal-backdrop').addEventListener('click', () => el.modalPlayers.classList.add('hidden'));
 
@@ -3865,7 +3873,7 @@ socket.on('room:state', (state) => {
     if (!isBoardMode) switchView('game');
     renderGame(state);
     if (state.status === 'playing') {
-      startTimer(state.startedAt);
+      if (!timerInterval || previous?.startedAt !== state.startedAt) startTimer(state.startedAt);
     } else if (state.status === 'finished') {
       stopTimer();
       el.statTimer.textContent = formatDuration(state.finishedAt - state.startedAt);
@@ -4398,7 +4406,7 @@ function renderGame(state) {
   }
   renderOverview(state);
   renderChat(state);
-  renderPlayersModal(state);
+  if (!el.modalPlayers.classList.contains('hidden')) renderPlayersModal(state);
   updateMobileNavBadges(state);
 
   if (activePuzzleCode) {
@@ -4653,8 +4661,10 @@ function renderPuzzleModal(state) {
 }
 
 function renderGmPlayersHands(state) {
+  if (document.getElementById('gm-subpane-players').classList.contains('hidden')) return;
   const normalPlayers = state.players.filter((p) => !p.isGM);
   if (normalPlayers.length === 0) {
+    el.gmPlayersHands.previousMarkup = null;
     el.gmPlayersHands.innerHTML = `<div class="empty-slot">目前沒有一般玩家</div>`;
     return;
   }
@@ -4667,7 +4677,7 @@ function renderGmPlayersHands(state) {
         ? codes
             .map(
               (code) =>
-                `<button type="button" class="gm-hand-chip ${solvedSet.has(code) ? 'solved' : ''}" title="點擊移交此牌給其他玩家" onclick="promptGmTransferCard('${escapeHtml(code)}', '${escapeHtml(p.name)}')">${escapeHtml(code)} ⇄</button>`
+                `<button type="button" class="gm-hand-chip ${solvedSet.has(code) ? 'solved' : ''}" title="移交手牌" data-code="${escapeHtml(code)}" data-owner="${escapeHtml(p.id)}" onclick="promptGmTransferCard(this.dataset.code, this.dataset.owner)">${escapeHtml(code)} ⇄</button>`
             )
             .join('')
         : `<span class="muted-text small">（無手牌）</span>`;
@@ -4686,7 +4696,7 @@ function renderGmPlayersHands(state) {
             }
             ${
               !p.online
-                ? `<button class="btn btn-danger btn-xs" onclick="reclaimOffline('${escapeHtml(p.id)}', '${escapeHtml(p.name)}')">收回重發</button>`
+                ? `<button class="btn btn-danger btn-xs" data-name="${escapeHtml(p.name)}" onclick="reclaimOffline('${escapeHtml(p.id)}', this.dataset.name)">收回重發</button>`
                 : ''
             }
           </div>
@@ -4716,118 +4726,134 @@ function renderGmPlayersHands(state) {
       </div>`;
   }
 
-  el.gmPlayersHands.innerHTML = playersHtml + propsHtml;
+  const markup = playersHtml + propsHtml;
+  if (el.gmPlayersHands.previousMarkup !== markup) {
+    el.gmPlayersHands.innerHTML = markup;
+    el.gmPlayersHands.previousMarkup = markup;
+  }
 }
 
+// Keep tap targets and open controls mounted while other players make moves.
 function renderGmCards(state) {
-  const cards = state.gmCards || [];
   Hall.brief(state);
-  el.gmCardsCount.textContent = `${cards.length} 題`;
+  if (document.getElementById('gm-subpane-cases').classList.contains('hidden')) return;
 
+  const list = el.gmCardsContainer;
+  const round = state.roomId + '/' + state.startedAt;
+  if (list.dataset.round !== round) {
+    list.replaceChildren();
+    list.dataset.round = round;
+  }
   const keyword = el.inputGmFilter.value.trim().toUpperCase();
-  const statusFilter = el.selectGmStatus.value;
+  const status = el.selectGmStatus.value;
+  const rows = new Map(Array.from(list.children, row => [row.dataset.code, row]));
+  let previousRow = null;
+  let count = 0;
+  for (const card of state.gmCards || []) {
+    const idle = Hall.idle(card, state);
+    const matches = status === 'all' || (status === 'review' && card.reviewAt) ||
+      (status === 'idle' && idle) || (status === 'solved' && card.solved) ||
+      (status === 'unsolved' && !card.solved);
+    if (!matches || (keyword && ![card.code, card.cardNumber, card.title, card.ownerName]
+      .some(value => value?.toUpperCase().includes(keyword)))) continue;
 
-  const filtered = cards.filter((c) => {
-    if (statusFilter==='review' && !c.reviewAt) return false;
-    if (statusFilter==='idle' && !Hall.idle(c,state)) return false;
-    if (statusFilter === 'unsolved' && c.solved) return false;
-    if (statusFilter === 'solved' && !c.solved) return false;
-    if (!keyword) return true;
-    const ansStr = (c.answers || []).join(' ').toUpperCase();
-    return (
-      c.code.toUpperCase().includes(keyword) ||
-      (c.cardNumber || '').includes(keyword) ||
-      c.title.toUpperCase().includes(keyword) ||
-      (c.ownerName || '').toUpperCase().includes(keyword) ||
-      ansStr.includes(keyword)
-    );
-  });
+    let row = rows.get(card.code);
+    if (!row) {
+      row = document.createElement('details');
+      row.className = 'gm-task';
+      row.dataset.code = card.code;
+      row.innerHTML = '<summary><span class="gm-number"></span><span><strong></strong><small></small></span><span class="gm-status"></span></summary><div class="gm-tools"></div>';
+      row.addEventListener('toggle', () => {
+        if (row.open && row.isConnected) renderGmCards(currentState);
+      });
+    }
+    rows.delete(card.code);
+    if (!row.parentNode) {
+      if (previousRow) previousRow.after(row);
+      else list.prepend(row);
+    }
+    previousRow = row;
+    count++;
+    const label = card.solved ? '已完成' : card.reviewAt ? '待驗收' : idle ? '需關注' : '進行中';
+    const owner = card.ownerName + (card.ownerId && !card.ownerOnline ? '（離線）' : '');
+    const fields = [card.cardNumber || card.code, card.title, owner, label];
+    const key = JSON.stringify(fields);
+    if (row.dataset.info !== key) {
+      row.dataset.info = key;
+      row.classList.toggle('attention', !!card.reviewAt || !!idle);
+      row.classList.toggle('solved', !!card.solved);
+      row.firstElementChild.querySelectorAll('.gm-number,strong,small,.gm-status').forEach((node,i) => {
+        node.textContent = fields[i];
+      });
+    }
+    if (row.open) renderGmTools(row.lastElementChild, state, card);
+  }
+  for (const row of rows.values()) row.remove();
+  const countText = count ? '共 ' + count + ' 張任務卡' : '沒有符合條件的任務';
+  if (el.gmCardsCount.textContent !== countText) el.gmCardsCount.textContent = countText;
+}
 
-  if (filtered.length === 0) {
-    el.gmCardsContainer.innerHTML = `<div class="empty-slot">沒有符合篩選條件的題目</div>`;
+function renderGmTools(panel, state, card) {
+  const players = state.players.filter(p => !p.isGM);
+  const actions = [];
+  if (state.status === 'playing' && !card.solved) {
+    actions.push(LiveCast.button(state, card));
+    if (card.hint || card.customHint) {
+      actions.push('<button class="btn btn-secondary" data-action="hint">發送提示</button>');
+    }
+    actions.push('<button class="btn btn-ghost" data-action="custom">自訂提示</button>');
+    actions.push(card.verifyType === 'gm-approve'
+      ? '<button class="btn btn-primary" data-action="solve">審核過關</button>'
+      : '<button class="btn btn-ghost" data-action="solve">強制過關</button>');
+  }
+  const carriers = [...new Set((card.requiredClueLocations || []).map(loc => loc.carrierOwnerName))];
+  const info = [];
+  if (card.solved) info.push('已完成 · ' + (card.solvedBy || card.ownerName));
+  if (card.verifyType === 'gm-approve') info.push(card.puzzle);
+  if (card.props?.length) info.push('實體道具 · ' + card.props.join('、'));
+  if (card.onSolveNotice) info.push(card.onSolveNotice);
+  if (carriers.length) info.push('線索持有人 · ' + carriers.join('、'));
+  if (card.hintRevealed) info.push('已發送提示');
+  const markup = info.map(text => '<p>' + escapeHtml(text) + '</p>').join('') + actions.join('');
+  if (panel.previousMarkup !== markup) {
+    panel.previousMarkup = markup;
+    let controls = panel.firstElementChild;
+    if (!controls) {
+      controls = document.createElement('div');
+      controls.className = 'gm-task-actions';
+      panel.append(controls);
+    }
+    controls.innerHTML = markup;
+    controls.onclick = event => {
+      const action = event.target.closest('[data-action]')?.dataset.action;
+      if (action === 'hint') gmPushHint(card.code);
+      if (action === 'custom') gmPushCustomHint(card.code);
+      if (action === 'solve') gmForceSolve(card.code);
+    };
+  }
+  let select = panel.querySelector('select');
+  if (state.status !== 'playing' || players.length < 2) {
+    select?.remove();
     return;
   }
-
-  const normalPlayers = state.players.filter((p) => !p.isGM);
-
-  filtered.sort((a,b)=>Number(!!b.reviewAt)-Number(!!a.reviewAt));
-  el.gmCardsContainer.innerHTML = filtered
-    .map((c) => {
-      const transferCardCode = c.cardCode || c.code;
-      const transferOptions = normalPlayers
-        .map(
-          (p) =>
-            `<option value="${escapeHtml(p.id)}" ${p.id === c.ownerId ? 'selected' : ''}>${escapeHtml(p.name)}${p.online ? '' : '（離線）'}</option>`
-        )
-        .join('');
-
-      const clueLocHtml =
-        c.requiredClueLocations && c.requiredClueLocations.length
-          ? c.requiredClueLocations
-              .map(
-                (loc) =>
-                  `<div class="gm-clue-loc">🔑 所需線索在 <strong>${escapeHtml(loc.carrierCode)}</strong>（持牌：${escapeHtml(loc.carrierOwnerName)}）：${escapeHtml(loc.text)}</div>`
-              )
-              .join('')
-          : `<div class="muted-text small">（此題無外部線索）</div>`;
-
-      return `
-        <article class="gm-card-item ${c.solved ? 'solved' : ''} ${c.reviewAt?'for-review':''}">
-          ${c.reviewAt?'<strong class="case-flag">等待驗收</strong>':Hall.idle(c,state)?'<span class="case-flag">5 分鐘無操作</span>':''}
-          <div class="gm-card-top">
-            <div class="card-code-wrap">
-              <span class="card-code">${escapeHtml(c.cardNumber || c.code)}</span>
-              <span class="card-title">${escapeHtml(c.title)}</span>
-              <span class="gm-owner-tag ${c.ownerOnline ? '' : 'offline'}">持牌：${escapeHtml(c.ownerName)}</span>
-            </div>
-            <span class="card-status-badge ${c.solved ? 'status-solved' : 'status-open'}">
-              ${c.solved ? `✅ ${escapeHtml(c.solvedBy || '已解開')}` : '未解開'}
-            </span>
-          </div>
-
-          <div class="gm-card-body">
-            ${c.type==='minigame' && !c.answers?.length ? '' : `<div class="gm-answer-line">
-              <span class="gm-answer-label">${c.verifyType === 'gm-approve' ? '驗收方式' : '正確答案'}</span>
-              <code class="gm-answer-code">${c.verifyType === 'gm-approve' ? '📦 實體成品交給主持人審核' : escapeHtml((c.answers || []).join(' / '))}</code>
-            </div>`}
-            <div class="gm-puzzle-text">${escapeHtml(c.puzzle)}</div>
-            ${c.props && c.props.length ? `<div class="gm-prop-inline">📦 實體道具：${c.props.map((pr) => `✪ ${escapeHtml(pr)}`).join('、')}</div>` : ''}
-            ${c.onSolveNotice ? `<div class="gm-hint-preview revealed">🔔 過關連動：${escapeHtml(c.onSolveNotice)}</div>` : ''}
-            ${c.requiredClueLocations && c.requiredClueLocations.length ? `<div class="gm-clues-box">${clueLocHtml}</div>` : ''}
-            ${
-              c.hint || c.customHint
-                ? `<div class="gm-hint-preview ${c.hintRevealed ? 'revealed' : ''}">
-                    💡 ${c.hintRevealed ? '已公開提示' : '預設提示（未公開）'}：${escapeHtml(c.customHint || c.hint)}
-                  </div>`
-                : ''
-            }
-          </div>
-
-          <div class="gm-card-actions">
-            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-              ${LiveCast.button(state,c)}
-              ${
-                !c.solved
-                  ? `<button class="btn btn-secondary btn-xs" onclick="gmPushHint('${escapeHtml(c.code)}')">💡 推提示</button>
-                     <button class="btn btn-ghost btn-xs" onclick="gmPushCustomHint('${escapeHtml(c.code)}')">✏️ 自訂</button>
-                     <button class="btn ${c.verifyType === 'gm-approve' ? 'btn-primary' : 'btn-danger'} btn-xs" onclick="gmForceSolve('${escapeHtml(c.code)}')">${c.verifyType === 'gm-approve' ? '✅ 審核過關' : '⚡ 強制過關'}</button>`
-                  : ''
-              }
-              ${
-                normalPlayers.length > 1
-                  ? `<div class="gm-transfer-row">
-                       <span class="muted-text small">🔄 移交：</span>
-                       <select class="gm-transfer-select" onchange="gmTransferCard('${escapeHtml(transferCardCode)}', this.value, this)">
-                         ${transferOptions}
-                       </select>
-                     </div>`
-                  : ''
-              }
-            </div>
-          </div>
-        </article>`;
-    })
-    .join('');
+  if (!select) {
+    select = document.createElement('select');
+    select.className = 'gm-transfer-select';
+    select.setAttribute('aria-label', '移交' + card.title);
+    select.onchange = () => {
+      const target = select.value;
+      select.value = '';
+      gmTransferCard(card.cardCode || card.code, target);
+    };
+    panel.append(select);
+  }
+  const options = '<option value="">移交給其他玩家…</option>' + players
+    .filter(p => p.id !== card.ownerId && p.online)
+    .map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');
+  if (select.previousOptions !== options) {
+    select.innerHTML = options;
+    select.previousOptions = options;
+  }
 }
 
 window.gmTransferCard = (cardCode, targetPlayerId, selectEl) => {
@@ -4842,14 +4868,15 @@ window.gmTransferCard = (cardCode, targetPlayerId, selectEl) => {
   });
 };
 
-window.promptGmTransferCard = (cardCode, currentOwnerName) => {
+window.promptGmTransferCard = (cardCode, ownerId) => {
   if (!currentState) return;
-  const candidates = currentState.players.filter((p) => !p.isGM && p.name !== currentOwnerName);
+  const currentOwnerName = currentState.players.find(p => p.id === ownerId)?.name;
+  const candidates = currentState.players.filter(p => !p.isGM && p.id !== ownerId && p.online);
   if (candidates.length === 0) {
     showToast('目前沒有其他玩家可移交', 'info');
     return;
   }
-  const listText = candidates.map((p, i) => `${i + 1}. ${p.name}${p.online ? '' : '（離線）'}`).join('\n');
+  const listText = candidates.map((p, i) => `${i + 1}. ${p.name}${p.cardCount ? '' : '（無手牌）'}`).join('\n');
   const pick = prompt(`要將「${cardCode}」（目前：${currentOwnerName}）移交給哪位玩家？請輸入編號：\n${listText}`);
   if (!pick) return;
   const idx = Number(pick.trim()) - 1;
@@ -5418,7 +5445,8 @@ function renderAnswerSelector(state) {
 
 function renderOverview(state) {
   const isPoke = isPokemonDeck(state);
-  el.overviewGrid.innerHTML = state.overview
+  const modalOpen = !document.getElementById('modal-overview')?.classList.contains('hidden');
+  if (modalOpen) el.overviewGrid.innerHTML = state.overview
     .map(
       (o) => `
       <div class="ov-cell ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" onclick="selectOverviewCard('${escapeHtml(o.code)}')">
@@ -5429,7 +5457,6 @@ function renderOverview(state) {
     .join('');
 
   const allEvents = (state.chat || []).filter((m) => m.type === 'system' || m.type === 'gm');
-  const modalOpen = !document.getElementById('modal-overview')?.classList.contains('hidden');
   if (lastSeenFeedCount === null || modalOpen) {
     lastSeenFeedCount = allEvents.length;
     document.getElementById('top-overview-dot')?.classList.add('hidden');
@@ -5438,7 +5465,7 @@ function renderOverview(state) {
   }
 
   const feedEl = document.getElementById('overview-feed');
-  if (feedEl) {
+  if (modalOpen && feedEl) {
     const events = allEvents.slice(-100).reverse();
     feedEl.innerHTML = events.length
       ? events
@@ -5494,7 +5521,7 @@ function renderPlayersModal(state) {
   el.hostTools.classList.toggle('hidden', !isHost);
   el.claimHostWrap.classList.toggle('hidden', state.gmMode || isHost || !hostOffline);
 
-  el.gamePlayerList.innerHTML = state.players
+  const markup = state.players
     .map((p) => {
       const canReclaim = isHost && !p.online && !p.isGM;
       return `
@@ -5509,13 +5536,17 @@ function renderPlayersModal(state) {
           <div>
             ${
               canReclaim
-                ? `<button class="btn btn-danger btn-xs" onclick="reclaimOffline('${escapeHtml(p.id)}', '${escapeHtml(p.name)}')">收回重發手牌</button>`
+                ? `<button class="btn btn-danger btn-xs" data-name="${escapeHtml(p.name)}" onclick="reclaimOffline('${escapeHtml(p.id)}', this.dataset.name)">收回重發手牌</button>`
                 : `<span class="muted-text small">${p.online ? '在線' : '離線中'}</span>`
             }
           </div>
         </li>`;
     })
     .join('');
+  if (el.gamePlayerList.previousMarkup !== markup) {
+    el.gamePlayerList.innerHTML = markup;
+    el.gamePlayerList.previousMarkup = markup;
+  }
 }
 
 function renderVictoryModal(state) {
@@ -6163,7 +6194,8 @@ window.onManualAssignChange = (cardCode, playerId) => {
 };
 
 window.gmPushHint = (cardCode) => {
-  if (!confirm(`確定要向全場推送 ${cardCode} 的預設提示嗎？`)) return;
+  const card = currentState.gmCards?.find(c => c.code === cardCode);
+  if (!confirm(`要向全場發送《${card?.title || cardCode}》的提示嗎？\n\n${card?.customHint || card?.hint || ''}`)) return;
   socket.emit('gm:pushHint', { cardCode }, (res) => {
     if (res.error) showToast(res.error, 'error');
     else showToast(`已向全場推送 ${cardCode} 的提示！`, 'success');
