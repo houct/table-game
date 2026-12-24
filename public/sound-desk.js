@@ -1,10 +1,10 @@
-// Synthesized room score and local effects share one output mixer per document.
+// Room soundtrack and local effects share one output mixer per document.
 window.SoundDesk = (() => {
   const preferences='table-sound-v1';
   const settings={fx:60,music:32,mute:false};
   try { Object.assign(settings,JSON.parse(localStorage.getItem(preferences))); } catch {}
-  let ctx, effects, score, timer, beat=0, nextBeat=0, duckUntil=0;
-  let connection, active=false, roomId='', mode='home', stage='home', theme=0, follow=false;
+  let ctx, effects, score, duckUntil=0;
+  let connection, active=false, roomId='', mode='home', stage='home', follow=false;
   let audition=false, ready=false;
   let quarter=0, remaining=0, openUntil=0, round='';
   const last=new Map();
@@ -53,11 +53,7 @@ window.SoundDesk = (() => {
     effects.gain.setTargetAtTime(silent?0:settings.fx/100,ctx.currentTime,.01);
     const level = settings.music / 100 * (performance.now() < duckUntil ? 0.16 : 1);
     score.gain.setTargetAtTime(bg ? level : 0,ctx.currentTime,bg ? 0.23 : 0.04);
-    if (bg && !timer) {
-      nextBeat=ctx.currentTime+.035;
-      timer=setInterval(tick,100);
-      tick();
-    } else if(!bg && timer) { clearInterval(timer); timer=null; }
+    soundtrack();
   }
   function unlock(){
     try {
@@ -86,39 +82,63 @@ window.SoundDesk = (() => {
     env.gain.exponentialRampToValueAtTime(.0001,at+duration);
     osc.connect(env).connect(bus);osc.start(at);osc.stop(at+duration+.02);
   }
-  // Keep the same eight-bar theme as the players unlock each instrument.
-  const roots=[[50,46,53,48,50,43,46,48],[48,55,45,53,50,48,53,55]];
-  const motifs=[[12,19,26,22,19,14,19,24],[19,24,28,26,19,16,24,14]];
-  function tick() {
-    if (performance.now() < openUntil) return;
-    const length=stage==='lobby' ? .35 : stage==='finished' ? .61 :
-      remaining ? .245+.018*remaining : [.46,.425,.385,.35][quarter];
-    if(nextBeat<ctx.currentTime) nextBeat=ctx.currentTime+.02;
-    while(nextBeat<ctx.currentTime+.22){
-      const j=beat%8, bar=Math.floor(beat/8)%8;
-      const base=roots[theme][bar];
-      if(!j) {
-        note(score,base-12,nextBeat,length*9,.12,'sine',.24);
-        note(score,base+7,nextBeat,length*7,.06,'triangle',.35);
-      }
-      if(j===0||j===3||j===6||stage==='lobby'&&j===4||remaining&&j%2===0){
-        const pitch=base+motifs[theme][(j+bar*3)%8];
-        note(score,pitch,nextBeat,1.5,.072);
-        note(score,pitch+12,nextBeat,.46,.021,'triangle');
-      }
-      if(quarter>=1 && (j===2||j===5)) note(score,base+(j===2?19:24),nextBeat,.43,.048,'triangle');
-      if(quarter>=2 && j%2===0) note(score,base+(j===4?7:0),nextBeat,.32,.08,'triangle');
-      if(quarter>=3 && (j===1||j===5)) note(score,base+31,nextBeat,.64,.041);
-      if(remaining) {
-        // Low double pulse, tightening as the last three cases fall.
-        if(j%4===0) {
-          note(score,base-12,nextBeat,.19,.19,'sine',.005);
-          note(score,base-5,nextBeat+length*.64,.14,.095,'sine',.005);
-        }
-        if(j%2)note(score,base+(j===3?7:0),nextBeat,.24,.072,'triangle');
-      }
-      nextBeat+=length;beat++;
+  // Sound recorded one continuous 120s score. Overlap the listening ranges
+  // so each milestone starts on a new orchestration without a hard cut.
+  const sections = {
+    lobby:[0,24], start:[0,48], quarter:[24,72], half:[48,96],
+    approach:[72,96], sprint:[96,120], finish:[72,96], studio:[0,120],
+  };
+  let buffer, loading, track, launch, failed=false;
+  function retire() {
+    if (!track) return;
+    const {source,gain} = track;
+    const now=ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value,now);
+    gain.gain.linearRampToValueAtTime(0,now+.48);
+    source.stop(now+.5);
+    track=null;
+  }
+  function soundtrack() {
+    clearTimeout(launch);
+    if ((!active && !audition) || settings.mute || !settings.music || document.hidden) {
+      retire();
+      return;
     }
+    const section = audition ? 'studio' : stage==='finished' ? 'finish' :
+      stage!=='playing' ? 'lobby' : remaining ? 'sprint' :
+      ['start','quarter','half','approach'][quarter];
+    if (!buffer) {
+      if (loading || failed) return;
+      loading=fetch('/expedition.mp3?v=1')
+        .then(response=>{
+          if (!response.ok) throw Error('soundtrack');
+          return response.arrayBuffer();
+        })
+        .then(bytes=>ctx.decodeAudioData(bytes))
+        .then(decoded=>{buffer=decoded; soundtrack();})
+        .catch(()=>{failed=true; status.textContent='場地配樂載入失敗，請重新開啟聲音重試。';})
+        .finally(()=>{loading=null;});
+      return;
+    }
+    if (track?.section===section) return;
+    retire();
+    const wait=openUntil-performance.now();
+    if (wait>0) {
+      launch=setTimeout(soundtrack,Math.ceil(wait));
+      return;
+    }
+    const [from,to]=sections[section];
+    const source=ctx.createBufferSource(), gain=ctx.createGain();
+    source.buffer=buffer;
+    source.loop=true;
+    source.loopStart=from;
+    source.loopEnd=Math.min(to,buffer.duration);
+    source.connect(gain).connect(score);
+    gain.gain.setValueAtTime(0,ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(.76,ctx.currentTime+.48);
+    source.start(0,from);
+    track={source,gain,section};
   }
   function flourish(notes,step) {
     if(!active || !ctx || document.hidden || settings.mute || !settings.music)return;
@@ -162,13 +182,11 @@ window.SoundDesk = (() => {
     const sameRound=!entering && round===state.startedAt;
     const prevStage=stage, prevQuarter=quarter, prevLeft=remaining;
     mode=next;roomId=state.roomId;
-    theme=(state.deckTitle||'').includes('全明星')?1:0;
     stage=state.status||'lobby';
     round=state.startedAt;
     quarter=stage==='playing' ? state.party?.quarter||0 : 0;
     remaining=stage==='playing' ? state.party?.last?.length||0 : 0;
     if (!sameRound || prevStage!==stage) {
-      beat=0;
       openUntil=performance.now()+(state.party?.opensIn||0);
     }
     if(sameRound && prevStage==='playing') {
@@ -184,7 +202,7 @@ window.SoundDesk = (() => {
       audition=false;
       if(follow && ready && settings.music && !settings.mute)request('join');
       refresh();
-    }
+    } else if(ctx && (!sameRound || prevStage!==stage || quarter!==prevQuarter || prevLeft!==remaining)) mix();
   }
   function gesture() {
     if(!ready) {
@@ -210,7 +228,7 @@ window.SoundDesk = (() => {
     refresh();
   };
   panel.onchange=e=>{if(e.target.name!=='music')cue('join');};
-  button.onclick=()=>{refresh();panel.showModal();};
+  button.onclick=()=>{failed=false;refresh();panel.showModal();};
   if(boardButton)boardButton.onclick=button.onclick;
   for(const el of document.querySelectorAll('[data-sound]'))el.onclick=button.onclick;
   window.addEventListener('storage',e=>{

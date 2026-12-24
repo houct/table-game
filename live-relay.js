@@ -56,6 +56,7 @@ function detach(room, socket, disconnected) {
 
 function desk(room) {
   return {
+    ...pageState(room),
     codes: room.onAir || [],
     screens: Array.from(room.projectors?.values() || []).filter(s=>!s.pendingUntil).map(s => ({
       number:s.number, online:!!s.sid, authorized:s.authorized, automatic:!!s.automatic,
@@ -63,7 +64,19 @@ function desk(room) {
   };
 }
 
-function control(room, missions, {action, code, number}) {
+function pageState(room) {
+  return {page:room.boardPage || 'wall', pageRevision:room.pageRevision || 0};
+}
+
+function control(room, missions, {action, code, number, page}) {
+  if (action === 'page') {
+    if (room.status === 'lobby' || !['wall','rank','feed'].includes(page)) return '無法切換到這個畫面';
+    // Repeating a command also brings back screens changed locally.
+    room.boardPage = page;
+    room.pageRevision = (room.pageRevision || 0) + 1;
+    room.onAir = null;
+    return;
+  }
   if (action === 'grant' || action === 'revoke') {
     const screen = room.projectors?.get(number);
     if (!screen || (action === 'grant' && !screen.sid)) return '這台投影已離線';
@@ -89,6 +102,10 @@ function control(room, missions, {action, code, number}) {
 // Mirror only numeric drawing parameters, never arbitrary HTML, notes or inputs.
 const localViews = new Set(['balance-scale','bridge-path','seismic-locator','curtain-call','stele']);
 function settle(room) {
+  if (room.status === 'lobby') {
+    room.boardPage = 'wall';
+    room.pageRevision = 0;
+  }
   if (room.status !== 'playing' || room.onAir?.some(code=>room.cardProgress[code]?.solved)) {
     room.onAir = null;
   }
@@ -151,7 +168,9 @@ function program(room, overview, batch) {
     const state = raw && getClientMinigameState(raw,'spectator');
     const stele = card?.propImages?.find(p => p.code === 'P_STELE');
     return {
-      code:o.code, character:o.character, ownerName:o.ownerName, title:o.title,
+      code:o.code, character:card.linkedGroup ? '' : o.character,
+      ownerName:card.linkedGroup ? '' : o.ownerName,
+      title:card.linkedGroup ? o.title.split('・')[0] : o.title,
       twinRole:card?.twinRole || null, minigame:card?.minigame || null,
       minigameState:state || null, mgFloor:o.mgFloor, finalFloor:o.finalFloor,
       image:stele?.url || null,
@@ -169,8 +188,9 @@ function projector(room,socket) {
 function forScreen(room, socket, director, board, batch) {
   const screen = projector(room,socket);
   const allowed = director || !!screen?.authorized;
-  const live = allowed && room.onAir ? (batch.program ??= program(room,board.overview,batch)) : null;
-  return {...board, live, director, screenNumber:screen?.number || null, authorized:allowed};
+  const live = allowed && room.onAir ? (batch.program ??= program(room,batch.cameras,batch)) : null;
+  const overview = director ? batch.directorWall : board.overview;
+  return {...board, ...pageState(room), overview, live, director, screenNumber:screen?.number || null, authorized:allowed};
 }
 
 module.exports = {reserve, attach, detach, desk, control, settle, forScreen, projector, notify, motion};

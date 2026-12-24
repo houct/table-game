@@ -739,6 +739,44 @@ function floorInfo(stage) {
   return {mgFloor:`${stage.floorTitle || n+'F'} (${n}/${total})`, finalFloor:total > 1 && n === total};
 }
 
+// One shuffled order per round, independent of deck numbering and ownership.
+// Player actions still need their mission codes. Public screens get slot ids.
+function roleOverview(room, missions, entries, screen = false) {
+  if (!(room.deck?.deckId === POKEMON_DECK_ID || room.deck?.isDevelopmentDeck)) return entries;
+  if (!room.startedAt) return [];
+  if (room.wallOrder?.round !== room.startedAt) {
+    room.wallOrder = {round:room.startedAt, codes:shuffle(missions.map(m=>m.missionCode))};
+  }
+  const ids = new Map(room.wallOrder.codes.map((code,i)=>[code,screen ? 'slot-'+i : code]));
+  const cards = new Map(entries.map(c=>[c.code,c]));
+  const partners = new Map();
+  const groups = new Map();
+  for (const {linkedGroup,missionCode} of missions) {
+    if (!linkedGroup || !cards.get(missionCode).solved) continue;
+    const peer = groups.get(linkedGroup);
+    if (peer) {
+      partners.set(missionCode,ids.get(peer));
+      partners.set(peer,ids.get(missionCode));
+    }
+    groups.set(linkedGroup,missionCode);
+  }
+  return room.wallOrder.codes.map(code=>{
+    const card = cards.get(code);
+    const progress = room.cardProgress[code];
+    const partner = partners.get(code);
+    const ownerName = progress?.completedBy || card.ownerName;
+    return {...card, code:ids.get(code), cardCode:ids.get(code), ownerName,
+      title:card.solved ? card.title.split('・')[0] : '', partner,
+      mgFloor:undefined, finalFloor:undefined, hint:undefined};
+  });
+}
+
+function roundInfo(room, missions, batch, host = false) {
+  const party = batch.party ??= getPartyState(room, missions);
+  // Only the private GM channel selector needs the remaining mission groups.
+  return host || !party.last ? party : {...party,last:party.last.map(()=>({}))};
+}
+
 function buildClientState(room, playerToken, batch = {}) {
   const me = room.players.find((p) => p.token === playerToken);
   const isGM = !!(me && me.role === 'gm');
@@ -814,9 +852,6 @@ function buildClientState(room, playerToken, batch = {}) {
         code: c.code,
         isBadge: false,
         cardNumber: c.cardNumber || null,
-        partnerCode: c.linkedGroup
-          ? activeCards.find(other => other.linkedGroup === c.linkedGroup && other.code !== c.code)?.code || null
-          : null,
         clueRevision: progress.clueRevision || 0,
         title: c.title || c.code,
         character: assignedRole ? assignedRole.name : c.character || '',
@@ -1037,7 +1072,7 @@ function buildClientState(room, playerToken, batch = {}) {
     roomId: room.id,
     status: room.status,
     gmMode: !!room.gmMode,
-    party: batch.party ??= getPartyState(room, activeMissions),
+    party: roundInfo(room,activeMissions,batch,isGM),
     gmPin: isGM ? room.gmPin : null,
     deckId: room.deckId,
     isDevelopmentDeck: !!deck?.isDevelopmentDeck,
@@ -1081,7 +1116,7 @@ function buildClientState(room, playerToken, batch = {}) {
     })),
     myCards,
     sharedCards,
-    overview,
+    overview: isGM ? overview : (batch.playerOverview ??= roleOverview(room,activeMissions,overview)),
     gmCards,
     gmPropChecklist,
     gmPlayerInks: isGM ? Object.values(room.playerInks || {}) : null,
@@ -1185,6 +1220,13 @@ function buildBoardState(room, batch = {}) {
   const solvedCount = overview.filter((o) => o.solved).length;
   const totalCount = overview.length;
 
+  // With one card per person the entire room can finish on one point.
+  // Order equal totals by when they were reached. A pair shares a place.
+  const reached = new Map();
+  for (const p of Object.values(room.cardProgress)) {
+    if (p.solved && p.creditedId) reached.set(p.creditedId,Math.max(reached.get(p.creditedId)||0,p.solvedAt));
+  }
+  const finishTime = p=>reached.get(p.id) || Infinity;
   const leaderboard = room.players
     .filter((p) => p.role !== 'gm')
     .map((p) => ({
@@ -1194,7 +1236,12 @@ function buildBoardState(room, batch = {}) {
       cardCount: p.hand.length,
       solvedCount: p.solvedCount || 0,
     }))
-    .sort((a, b) => b.solvedCount - a.solvedCount || a.name.localeCompare(b.name));
+    .sort((a, b) => b.solvedCount - a.solvedCount || finishTime(a)-finishTime(b) ||
+      a.name.localeCompare(b.name,'zh-Hant',{numeric:true}));
+  leaderboard.forEach((p,i)=>{
+    const prev = leaderboard[i-1];
+    if (p.solvedCount) p.place = prev?.solvedCount === p.solvedCount && finishTime(prev)===finishTime(p) ? prev.place : i+1;
+  });
 
   const recentEvents = room.chat
     .filter((m) => m.type === 'system' || m.type === 'gm')
@@ -1203,11 +1250,13 @@ function buildBoardState(room, batch = {}) {
 
   const debrief = getDebriefState(room);
   const debriefItems = room.status === 'finished' && debrief.active ? buildDebriefItems(room) : null;
+  batch.cameras = overview;
+  batch.directorWall = roleOverview(room,activeMissions,overview);
 
   return {
     roomId: room.id,
     status: room.status,
-    party: batch.party ??= getPartyState(room, activeMissions),
+    party: roundInfo(room,activeMissions,batch),
     deckTitle: deck ? deck.title : '',
     selectedCardCount: (room.selectedCardCodes || []).length,
     startedAt: room.startedAt,
@@ -1217,7 +1266,7 @@ function buildBoardState(room, batch = {}) {
     solvedCount,
     totalCount,
     latestBroadcast: room.latestBroadcast || null,
-    overview,
+    overview: roleOverview(room,activeMissions,overview,true),
     leaderboard,
     recentEvents,
     debrief: { ...debrief },
@@ -2361,7 +2410,7 @@ io.on('connection', (socket) => {
       }
       const isPoke = room.deck && (room.deck.deckId === POKEMON_DECK_ID || room.deck.isDevelopmentDeck);
       const roleName = room.cardRoles && room.cardRoles[mCode] ? room.cardRoles[mCode].name : '';
-      const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
+      const displayLabel = isPoke && roleName ? roleName : `${mCode}（${mission.title || ''}）`;
 
       if (updatedCarriers.length > 0) {
         addSystemMessage(room, `🔄 ${player.name} 重置了 ${displayLabel}，相關線索已即時更新！`);
@@ -2419,6 +2468,7 @@ io.on('connection', (socket) => {
             solved: true,
             solvedBy: player.name,
             creditedId: gcOwner?.id,
+            completedBy: gcOwner?.name,
             solvedAt: now,
           };
           if (gcOwner) gcOwner.solvedCount = (gcOwner.solvedCount || 0) + 1;
@@ -2430,10 +2480,10 @@ io.on('connection', (socket) => {
       const displayLabel = isPoke && roleName ? `${roleName}（${mission.title || ''}）` : `${mCode}（${mission.title || ''}）`;
 
       const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
-      addSystemMessage(
-        room,
-        `🎮 ${player.name} 破解了互動機關 ${displayLabel}！目前進度 ${totalSolved} / ${totalActive}`
-      );
+      const news = groupCards.length > 1
+        ? groupCards.map(c=>room.cardProgress[c.code].completedBy).join(' × ') + ' 聯手破解《' + mission.title.split('・')[0] + '》'
+        : player.name + ' 破解了互動機關 ' + displayLabel;
+      addSystemMessage(room, `🎮 ${news}！目前進度 ${totalSolved} / ${totalActive}`);
 
       if (totalSolved >= totalActive) {
         room.status = 'finished';
@@ -2507,10 +2557,11 @@ io.on('connection', (socket) => {
     }
 
     const hintText = trimmedCustom || room.cardProgress[mCode].customHint || mission.hint || '此題沒有額外提示';
-    addSystemMessage(room, `💡 主持人推送了 ${mCode}（${mission.title || ''}）的提示：${hintText}`);
+    const label = mission.linkedGroup ? mission.title.split('・')[0] : mCode + '（' + (mission.title || '') + '）';
+    addSystemMessage(room, `💡 主持人推送了 ${label} 的提示：${hintText}`);
     io.to(room.id).emit('room:gmAlert', {
       kind: 'hint',
-      title: `💡 主持人推送了 ${mCode} 的提示`,
+      title: `💡 主持人推送了 ${mission.linkedGroup ? label : mCode} 的提示`,
       text: hintText,
     });
     callback?.({ ok: true });
@@ -2536,25 +2587,34 @@ io.on('connection', (socket) => {
     const owner = room.players.find((p) => p.role !== 'gm' && p.hand.includes(mission.cardCode));
     const solverLabel = isPhysicalApprove && owner ? `${owner.name}（主持人審核通過）` : '主持人（強制過關）';
 
-    room.cardProgress[mCode] = {
-      ...(room.cardProgress[mCode] || {}),
-      solved: true,
-      solvedBy: solverLabel,
-      creditedId: isPhysicalApprove ? owner?.id : null,
-      forceSolved: !isPhysicalApprove,
-      solvedAt: now,
-    };
+    const group = mission.linkedGroup
+      ? activeMissions.filter(m=>m.linkedGroup===mission.linkedGroup) : [mission];
+    for (const item of group) {
+      const holder = room.players.find(p=>p.hand.includes(item.cardCode));
+      room.cardProgress[item.missionCode] = {
+        ...room.cardProgress[item.missionCode],
+        solved: true,
+        solvedBy: solverLabel,
+        completedBy: holder?.name,
+        creditedId: isPhysicalApprove ? owner?.id : null,
+        forceSolved: !isPhysicalApprove,
+        solvedAt: now,
+      };
+    }
     if (isPhysicalApprove && owner) {
       owner.solvedCount = (owner.solvedCount || 0) + 1;
     }
 
     const {total:totalActive, solved:totalSolved} = partyRound(room, activeMissions);
 
+    const topic = group.length > 1
+      ? '《' + mission.title.split('・')[0] + '》' + group.map(m=>room.cardProgress[m.missionCode].completedBy).join(' × ')
+      : mCode + '（' + (mission.title || '') + '）';
     addSystemMessage(
       room,
       isPhysicalApprove
         ? `✅ 主持人已審核通過 ${mCode}（${mission.title || ''}）實體作品！目前進度 ${totalSolved} / ${totalActive}`
-        : `⚡ 主持人將 ${mCode}（${mission.title || ''}）設為強制過關！目前進度 ${totalSolved} / ${totalActive}`
+        : `⚡ 主持人將 ${topic} 設為強制過關！目前進度 ${totalSolved} / ${totalActive}`
     );
 
     if (mission.onSolveNotice) {
@@ -2575,6 +2635,7 @@ io.on('connection', (socket) => {
 
     io.to(room.id).emit('board:celebrate', {
       cardCode: mCode,
+      cardCodes: group.map(m=>m.missionCode),
       title: mission.title || mCode,
       solverName: solverLabel,
       solvedCount: totalSolved,

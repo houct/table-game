@@ -62,17 +62,6 @@
 }
 .party-sprint .board-progress-fill {background:linear-gradient(90deg,#ff9255,#ffe59a);box-shadow:0 0 16px #ffb253; animation:party-light 1.5s ease-in-out alternate infinite;}
 .party-sprint #party-phase {color:#ffcf85;font-weight:800;}
-#party-last {
-  display:flex;align-items:center;gap:12px; margin:15px 26px 0;padding:12px 20px;flex-wrap:wrap;
-  border:1px solid #c79651;border-radius:16px;
-  background:linear-gradient(115deg,#4f2921,#231c25 42%,#162436);animation:party-show .5s ease-out both;
-}
-#party-last strong {color:#ffdb92;font:900 clamp(21px,2.2vw,36px)/1.2 var(--font-display);margin-right:10px;}
-#party-last button {flex:1 1 180px;display:grid;gap:3px;cursor:pointer;border:1px solid #d6a56061;color:#fff1d8;
-  background:#100e1a60;border-radius:10px;padding:8px;overflow-wrap:anywhere;font:inherit;}
-#party-last button:hover {border-color:#ffcb68;background:#492e2c;}
-#party-last b {font-size:clamp(16px,1.4vw,25px);}
-#party-last span {font-size:clamp(14px,1.2vw,23px);color:#f9bd8b;}
 @keyframes party-light {to{filter:brightness(1.22)}}
 .board-mode .board-celebrate-overlay {background:#081529ab;pointer-events:none;}
 .board-mode .board-celebrate-card {
@@ -133,10 +122,8 @@
 #party-mobile .party-ribbons span {font-size:13px;}
 @media (max-width:850px) {
   #party-encore {grid-template-columns:minmax(0,1fr);align-content:start;gap:20px;}
-  #party-last {margin:8px 10px 0;gap:6px;padding:10px;}
-  #party-last strong {width:100%;}
 }
 @media (prefers-reduced-motion: reduce) {
-  #party-intro *, #party-last, .party-sprint .board-progress-fill,.party-picture,.party-ribbons article,
+  #party-intro *, .party-sprint .board-progress-fill,.party-picture,.party-ribbons article,
   .board-mode .board-celebrate-overlay,.board-mode .board-celebrate-card {animation:none!important;transition:none!important;}
 }

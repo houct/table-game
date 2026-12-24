@@ -6,6 +6,12 @@ window.LiveCast = (() => {
   const stage = byId('live-stage');
   const panels = byId('live-views');
   const remote = byId('live-desk');
+  const pages = byId('remote-pages');
+  pages.innerHTML = byId('wall-pages').innerHTML;
+  pages.onclick = e => {
+    const page = e.target.closest('[data-page]')?.dataset.page;
+    if (page) send('page',{page});
+  };
   const html = (node, markup) => {
     if (node.liveMarkup === markup) return;
     node.liveMarkup = markup;
@@ -226,6 +232,10 @@ window.LiveCast = (() => {
     toolbar.dataset.phase = state.status;
 
     const {codes,screens} = data;
+    pages.hidden = lobby;
+    for (const btn of pages.children) {
+      btn.setAttribute('aria-pressed',String(!codes.length && btn.dataset.page===data.page));
+    }
     const connected = displayCount(data);
     const waiting = screens.filter(s=>!s.authorized && s.online);
     const waitingIds = waiting.map(s=>s.number).join(',');
@@ -288,7 +298,7 @@ window.LiveCast = (() => {
       if (entries.some(c=>c.solved)) continue;
       const card = entries[0];
       const name = entries.length > 1 ? card.title.split('・')[0] : card.title;
-      const owners = entries.map(c=>c.ownerName).join(' × ');
+      const owners = entries.length > 1 ? '雙人視角' : card.ownerName;
       const badge = card.finalFloor ? '最後一層' : last.has(card.code) ? '衝刺' : '';
       picks.push(`<button type="button" data-live="show" data-code="${escapeHtml(card.code)}">
         <strong>${escapeHtml(name)}</strong><span>${escapeHtml(owners)}</span>${badge?'<em>'+badge+'</em>':''}
@@ -414,7 +424,7 @@ window.LiveCast = (() => {
         const name = item.character === item.title ? '' : item.character;
         const role = (roles[item.minigame] || window.DuoUI.names[item.minigame])?.[i];
         html(label,`${role?`<b>${item.twinRole} · ${escapeHtml(role)}</b>`:''}
-          <strong>${escapeHtml(item.ownerName)}</strong><span>${escapeHtml(name)}</span>`);
+          <strong>${escapeHtml(item.ownerName || (role ? '' : '視角 '+item.twinRole))}</strong><span>${escapeHtml(name)}</span>`);
         feed?.update(item);
       },
       dispose() { feed?.dispose(); },
@@ -434,7 +444,7 @@ window.LiveCast = (() => {
   function render(state) {
     const {live, director, screenNumber, authorized} = state;
     const access = byId('live-access');
-    access.textContent = director ? '點選任務轉播' : screenNumber
+    access.textContent = director ? '點角色轉播' : screenNumber
       ? '投影編號 ' + screenNumber + (authorized?' · 已授權轉播':' · 僅記分板') : '';
     access.hidden = !access.textContent || state.status !== 'playing';
     const lobbyAccess = byId('live-lobby-access');

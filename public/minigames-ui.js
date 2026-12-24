@@ -2276,39 +2276,39 @@
     'magnet-twins': {
       icon:'🧲', title:'磁極雙子', subtitle:'兩人同時站上各自顏色的終點',
       roles:[
-        {name:'正電拍拍',desc:'踩紅板、發射磁力'},
-        {name:'負電拍拍',desc:'踩藍板、切換極性'},
+        {name:'A · 正極',desc:'踩紅板、發射磁力'},
+        {name:'B · 變極',desc:'踩藍板、切換極性'},
       ],footnote:'金圈是你。用十字鍵、點鄰格或滑動走一格。',
     },
     'shadow-maze': {
       icon:'🌗', title:'光影鏡像迷宮', subtitle:'互報兩種視野，各自走到終點',
       diagram:'sun 白晝|moon 黑夜|stairs 同時登頂',
-      roles:[{name:'太陽伊布',desc:'探索白晝'},{name:'月亮伊布',desc:'探索黑夜'}],
+      roles:[{name:'A · 日光',desc:'探索白晝'},{name:'B · 月影',desc:'探索黑夜'}],
       footnote:'長按一格，兩人一起看。十字鍵、滑動或點鄰格移動。元氣用盡只重置本層。',
     },
     'gravity-astrolabe': {
       icon:'🌌', title:'重力星盤', subtitle:'讓兩顆星珠同時停在同色星洞',
       diagram:'tilt 傾斜星盤|ball 雙珠滑行|target 同時入洞',
-      roles:[{name:'代歐奇希斯',desc:'南北傾斜，看紅洞'},{name:'巨金怪',desc:'東西傾斜，看藍洞'}],
+      roles:[{name:'A · 紅星',desc:'南北傾斜，看紅洞'},{name:'B · 藍星',desc:'東西傾斜，看藍洞'}],
       footnote:'滑動或按鍵傾盤。星珠撞上牆、石柱或另一顆珠子才會停，單獨停在洞口仍能滾動。',
     },
     'portal-box': {
       icon:'🌀', title:'雙向傳送', subtitle:'把箱子推入核心槽，讓兩室一起亮起',
       roles:[
-        {name:'凱西・藍室',desc:'推箱、旋轉藍門'},
-        {name:'超夢・橘室',desc:'推箱、旋轉橘門'},
+        {name:'A · 藍室',desc:'推箱、旋轉藍門'},
+        {name:'B · 橘室',desc:'推箱、旋轉橘門'},
       ],footnote:'虛線標出本室出口。出現 × 時，先移開障礙或轉門。',
     },
     'phase-bridge': {
       icon:'🏛️', title:'相位神殿', subtitle:'保持鎖鏈連接，兩人同站樓梯',
       diagram:'chain 相距 ≤ 3|key 有鑰匙先拿|stairs 一起登樓',
-      roles:[{name:'噴火龍',desc:'走紅橋，切換藍橋'},{name:'水箭龜',desc:'走藍橋，切換紅橋'}],
+      roles:[{name:'A · 火相',desc:'走紅橋，切換藍橋'},{name:'B · 水相',desc:'走藍橋，切換紅橋'}],
       footnote:'你每走一步，隊友的橋就切換一次。看隊友的畫面找自己的橋，方向鍵亮「!」時先讓隊友下橋。',
     },
     'gear-vault': {
-      icon:'⚙️', title:'齒輪密室', subtitle:'連動齒輪，送耿鬼抵達出口',
+      icon:'⚙️', title:'齒輪密室', subtitle:'連動齒輪，送隊友抵達出口',
       diagram:'gear 轉動齒輪|key 前兩層取鑰匙|tile 末層推核心',
-      roles:[{name:'齒輪怪',desc:'沿輪緣左右轉'},{name:'耿鬼',desc:'移動、推動核心'}],
+      roles:[{name:'A · 齒輪',desc:'沿輪緣左右轉'},{name:'B · 穿梭',desc:'移動、推動核心'}],
       footnote:'輕點順轉，沿輪緣滑動可逆轉。咬合的鄰輪會反轉。',
     },
     'twin-cube': {
@@ -2405,7 +2405,7 @@
     'prism-relay': {
       icon:'🔦', title:'雙室光纖陣', subtitle:'跨室接通光路，同時點亮所有寶石',
       diagram:'mirror 點鏡轉向|beam 穿過光孔|gem 點亮寶石',
-      roles:[{name:'雷丘',desc:'左室發紅光'},{name:'電龍',desc:'右室發藍光'}],
+      roles:[{name:'A · 左室',desc:'左室發紅光'},{name:'B · 右室',desc:'右室發藍光'}],
       footnote:'點金色鏡座轉向，同號光孔相通。鏈環鏡連動，菱形鏡分光。紅藍各收同色，紫色要兩色。',
     },
   };
@@ -4026,12 +4026,18 @@
       {transform:'rotate(0deg)'}], {duration:245, easing:'cubic-bezier(.2,.78,.29,1)'});
   }
 
-  function renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback) {
+  function renderBackpack(container, card, st, isOwner, isSolved, onAction, feedback, local = false) {
     clearMazeKeyboard();
     const disabled = !isOwner || isSolved;
     const ui = getUiState(card.code, () => ({}));
     const round = `${st.variantId}:${st.attempts}`;
     if (ui.round !== round) Object.assign(ui, { round, id: null, turns: {} });
+    const prev = packViews.get(container);
+    // An older broadcast or acknowledgement must not put a piece back under
+    // the finger during a second drag. Only predict placement, never success.
+    const sync = !disabled && prev?.round === round ? prev.sync : {pending:0};
+    if (!local) sync.confirmed = st;
+    if (sync.pending) st = {...st,placements:sync.placements};
 
     const board = Array(25).fill(null);
     for (const item of st.items) {
@@ -4046,8 +4052,7 @@
     const turnFor = (item) => ui.turns[item.id] ?? st.placements[item.id]?.turn ?? 0;
     const turns = Object.fromEntries(st.items.map(item => [item.id, turnFor(item)]));
     const signature = JSON.stringify([st, ui.id, turns, disabled]);
-    const prev = packViews.get(container);
-    if (prev?.signature === signature && prev.root === container.firstElementChild && !prev.submitted) return;
+    if (prev?.signature === signature && prev.root === container.firstElementChild && (!prev.submitted || sync.pending)) return;
     const outcome = prev?.submitted && (isSolved ? 'closed'
       : round !== prev.round || st.retriesUsed > prev.retry ? 'jammed' : '');
     const gear = item => packShape(item, turns[item.id]);
@@ -4102,7 +4107,7 @@
     const grid = root.querySelector('.mg-pack-board');
     const status = root.querySelector('.mg-pack-status');
     const zip = root.querySelector('[data-pack-action="submit"]');
-    const view = { signature, root, round, retry:st.retriesUsed, turns, placements:st.placements };
+    const view = { signature, root, round, retry:st.retriesUsed, turns, placements:st.placements, sync };
     packViews.set(container, view);
     if (prev?.round === round) {
       for (const item of st.items) {
@@ -4177,7 +4182,23 @@
         }
       };
     };
-    const redraw = () => renderBackpack(container, card, st, isOwner, isSolved, onAction);
+    const redraw = () => renderBackpack(container, card, st, isOwner, isSolved, onAction, null, true);
+    const moveGear = (action, payload) => {
+      const {id,r,c,turn} = payload;
+      sync.placements = action === 'clear' ? {} : {...st.placements};
+      if (action === 'place') sync.placements[id] = {r,c,turn};
+      if (action === 'remove') delete sync.placements[id];
+      sync.pending++;
+      redraw();
+      onAction(action,payload,res=>{
+        if (packViews.get(container)?.sync !== sync) return;
+        sync.pending--;
+        // Normal acknowledgements render the authoritative state in app.js.
+        if (!sync.pending && (!res || res.error)) {
+          renderBackpack(container,card,sync.confirmed,isOwner,isSolved,onAction);
+        }
+      });
+    };
     const select = (id) => {
       ui.id = id;
       playSfx('step');
@@ -4205,7 +4226,7 @@
       delete ui.turns[item.id];
       ui.id = item.id;
       playSfx('gate-click');
-      onAction('place', { id: item.id, r, c, turn });
+      moveGear('place', { id: item.id, r, c, turn });
     };
     root.onclick = (event) => {
       const button = event.target.closest('button');
@@ -4228,10 +4249,10 @@
         }
       } else if (packAction === 'remove') {
         ui.turns[selected.id] = placed.turn;
-        onAction('remove', { id: selected.id });
+        moveGear('remove', { id: selected.id });
       } else if (packAction === 'clear') {
         Object.assign(ui, { id: null, turns: {} });
-        onAction('clear', {});
+        moveGear('clear', {});
       } else if (packAction === 'submit') {
         submit();
       }
@@ -4255,9 +4276,9 @@
       const { clientX: startX, clientY: startY, pointerId } = event;
       const lift = event.pointerType === 'touch' ? 44 : 0;
       source.setPointerCapture(pointerId);
+      const cells = grid.querySelectorAll('[data-cell]');
       let ghost;
-      const target = (e) => {
-        const rect = grid.getBoundingClientRect();
+      const target = (e, rect = grid.getBoundingClientRect()) => {
         const x = e.clientX - rect.left;
         const y = e.clientY - lift - rect.top;
         if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return null;
@@ -4266,16 +4287,20 @@
           c: Math.floor(x / (rect.width / 5)) - grabCol,
         };
       };
+      let lastTarget;
       const highlight = position => {
+        const key = position && [position.r,position.c,turn].join('/');
+        if (key === lastTarget) return;
+        lastTarget = key;
         const valid = position && fits(item, position.r, position.c, turn);
-        const cells = new Set();
+        const marked = new Set();
         if (position) for (const [r, c] of item.turns[turn]) {
           const y = r + position.r, x = c + position.c;
-          if (x >= 0 && y >= 0 && x < 5 && y < 5) cells.add(y * 5 + x);
+          if (x >= 0 && y >= 0 && x < 5 && y < 5) marked.add(y * 5 + x);
         }
-        grid.querySelectorAll('[data-cell]').forEach((cell, i) => {
-          cell.classList.toggle('mg-pack-drop', !!valid && cells.has(i));
-          cell.classList.toggle('pack-blocked', !valid && cells.has(i));
+        cells.forEach((cell, i) => {
+          cell.classList.toggle('mg-pack-drop', !!valid && marked.has(i));
+          cell.classList.toggle('pack-blocked', !valid && marked.has(i));
         });
       };
       let lastEvent;
@@ -4292,7 +4317,7 @@
       };
       source.onpointermove = (e) => {
         if (e.pointerId !== pointerId) return;
-        if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) < 8) return;
+        if (!ghost && Math.hypot(e.clientX - startX, e.clientY - startY) < 4) return;
         lastEvent = e;
         const rect = grid.getBoundingClientRect();
         const cellWidth = rect.width / 5;
@@ -4300,6 +4325,7 @@
         if (!ghost) {
           ghost = document.createElement('div');
           ghost.className = `mg-pack-ghost gear-${item.id}`;
+          ghost.style.cssText = 'left:0;top:0;will-change:translate';
           ghost.innerHTML = gear(item);
           root.append(ghost);
           view.dragging = rotateGhost;
@@ -4309,9 +4335,8 @@
         const { width, height } = ghost.firstElementChild.viewBox.baseVal;
         ghost.style.width = `${cellWidth * width / 16}px`;
         ghost.style.height = `${cellHeight * height / 16}px`;
-        ghost.style.left = `${e.clientX - (grabCol + 0.5) * cellWidth}px`;
-        ghost.style.top = `${e.clientY - lift - (grabRow + 0.5) * cellHeight}px`;
-        highlight(target(e));
+        ghost.style.translate = `${e.clientX - (grabCol + 0.5) * cellWidth}px ${e.clientY - lift - (grabRow + 0.5) * cellHeight}px`;
+        highlight(target(e,rect));
       };
       const finish = (e) => {
         if (e.pointerId !== pointerId) return;
@@ -4329,7 +4354,7 @@
         if (position) place(item, position.r, position.c, turn);
         else if (origin && e.clientY > grid.getBoundingClientRect().bottom) {
           ui.turns[item.id] = turn;
-          onAction('remove', { id: item.id });
+          moveGear('remove', { id: item.id });
         }
       };
       source.onpointerup = source.onpointercancel = source.onlostpointercapture = finish;
@@ -4637,6 +4662,16 @@
   }
 
   // ===== 12. 雙人磁極雙子（同圖即時連動） =====
+  // Broadcast cameras use anonymous pawns. Keep spatial and role cues in
+  // the shared game without showing the two matching character portraits.
+  function cameraPawn(role, cls = 'mg-mt-chibi', reverse = false) {
+    const fill = (role === 'A') !== reverse ? '#ffb464' : '#86d9ff';
+    return `<svg class="${cls}" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18" fill="#0a1a30" stroke="${fill}" stroke-width="2"/>
+      <circle cx="20" cy="20" r="14.8" fill="${fill}"/>
+      <text x="20" y="27" text-anchor="middle" font-family="system-ui" font-size="21" font-weight="900" fill="#081a30">${role}</text>
+    </svg>`;
+  }
   function renderPlusleSvg() {
     return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
       <ellipse cx="13" cy="10" rx="4.2" ry="9" transform="rotate(-18 13 10)" fill="#fffbeb" stroke="#dc2626" stroke-width="1.6"/>
@@ -4749,6 +4784,7 @@
 
   // ===== 14. 光影鏡像迷宮 (shadow-maze) =====
   function renderEspeonSvg() {
+    if (document.body.classList.contains('live-camera')) return cameraPawn('A');
     return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
       <polygon points="8,19 5,4 16,13" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round"/>
       <polygon points="32,19 35,4 24,13" fill="#e9d5ff" stroke="#1e293b" stroke-width="1.6" stroke-linejoin="round"/>
@@ -4763,6 +4799,7 @@
   }
 
   function renderUmbreonSvg() {
+    if (document.body.classList.contains('live-camera')) return cameraPawn('B');
     return `<svg viewBox="0 0 40 40" class="mg-mt-chibi">
       <polygon points="9,18 6,3 17,13" fill="#1e293b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
       <polygon points="31,18 34,3 23,13" fill="#1e293b" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
@@ -5463,6 +5500,7 @@
   };
 
   function renderPbTokenSvg(role) {
+    if (document.body.classList.contains('live-camera')) return cameraPawn(role,'');
     if (role === 'A') {
       // 噴火龍立繪徽章（雙角、龍吻、熾焰光環）
       return `<svg viewBox="0 0 44 44" aria-hidden="true">
@@ -5988,6 +6026,7 @@
 
   // ===== 齒輪密室（Gear Vault：齒輪怪 × 耿鬼）=====
   function renderGvGengarSvg() {
+    if (document.body.classList.contains('live-camera')) return cameraPawn('B','mg-gv-gengar-svg');
     return `<svg class="mg-gv-gengar-svg" viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
       <defs>
         <radialGradient id="gvGengarG" cx="38%" cy="30%" r="68%">
@@ -6434,7 +6473,7 @@
 
     const rolePill = isGmPreview
       ? `<button type="button" class="mg-tut-pill-btn" id="mg-gv-switch">⇄ ${activeRole === 'A' ? '⚙️ 齒輪怪' : '👻 耿鬼'}</button>`
-      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '⚙️ 齒輪怪' : '👻 耿鬼'}</span>`;
+      : `<span class="mg-led-pill ${activeRole === 'A' ? 'warn' : 'lit'}">${activeRole === 'A' ? '⚙️ 齒輪' : '👻 穿梭'}</span>`;
 
     const meshPill = hasMesh
       ? `<span class="mg-led-pill ${clutchActive ? 'lit' : 'warn'}">${clutchActive ? '🔓 已脫鉤' : '⚙️ 咬合中'}</span>`
@@ -6886,7 +6925,7 @@
 
     const rolePill = isGmPreview
       ? `<button type="button" class="mg-tut-pill-btn" id="mg-pr-switch">⇄ ${isA ? '左室' : '右室'}</button>`
-      : `<span class="mg-led-pill ${isA ? 'warn' : 'lit'}">${isA ? '⚡ 雷丘（左室）' : '💡 電龍（右室）'}</span>`;
+      : `<span class="mg-led-pill ${isA ? 'warn' : 'lit'}">${isA ? '⚡ 左室' : '💡 右室'}</span>`;
 
     const controlsHtml = sc
       ? renderCoopHighFiveBar(sc, activeRole, isGmPreview, disabled, 'mg-pr-highfive')
@@ -7999,6 +8038,10 @@
         wall:renderMtWallSvg, gate:renderMtLaserGateSvg, plate:renderMtPlateSvg,
         stairs:renderMtStairsSvg, flag:renderMtPortalSvg, socket:portalSocketSvg, charger:portalChargerSvg,
       };
+      if (document.body.classList.contains('live-camera')) Object.assign(art,{
+        plus:()=>cameraPawn('A'), minus:()=>cameraPawn('B'),
+        blue:()=>cameraPawn('A','mg-mt-chibi',true), orange:()=>cameraPawn('B','mg-mt-chibi',true),
+      });
       function bindKeys(root,handle){
         activeMazeKeyHandler=e=>{
           if(!root.isConnected||!root.getClientRects().length||document.querySelector('.mg-guide-overlay')||

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
-  <link rel="stylesheet" href="/style.css?v=26l" />
+  <link rel="stylesheet" href="/style.css?v=28" />
   <link rel="stylesheet" href="/expeditions.css?v=20261213b">
   <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
   <link rel="stylesheet" href="/mission-kit.css?v=26i">
@@ -14,11 +14,12 @@
   <link rel="stylesheet" href="/relics.css?v=26h">
   <link rel="stylesheet" href="/workbench.css?v=26d">
   <link rel="stylesheet" href="/instruments.css?v=26c">
-  <link rel="stylesheet" href="/hall.css?v=26c">
-  <link rel="stylesheet" href="/party-stage.css?v=1">
-  <link rel="stylesheet" href="/atlas-hand.css?v=1">
+  <link rel="stylesheet" href="/hall.css?v=28">
+  <link rel="stylesheet" href="/party-stage.css?v=3">
+  <link rel="stylesheet" href="/atlas-hand.css?v=2">
   <link rel="stylesheet" href="/stele.css?v=26i">
-  <link rel="stylesheet" href="/live-relay.css?v=3">
+  <link rel="stylesheet" href="/live-relay.css?v=4">
+  <link rel="stylesheet" href="/role-wall.css?v=1">
 </head>
 <body>
   <!-- 全域 Toast 通知 -->
@@ -312,6 +313,7 @@
                 </button>
               </div>
               <section id="live-desk" class="hidden" aria-label="轉播控制台">
+                <nav id="remote-pages" class="wall-pages" aria-label="切換投影畫面" hidden></nav>
                 <div class="live-bar">
                   <strong class="live-lamp" id="live-current" role="status"></strong>
                   <button type="button" data-live="stop" class="live-stop" hidden>停止轉播</button>
@@ -460,31 +462,24 @@
       </div>
     </div>
 
-    <!-- 遊戲進行中：案件牆 + MVP 排行榜 + 即時戰報 -->
     <section id="party-encore" class="hidden" aria-label="全隊通關紀念"></section>
-    <section id="party-last" class="hidden" aria-label="最後衝刺"></section>
-    <main id="board-playing-stage" class="board-playing-stage hidden">
-      <section class="board-wall-panel">
-        <div class="board-panel-head">
-          <h3>🗂️ 任務進度</h3>
-          <span id="live-access"></span>
-          <div class="board-mini-qr-pill" id="board-mini-qr-btn" title="點擊放大 QR Code">📱 掃碼加入</div>
-        </div>
-        <div id="board-case-grid" class="board-case-grid"></div>
-      </section>
-
-      <aside class="board-side-panel">
-        <section class="board-box">
-          <h3>🏆 通關排行榜</h3>
-          <div id="board-leaderboard" class="board-leaderboard"></div>
-        </section>
-        <section class="board-box board-feed-box">
-          <h3>📻 現場動態</h3>
-          <div id="board-feed" class="board-feed"></div>
-        </section>
-      </aside>
+    <main id="board-playing-stage" class="hidden">
+      <div class="wall-toolbar">
+        <nav class="wall-pages" id="wall-pages" aria-label="記分板畫面">
+          <button type="button" data-page="wall">角色牆</button>
+          <button type="button" data-page="rank">通關排行</button>
+          <button type="button" data-page="feed">現場動態</button>
+        </nav>
+        <span id="wall-count"></span>
+        <span id="live-access"></span>
+        <button type="button" id="board-mini-qr-btn">掃碼加入</button>
+      </div>
+      <section id="board-case-grid" aria-label="角色牆"></section>
+      <section id="board-leaderboard" aria-label="通關排行" hidden></section>
+      <section id="board-feed" aria-label="現場動態" hidden></section>
+      <footer id="wall-ticker"><b>最新動態</b><span></span></footer>
     </main>
-
+    <div id="wall-reveal" role="status" hidden></div>
     <!-- 遊戲結束後：大螢幕復盤解說簡報舞台（16:9 投影最佳化） -->
     <main id="board-debrief-stage" class="board-debrief-stage hidden">
       <div class="bd-topbar">
@@ -963,10 +958,10 @@
     <h2></h2><p></p>
   </dialog>
   <script src="/stability.js?v=26a"></script>
-  <script src="/sound-desk.js?v=27b"></script>
+  <script src="/sound-desk.js?v=28"></script>
   <script src="/hall.js?v=27b"></script>
   <script src="/party-photo.js?v=1"></script>
-  <script src="/party-stage.js?v=2"></script>
+  <script src="/party-stage.js?v=3"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script data-camera src="/astrolabe-scene.js?v=20261214m"></script>
   <script data-camera src="/hanoi-scene.js?v=26h"></script>
@@ -982,10 +977,11 @@
   <script data-camera src="/workbench.js?v=26d"></script>
   <script data-camera src="/riverside.js?v=26f"></script>
   <script data-camera src="/rune-board.js?v=26f"></script>
-  <script data-camera src="/minigames-ui.js?v=26i"></script>
+  <script data-camera src="/minigames-ui.js?v=28"></script>
   <script src="/stele.js?v=26i"></script>
-  <script src="/atlas-hand.js?v=1"></script>
-  <script src="/live-relay.js?v=3"></script>
-  <script src="/app.js?v=27e"></script>
+  <script src="/atlas-hand.js?v=2"></script>
+  <script src="/live-relay.js?v=4"></script>
+  <script src="/role-wall.js?v=1"></script>
+  <script src="/app.js?v=28"></script>
 </body>
 </html>

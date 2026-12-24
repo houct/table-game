@@ -25,27 +25,6 @@ window.AtlasHand = (() => {
   const byRole = new Map(badges.flatMap(b => b[4].split(' ').map(role => [role,b])));
   const gilt = new Set('超夢 夢幻 洛奇亞 鳳王 烈空坐 固拉多 急凍鳥 閃電鳥 火焰鳥 阿爾宙斯 代歐奇希斯 基拉祈 科斯莫古'.split(' '));
 
-  // Both halves of a pair carry the same die, with opposite enamel inlays.
-  const dies = {
-    'magnet-twins': ['#9e302a','#215c90','M6 5v15a12 12 0 0 0 24 0V5h-8v15a4 4 0 0 1-8 0V5ZM6 12h8m8 0h8'],
-    'shadow-maze': ['#975b0d','#603989','M22 5a13 13 0 1 0 0 26A15 15 0 0 1 22 5ZM26 8v20m-7-10h15m-13-5 10 10m0-10L21 23'],
-    'gravity-astrolabe': ['#963b36','#35589e','M29 18a11 11 0 1 1-22 0 11 11 0 1 1 22 0ZM6 19C-9 35 45 13 30 13'],
-    'portal-box': ['#146798','#a54b14','M14 29H6V6h8m8 23h8V6h-8M11 18h14m-6-6 6 6-6 6'],
-    'phase-bridge': ['#a43620','#176d91','M3 13 18 4l15 9ZM6 28h24M3 32h30M9 17v8m9-8v8m9-8v8'],
-    'gear-vault': ['#935523','#466076','M15 4h6l1 5 5-2 4 5-3 4 4 3-2 6-5-1-1 6-6 2-3-5-5 2-4-4 2-5-5-3 2-6 6 1ZM23 18a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z'],
-    'prism-relay': ['#a13432','#2c5b97','M18 5 31 29H5ZM2 20h13l18-7M15 20h18m-18 0 18 7'],
-    'star-chart': ['#116368','#4b4985','M4 24 12 10l12 14 8-14M8 10h8m-4-4v8m8 10h8m-4-4v8'],
-    'parallel-mosaic': ['#22698e','#10644e','M6 31V15a12 12 0 0 1 24 0v16ZM6 15h24M18 3v28M6 15l12 16 12-16'],
-    'deep-dive': ['#166080','#904819','M18 12v20M6 20q1 9 12 12 11-3 12-12M4 26l2-6 6 3m12 0 6-3 2 6M10 15h16M22 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z'],
-    'seal-boundary': ['#913732','#414e74','M5 5h26v26H5ZM12 11v13h12V11m-6 0v7'],
-    'time-echo': ['#287252','#854114','M7 4h22M7 32h22M10 5c0 15 16 11 16 26H10c0-15 16-11 16-26Z'],
-    'twin-cube': ['#8d4c19','#513887','M18 3 31 10v16l-13 7-13-7V10ZM5 10l13 8 13-8M18 18v15'],
-    'twin-water': ['#135e7e','#237054','M3 13q5-5 10 0t10 0 10 0M3 21q5-5 10 0t10 0 10 0M3 29q5-5 10 0t10 0 10 0'],
-    'forbidden-alchemy': ['#8d511b','#475668','M12 4h12m-9 0v10L5 30h26L21 14V4M12 21h12'],
-    'energy-cores': ['#14675e','#6f417f',badges[0][3]],
-    'silent-symphony': ['#934130','#524283','M13 26V9l16-4v17M13 14l16-4M13 26a5 4 0 1 1-10 0 5 4 0 1 1 10 0M29 22a5 4 0 1 1-10 0 5 4 0 1 1 10 0'],
-  };
-
   function icon(path, cls = '') {
     return `<svg class="${cls}" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.3"
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -78,29 +57,18 @@ window.AtlasHand = (() => {
     </header>`;
   }
 
-  function partner(state, card, die) {
-    if (!card.partnerCode) return '';
-    const [a,b,path] = die;
-    const left = card.twinRole === 'A';
-    const name = escapeHtml(getCardDisplayName(state, card.partnerCode));
-    const contents = `<span class="atlas-pair-seal ${left ? 'side-a' : 'side-b'}" style="--left:${a};--right:${b}">${icon(path)}</span>
-      <span class="atlas-pair-name">搭檔 <b>${name}</b></span>`;
-    if (state.isPreview) return `<div class="atlas-pair">${contents}</div>`;
-    return `<button type="button" class="atlas-pair" data-action="partner" aria-haspopup="dialog">
-      ${contents}<span class="atlas-lookup">看持牌人${icon(chevron)}</span></button>`;
+  function insignia(name) {
+    const [,enamel,gem,path] = byRole.get(name) || badges.at(-1);
+    return `<span class="role-seal" style="--enamel:${enamel};--gem:${gem}">${icon(path)}</span>`;
   }
 
   function mission(state, card) {
     if (card.type === 'clue-only') return '';
     const [title, position] = card.title.split('・');
-    const die = dies[card.minigame] || ['#20686b','#933f33',compass];
-    const side = card.twinRole === 'A' ? 'A' : 'B';
-    const kind = card.partnerCode
-      ? `<span class="atlas-kind" style="background:${die[side === 'A' ? 0 : 1]}">雙人 ${side}</span>`
+    const kind = card.twinRole
+      ? `<span class="atlas-kind" style="background:${card.twinRole === 'A' ? '#20686b' : '#933f33'}">雙人 ${card.twinRole}</span>`
       : '<span class="atlas-kind">單人</span>';
-    const intro = card.partnerCode ? '與' + getCardDisplayName(state,card.partnerCode) : '';
-    const puzzle = card.puzzle || '';
-    const task = intro && puzzle.startsWith(intro) ? puzzle.slice(intro.length) : puzzle;
+    const task = card.puzzle || '';
     const waiting = state.isPreview && card.minigame && !card.minigameState;
     const action = waiting ? (card.previewLoadError ? '尚未載入' : '準備中…')
       : card.solved ? '查看成果' : isSteleMission(card) ? '檢視碑文' : '挑戰任務';
@@ -111,7 +79,6 @@ window.AtlasHand = (() => {
         ${position && position !== card.character ? `<span class="atlas-position">${escapeHtml(position)}</span>` : ''}
       </div>
       ${card.solved ? '' : `<p>${escapeHtml(task)}</p>`}
-      ${partner(state, card, die)}
       ${card.hintRevealed && !card.solved ? `<aside>主持人提示　${escapeHtml(card.hint)}</aside>` : ''}
       <div class="atlas-actions">
         ${card.solved ? '<strong class="atlas-complete">任務達成</strong>' : ''}
@@ -152,11 +119,8 @@ window.AtlasHand = (() => {
     let label;
     if (hidden) {
       label = window.Workbench.clueBadge(cl.emblemRole) || '隨身密語';
-    } else if (self) {
-      label = state.isPreview ? '情報 ' + (i+1) : '給 ' + escapeHtml(target);
     } else {
-      label = `<button type="button" class="atlas-recipient" data-action="holder" data-index="${i}"
-        aria-label="查看${escapeHtml(target)}的持牌人" aria-haspopup="dialog">給 ${escapeHtml(target)}${icon(chevron)}</button>`;
+      label = state.isPreview ? '情報 ' + (i+1) : '給 ' + escapeHtml(target);
     }
     const update = meta?.unread && !solved ? `<button type="button" class="atlas-update" data-action="read"
       data-index="${i}" aria-label="標記更新為已讀">${meta.count > 1 ? '更新 '+meta.count : '剛更新'} ×</button>` : '';
@@ -184,25 +148,6 @@ window.AtlasHand = (() => {
     </section>`;
   }
 
-  function showHolder(article, state, code) {
-    const owner = state.overview.find(o => o.code === code || o.cardCode === code);
-    if (!owner) return;
-    const [,enamel,gem,path] = byRole.get(owner.character) || badges.at(-1);
-    const dialog = document.createElement('dialog');
-    dialog.className = 'atlas-holder';
-    dialog.style.setProperty('--enamel',enamel);
-    dialog.style.setProperty('--gem',gem);
-    dialog.setAttribute('aria-label','持牌人');
-    dialog.innerHTML = `${medallion(path)}
-      <p>${escapeHtml(owner.character || owner.title)} 的持牌人</p>
-      <strong>${escapeHtml(owner.ownerName || '未分配')}</strong>
-      <form method="dialog"><button class="atlas-open">返回手牌</button></form>`;
-    article.append(dialog);
-    dialog.onclose = () => dialog.remove();
-    dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
-    dialog.showModal();
-  }
-
   function press(el) {
     if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       el.animate([{scale:1.45,opacity:0},{scale:0.94,opacity:1,offset:0.65},{scale:1}],{duration:300});
@@ -218,8 +163,6 @@ window.AtlasHand = (() => {
       const cl = card.clues[i];
       switch (action) {
         case 'open': return window.openPuzzleModal(card.code);
-        case 'partner': return showHolder(article,state,card.partnerCode);
-        case 'holder': if (!cl.hideTarget) showHolder(article,state,cl.targetCode); return;
         case 'read': return window.dismissClueUpdated(cl.targetCode);
         case 'image':
           return window.openClueImage(cl.imageUrl, cl.hideTarget || state.isPreview ? '情報圖卡'
@@ -295,5 +238,5 @@ window.AtlasHand = (() => {
     }
   }
 
-  return {render, celebrate};
+  return {render, celebrate, insignia};
 })();

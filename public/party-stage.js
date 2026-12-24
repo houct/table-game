@@ -101,11 +101,14 @@ window.PartyStage = (() => {
     else clearAlbum(root);
   }
 
-  const encore=byId('party-encore'), toggle=byId('btn-board-encore'), last=byId('party-last');
+  const encore=byId('party-encore'), toggle=byId('btn-board-encore');
   const phases=['全隊進度','25% · 漸入佳境','50% · 完成一半','75% · 勝利在望'];
   let wallKey='';
+  let lastCommand;
   function board(state,debrief) {
     const p=state.party;
+    if (lastCommand !== state.pageRevision && p.clear && lastCommand != null) wallKey=session(state);
+    lastCommand=state.pageRevision;
     const show=p.clear && !debrief && wallKey!==session(state);
     toggle.classList.toggle('hidden',!p.clear||debrief);
     encore.classList.toggle('hidden',!show);
@@ -117,28 +120,10 @@ window.PartyStage = (() => {
     if(show) album(encore,state);
     if(!p.clear) {clearAlbum(encore);wallKey='';}
     byId('board-playing-stage').classList.toggle('hidden',show||debrief||state.status==='lobby');
+    byId('view-board').classList.toggle('wall-active',!show && !debrief && state.status!=='lobby');
     byId('party-phase').textContent=p.clear?'全隊通關':state.status==='finished'?'本局結束':
-      p.last?.length?'最後衝刺':phases[p.quarter];
+      p.last?.length?'最後 '+p.last.length+' 關':phases[p.quarter];
     byId('view-board').classList.toggle('party-sprint',!!p.last?.length);
-    last.classList.toggle('hidden',!p.last?.length);
-    if (!p.last?.length) { last.replaceChildren(); delete last.dataset.list; return; }
-    const remaining=p.last.map(group=>{
-      const holders=state.overview.filter(o=>group.codes.includes(o.code));
-      return {title:group.title, code:group.codes[0], owners:holders.map(o=>o.ownerName).join(' × ')};
-    });
-    const signature=JSON.stringify([state.director,remaining]);
-    if(last.dataset.list===signature)return;
-    last.dataset.list=signature;
-    last.replaceChildren(make('strong',remaining.length===1?'最後一關':'還有 '+remaining.length+' 關'));
-    for (const entry of remaining) {
-      const link=make('button');
-      link.type='button';
-      link.append(make('b',entry.title),make('span',entry.owners));
-      if (state.director) link.onclick=()=>LiveCast.start(entry.code);
-      else link.disabled=true;
-      last.append(link);
-    }
   }
-
   return {opening,stop,result,board,still,resetResult:()=>clearAlbum(byId('party-mobile'))};
 })();

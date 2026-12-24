@@ -183,11 +183,7 @@ const el = {
   boardLobbyCode: document.getElementById('board-lobby-code'),
   boardLobbyCount: document.getElementById('board-lobby-count'),
   boardLobbyPlayers: document.getElementById('board-lobby-players'),
-  boardPlayingStage: document.getElementById('board-playing-stage'),
   boardMiniQrBtn: document.getElementById('board-mini-qr-btn'),
-  boardCaseGrid: document.getElementById('board-case-grid'),
-  boardLeaderboard: document.getElementById('board-leaderboard'),
-  boardFeed: document.getElementById('board-feed'),
   boardCelebrateOverlay: document.getElementById('board-celebrate-overlay'),
   boardCelIcon: document.getElementById('board-cel-icon'),
   boardCelTitle: document.getElementById('board-cel-title'),
@@ -324,7 +320,6 @@ function showToast(msg, type = 'info', durationMs = 3200) {
 }
 
 function switchView(name) {
-  if (name !== 'game') document.querySelector('.atlas-holder[open]')?.close();
   document.body.classList.toggle('board-mode', name === 'board');
   Object.entries(views).forEach(([key, node]) => {
     node.classList.toggle('active', key === name);
@@ -1088,9 +1083,6 @@ function buildGmPreviewState(deck) {
       minuteStep: c.minuteStep || 1,
       minigame: c.minigame || null,
       linkedGroup: c.linkedGroup || null,
-      partnerCode: c.linkedGroup
-        ? rawCards.find(other => other.linkedGroup === c.linkedGroup && other.code !== c.code)?.code || null
-        : null,
       twinRole: c.twinRole || null,
       puzzle: c.puzzle,
       story: c.story || '',
@@ -2005,7 +1997,7 @@ el.myCardsContainer.addEventListener(
     }
     const target = e.target;
     const tag = target && target.tagName ? target.tagName.toUpperCase() : '';
-    const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills, .atlas-holder'));
+    const inWheel = !!(target && target.closest && target.closest('.tw-viewport, .hand-card-pills'));
     touchIgnored = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || inWheel;
     touchDraggingHoriz = false;
     cleanupDragPreview();
@@ -3857,12 +3849,7 @@ socket.on('board:state', (bState) => {
     }
   }
   renderBoard(bState);
-  if(previousBoard?.status==='playing' && previousBoard.solvedCount<bState.solvedCount){
-    const solved=new Set(previousBoard.overview.filter(c=>c.solved).map(c=>c.code));
-    bState.overview.forEach((c,i)=>{
-      if(c.solved&&!solved.has(c.code))el.boardCaseGrid.children[i]?.classList.add('new-solve');
-    });
-  }
+  RoleWall.celebrate(previousBoard,bState);
 });
 
 let boardWrongTimer = null;
@@ -3904,6 +3891,7 @@ socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId
     return;
   }
   if (isVictory) return; // The final state brings up the album and the closing score.
+  if (codes.length > 1) return; // Reveal both identities from the completed wall.
   if (boardState?.live && !boardState.live.some(view=>codes.includes(view.code))) {
     showToast((title || '任務') + ' 已完成','success');
     return;
@@ -3912,10 +3900,9 @@ socket.on('board:celebrate', ({ cardCode, cardCodes, title, solverName, solverId
     triggerScreenFlash('success');
     launchConfetti({count:55,waves:1});
   }
-  const duo=boardState?.overview.filter(o=>codes.includes(o.code))||[];
   el.boardCelIcon.textContent = '✦';
-  el.boardCelTitle.textContent = duo.length>1 ? title.split('・')[0] : title;
-  el.boardCelSub.textContent = duo.length>1 ? duo.map(o=>o.ownerName).join(' × ')+' 聯手破解！' : solverName+' 完成挑戰！';
+  el.boardCelTitle.textContent = title;
+  el.boardCelSub.textContent = solverName+' 完成挑戰！';
   el.boardCelebrateOverlay.classList.remove('hidden');
   clearTimeout(boardCelebrateTimer);
   boardCelebrateTimer = setTimeout(() => {
@@ -3931,9 +3918,8 @@ socket.on('board:wrong', (payload = {}) => {
   const banner = document.getElementById('board-wrong-banner');
   if (banner) {
     const who = payload.playerName ? `${payload.playerName} ` : '';
-    const code = payload.cardCode ? `提交 ${payload.cardCode} ` : '';
     const cnt = typeof payload.wrongAttempts === 'number' ? `（累計錯誤 ${payload.wrongAttempts} 次）` : '';
-    banner.textContent = `⚠️ ${who}${code}密碼驗證失敗！${cnt}`;
+    banner.textContent = `⚠️ ${who}驗證失敗！${cnt}`;
     banner.classList.remove('hidden');
     clearTimeout(boardWrongTimer);
     boardWrongTimer = setTimeout(() => {
@@ -4053,54 +4039,8 @@ function renderBoard(bState) {
     return;
   }
 
-  // 案件進度牆
-  el.boardCaseGrid.innerHTML = bState.overview
-    .map(
-      (o) => `
-      <div class="board-case-tile ${o.solved ? 'solved' : ''} ${o.isShared ? 'shared' : ''}" ${LiveCast.tile(bState,o)}>
-        <div class="bct-top">
-          <span class="bct-code">${escapeHtml(o.character || o.code)}</span>
-          ${
-            o.solved
-              ? '<span class="bct-solved-badge">✦ 已破案</span>'
-              : `<span class="bct-icon">${o.isShared ? '🖥️' : '🔒'}</span>`
-          }
-        </div>
-        <div class="bct-title">${escapeHtml(o.title)}</div>
-        <div class="bct-owner">${o.solved ? `破案：${escapeHtml(o.solvedBy || '')}` : `持牌：${escapeHtml(o.ownerName)}`}</div>
-        ${o.mgFloor && !o.solved ? `<div class="bct-floor-tag">🏢 ${escapeHtml(o.mgFloor)}</div>` : ''}
-      </div>`
-    )
-    .join('');
-
-  // MVP 排行榜
-  el.boardLeaderboard.innerHTML = bState.leaderboard.length
-    ? bState.leaderboard
-        .map(
-          (p, idx) => `
-        <div class="board-rank-row ${idx === 0 && p.solvedCount > 0 ? 'mvp' : ''}">
-          <div class="board-rank-left">
-            <span class="board-rank-num">${idx === 0 && p.solvedCount > 0 ? '👑' : `#${idx + 1}`}</span>
-            <strong>${escapeHtml(p.name)}</strong>
-          </div>
-          <span class="board-rank-score">${p.solvedCount} 題</span>
-        </div>`
-        )
-        .join('')
-    : `<div class="muted-text">尚無玩家資料</div>`;
-
-  // 即時戰報
-  el.boardFeed.innerHTML = (bState.recentEvents || [])
-    .map(
-      (ev) => `
-      <div class="board-feed-item ${ev.type === 'gm' ? 'gm' : ''}">
-        <span class="board-feed-time">${escapeHtml(ev.time)}</span>
-        <span>${escapeHtml(ev.text)}</span>
-      </div>`
-    )
-    .join('');
+  RoleWall.render(bState);
 }
-
 socket.on('disconnect', () => {
   LiveCast.focus(null);
   GameHealth.record('連線中斷');
@@ -4487,7 +4427,7 @@ function renderPuzzleModal(state) {
   if (isMinigameCard) {
     const canOperate = !!myCard || !!(state && state.isPreview);
     const active = beginMissionView(el.puzzleMinigameSlot, card, canOperate);
-    const runMinigameAction = async (action, payload) => {
+    const runMinigameAction = async (action, payload, settled) => {
       if (!active?.()) return;
       GameHealth.record('操作', card, action);
       if (state && state.isPreview) {
@@ -4495,6 +4435,7 @@ function renderPuzzleModal(state) {
           ? await syncGmPreviewMinigame(card, 'action', card.previewVariantIndex || 0, action, payload)
           : window.MinigameUI.handlePreviewAction(card, action, payload);
         if (!active()) return;
+        settled?.(res);
         if (res?.solved) GameHealth.record('過關', card);
         if (!res || res.error) {
           showToast(res?.error || '操作失敗', 'error');
@@ -4536,6 +4477,7 @@ function renderPuzzleModal(state) {
       }
 
       sendMissionAction(card, action, payload, active, (res) => {
+        settled?.(res);
         if (!res || res.error) {
           showToast((res && res.error) || '操作失敗', 'error');
           return;
@@ -5696,12 +5638,12 @@ function beginMissionView(slot, card, canOperate) {
 }
 
 function sendMissionAction(card, action, payload, active, done) {
-  if (!socket.connected) return showToast('連線中斷，請等重新連線後再操作。', 'error');
+  if (!socket.connected) return done({error:'連線中斷，請等重新連線後再操作。'});
   socket.timeout(10000).emit('game:minigameAction', { cardCode: card.code, action, payload }, (err, res) => {
     if (!active()) return;
     if (err) {
       GameHealth.record('操作逾時', card, action);
-      return showToast('尚未收到操作結果，請確認盤面後再試。', 'error');
+      return done({error:'尚未收到操作結果，請確認盤面後再試。'});
     }
     if (res?.solved) GameHealth.record('過關', card);
     done(res);
@@ -5727,7 +5669,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
   const canOperate = !!myCard || !!currentState.isPreview;
   const active = beginMissionView(containerEl, card, canOperate);
   if (!active) return;
-  const runAction = async (action, payload) => {
+  const runAction = async (action, payload, settled) => {
     if (!active()) return;
     GameHealth.record('操作', card, action);
     if (currentState.isPreview) {
@@ -5738,6 +5680,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
         if (res?.solved && currentState?.myCards?.includes(card)) renderMyCards(currentState);
         return;
       }
+      settled?.(res);
       if (res?.solved) GameHealth.record('過關', card);
       if (!res || res.error) return showToast((res && res.error) || '操作失敗', 'error');
       if (renderLaserMiss(containerEl, card, action, res, canOperate, runAction, true)) return;
@@ -5792,6 +5735,7 @@ function renderMinigameIntoContainer(containerEl, cardCode) {
     }
 
     sendMissionAction(card, action, payload, active, (res) => {
+      settled?.(res);
       if (!res || res.error) {
         if (res && res.cooldownMs && window.MinigameUI.setCooldown) {
           window.MinigameUI.setCooldown(card.code, res.cooldownMs);
@@ -6161,7 +6105,9 @@ window.gmPushCustomHint = (cardCode) => {
 };
 
 window.gmForceSolve = (cardCode) => {
-  if (!confirm(`確定要將 ${cardCode} 設為「強制過關」嗎？此操作無法復原。`)) return;
+  const card = currentState.gmCards?.find(c=>c.code===cardCode);
+  const target = card?.linkedGroup ? '《'+card.title.split('・')[0]+'》雙方一起' : cardCode;
+  if (!confirm(`確定要將 ${target} 設為「強制過關」嗎？此操作無法復原。`)) return;
   socket.emit('gm:forceSolve', { cardCode }, (res) => {
     if (res.error) showToast(res.error, 'error');
     else showToast(`已將 ${cardCode} 強制過關！`, 'success');

@@ -97,10 +97,7 @@ button.gm-pin-pill:hover {border-style:solid;}
 #live-selector [aria-pressed="true"] { background:#143d40; border-color:var(--cast-aqua); color:var(--cast-aqua); }
 #live-selector [aria-pressed="true"] strong::before {content:"▶ ";font-size:11px;}
 #live-access,#live-lobby-access { color:#94edd5; font:700 14px/1.4 system-ui; }
-#board-case-grid .board-case-tile:not([data-live]),#party-last button:disabled {cursor:default;}
 #board-case-grid [data-live]:focus-visible { outline:3px solid #73ead4; }
-#board-case-grid [data-live] .bct-icon { font-size:0; }
-#board-case-grid [data-live] .bct-icon::before { content:"▶"; font-size:15px; color:#72dfc4; }
 @media (max-width:720px) {
   #live-setup {font-size:13px;gap:5px;}
   .display-actions {gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -129,7 +126,6 @@ button.gm-pin-pill:hover {border-style:solid;}
   #live-devices summary {padding:9px 0;}
   .live-device {font-size:13px;gap:4px;padding-left:7px;}
   .live-device button {padding:7px 8px;min-height:40px;}
-  .board-panel-head:has(#live-access:not([hidden])) {flex-wrap:wrap;gap:5px;}
 }
 @media (max-width:360px) {
   .is-gm-playing .top-bar {padding-inline:5px;}
