@@ -1,6 +1,8 @@
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
+const RoomSync = require('./public/room-sync');
+const traffic = require('./room-traffic');
 const { io: ioClient } = require('socket.io-client');
 
 const MAX_CONCURRENT_SIMS = 3;
@@ -134,6 +136,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
 
   function createBotSocket() {
     return ioClient(getBaseUrl(), {
+      auth: { syncVersion: RoomSync.version },
       transports: ['websocket'],
       reconnection: false,
       forceNew: true,
@@ -331,7 +334,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       try {
         const sock = createBotSocket();
         bot.socket = sock;
-        sock.on('room:state', (state) => {
+        RoomSync.bind(sock, 'room', (state) => {
           bot.state = state;
         });
         await waitConnect(sock);
@@ -598,7 +601,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     if (config.roomMode === 'create') {
       const gmSock = createBotSocket();
       sim.gmSocket = gmSock;
-      gmSock.on('room:state', (st) => {
+      RoomSync.bind(gmSock, 'room', (st) => {
         sim.gmState = st;
         if (st && st.gmPin) sim.gmPin = st.gmPin;
       });
@@ -648,7 +651,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
               wrongAttemptsOn: {},
               reconnecting: false,
             };
-            sock.on('room:state', (state) => {
+            RoomSync.bind(sock, 'room', (state) => {
               bot.state = state;
             });
             try {
@@ -807,6 +810,16 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       selectedSim = runningList[0] || allOrdered[0] || null;
     }
 
+    // Only sample the selected room while the teacher has the panel open.
+    let usage;
+    if (req.query.traffic) {
+      const ids = [...rooms.keys()];
+      const room = rooms.get(req.query.traffic) || rooms.get(selectedSim?.roomId) || rooms.get(ids.at(-1));
+      usage = { rooms: ids, selected: room ? traffic.report(room) : null };
+    }
+    const summary = { usage, maxConcurrentSims: MAX_CONCURRENT_SIMS, activeCount: runningList.length };
+    if (req.query.compact === '1') return res.json(summary);
+
     const memMB = Math.round((process.memoryUsage().rss / 1024 / 1024) * 10) / 10;
     const decks = loadDecks().map((d) => ({
       deckId: d.deckId,
@@ -814,10 +827,8 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       deckMode: d.deckMode || 'puzzle',
       cardCount: d.cards.length,
     }));
-
     res.json({
-      maxConcurrentSims: MAX_CONCURRENT_SIMS,
-      activeCount: runningList.length,
+      ...summary,
       sessions: allOrdered.map((s) => buildSessionSnapshot(s, false)),
       selected: selectedSim ? buildSessionSnapshot(selectedSim, true) : null,
       memoryMB: memMB,
@@ -877,7 +888,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       try {
         await waitConnect(socket);
         if (!sim.running) throw new Error('試玩已結束');
-        socket.on('room:state', state => { bot.state = state; });
+        RoomSync.bind(socket, 'room', state => { bot.state = state; });
         const joined = await emitWithAck(sim, socket, 'room:join', {roomId:room.id, playerName:bot.name});
         if (!joined.ok || !sim.running) throw new Error(joined.error || '試玩已結束');
         bot.socket = socket;

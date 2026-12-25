@@ -5,6 +5,7 @@ const net = require('node:net');
 const { once } = require('node:events');
 const { setTimeout: delay } = require('node:timers/promises');
 const { io } = require('socket.io-client');
+const RoomSync = require('../public/room-sync');
 const { PreviewStore, sweepEmptyRooms } = require('../runtime-store');
 const { DEVELOPMENT_DECK_ID } = require('../pokemon-deck');
 
@@ -234,9 +235,9 @@ async function hostRecovery(url, clients) {
   const handle = cookie.split(';')[0];
   function open(Cookie=handle, hostPortal=true) {
     const socket=io(url,{forceNew:true,reconnection:false,transports:['websocket'],
-      extraHeaders:{ Cookie, Origin:url },auth:{hostPortal}});
+      extraHeaders:{ Cookie, Origin:url },auth:{hostPortal,syncVersion:RoomSync.version}});
     clients.push(socket);
-    socket.on('room:state',state=>{socket.state=state;});
+    RoomSync.bind(socket,'room',state=>{socket.state=state;});
     return socket;
   }
   const request=(s,event,data)=>s.timeout(5000).emitWithAck(event,data);
@@ -279,10 +280,11 @@ async function hostRecovery(url, clients) {
 
 async function multiplayer(url, clients, key, traits) {
   function client(options={}) {
-    const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'], ...options });
+    const socket = io(url, { forceNew: true, reconnection: false, transports: ['websocket'], ...options,
+      auth: { ...options.auth, syncVersion: RoomSync.version } });
     clients.push(socket);
-    socket.on('room:state', state => { socket.state = state; });
-    socket.on('board:state', state => { socket.board = state; });
+    RoomSync.bind(socket, 'room', state => { socket.state = state; });
+    RoomSync.bind(socket, 'board', state => { socket.board = state; });
     return socket;
   }
   async function request(socket, event, data = {}) {

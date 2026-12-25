@@ -9,6 +9,8 @@ const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
 const { partyRound } = require('./party-round');
 const relay = require('./live-relay');
+const stream = require('./room-stream');
+const traffic = require('./room-traffic');
 const {
   isFloorGame,
   createMinigameState,
@@ -1365,7 +1367,7 @@ function buildBoardState(room, batch = {}) {
 }
 
 // 針對房間內每位在線玩家（支援 GM 多裝置）與大螢幕記分板個別推播狀態
-function broadcastRoomState(room, broadcastOnly = false) {
+function broadcastRoomState(room, broadcastOnly = false, { moved, chatOnly } = {}) {
   relay.settle(room);
   const batch = {};
   for (const player of room.players) {
@@ -1376,22 +1378,34 @@ function broadcastRoomState(room, broadcastOnly = false) {
       ? [player.socketId]
       : [];
     if (targets.length === 0) continue;
-    const state = !broadcastOnly || player.role === 'gm' ? buildClientState(room, player.token, batch) : null;
+    let state;
     for (const sid of targets) {
       const sock = io.sockets.sockets.get(sid);
       if (sock && sock.data.roomId === room.id && sock.data.playerToken === player.token) {
-        if (state) sock.emit('room:state', state);
+        if (chatOnly && stream.roomField(sock, room, 'chat', room.chat)) continue;
+        if (!broadcastOnly || player.role === 'gm') {
+          // Most moves only touch the two hands, shared copies and GM activity.
+          // Keep the original full-state contract for older tabs.
+          if (!moved || !stream.move(sock, moved, room, getClientMinigameState)) {
+            state ??= buildClientState(room, player.token, batch);
+            stream.publish(sock, 'room', state);
+          }
+        }
         relay.notify(room, player, sock);
       }
     }
   }
 
   if (room.boardSockets && room.boardSockets.size > 0) {
-    const boardState = buildBoardState(room, batch);
+    let boardState;
     for (const sid of room.boardSockets) {
       const sock = io.sockets.sockets.get(sid);
       if (sock?.data.boardRoomId === room.id) {
-        sock.emit('board:state', relay.forScreen(room,sock,isDirector(room,sock),boardState,batch));
+        // A full chat log may evict an old event from the scoreboard.
+        if (chatOnly && room.chat.length < 150 && stream.modern(sock)) continue;
+        if (moved && stream.modern(sock) && !room.onAir?.some(code => moved.has(code))) continue;
+        boardState ??= buildBoardState(room, batch);
+        stream.publish(sock, 'board', relay.forScreen(room,sock,isDirector(room,sock),boardState,batch));
       } else {
         room.boardSockets.delete(sid);
       }
@@ -1426,6 +1440,8 @@ function getRoomAndPlayer(socket) {
 }
 
 io.on('connection', (socket) => {
+  stream.open(socket);
+  traffic.observe(socket, rooms);
   const headers = socket.handshake.headers;
   const { hostPortal, boardPortal } = socket.handshake.auth || {};
   if ((hostPortal || boardPortal) && (!headers.origin ||
@@ -1460,9 +1476,29 @@ io.on('connection', (socket) => {
       } catch (err) {
         console.error('[room]', new Date().toISOString(), event, err.name, err.stack?.split('\n')[1]?.trim());
         respond({ error: '暫時無法完成這項操作，請重新確認房間狀態。' });
+      } finally {
+        if (event === 'game:minigameAction') traffic.endAction(rooms.get(socket.data.roomId));
       }
     });
   }
+
+  onRequest('sync:resync', ({ channel }, reply) => {
+    if (!stream.modern(socket)) return reply({ error: '請重新整理頁面' });
+    if (channel === 'room') {
+      const { room, player } = getRoomAndPlayer(socket);
+      if (!player) return reply({ error: '未加入房間' });
+      stream.publish(socket, channel, buildClientState(room, player.token), true);
+      traffic.stats(room).repairs++;
+    } else if (channel === 'board') {
+      const room = rooms.get(socket.data.boardRoomId);
+      if (!room?.boardSockets?.has(socket.id)) return reply({ error: '未加入記分板' });
+      const batch = {};
+      const view = relay.forScreen(room, socket, isDirector(room, socket), buildBoardState(room, batch), batch);
+      stream.publish(socket, channel, view, true);
+      traffic.stats(room).repairs++;
+    } else return reply({ error: '未知畫面' });
+    reply({ ok: true });
+  });
 
   // 建立房間（預設為 GM 主持人模式，不拿手牌）
   onRequest('room:create', ({ playerName, deckId, gmMode = true, developmentCardCode, studioKey }, callback) => {
@@ -1552,6 +1588,8 @@ io.on('connection', (socket) => {
     if (playerToken) {
       const existing = room.players.find((p) => p.token === playerToken);
       if (existing) {
+        stream.reset(socket, 'room');
+        traffic.stats(room).resumes++;
         existing.online = true;
         existing.socketId = socket.id;
         if (!existing.socketIds) existing.socketIds = new Set();
@@ -1695,11 +1733,13 @@ io.on('connection', (socket) => {
 
     if (socket.data.boardRoomId && socket.data.boardRoomId !== room.id) leaveBoard();
     if (!room.boardSockets) room.boardSockets = new Set();
+    stream.reset(socket, 'board');
     room.boardSockets.add(socket.id);
     socket.join(room.id);
     socket.data = { ...(socket.data || {}), boardRoomId: room.id };
 
     const display = relay.attach(room,socket,isDirector(room,socket),screenKey);
+    if (display.restored || (screenKey && display.screenKey === screenKey)) traffic.stats(room).resumes++;
     callback({ok:true,roomId:room.id,...display});
     broadcastRoomState(room,true);
   });
@@ -1712,6 +1752,7 @@ io.on('connection', (socket) => {
     room?.boardSockets.delete(socket.id);
     relay.detach(room,socket,false);
     if (id !== socket.data.roomId) socket.leave(id);
+    stream.reset(socket, 'board');
     delete socket.data.boardRoomId;
     if (room) broadcastRoomState(room,true);
   }
@@ -1742,6 +1783,7 @@ io.on('connection', (socket) => {
     if (action !== 'resume' || !room || room.id !== roomId) {
       return callback({ expired: true, error: '主持紀錄已失效，若房間仍在，請用同步控場。' });
     }
+    traffic.stats(room).resumes++;
     joinHost(room, callback, false);
   });
 
@@ -1749,6 +1791,7 @@ io.on('connection', (socket) => {
     const gm = room.players.find((p) => p.role === 'gm');
     if (!gm) return callback?.({ error: '找不到此房間的主持人帳號' });
 
+    stream.reset(socket, 'room');
     gm.online = true;
     gm.socketId = socket.id;
     if (!gm.socketIds) gm.socketIds = new Set();
@@ -2562,10 +2605,14 @@ io.on('connection', (socket) => {
     if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony', ...planGames, 'suntrail', 'twin-lift', 'twin-screw', 'duck-home'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
+    if (cardDef) traffic.action(room, cardDef);
+    const beforeFloor = floorInfo(minigameState).mgFloor;
     const res = runMissionAction(minigameState, action, payload);
     if (res.error) return callback?.({ error: res.error });
+    const moved = new Set();
     for (const item of activeMissions) {
       if (item.missionCode===mCode || (cardDef?.linkedGroup && room.minigameStates[item.missionCode]===minigameState)) {
+        moved.add(item.missionCode);
         (room.cardProgress[item.missionCode] ??= {}).lastActivity=now;
       }
     }
@@ -2693,7 +2740,10 @@ io.on('connection', (socket) => {
       });
     }
 
-    broadcastRoomState(room);
+    const simpleMove = usesWallSlots(room) && cardDef && !res.floorCleared &&
+      beforeFloor === floorInfo(minigameState).mgFloor;
+    broadcastRoomState(room, false, { moved: simpleMove ? moved : null });
+    const revision = socket.handshake.auth?.syncAck && stream.revision(socket);
     return callback?.({
       ok: true,
       solved: false,
@@ -2704,7 +2754,7 @@ io.on('connection', (socket) => {
       conflictSide: res.conflictSide || null,
       result: res.result || null,
       message: res.message,
-      clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole),
+      ...(revision ? { revision } : { clientState: getClientMinigameState(room.minigameStates[mCode],cardDef?.twinRole) }),
     });
   });
 
@@ -3164,7 +3214,7 @@ io.on('connection', (socket) => {
     if (room.chat.length > 150) {
       room.chat.shift();
     }
-    broadcastRoomState(room);
+    broadcastRoomState(room, false, { chatOnly: true });
   });
 
   // 全隊共享筆記本同步
@@ -3172,14 +3222,19 @@ io.on('connection', (socket) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player) return;
     room.sharedNotes = (content || '').slice(0, 5000);
-    socket.to(room.id).emit('notes:synced', {
-      content: room.sharedNotes,
-      updatedBy: player.name,
-    });
+    for (const member of room.players) {
+      for (const sid of member.socketIds || []) {
+        const target = io.sockets.sockets.get(sid);
+        if (target?.data.roomId !== room.id || target.data.playerToken !== member.token) continue;
+        if (!stream.roomField(target, room, 'sharedNotes', room.sharedNotes, player.name) && target !== socket) {
+          target.emit('notes:synced', { content: room.sharedNotes, updatedBy: player.name });
+        }
+      }
+    }
   });
 
   // 玩家畫板筆跡同步給主持人（GM）檢視
-  onRequest('player:syncInk', ({ inkKey, label, imageUrl, strokes }) => {
+  onRequest('player:syncInk', ({ inkKey, label, imageUrl, strokes, base, keep }, reply) => {
     const { room, player } = getRoomAndPlayer(socket);
     if (!room || !player || player.role === 'gm') return;
     if (room.status !== 'playing' || !inkKey) return;
@@ -3187,7 +3242,14 @@ io.on('connection', (socket) => {
     if (!room.playerInks) room.playerInks = {};
     const safeKey = String(inkKey).slice(0, 64);
     const mapKey = `${player.id}::${safeKey}`;
-    const cleanStrokes = Array.isArray(strokes) ? strokes.slice(-250) : [];
+    let cleanStrokes = Array.isArray(strokes) ? strokes.slice(-250) : [];
+    if (base !== undefined) {
+      const previous = room.playerInks[mapKey]?.strokes || [];
+      if (base !== previous.length || !Number.isInteger(keep) || keep < 0 || keep > base) {
+        return reply({ reset: true });
+      }
+      cleanStrokes = previous.slice(0, keep).concat(cleanStrokes).slice(-250);
+    }
 
     if (cleanStrokes.length === 0) {
       delete room.playerInks[mapKey];
@@ -3210,11 +3272,13 @@ io.on('connection', (socket) => {
       const targets = gm.socketIds && gm.socketIds.size > 0 ? [...gm.socketIds] : gm.socketId ? [gm.socketId] : [];
       for (const sid of targets) {
         const sock = io.sockets.sockets.get(sid);
-        if (sock) {
+        if (sock?.data.roomId !== room.id || sock.data.playerToken !== gm.token) continue;
+        if (!stream.roomField(sock, room, 'gmPlayerInks', allInks)) {
           sock.emit('gm:inksUpdated', { inks: allInks });
         }
       }
     }
+    reply({ ok: true });
   });
 
   // 斷線處理（支援 GM 多裝置連線與大螢幕記分板清理）

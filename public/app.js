@@ -11,7 +11,7 @@ const hostPortal = IS_GM_PORTAL && !IS_STUDIO && !new URLSearchParams(location.s
 const socket = io({
   autoConnect: !studioTrial?.side,
   ...(localGm ? { transports: ['websocket', 'polling'], tryAllTransports: true } : {}),
-  auth: { hostPortal, boardPortal: IS_GM_PORTAL && !IS_STUDIO },
+  auth: { syncVersion: RoomSync.version, syncAck: true, hostPortal, boardPortal: IS_GM_PORTAL && !IS_STUDIO },
 });
 window.MinigameUI?.bindShadowPings(socket);
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
@@ -2346,6 +2346,46 @@ function loadPvStrokes() {
   }
 }
 
+// Strokes are immutable once the pointer is released. Reopening a drawing,
+// changing rounds or reconnecting starts a new baseline automatically.
+let lastInk = null;
+const pendingInk = new Map();
+const paperKey = state => [state.roomId, state.startedAt, state.me.id].join('/');
+function sendDrawing(details, strokes, full = false) {
+  const paper = paperKey(currentState);
+  if (!socket.connected) {
+    pendingInk.set(details.inkKey, { paper, details, strokes: strokes.slice(-250) });
+    return;
+  }
+  const round = [socket.id, paper, details.inkKey].join('/');
+  const previous = !full && lastInk?.round === round && lastInk.source === strokes ? lastInk : null;
+  const entry = lastInk = { round, source: strokes, saved: strokes.slice(-250), details };
+  const packet = { ...details, strokes: entry.saved };
+  if (previous) {
+    const old = previous.saved;
+    // At the cap a single appended line pushes the oldest one off the pad.
+    const dropped = old.length === 250 && old[1] === entry.saved[0] ? 1 : 0;
+    let keep = dropped;
+    while (keep < old.length && old[keep] === entry.saved[keep - dropped]) keep++;
+    if (keep || !entry.saved.length) {
+      packet.base = old.length;
+      packet.keep = keep;
+      packet.strokes = entry.saved.slice(keep - dropped);
+    }
+  }
+  socket.timeout(10000).emit('player:syncInk', packet, (err, result) => {
+    if (lastInk !== entry) return;
+    if (err) {
+      lastInk = null;
+      if (!socket.connected && !pendingInk.has(details.inkKey)) {
+        pendingInk.set(details.inkKey, { paper, details, strokes: entry.saved });
+      }
+    } else if (result?.reset && !full && currentState && paperKey(currentState) === paper) {
+      sendDrawing(details, strokes, true);
+    }
+  });
+}
+
 function savePvStrokes() {
   if (pvState.readOnly) return;
   const key = getInkStorageKey();
@@ -2359,12 +2399,7 @@ function savePvStrokes() {
     const item = hasImg ? pvState.items[pvState.activeIdx] : null;
     const inkKey = hasImg ? `prop_${item.code || pvState.activeIdx}` : `blank_${pvState.blankKey || 'pad'}`;
     const label = hasImg ? item.label || item.code || '道具圖' : `${pvState.titleLabel || pvState.blankKey || '草稿紙'}`;
-    socket.emit('player:syncInk', {
-      inkKey,
-      label,
-      imageUrl: item ? item.url || null : null,
-      strokes: pvState.strokes,
-    });
+    sendDrawing({ inkKey, label, imageUrl: item ? item.url || null : null }, pvState.strokes);
   }
 }
 
@@ -3773,7 +3808,8 @@ if (el.sharedNotesInput) {
   });
 }
 
-socket.on('notes:synced', ({ content, updatedBy }) => {
+socket.on('notes:synced', showNotes);
+function showNotes({ content, updatedBy }) {
   if (!el.sharedNotesInput) return;
   if (!isEditingNotes) {
     el.sharedNotesInput.value = content;
@@ -3781,7 +3817,7 @@ socket.on('notes:synced', ({ content, updatedBy }) => {
     el.sharedNotesInput.value = content;
   }
   if (el.notesSyncStatus) el.notesSyncStatus.textContent = `由 ${updatedBy} 更新`;
-});
+}
 
 // 玩家管理彈窗
 el.btnOpenPlayers.addEventListener('click', () => {
@@ -3862,9 +3898,37 @@ socket.on('room:kicked', ({ reason }) => {
   showToast(reason || '你已被移出等待室', 'error');
 });
 
-socket.on('room:state', (state) => {
+const syncedMission = RoomSync.bind(socket, 'room', (state, changes, author) => {
   if (isGmPreviewMode) return;
   const previous=currentState;
+  if (changes && previous && previous.roomId === state.roomId && state.status === 'playing') {
+    if (changes.every(([path]) => path[0] === 'chat')) {
+      currentState = state;
+      renderChat(state);
+      updateMobileNavBadges(state);
+      if (state.chat.length === 150 || ['system','gm'].includes(state.chat.at(-1)?.type)) renderOverview(state);
+      return;
+    }
+    if (changes.every(([path]) => path[0] === 'sharedNotes')) {
+      currentState = state;
+      if (author !== state.me.name || !isEditingNotes) showNotes({ content: state.sharedNotes, updatedBy: author });
+      return;
+    }
+    if (changes.every(([path]) => path[0] === 'gmPlayerInks')) {
+      currentState = state;
+      showPlayerInks({ inks: state.gmPlayerInks });
+      return;
+    }
+    const activity = ([key, , field]) => key === 'gmCards' && field === 'lastActivity';
+    const board = ([key, , field]) => (key === 'myCards' || key === 'sharedCards') && field === 'minigameState';
+    if (changes.every(([path]) => activity(path) || board(path))) {
+      currentState = state;
+      if (studioTrial?.host) studioTrial.update(state);
+      if (changes.some(([path]) => activity(path) && Hall.idle(previous.gmCards[path[1]], previous))) renderGmCards(state);
+      if (changes.some(([path]) => board(path))) refreshOpenMission(state);
+      return;
+    }
+  }
   if (!isBoardMode) {
     SoundDesk.scene(state.me?.isGM?'host':'player',state);
     PartyStage.opening(state);
@@ -3885,6 +3949,12 @@ socket.on('room:state', (state) => {
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  if (!changes && pendingInk.size) {
+    for (const pad of pendingInk.values()) {
+      if (state.status === 'playing' && pad.paper === paperKey(state)) sendDrawing(pad.details, pad.strokes, true);
+    }
+    pendingInk.clear();
+  }
   if (studioTrial?.host) studioTrial.update(state);
   ClueExchange.sync(state,previous);
   LiveCast.desk(state);
@@ -3922,7 +3992,8 @@ socket.on('room:clueReceived', ({ targetCode, fromPlayerName }) => {
 });
 
 // GM 即時接收玩家畫板筆跡更新
-socket.on('gm:inksUpdated', ({ inks }) => {
+socket.on('gm:inksUpdated', showPlayerInks);
+function showPlayerInks({ inks }) {
   if (!currentState || !currentState.me || !currentState.me.isGM) return;
   currentState.gmPlayerInks = inks || [];
   renderGmPlayersHands(currentState);
@@ -3936,15 +4007,23 @@ socket.on('gm:inksUpdated', ({ inks }) => {
       pvState.activeIdx = nextIdx !== -1 ? nextIdx : 0;
       pvState.strokes = pvState.items[pvState.activeIdx]?.strokes || [];
       redrawPvCanvas();
+    } else {
+      pvState.strokes = [];
+      redrawPvCanvas();
     }
   }
-});
+}
 
 // 大螢幕記分板事件
 socket.on('live:focus', LiveCast.focus);
 socket.on('live:motion', LiveCast.motion);
-socket.on('board:state', (bState) => {
+RoomSync.bind(socket, 'board', (bState, changes) => {
   if (!isBoardMode) return;
+  if (changes?.every(([path]) => path[0] === 'live') && boardState?.roomId === bState.roomId) {
+    boardState = bState;
+    LiveCast.render(bState);
+    return;
+  }
   SoundDesk.scene('board',bState);
   PartyStage.opening(bState);
   const previousBoard=boardState;
@@ -4438,7 +4517,14 @@ function renderGame(state) {
   renderChat(state);
   if (!el.modalPlayers.classList.contains('hidden')) renderPlayersModal(state);
   updateMobileNavBadges(state);
+  refreshOpenMission(state);
 
+  if (!isEditingNotes && el.sharedNotesInput && el.sharedNotesInput.value !== state.sharedNotes) {
+    el.sharedNotesInput.value = state.sharedNotes || '';
+  }
+}
+
+function refreshOpenMission(state) {
   if (activePuzzleCode) {
     renderPuzzleModal(state);
   }
@@ -4456,10 +4542,6 @@ function renderGame(state) {
       const virtualMgEl = document.getElementById('pv-virtual-minigame');
       if (virtualMgEl) renderMinigameIntoContainer(virtualMgEl, activePvItem.cardCode);
     }
-  }
-
-  if (!isEditingNotes && el.sharedNotesInput && el.sharedNotesInput.value !== state.sharedNotes) {
-    el.sharedNotesInput.value = state.sharedNotes || '';
   }
 }
 
@@ -5516,7 +5598,12 @@ function renderChat(state) {
   const shouldScroll =
     el.chatMessages.scrollTop + el.chatMessages.clientHeight >= el.chatMessages.scrollHeight - 40;
 
-  el.chatMessages.innerHTML = state.chat
+  // Socket updates normally append just one message. Avoid dismantling
+  // the scrollback or interrupting text selection with every delivery.
+  const box = el.chatMessages;
+  const offset = box.lastMessage ? state.chat.findIndex(m => m.id === box.lastMessage) : -1;
+  const append = offset >= 0 && box.children.length >= offset + 1;
+  const html = state.chat.slice(append ? offset + 1 : 0)
     .map((m) => {
       if (m.type === 'system') {
         return `<div class="chat-msg system">${escapeHtml(m.text)} <span class="time">${escapeHtml(m.time)}</span></div>`;
@@ -5537,6 +5624,11 @@ function renderChat(state) {
         </div>`;
     })
     .join('');
+  if (append) {
+    while (box.children.length > offset + 1) box.firstElementChild.remove();
+    if (html) box.insertAdjacentHTML('beforeend', html);
+  } else box.innerHTML = html;
+  box.lastMessage = state.chat.at(-1)?.id;
 
   if (shouldScroll) {
     el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
@@ -5780,6 +5872,10 @@ function sendMissionAction(card, action, payload, active, done) {
     if (err) {
       GameHealth.record('操作逾時', card, action);
       return done({error:'尚未收到操作結果，請確認盤面後再試。'});
+    }
+    if (res?.revision != null) {
+      res.clientState = syncedMission(card.code, res.revision);
+      if (!res.clientState) return done({ error: '正在重新同步盤面。' });
     }
     if (res?.solved) GameHealth.record('過關', card);
     done(res);

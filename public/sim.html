@@ -296,7 +296,7 @@
     .hidden { display: none !important; }
   </style>
   <link rel="stylesheet" href="/hall.css?v=26a">
-  <link rel="stylesheet" href="/studio.css?v=28">
+  <link rel="stylesheet" href="/studio.css?v=29">
 </head>
 <body class="studio"><div class="sky-map" aria-hidden="true"></div>
   <div class="wrap">
@@ -365,6 +365,15 @@
             <button type="button" class="btn btn-ghost" id="host-lobby">從大廳開始</button>
           </div>
         </div>
+        <details id="traffic-panel">
+          <summary>房間流量統計 <small>正式遊戲與模擬房間</small></summary>
+          <div class="traffic-top">
+            <label>房號 <select id="traffic-room" aria-label="查看房間流量"></select></label>
+            <span id="traffic-status">讀取中…</span>
+          </div>
+          <div id="traffic-body"></div>
+          <p>從開房起累計，包含模擬玩家，房間移除後清除。只計遊戲連線的訊息，未計網頁下載、傳輸協定與加密開銷。實際計費以 Render 為準。</p>
+        </details>
         <details id="advanced-simulation">
           <summary>進階設定 · 多人模擬與連線監測</summary>
           <div class="grid">
@@ -635,7 +644,7 @@
       refreshStatus();
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => {
-        if (!$('simulation').classList.contains('hidden') && !$('studio-trial').open && !document.hidden) refreshStatus();
+        if (!$('simulation').classList.contains('hidden') && !$('studio-trial').open && !document.hidden) refreshStatus(!$('advanced-simulation').open);
       }, 1500);
     }
 
@@ -644,6 +653,10 @@
       pollTimer = null;
       SoundDesk.scene('home');
       TeacherStudio.lock();
+      $('traffic-body').replaceChildren();
+      trafficRoom.replaceChildren();
+      trafficPanel.open = false;
+      $('traffic-status').textContent = '讀取中…';
       sessionStorage.removeItem(KEY_STORAGE);
       sessionStorage.removeItem(SIM_ID_STORAGE);
       $('disp-gm-pin').textContent='';
@@ -805,10 +818,62 @@
         .replace(/"/g, '&quot;');
     }
 
-    async function refreshStatus() {
+    const trafficPanel = $('traffic-panel');
+    const trafficRoom = $('traffic-room');
+    $('advanced-simulation').addEventListener('toggle', () => {
+      if ($('advanced-simulation').open) refreshStatus();
+    });
+    trafficPanel.addEventListener('toggle', () => { if (trafficPanel.open) refreshStatus(true); });
+    trafficRoom.addEventListener('change', () => {
+      $('traffic-body').replaceChildren();
+      $('traffic-status').textContent = '讀取中…';
+      refreshStatus(true);
+    });
+    function bytes(value) {
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let index = 0;
+      while (value >= 1000 && index < units.length - 1) { value /= 1000; index++; }
+      return value.toLocaleString('zh-TW', { maximumFractionDigits: 2 }) + ' ' + units[index];
+    }
+    function showTraffic({ rooms, selected: m }) {
+      const options = rooms.map(id => '<option>' + escapeHtml(id) + '</option>').join('');
+      if (trafficRoom.innerHTML !== options) trafficRoom.innerHTML = options;
+      trafficRoom.disabled = !m;
+      if (!m) {
+        $('traffic-status').textContent = '開房後即可查看流量';
+        $('traffic-body').replaceChildren();
+        return;
+      }
+      trafficRoom.value = m.roomId;
+      const stage = {lobby:'等待中', playing:'遊戲中', finished:'已結束'}[m.status];
+      $('traffic-status').textContent = stage + ' · ' + m.players + ' 位玩家在線';
+      const metrics = [['累計送出',bytes(m.sent)],['近 60 秒送出',bytes(m.recent)],['累計收到',bytes(m.received)],
+        ['重連／補傳',m.resumes + '／' + m.repairs]];
+      const parts = [['玩家',m.player],['主持',m.host],['投影',m.screen]];
+      const rank = m.missions.map((game,i) =>
+        '<li><span>' + (i+1) + '　' + escapeHtml(game.title) + '</span><small>' +
+        game.moves + ' 次</small><b>' + bytes(game.sent) + '</b></li>').join('');
+      $('traffic-body').innerHTML = '<div class="traffic-metrics">' +
+        metrics.map(([name,value]) => '<div>' + name + '<strong>' + value + '</strong></div>').join('') +
+        '</div><div class="traffic-bar">' +
+        parts.map(([,n]) => '<i style="width:' + (n / (m.sent || 1) * 100) + '%"></i>').join('') +
+        '</div><div class="traffic-legend">' +
+        parts.map(([name,n]) => '<span>' + name + ' ' + bytes(n) + '</span>').join('') +
+        '</div><p>送出 ' + m.packets + ' 則訊息，含完整畫面 ' + m.snapshots + ' 次、局部更新 ' + m.deltas +
+        ' 次。</p><h3>任務操作產生的傳送量 · 前五名</h3>' +
+        (rank ? '<ol>' + rank + '</ol>' : '<p>玩家操作互動機關後顯示排行。</p>');
+    }
+
+    async function refreshStatus(compact = false) {
       try {
-        const q = selectedSimId ? `?simId=${encodeURIComponent(selectedSimId)}` : '';
-        const data = await api(`/api/sim/status${q}`);
+        const q = new URLSearchParams();
+        if (compact) q.set('compact', '1');
+        if (selectedSimId) q.set('simId', selectedSimId);
+        const watched = trafficRoom.value;
+        if (trafficPanel.open) q.set('traffic', watched || 'auto');
+        const data = await api('/api/sim/status?' + q);
+        if (!simKey) return;
+        if (data.usage && trafficPanel.open && watched === trafficRoom.value) showTraffic(data.usage);
         if (!decksLoaded && Array.isArray(data.decks) && data.decks.length > 0) {
           decksLoaded = true;
           $('deck-select').innerHTML = data.decks
@@ -833,6 +898,7 @@
         }
 
         $('btn-stop-all').classList.toggle('hidden', activeCount < 2);
+        if (compact) return;
         $('st-mem').textContent = `${data.memoryMB} MB`;
 
         const sel = data.selected;

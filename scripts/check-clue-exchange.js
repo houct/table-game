@@ -5,6 +5,7 @@ const {once} = require('node:events');
 const {setTimeout:delay} = require('node:timers/promises');
 const net = require('node:net');
 const {io} = require('socket.io-client');
+const RoomSync = require('../public/room-sync');
 const exchange = require('../clue-exchange');
 
 async function waitFor(check) {
@@ -62,11 +63,11 @@ async function main() {
   });
   const clients = [];
   function client() {
-    const c = io('http://127.0.0.1:'+port,{transports:['websocket'],forceNew:true});
+    const c = io('http://127.0.0.1:'+port,{transports:['websocket'],forceNew:true,auth:{syncVersion:RoomSync.version}});
     clients.push(c);
     c.calls = [];
-    c.on('room:state',s=>c.state=s);
-    c.on('board:state',s=>c.board=s);
+    RoomSync.bind(c,'room',s=>c.state=s);
+    RoomSync.bind(c,'board',s=>c.board=s);
     c.on('room:clueCall',m=>c.calls.push(m));
     return c;
   }
