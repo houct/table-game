@@ -3602,7 +3602,7 @@ function completionDelay(card, fallback) {
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'hanoi-tower') return 1950;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
-  if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift'].includes(card?.minigame))return 1150;
+  if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift','twin-screw'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
   if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
     return [...st.plans.B.line].reduce((ms,n)=>ms+300*(Number(n)+1),320);

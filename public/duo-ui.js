@@ -3,6 +3,7 @@ window.DuoUI=(()=>{
   const names={'magnet-twins':['正電','負電'],'portal-box':['藍室','橘室'],'twin-cube':['橫軸師','縱軸師'],'deep-dive':['航行員','工程員'],'twin-water':['上游局','下游局'],
     'forbidden-alchemy':['金爐','銀爐'],'energy-cores':['甲室','乙室'],'silent-symphony':['音高師','節奏師'],
     'twin-lift':['A 梯','B 梯'],
+    'twin-screw':['A 正面','B 背面'],
     'moving-day':['搬運員','領班'],'suntrail':['探路員','引光員']};
   const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const views=new WeakMap();
@@ -19,15 +20,16 @@ window.DuoUI=(()=>{
     const a=role==='A', other=a?'B':'A', title=names[st.type];
     const locked=!isOwner||isSolved||st.completed||!!st.stageClear;
     const disabled=locked?'disabled':'';
-    const send=(op,data={})=>onAction(op,{...data,role,floorIdx:st.floorIdx,revision:st.revision});
+    const send=(op,data={},settled)=>onAction(op,{...data,role,floorIdx:st.floorIdx,revision:st.revision},settled);
     const previous=views.get(container);
     dispose(container);
     const changed=previous?.type===st.type && previous.floorIdx===st.floorIdx && previous.revision+1===st.revision;
     views.set(container,st);
-    const sample=['magnet-twins','portal-box','deep-dive','moving-day','suntrail','twin-lift'].includes(st.type);
+    const sample=['magnet-twins','portal-box','deep-dive','moving-day','suntrail','twin-lift','twin-screw'].includes(st.type);
     const floorTitle=st.floorTitle.replace(/^\d+F[・\s]*/,'');
     const board={'magnet-twins':CoopBoards.magnet,'portal-box':CoopBoards.portal,
       'twin-lift':window.TwinLiftUI,
+      'twin-screw':window.TwinScrewUI,
       'moving-day':FieldGames.duo,'suntrail':FieldGames.duo,
       'twin-cube':cube,'deep-dive':ctx=>CoopBoards.dive(ctx,planning(ctx)),'twin-water':water,'forbidden-alchemy':alchemy,'energy-cores':cores,'silent-symphony':symphony}[st.type]({st,a,role,other,disabled,send,changed,playSfx,previous,helpers,ui});
     const reset=st.resetBy===role?'撤回重置':st.resetBy?'同意重置':'提議重置';

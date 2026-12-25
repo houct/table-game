@@ -86,8 +86,9 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 22);
+  assert.equal(dev.missions.length, 23);
   assert.deepEqual(dev.missions.find(m=>m.code==='MG89')?.cardCodes,['MG89','MG90']);
+  assert.deepEqual(dev.missions.find(m=>m.code==='MG91')?.cardCodes,['MG91','MG92']);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
@@ -104,8 +105,12 @@ async function previews(url, key) {
     cards.push(...test.cards.filter(c => c.minigame));
   }
   assert.ok(cards.length);
+  // The released and development decks are separate sessions in the studio.
+  // Together they would exhaust the 64-card limit before the paired trials.
+  const draftSeed = 'b'.repeat(32);
   for (const card of cards) {
-    const base = { sessionKey: seed + '_' + card.code, type: card.minigame };
+    const group = released.has(card.code) ? seed : draftSeed;
+    const base = { sessionKey: group + '_' + card.code, type: card.minigame };
     for (const mode of ['init', 'switch', 'resume', 'reset']) {
       const data = await post({ ...base, mode, variantIndex: mode === 'switch' ? 1 : 0 });
       assert.ok(data.ok, [mode, card.code, card.minigame, data.error].join(' '));
@@ -135,6 +140,16 @@ async function previews(url, key) {
   }
   assert.deepEqual((await post({...paired, mode:'reset'})).sides, initial.sides);
   console.log('Paired preview: shared moves and reset OK');
+
+  const screws={sessionKey:draftSeed+'_screws',type:'twin-screw',paired:true};
+  const fresh=await post({...screws,mode:'switch',variantIndex:2});
+  const moved=await post({...screws,mode:'action',action:'move',payload:{
+    from:'A1Q',to:'a',role:'A',floorIdx:2,revision:fresh.sides.A.revision,
+  }});
+  assert.equal(moved.sides.B.steps,1);
+  assert.deepEqual((await post({...screws,mode:'reset',variantIndex:2})).sides,fresh.sides);
+  assert.equal((await post({...screws,mode:'reset',variantIndex:0})).sides.A.floorIdx,0);
+  await post({mode:'release',sessionKey:draftSeed});
 
   const movePreview={sessionKey:seed+'_plans',type:'moving-day',paired:true};
   const order=await post({...movePreview,mode:'init',variantIndex:0});
@@ -763,6 +778,34 @@ async function multiplayer(url, clients, key, traits) {
   assert(drivers.every(p=>liftCard(p).solved));
   await until(()=>liftRoom.gm.state.status==='finished','joint lift completion');
   console.log('Twin lift: enforced roles, 20 synchronized moves, two high fives and joint completion OK');
+  const screwRoom=await startDraft('MG91',2);
+  const screwCard=p=>p.state.myCards.find(c=>c.minigame==='twin-screw');
+  const team=['A','B'].map(side=>screwRoom.players.find(p=>screwCard(p)?.twinRole===side));
+  assert(team.every(Boolean)&&team[0]!==team[1]);
+  const screwAction=(side,action,payload)=>{
+    const player=team[side==='A'?0:1];
+    return player.timeout(5000).emitWithAck('game:minigameAction',{
+      cardCode:screwCard(player).code,action,payload:{...payload,role:side==='A'?'B':'A'},
+    });
+  };
+  const screwRoutes=require('./check-twin-screw');
+  assert((await screwAction('B','move',{...screwRoutes[0][0],floorIdx:0,revision:0})).error);
+  for(const [floorIdx,route] of screwRoutes.entries()){
+    for(const move of route){
+      const revision=screwCard(team[0]).minigameState.revision;
+      const result=await screwAction(move.role,'move',{...move,floorIdx,revision});
+      assert(result.ok,result.error);
+      await until(()=>team.every(p=>screwCard(p).minigameState.revision===revision+1),'synchronized screws');
+      assert.deepEqual(screwCard(team[0]).minigameState.board,screwCard(team[1]).minigameState.board);
+    }
+    if(floorIdx<2){
+      const revision=screwCard(team[0]).minigameState.revision;
+      await Promise.all(['A','B'].map(side=>screwAction(side,'readyNext',{floorIdx,revision})));
+      await until(()=>team.every(p=>screwCard(p).minigameState.floorIdx===floorIdx+1),'paired screw high five');
+    }
+  }
+  await until(()=>screwRoom.gm.state.status==='finished'&&team.every(p=>screwCard(p).solved),'joint screw completion');
+  console.log('Twin screw: enforced roles, 28 synchronized moves and joint completion OK');
   const starRoom = await startDraft('MG60', 2);
   const starBoard = client();
   await request(starBoard, 'board:join', {roomId:starRoom.roomId});

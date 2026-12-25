@@ -1,6 +1,6 @@
 ﻿# DEV_HANDOFF — 線上共同協力解謎桌遊（家齊童話世界：奧茲魔法師）
 
-最後更新：2026-12-24
+最後更新：2026-12-25
 
 ## 1. 部署與測試網址
 - **GitHub 倉庫**：https://github.com/houct/table-game
@@ -303,3 +303,9 @@ node server.js
 - A 從 L1、B 從 L5 起步，重梯下降，重量差 1～2 kg，每次雙方確認移動一站。裝卸清除兩人的確認。雙方可同意退回上一次出發配置，不退步數。重置只重開本層。前兩層擊掌換層。
 - 分段配重、逆向貨運、中央交換站的步數上限是 6、8、12。第三層 A 限 4 kg、B 限 5 kg，各兩箱。綠件固定在 A 梯，黃綠同交。中央平台放一箱，兩梯也能直接交接。
 - `twin-lift.js` 驗證操作，`public/twin-lift-ui.js` 及 `public/twin-lift.css` 呈現機關。`node scripts/check-twin-lift.js` 窮舉各站可達的裝載配置，再反查所有能通關的升降路線。三層各有一種策略，最短 4、6、10 步。`node scripts/check-stability.js` 在獨立測試房用兩位持卡人重播解法。
+
+## 雙面螺絲機關
+
+- 開發卡 MG91 鋼芯雀、MG92 齒環貂共用 `twin-screw-1`。在教師工作室的開發測試可單卡切換或雙人並排試玩。正式牌組不變。
+- `twin-screw.js` 使用正面實體座標，判斷遮擋、掃掠、回鎖及拆板。兩位玩家各自控制一面，共用 S 孔與步數。退一步、重開當層均須雙方同意，退回不補步數。兩次擊掌換層。畫面與放大操作區在 `public/twin-screw-ui.js`、`public/twin-screw.css`，背面水平鏡像。
+- 有限孔位、重力擺臂、連環換軸的步數上限為 9、12、19。執行 `node scripts/check-twin-screw.js` 窮舉可達盤面及所有機關事件順序，最短 6、8、14 步。3F 須 A 第 5 格、B 第 3 格各換軸一次。執行 `node scripts/check-stability.js` 檢查雙人測試房。

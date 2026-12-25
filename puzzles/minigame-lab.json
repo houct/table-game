@@ -1340,6 +1340,38 @@
       "requiredClues": []
     },
     {
+      "code": "MG91",
+      "story": "鋼芯雀敲了敲老鐘的面板。另一頭傳來兩聲回應，還有一顆螺絲滾動的聲音。",
+      "title": "雙面螺絲機關・正面技師",
+      "fixedCharacter": "鋼芯雀",
+      "trait": "啄木頭前先檢查螺紋。",
+      "type": "minigame",
+      "minigame": "twin-screw",
+      "linkedGroup": "twin-screw-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "和背面技師一起卸下三層機板。",
+      "detailRule": "控制正面的藍色十字螺絲。點選或拖曳到空孔，S 由兩人共用。拆下板件會露出新孔，停放的螺絲也可能擋住背面擺臂。第三層可以回鎖換軸。",
+      "hint": "先數對方拆完一塊板需要幾個孔。",
+      "requiredClues": []
+    },
+    {
+      "code": "MG92",
+      "story": "齒環貂鑽到鐘背，把耳朵貼在銅板上。每一聲敲擊，都讓藏在深處的擺臂微微顫動。",
+      "title": "雙面螺絲機關・背面技師",
+      "fixedCharacter": "齒環貂",
+      "trait": "睡著也會轉緊鬧鐘。",
+      "type": "minigame",
+      "minigame": "twin-screw",
+      "linkedGroup": "twin-screw-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "和正面技師一起卸下三層機板。",
+      "detailRule": "控制背面的橘色六角螺絲。背面與正面左右鏡像。點選或拖曳到空孔，S 由兩人共用。擺臂繞留下的螺絲轉動，第三層可取回停放的螺絲鎖入副軸。",
+      "hint": "翻轉半圈後，撞頭到軸心的距離不變。",
+      "requiredClues": []
+    },
+    {
       "code": "MG14",
       "title": "協力情報卡",
       "type": "clue-only",

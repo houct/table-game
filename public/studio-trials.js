@@ -334,11 +334,12 @@ window.StudioTrials = (() => {
         conflictSide:result.conflictSide,
       } : null;
       ui.renderIntoSlot(slot,card,true,!!card.solved,send,feedback,false);
-      if (result.solved && trial.type==='twin-lift') {
-        const board=slot.querySelector('.twin-lift');
+      if (result.solved && ['twin-lift','twin-screw'].includes(trial.type)) {
+        const board=slot.querySelector('.'+trial.type);
+        const message=trial.type==='twin-lift'?'兩梯到站，貨物已送齊。':'雙面板件全數卸下，螺絲已歸位！';
         const win=pane.frame.contentWindow;
         setTimeout(()=>{
-          if (active===trial && board?.isConnected) win.mountVictoryCard(board,card,'兩梯到站，貨物已送齊。',false);
+          if (active===trial && board?.isConnected) win.mountVictoryCard(board,card,message,false);
         },win.completionDelay(card,950));
       }
     }

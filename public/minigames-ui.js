@@ -2307,6 +2307,12 @@
         {name:'工程員',desc:'分配五點能源，加速走兩格'},
       ],footnote:'雙方確認才航行。每段耗一格氧氣，受阻不耗氧。',
     },
+    'twin-screw': {
+      icon:'🔩', title:'雙面螺絲機關', subtitle:'同一塊機板，兩人合作卸下所有板件',
+      diagram:'hand 點取或拖曳|target 放進空孔|wheel 留軸旋轉',
+      roles:[{name:'A 正面',desc:'藍色十字，使用小寫 a～e 或 S'},{name:'B 背面',desc:'橘色六角，使用 p、q、r、t 或 S'}],
+      footnote:'兩面左右鏡像，共用孔 S 只能放一顆。擺臂會掃到凸出的螺絲，P、Q 須對準同名踏板。第三層可取回停放螺絲鎖入副軸，再拆原軸翻半圈。退一步不退步數。',
+    },
     'twin-lift': {
       icon:'⚙', title:'雙子升降梯', subtitle:'送齊貨物，讓 A 梯到 L5、B 梯到 L1',
       diagram:'hand 點或拖貨物|scale 重梯下降|check 雙方確認',

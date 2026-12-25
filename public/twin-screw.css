@@ -1,0 +1,115 @@
+/* Painted steel housing and a magnified copy of the same controls. */
+.mg-apparatus.expedition.cb-station.twin-screw {
+  --console:44px; --tint:#8fdcff;
+  padding:clamp(8px,1.6svh,14px); gap:clamp(7px,1.5svh,16px);
+  justify-content:space-between;
+  background:radial-gradient(ellipse at top,#384d52,transparent 67%),
+    repeating-linear-gradient(106deg,#ffffff04 0 2px,transparent 2px 5px),#112029;
+}
+.mg-apparatus.twin-screw[data-role=B] {--tint:#ffc489;}
+.twin-screw .mg-top-bar {width:100%;}
+.twin-screw .mg-top-bar strong {white-space:nowrap;}
+.ts-meter {
+  display:flex; align-items:center; justify-content:space-between; gap:5px;
+  border-block:1px solid #92a7a348; padding:6px 3px; color:#c5d6d7;
+  font-size:clamp(12px,3.3vw,14px);
+}
+.ts-meter b {color:var(--tint);}
+.ts-meter strong {font:700 1.2em ui-monospace,monospace;color:#ffdb95;}
+.ts-bed {
+  position:relative; width:100%; flex:none; overflow:hidden;
+  border:3px solid #987549; border-radius:10px;
+  box-sizing:border-box;
+  box-shadow:0 0 0 2px #12181c,0 2px 0 2px #566367,inset 0 0 0 2px #e4bd77,inset 0 0 16px 5px #01070e;
+  background:radial-gradient(ellipse,#243c41 10%,#0c191f 84%);
+}
+.ts-layout {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.ts-layout text {
+  fill:#fff0c6;font:700 16px ui-monospace,monospace;
+  text-anchor:middle;dominant-baseline:central;
+  paint-order:stroke;stroke:#101e26;stroke-width:3px;stroke-linejoin:round;
+}
+.ts-layout .ts-stamp {fill:#ffedc8;font-size:18px;}
+.ts-layout .ts-scale {fill:#f3c078;font-size:16px;stroke:none;}
+.ts-layout .ts-letter {font-size:17px;}
+.ts-layout .ts-pedal.on .ts-letter {fill:#81ffcf;}
+.ts-pedal.on path {filter:drop-shadow(0 0 4px #4affa3);}
+.ts-A {--metal:#69ccff;--alloy:#2075ad;--ink:#a1e3ff;}
+.ts-B {--metal:#ffc175;--alloy:#b15a28;--ink:#ffca94;}
+.twin-screw .ts-key,.ts-key.mg-drag-ghost {
+  display:grid;grid-template-columns:minmax(0,1fr); place-items:center;align-content:center;justify-items:center;gap:2px;
+  padding:0; margin:0; border:none; box-shadow:none; background:none; border-radius:50%;
+  color:var(--ink);touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.twin-screw .ts-spot {position:absolute;translate:-50% -50%;width:calc(100% * 1.43 / var(--grid));aspect-ratio:1;z-index:2;}
+.twin-screw .ts-spot.dense,.twin-screw .ts-spot.axis {width:calc(100% * .95 / var(--grid));}
+.ts-spot.dense .ts-recess,.ts-spot.axis .ts-recess {font-size:clamp(9px,2.5vw,11px);line-height:1;}
+.ts-layout .jammed circle {stroke:#ff7960;stroke-width:4px;fill:#ac361b;filter:drop-shadow(0 0 4px #ff7550);}
+.ts-bed.short {align-self:center;max-width:max(265px,calc(127svh - 466px));}
+.ts-metal,.ts-recess {
+  display:grid;place-items:center;position:relative;
+  width:100%;aspect-ratio:1; border-radius:50%;box-sizing:border-box;
+  transition:box-shadow .13s,filter .13s,transform .13s;
+}
+.ts-metal {
+  background:conic-gradient(from 28deg,var(--alloy),var(--metal) 20%,#fff5da 30%,var(--alloy) 54%,var(--metal) 78%,var(--alloy));
+  box-shadow:0 2px 0 #040d13,0 0 0 1px #080e15,inset 0 1px 1px #fff,inset 0 -2px 1px #0c263b88;
+}
+.ts-metal svg {width:100%;height:100%;overflow:visible;display:block;}
+.ts-recess {
+  color:#e6fbff;font:700 14px ui-monospace,monospace;
+  background:radial-gradient(circle,#071015 51%,#213f49 56%,#0a1c20 62%,#071416);
+  box-shadow:0 0 0 1px #001318,inset 0 0 0 2px var(--ink);
+}
+.ts-spot .ts-recess {font-size:clamp(10px,3vw,14px);box-shadow:inset 0 0 0 1px var(--ink);}
+.ts-key[data-ts-to=S] .ts-recess {--ink:#ffdc80;color:#ffdc80;}
+.ts-key.axis .ts-recess {--ink:#84f4c4;color:#a1ffda;border-radius:24%;}
+.ts-key:active .ts-metal {transform:scale(.9);}
+.ts-key[aria-pressed=true] .ts-metal,.ts-key.target .ts-recess,.ts-key.is-drop-hover .ts-recess {
+  outline:2px solid #ffe49c;outline-offset:1px;filter:drop-shadow(0 0 5px #ffdb61);
+}
+.ts-key.is-drop-hover .ts-recess,.ts-key.pending .ts-recess {background:#a06126;transform:scale(1.1);}
+.ts-key.mg-drag-ghost {translate:0 0;}
+.ts-key.ts-spot.mg-drag-ghost .ts-metal {width:31px;}
+.ts-note {
+  font-size:clamp(12px,3.45vw,14px);height:2.7em;line-height:1.32;flex:none;
+  color:#ffdf9c;display:grid;place-items:center;text-wrap:balance;
+}
+.ts-bank {
+  border-radius:12px; padding:4px 7px;flex:none;
+  background:linear-gradient(175deg,#26353c,#172731 38%,#0b161f);
+  box-shadow:inset 0 1px 1px #9fada977,0 1px 2px #0008;
+}
+.ts-groove {
+  display:flex;align-items:center;gap:2px;min-height:clamp(52px,8.8svh,66px);
+}
+.ts-groove+.ts-groove {border-top:1px solid #b1c3d536;}
+.ts-groove>span {font-size:12px;color:#e1d1b3;min-width:31px;margin-right:2px;}
+.ts-groove>small {flex:1;color:#b6c5c6;}
+.twin-screw .ts-large {flex:1 1 0;min-width:0;min-height:48px;border-radius:5px;}
+.ts-large .ts-metal,.ts-large .ts-recess {width:clamp(26px,4.7svh,34px);}
+.ts-key small {font-size:11px;line-height:1.15;white-space:nowrap;}
+.twin-screw .cb-console {width:100%;justify-content:space-between;}
+.twin-screw .cb-console:has(#duo-ready) {justify-content:center;}
+.twin-screw .cb-console .ex-btn {min-width:86px;min-height:40px;}
+.ts-legend {font-size:12px;color:#bbcdce;}
+.ts-falling {animation:ts-fall .75s ease-in both;transform-box:fill-box;transform-origin:center;}
+.ts-key.seated .ts-metal {animation:ts-seat .45s ease-out;}
+.twin-screw.cb-solved .ts-bed {animation:ts-pass 1.1s both;}
+.twin-screw.cb-solved .ts-metal {animation:ts-seat .9s both;}
+@keyframes ts-seat {0%{transform:scale(1.28) rotate(-165deg);filter:brightness(1.65);}100%{transform:none;}}
+@keyframes ts-fall {0%{transform:translateY(0);}24%{transform:translateY(-4px) rotate(3deg);}100%{transform:translateY(420px) rotate(-9deg);opacity:0;}}
+@keyframes ts-pass {0%,36%{filter:none;}70%{filter:brightness(1.65) drop-shadow(0 0 7px #85ffd2);}100%{border-color:#82efba;}}
+@media(max-width:380px),(max-height:680px) {
+  .mg-apparatus.expedition.cb-station.twin-screw {padding:7px;gap:6px;--console:42px;}
+  .twin-screw .mg-top-bar {gap:3px;}
+  .twin-screw .mg-top-bar strong {font-size:12px;}
+  .twin-screw .mg-top-bar .ex-btn {padding:3px 4px;}
+  .twin-screw .mg-top-bar .mg-tut-pill-btn {font-size:12px;}
+  .ts-groove {min-height:49px;}
+  .ts-meter {padding:3px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .twin-screw * {animation:none!important;transition:none!important;}
+  .twin-screw.cb-solved .ts-bed {border-color:#82efba;}
+}
