@@ -1480,6 +1480,38 @@
       ]
     },
     {
+      "code": "MG99",
+      "story": "蘆葦叢裡傳來幾聲啾啾。鴨媽媽繫好紅領巾，在岸邊吹了聲口哨，一排小腳丫跟著動了起來。",
+      "title": "小鴨回家・鴨媽媽",
+      "fixedCharacter": "鴨媽媽",
+      "trait": "點完名，總要再數一遍。",
+      "type": "minigame",
+      "minigame": "duck-home",
+      "linkedGroup": "duck-home-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "和牧羊犬一起送小鴨回到同色池塘。",
+      "detailRule": "點左右箭頭吹哨，整排小鴨朝你走一格，也可以橫滑。兩人共用步數，可合力退一步。第三層兩塊踏板同時踩住就開閘，小鴨踏入閘門後才常開。合力救援花一步。",
+      "hint": "同一排裡，有誰能留在原地？",
+      "requiredClues": []
+    },
+    {
+      "code": "MG100",
+      "story": "牧羊犬踩著露水跑到草地另一頭。牠聽見熟悉的哨音，豎起耳朵，準備接應迷路的小鴨。",
+      "title": "小鴨回家・牧羊犬",
+      "fixedCharacter": "牧羊犬",
+      "trait": "今天值班，羊群放假。",
+      "type": "minigame",
+      "minigame": "duck-home",
+      "linkedGroup": "duck-home-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "和鴨媽媽一起送小鴨回到同色池塘。",
+      "detailRule": "點上下箭頭吠叫，整欄小鴨遠離你一格，也可以直滑。兩人共用步數，可合力退一步。第三層兩塊踏板同時踩住就開閘，小鴨踏入閘門後才常開。合力救援花一步。",
+      "hint": "先看看哪幾隻能一起走。",
+      "requiredClues": []
+    },
+    {
       "code": "MG14",
       "title": "協力情報卡",
       "type": "clue-only",

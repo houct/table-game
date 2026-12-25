@@ -26,6 +26,7 @@ const floorGames = new Map([
   require('./twin-lift'),
   require('./twin-screw'),
   ...require('./workshop-missions'),
+  require('./duck-home'),
 ].map(g => [g.TYPE,g]));
 
 const POTION_COLORS = {

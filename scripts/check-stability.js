@@ -86,10 +86,11 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 26);
+  assert.equal(dev.missions.length, 27);
   for (const i of [93,95,97]) assert.deepEqual(dev.missions.find(m=>m.code==='MG'+i)?.cardCodes,['MG'+i,'MG'+(i+1)]);
   assert.deepEqual(dev.missions.find(m=>m.code==='MG89')?.cardCodes,['MG89','MG90']);
   assert.deepEqual(dev.missions.find(m=>m.code==='MG91')?.cardCodes,['MG91','MG92']);
+  assert.deepEqual(dev.missions.find(m=>m.code==='MG99')?.cardCodes,['MG99','MG100']);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
   const publicDecks = await (await fetch(url + '/api/decks')).json();
   assert.ok(!publicDecks.some(d => d.deckId === dev.deckId));
@@ -150,6 +151,15 @@ async function previews(url, key) {
   assert.equal(moved.sides.B.steps,1);
   assert.deepEqual((await post({...screws,mode:'reset',variantIndex:2})).sides,fresh.sides);
   assert.equal((await post({...screws,mode:'reset',variantIndex:0})).sides.A.floorIdx,0);
+  const ducks={sessionKey:draftSeed+'_ducks',type:'duck-home',paired:true};
+  const meadow=await post({...ducks,mode:'switch',variantIndex:2});
+  assert.equal(meadow.sides.B.stuck,true);
+  const flock=await post({...ducks,mode:'action',action:'move',payload:{
+    role:'B',command:'a↓',floorIdx:2,revision:meadow.sides.B.revision,
+  }});
+  assert.equal(flock.sides.A.steps,1);
+  assert.deepEqual((await post({...ducks,mode:'reset',variantIndex:2})).sides,meadow.sides);
+  assert.equal((await post({...ducks,mode:'reset',variantIndex:0})).sides.B.floorIdx,0);
   await post({mode:'release',sessionKey:draftSeed});
 
   const movePreview={sessionKey:seed+'_plans',type:'moving-day',paired:true};
@@ -807,6 +817,33 @@ async function multiplayer(url, clients, key, traits) {
   }
   await until(()=>screwRoom.gm.state.status==='finished'&&team.every(p=>screwCard(p).solved),'joint screw completion');
   console.log('Twin screw: enforced roles, 28 synchronized moves and joint completion OK');
+  const duckRoom=await startDraft('MG99',2);
+  const duckCard=p=>p.state.myCards.find(c=>c.minigame==='duck-home');
+  const flock=['A','B'].map(role=>duckRoom.players.find(p=>duckCard(p)?.twinRole===role));
+  assert(flock.every(Boolean));
+  const duckAction=(role,action,command)=>{
+    const p=flock[role==='A'?0:1];
+    const {floorIdx,revision}=duckCard(p).minigameState;
+    return p.timeout(5000).emitWithAck('game:minigameAction',{
+      cardCode:duckCard(p).code,action,payload:{floorIdx,revision,command,role:role==='A'?'B':'A'},
+    });
+  };
+  assert((await duckAction('A','move','e↑')).error);
+  for (const [level,route] of require('./check-duck-home').entries()) {
+    for (const {role,op,command} of route) {
+      const revision=duckCard(flock[0]).minigameState.revision;
+      const result=await duckAction(role,op,command);
+      assert(!result.error,result.error);
+      await until(()=>flock.every(p=>duckCard(p).minigameState.revision===revision+1),'paired ducks');
+      assert.deepEqual(duckCard(flock[0]).minigameState,duckCard(flock[1]).minigameState);
+    }
+    if (level<2) {
+      await Promise.all(['A','B'].map(role=>duckAction(role,'readyNext')));
+      await until(()=>flock.every(p=>duckCard(p).minigameState.floorIdx===level+1),'duck high five');
+    }
+  }
+  await until(()=>duckRoom.gm.state.status==='finished'&&flock.every(p=>duckCard(p).solved),'duck completion');
+  console.log('Duck Home: shared board, enforced roles, 59 steps, joint rescue and completion OK');
   const routes=require('./check-workshops');
   for (const [i,game] of require('../workshop-missions').entries()) {
     const room=await startDraft('MG'+(93+i*2),2);

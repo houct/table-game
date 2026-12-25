@@ -210,7 +210,7 @@ window.StudioTrials = (() => {
   const movement = {A:'W A S D', B:'↑ ← ↓ →'};
   const keyboardGames = {
     'magnet-twins':movement, 'portal-box':movement, 'shadow-maze':movement, 'phase-bridge':movement,
-    'time-echo':movement, 'borrow-floor':{A:movement.A}, 'sleepy-dog':movement, 'moving-day':movement, suntrail:movement,
+    'time-echo':movement, 'borrow-floor':{A:movement.A}, 'sleepy-dog':movement, 'moving-day':movement, suntrail:movement, 'duck-home':movement,
     'gravity-astrolabe':{A:'W S', B:'← →'}, 'gear-vault':{B:movement.B}, 'deep-dive':{A:movement.A},
   };
   function routeKey(event) {
@@ -337,9 +337,9 @@ window.StudioTrials = (() => {
         conflictSide:result.conflictSide,
       } : null;
       ui.renderIntoSlot(slot,card,true,!!card.solved,send,feedback,false);
-      if (result.solved && ['twin-lift','twin-screw','borrow-floor','sleepy-dog','spray-studio'].includes(trial.type)) {
+      if (result.solved && ['twin-lift','twin-screw','duck-home','borrow-floor','sleepy-dog','spray-studio'].includes(trial.type)) {
         const board=slot.querySelector('.'+trial.type);
-        const message=trial.type==='twin-lift'?'兩梯到站，貨物已送齊。':'雙面板件全數卸下，螺絲已歸位！';
+        const message=trial.type==='twin-lift'?'兩梯到站，貨物已送齊。':result.message || '任務達成！';
         const win=pane.frame.contentWindow;
         setTimeout(()=>{
           if (active===trial && board?.isConnected) win.mountVictoryCard(board,card,message,false);

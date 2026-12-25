@@ -674,6 +674,12 @@ function playFxSound(type) {
       tone(156,.15,.08,'triangle',.14,70);
       tone(748,.21,.15,'sine',.07,736);
       tone(1104,.25,.23,'sine',.04);
+    } else if (type === 'duck-whistle') {
+      tone(980,0,.15,'sine',.052,1460);
+      tone(1350,.12,.1,'sine',.042,1180);
+    } else if (type === 'duck-bark') {
+      tone(310,0,.13,'triangle',.13,98);
+      tone(370,.14,.14,'triangle',.11,120);
     } else if (type === 'cb-stop') {
       tone(144,0,.18,'triangle',.13,64);
       tone(104,.10,.19,'sine',.10,60);
@@ -3602,7 +3608,7 @@ function completionDelay(card, fallback) {
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'hanoi-tower') return 1950;
   if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
-  if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift','twin-screw'].includes(card?.minigame))return 1150;
+  if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift','twin-screw','duck-home'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
   if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
     return [...st.plans.B.line].reduce((ms,n)=>ms+300*(Number(n)+1),320);

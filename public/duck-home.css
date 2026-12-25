@@ -1,0 +1,92 @@
+/* A timber frame around a meadow. Only the player's two banks have keys. */
+.mg-apparatus.expedition.cb-station.duck-home {
+  --console:46px; --air:#28534b; --base:#0b2b2a; --rim:#caa068; --bank:#ffdc8a; --ink:#654023;
+  padding:clamp(7px,1.5svh,14px); gap:clamp(7px,1.55svh,16px);
+  background:radial-gradient(ellipse at 30% 30%,#3a6755,transparent 68%),
+    repeating-linear-gradient(123deg,#fff1 0,transparent 2px,transparent 14px),#103931;
+}
+.mg-apparatus.expedition.cb-station.duck-home[data-role=B] { --bank:#98e3ed; --ink:#174859; }
+.duck-home .mg-top-bar { width:100%; }
+.duck-home .mg-top-bar strong { white-space:nowrap; }
+.dh-meter,.dh-meter b,.dh-goal { display:flex; align-items:center; gap:4px; }
+.dh-meter {
+  width:min(100%,450px); justify-content:space-between; color:#f7eed0;
+  height:38px; font-size:clamp(13px,3.7vw,16px); white-space:nowrap;
+}
+.dh-meter strong { color:#fff5bc; font-size:1.26em; }
+.dh-meter b { color:var(--bank); font-size:1.05em; }
+.dh-meter svg { width:40px; height:40px; }
+.dh-map {
+  position:relative; display:grid; flex:none; isolation:isolate; align-self:center;
+  grid-template:repeat(var(--n),1fr)/repeat(var(--n),1fr);
+  width:min(100%, max(258px,100svh - 266px), 458px); aspect-ratio:1; padding:3px;
+  border-radius:16px; background:linear-gradient(#895935,#61442c);
+  box-shadow:inset 0 2px 0 #f6cf97,inset 0 -3px 0 #462816,0 4px 9px #02191485;
+  user-select:none; touch-action:none; -webkit-tap-highlight-color:transparent;
+  container-type:inline-size;
+}
+.dh-map svg { display:block; width:100%; height:100%; pointer-events:none; }
+.dh-map .dh-pin { place-self:center; width:27%; aspect-ratio:1; border-radius:50%;
+  background:linear-gradient(120deg,#ffebbc,#aa6c3c); box-shadow:0 1px 3px #321e0d; }
+.dh-axis { position:relative; display:grid; place-items:center; font-weight:700; color:#ffebbe; font-size:clamp(12px,4.8cqw,19px); }
+.dh-caller {
+  position:absolute; inset:0; pointer-events:none; z-index:4; border-radius:22%;
+  background:var(--bank); animation:dh-call .8s both;
+}
+@keyframes dh-call {
+  0% {scale:.65;opacity:.6;} 35% {scale:1.15;} 65% {scale:1;opacity:1;} 100% {scale:.9;opacity:0;}
+}
+.duck-home button[data-dh-move] {
+  position:relative; margin:2px; padding:0; border:0; border-radius:22%;
+  background:linear-gradient(#fff6,transparent),var(--bank);
+  box-shadow:inset 0 1px 0 #fff9,inset 0 -3px 0 #0003,0 2px 2px #270f0966;
+  color:var(--ink); display:flex; align-items:center; justify-content:space-evenly;
+  font:800 clamp(15px,5cqw,23px)/1 system-ui,sans-serif;
+}
+.duck-home [data-dh-move] small { font:700 clamp(9px,3.2cqw,14px)/1 system-ui,sans-serif; }
+.duck-home [data-dh-move]:disabled { opacity:.64; }
+.duck-home [data-dh-move]:active,.duck-home [data-dh-move].pending { transform:translateY(2px); box-shadow:inset 0 2px 3px #56351285; }
+.duck-home [data-dh-move].selected { background:#fffcdf; }
+.dh-cell { position:relative; background:#b5cf7a; box-shadow:inset 0 0 0 .6px #53713c50; }
+.dh-cell:not(.fence)::before { content:''; position:absolute; width:12%; height:9%; top:19%; left:14%; transform:skew(26deg);
+  border-inline:2px solid #718d3961; }
+.dh-cell:nth-child(3n+1) { background:#bfd77f; }
+.dh-cell:nth-child(4n+1)::before { top:75%; left:66%; }
+.dh-cell.fence { background:linear-gradient(#86a657,#456537); }
+.dh-cell.pond { background:#abc97d; }
+.dh-cell>svg { position:absolute; inset:0; }
+.dh-cell.selected:not(.fence,.plate) { box-shadow:inset 0 0 0 1px #fff6ac; background-color:#d3df89; }
+.dh-cell.plate { border-radius:12%; background:radial-gradient(circle,#c69b64 29%,#69503a 30% 40%,#ffc569 42% 56%,#64432a 57% 65%,#96ba5f 66%); }
+.dh-cell.plate.pressed { background:#3db791; box-shadow:inset 0 0 0 2px #e0fff1,inset 0 0 0 4px #127b60; }
+.dh-cell.plate.pressed::after,.dh-duck.stuck::after {
+  content:'✓'; position:absolute; right:-2%; bottom:0; z-index:3; color:white; border-radius:50%;
+  background:#006548; border:1px solid #d5ffe2; font:bold clamp(11px,4cqw,15px)/1.1 system-ui;
+  text-align:center; min-width:1.15em;
+}
+.dh-duck { position:absolute; inset:0; z-index:2; pointer-events:none; }
+.dh-duck.stuck { background:radial-gradient(ellipse 50% 25% at 50% 75%,#7b4831 70%,#5c3c22 80%,transparent 83%); }
+.dh-duck.stuck::after { content:'困'; background:#9f3924; border-color:#ffd3a6; font-size:clamp(11px,3.5cqw,15px); }
+.dh-duck.dh-arrival { animation:dh-splash .76s both; }
+@keyframes dh-splash { 0%,46% {scale:1;opacity:1;} 65% {scale:1.18;} 100% {scale:.15;opacity:0;} }
+.dh-note { color:#fff4c9; line-height:1.35; height:1.5em; font-size:clamp(12px,3.6vw,15px); }
+.duck-home .cb-console { width:min(100%,448px); justify-content:space-between; gap:6px; }
+.duck-home .cb-console:has(#duo-ready) { justify-content:center; }
+.duck-home .cb-console .ex-btn { min-width:28%; min-height:42px; padding-inline:6px; white-space:nowrap; }
+.dh-goal svg { width:32px; height:32px; }
+.dh-goal { font-weight:600; color:#c7eadd; }
+.dh-gate-info { line-height:1.38; font-weight:700; color:#ffdc9b; }
+.dh-gate-info.open { color:#84f9dc; }
+.duck-home.cb-solved .dh-cell.pond>svg { animation:dh-home 1.08s ease-out; }
+@keyframes dh-home { 38%,72% {scale:1.16; filter:drop-shadow(0 0 6px #fff); } }
+@media(max-height:700px),(max-width:380px) {
+  .mg-apparatus.expedition.cb-station.duck-home { padding:7px; gap:6px; --console:42px; }
+  .duck-home .mg-top-bar .ex-btn { padding:3px 4px; font-size:11px; }
+  .duck-home .mg-top-bar strong { font-size:13px; }
+  .dh-meter { height:32px; }
+  .dh-meter svg { width:34px; height:34px; }
+  .dh-map { width:min(100%,max(252px,100svh - 237px)); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .dh-caller { display:none; }
+  .duck-home.cb-solved .dh-cell.pond>svg { animation:none; filter:brightness(1.1); }
+}
