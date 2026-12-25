@@ -137,6 +137,8 @@ window.StudioTrials = (() => {
     }
     return {
       side:pane.side,
+      game:trial.groups.find(group => group[0].linkedGroup === mission.value)[0].minigame,
+      failed:text => fail(trial,text),
       mount(slot) {
         if (trial !== active) return;
         pane.slot = slot;
@@ -358,7 +360,9 @@ window.StudioTrials = (() => {
       if (trial !== active || type !== trial.type) return;
       let result;
       try {
-        result = await post(previewUrl,{...body,sessionKey,type,paired:true},{signal:AbortSignal.timeout(12000)});
+        const request = post(previewUrl,{...body,sessionKey,type,paired:true},{signal:AbortSignal.timeout(12000)});
+        const assets = reset ? trial.panes.map(pane => pane.frame.contentWindow.MissionAssets.prepare(type)) : [];
+        [result] = await Promise.all([request, ...assets]);
         if (!result.ok) throw new Error(result.error || '無法完成操作');
       } catch (err) {
         if (trial !== active || type !== trial.type) return;

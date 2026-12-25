@@ -296,7 +296,7 @@
     .hidden { display: none !important; }
   </style>
   <link rel="stylesheet" href="/hall.css?v=26a">
-  <link rel="stylesheet" href="/studio.css?v=29">
+  <link rel="stylesheet" href="/studio.css?v=30">
 </head>
 <body class="studio"><div class="sky-map" aria-hidden="true"></div>
   <div class="wrap">
@@ -326,6 +326,26 @@
       </header>
 
       <div id="global-err" class="err-banner"></div>
+      <details id="monthly-panel" class="hidden">
+        <summary>
+          <span id="month-title">本月流量估算</span>
+          <b id="month-value"></b>
+          <span class="month-track" aria-hidden="true"><i></i></span>
+          <span id="month-left"></span>
+        </summary>
+        <div class="month-details">
+          <p id="month-breakdown"></p>
+          <p id="month-source"></p>
+          <p>每月 1 日 UTC 歸零。達 70%、85%、95% 會在工作室提醒。估算不含內部模擬連線、網路封包開銷、其他服務與未記錄時段。</p>
+          <form id="month-form">
+            <label for="month-gb">依 <a href="https://dashboard.render.com/" target="_blank" rel="noopener noreferrer">Render Billing</a> 校準本月已用量</label>
+            <input id="month-gb" type="number" min="0" max="100000" step="any" inputmode="decimal" required placeholder="輸入 GB">
+            <button type="submit" class="btn btn-ghost">校準</button>
+          </form>
+          <small id="month-note" role="status">校準會更新本站所有教師看到的起算值，不會更改 Render 設定。</small>
+        </div>
+      </details>
+      <div id="month-alert" role="alert" class="hidden"></div>
 
       <nav id="studio-nav" aria-label="工作區">
         <button data-page="library">牌庫瀏覽</button>
@@ -597,8 +617,9 @@
   </template>
   <dialog id="play-shell"><div id="play-loading">正在準備牌面…</div><button id="close-studio-game" class="btn btn-ghost">返回工作室</button></dialog>
   <script src="/sound-desk.js?v=28"></script>
-  <script src="/studio-trials.js?v=6"></script>
+  <script src="/studio-trials.js?v=7"></script>
   <script src="/studio.js?v=27"></script>
+  <script src="/monthly-panel.js?v=1"></script>
   <script>
     const KEY_STORAGE = 'table_game_sim_key';
     const SIM_ID_STORAGE = 'table_game_sim_selected_id';
@@ -644,7 +665,9 @@
       refreshStatus();
       if (pollTimer) clearInterval(pollTimer);
       pollTimer = setInterval(() => {
-        if (!$('simulation').classList.contains('hidden') && !$('studio-trial').open && !document.hidden) refreshStatus(!$('advanced-simulation').open);
+        if (document.hidden) return;
+        if (!$('simulation').classList.contains('hidden') && !$('studio-trial').open) refreshStatus(!$('advanced-simulation').open);
+        else if (MonthlyPanel.due()) refreshStatus(true);
       }, 1500);
     }
 
@@ -653,6 +676,7 @@
       pollTimer = null;
       SoundDesk.scene('home');
       TeacherStudio.lock();
+      MonthlyPanel.clear();
       $('traffic-body').replaceChildren();
       trafficRoom.replaceChildren();
       trafficPanel.open = false;
@@ -873,6 +897,7 @@
         if (trafficPanel.open) q.set('traffic', watched || 'auto');
         const data = await api('/api/sim/status?' + q);
         if (!simKey) return;
+        if (data.monthly) MonthlyPanel.show(data.monthly);
         if (data.usage && trafficPanel.open && watched === trafficRoom.value) showTraffic(data.usage);
         if (!decksLoaded && Array.isArray(data.decks) && data.decks.length > 0) {
           decksLoaded = true;

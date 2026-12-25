@@ -172,7 +172,7 @@ window.LiveCast = (() => {
         if (!width) return;
         values = [((Math.round(rotation)%360)+360)%360,Math.round(100*scale),
           Math.round(100*tx/width),Math.round(100*ty/width)];
-      } else values = MinigameUI.cameraValues(camera.code,camera.type);
+      } else values = window.MinigameUI?.cameraValues(camera.code,camera.type);
       const signature = JSON.stringify(values);
       if (!values || signature === last) return;
       last = signature;
@@ -356,13 +356,11 @@ window.LiveCast = (() => {
 
   // A separate document per camera isolates duplicate SVG IDs, 3D scenes,
   // keyboard listeners and renderer-local state. No socket or app boot script.
-  const source = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">' +
-    [...document.querySelectorAll('link[rel="stylesheet"]')].map(el=>el.outerHTML).join('') +
-    '</head><body class="live-camera"><main class="pv-minigame-wrap" inert></main>' +
-    [...document.querySelectorAll('script[data-camera]')].map(el=>el.outerHTML).join('') +
-    '</body></html>';
-
-  function camera(frame, first) {
+  function camera(frame, first, game) {
+    const assets = MissionAssets.camera(game);
+    const source = '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">' + assets.styles +
+      '</head><body class="live-camera"><main class="pv-minigame-wrap" inert></main>' +
+      assets.scripts + '</body></html>';
     let card, slot, ui, signature;
     const box = frame.parentElement;
     const fit = () => {
@@ -442,7 +440,7 @@ window.LiveCast = (() => {
       frame.tabIndex = -1;
       frame.setAttribute('inert','');
       body.append(frame);
-      feed = camera(frame,i===0);
+      feed = camera(frame,i===0,view.minigame);
     } else if (view.image) {
       image = new Image();
       image.alt = view.title;

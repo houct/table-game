@@ -7920,8 +7920,8 @@
     cancelDrags(container);
     boardFrames.delete(container);
     window.Workbench.dispose(container);
-    window.Riverside.dispose(container);
-    window.RuneBoard.dispose(container);
+    window.Riverside?.dispose(container);
+    window.RuneBoard?.dispose(container);
     mazeViews.delete(container);
     packViews.delete(container);
     clearMazeKeyboard();

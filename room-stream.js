@@ -5,13 +5,33 @@ const connections = new WeakMap();
 const copy = value => JSON.parse(JSON.stringify(value));
 
 function open(socket) {
-  if (socket.handshake.auth?.syncVersion === version) connections.set(socket, {});
+  const requested = socket.handshake.auth?.syncVersion;
+  if (requested === version || requested === 1) connections.set(socket, {});
 }
 function modern(socket) { return connections.has(socket); }
 function reset(socket, channel) {
   const streams = connections.get(socket);
-  if (streams) delete streams[channel];
+  if (streams) {
+    delete streams[channel];
+    if (channel === 'room') delete streams.watch;
+  }
 }
+// v1 tabs expect every shared board. v2 follows a single open board per
+// socket, including when the host has multiple tabs in the same room.
+function watched(socket, room) {
+  if (socket.handshake.auth?.syncVersion !== version) return undefined;
+  const streams = connections.get(socket);
+  const watch = streams.watch;
+  if (watch && watch.roomId === room.id && watch.start === room.startedAt &&
+      watch.revision === room.dealRevision && room.sharedSlots.includes(watch.code)) return watch.code;
+  delete streams.watch;
+  return null;
+}
+function watch(socket, room, code) {
+  connections.get(socket).watch = code
+    ? { roomId: room.id, start: room.startedAt, revision: room.dealRevision, code } : null;
+}
+
 function revision(socket) { return connections.get(socket)?.room?.rev; }
 
 // Traverse unchanged arrays by position. Chat is an append-only bounded log,
@@ -114,8 +134,9 @@ function move(socket, codes, room, project) {
       state.dealRevision !== (room.dealRevision || 0) || state.party.exchange || state.party.opensIn) return false;
   const fields = {};
   for (const key of ['myCards', 'sharedCards']) {
-    if (!state[key].some(c => codes.has(c.code))) continue;
-    fields[key] = state[key].map(c => codes.has(c.code)
+    const affected = c => codes.has(c.code) && (key === 'myCards' || c.minigameState != null);
+    if (!state[key].some(affected)) continue;
+    fields[key] = state[key].map(c => affected(c)
       ? { ...c, minigameState: copy(project(room.minigameStates[c.code], c.twinRole)) } : c);
   }
   if (state.me.isGM) {
@@ -135,4 +156,4 @@ function roomField(socket, room, key, value, author) {
   return true;
 }
 
-module.exports = { roomField, open, modern, reset, publish, move, revision, diff };
+module.exports = { watch, watched, roomField, open, modern, reset, publish, move, revision, diff };

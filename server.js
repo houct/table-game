@@ -31,6 +31,7 @@ const {
 } = require('./pokemon-deck');
 // --dev-cards 只保留本機測試站的預設埠。開發牌組由教師驗證控管。
 const PORT = process.env.PORT || (process.argv.includes('--dev-cards') ? 3222 : 3000);
+const monthly = require('./monthly-traffic').install(server, io, PORT);
 const PUZZLES_DIR = path.join(__dirname, 'puzzles');
 
 // One opaque, signed browser handle per site. The GM token and PIN never go
@@ -62,10 +63,11 @@ function rememberedRoom(id) {
   recoveries.delete(id);
 }
 
-app.use(express.static(path.join(__dirname, 'public')));
+const assets = require('./public-assets');
+app.use(assets.middleware);
 
 // 主持人專屬入口路由（與玩家入口 / 分離）
-app.get(['/gm', '/sim/play'], (req, res) => {
+app.get(['/gm', '/sim/play'], (req, res, next) => {
   if (req.path === '/sim/play') res.set('Content-Security-Policy', "frame-ancestors 'self'");
   else {
     const id = readDevice(req.headers) || crypto.randomBytes(32).toString('hex');
@@ -75,8 +77,8 @@ app.get(['/gm', '/sim/play'], (req, res) => {
       secure: req.secure || req.get('x-forwarded-proto') === 'https',
     });
   }
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
+  next();
+}, assets.page('index.html'));
 
 // 內建 QR Code SVG 生成端點（免外部 CDN，現場連線與 Render 皆穩定可用）
 app.get('/api/qrcode', async (req, res) => {
@@ -858,7 +860,7 @@ function roundInfo(room, missions, batch, host = false) {
   return host || !party.last ? party : {...party,last:party.last.map(()=>({}))};
 }
 
-function buildClientState(room, playerToken, batch = {}) {
+function buildClientState(room, playerToken, batch = {}, watching) {
   const me = room.players.find((p) => p.token === playerToken);
   const isGM = !!(me && me.role === 'gm');
   const deck = room.deck;
@@ -1026,7 +1028,8 @@ function buildClientState(room, playerToken, batch = {}) {
         tool: c.tool || null,
         minigame: c.minigame || null,
         twinRole: c.twinRole || null,
-        minigameState: exchange.active(room,now) ? null : getClientMinigameState(room.minigameStates && room.minigameStates[c.code],c.twinRole),
+        minigameState: exchange.active(room,now) || (watching !== undefined && watching !== code)
+          ? null : getClientMinigameState(room.minigameStates?.[code], c.twinRole),
         puzzle: c.puzzle,
         story: c.story || '',
         detailRule: c.detailRule || '',
@@ -1378,7 +1381,6 @@ function broadcastRoomState(room, broadcastOnly = false, { moved, chatOnly } = {
       ? [player.socketId]
       : [];
     if (targets.length === 0) continue;
-    let state;
     for (const sid of targets) {
       const sock = io.sockets.sockets.get(sid);
       if (sock && sock.data.roomId === room.id && sock.data.playerToken === player.token) {
@@ -1387,7 +1389,7 @@ function broadcastRoomState(room, broadcastOnly = false, { moved, chatOnly } = {
           // Most moves only touch the two hands, shared copies and GM activity.
           // Keep the original full-state contract for older tabs.
           if (!moved || !stream.move(sock, moved, room, getClientMinigameState)) {
-            state ??= buildClientState(room, player.token, batch);
+            const state = buildClientState(room, player.token, batch, stream.watched(sock, room));
             stream.publish(sock, 'room', state);
           }
         }
@@ -1482,12 +1484,26 @@ io.on('connection', (socket) => {
     });
   }
 
+  onRequest('sync:watchShared', ({ cardCode, startedAt }, reply) => {
+    const { room, player } = getRoomAndPlayer(socket);
+    if (!player || stream.watched(socket, room) === undefined || startedAt !== room.startedAt) {
+      return reply({ error: '場次已變更，請重新開啟共享卡。' });
+    }
+    if (cardCode !== null && (!room.sharedSlots.includes(cardCode) || exchange.active(room) ||
+        !room.minigameStates?.[cardCode] || player.hand.includes(cardCode))) {
+      return reply({ error: '這張牌目前無法旁觀。' });
+    }
+    stream.watch(socket, room, cardCode);
+    stream.publish(socket, 'room', buildClientState(room, player.token, {}, cardCode));
+    reply({ ok: true });
+  });
+
   onRequest('sync:resync', ({ channel }, reply) => {
     if (!stream.modern(socket)) return reply({ error: '請重新整理頁面' });
     if (channel === 'room') {
       const { room, player } = getRoomAndPlayer(socket);
       if (!player) return reply({ error: '未加入房間' });
-      stream.publish(socket, channel, buildClientState(room, player.token), true);
+      stream.publish(socket, channel, buildClientState(room, player.token, {}, stream.watched(socket, room)), true);
       traffic.stats(room).repairs++;
     } else if (channel === 'board') {
       const room = rooms.get(socket.data.boardRoomId);
@@ -3315,7 +3331,7 @@ io.on('connection', (socket) => {
 });
 
 const { SIM_KEY, requireSimKey } = registerSimulator({
-  app,
+  app, monthly,
   rooms,
   getPort: () => (server.address() && server.address().port) || PORT,
   loadDecks,

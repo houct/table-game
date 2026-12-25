@@ -1,5 +1,5 @@
 const express = require('express');
-const path = require('path');
+const assets = require('./public-assets');
 const crypto = require('crypto');
 const RoomSync = require('./public/room-sync');
 const traffic = require('./room-traffic');
@@ -81,7 +81,7 @@ function createEmptyStats() {
   };
 }
 
-function registerSimulator({ app, rooms, getPort, loadDecks }) {
+function registerSimulator({ app, rooms, getPort, loadDecks, monthly }) {
   const SIM_KEY = String(process.env.SIM_KEY || 'oz2026').trim();
   const sessions = new Map(); // simId -> session object
 
@@ -137,6 +137,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
   function createBotSocket() {
     return ioClient(getBaseUrl(), {
       auth: { syncVersion: RoomSync.version },
+      extraHeaders: { 'x-local-simulation': require('./monthly-traffic').botKey },
       transports: ['websocket'],
       reconnection: false,
       forceNew: true,
@@ -783,9 +784,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     next();
   }
 
-  app.get('/sim', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'sim.html'));
-  });
+  app.get('/sim', assets.page('sim.html'));
 
   app.post('/api/sim/auth', express.json(), (req, res) => {
     const key = String(req.body?.key || '').trim();
@@ -795,7 +794,15 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
     res.json({ ok: true });
   });
 
+  app.post('/api/sim/bandwidth', requireSimKey, (req, res) => {
+    const value = monthly.calibrate(req.body);
+    res.set('Cache-Control','no-store');
+    if (!value) return res.status(400).json({error:'月份已變更或用量格式錯誤，請重新確認。'});
+    res.json(value);
+  });
+
   app.get('/api/sim/status', requireSimKey, (req, res) => {
+    res.set('Cache-Control','no-store');
     const requestedId = String(req.query.simId || '').trim();
     const runningList = getRunningSessions();
     const allOrdered = [
@@ -817,7 +824,7 @@ function registerSimulator({ app, rooms, getPort, loadDecks }) {
       const room = rooms.get(req.query.traffic) || rooms.get(selectedSim?.roomId) || rooms.get(ids.at(-1));
       usage = { rooms: ids, selected: room ? traffic.report(room) : null };
     }
-    const summary = { usage, maxConcurrentSims: MAX_CONCURRENT_SIMS, activeCount: runningList.length };
+    const summary = { usage, monthly:monthly.read(), maxConcurrentSims: MAX_CONCURRENT_SIMS, activeCount: runningList.length };
     if (req.query.compact === '1') return res.json(summary);
 
     const memMB = Math.round((process.memoryUsage().rss / 1024 / 1024) * 10) / 10;

@@ -86,6 +86,36 @@ body:has(#play-shell[open]) {overflow:hidden;}
 .host-start p {margin:0;max-width:34em;color:#d0e0ef;}
 .host-start .row {flex-wrap:wrap;}
 .host-start button {min-height:46px;}
+#monthly-panel {
+  --ink:#7ce1ce; margin:0 0 12px; background:#11273a;
+  border:1px solid #34556c; border-radius:12px; font-size:14px; font-variant-numeric:tabular-nums;
+}
+#monthly-panel[data-tone=watch] { --ink:#f7db88; }
+#monthly-panel[data-tone=high] { --ink:#ffae68; }
+#monthly-panel[data-tone=danger] { --ink:#ff9090; }
+#monthly-panel summary {
+  list-style:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px;
+  padding:13px 16px; cursor:pointer; color:#cee0f1;
+}
+#monthly-panel summary::-webkit-details-marker { display:none; }
+#monthly-panel summary::after { content:"⌄"; margin-left:auto; color:var(--ink); }
+#monthly-panel[open] summary::after { transform:rotate(180deg); }
+#month-value { color:var(--ink); }
+.month-track { flex:1 0 100px; border-radius:6px; overflow:hidden; background:#30485a; height:7px; }
+.month-track i { display:block; height:100%; background:var(--ink); }
+.month-details { padding:0 16px 16px; color:#c2d6e6; }
+.month-details a { color:#90edde; }
+#month-form { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0 6px; }
+#month-gb { padding:8px 12px; width:128px; border:1px solid #547991; color:white; background:#0c1829; border-radius:8px; }
+#month-alert { padding:10px 16px; margin:0 0 16px; font-size:15px; border-left:3px solid; color:#ffe09c; background:#422f1e; }
+#monthly-panel[data-tone=danger] + #month-alert { color:#ffc7ba; background:#51272b; }
+@media(max-width:600px) {
+  #monthly-panel summary { display:grid; grid-template-columns:1fr auto; font-size:13px; gap:8px; padding:12px; }
+  #monthly-panel summary::after { grid-area:1/2; }
+  #month-value { grid-column:1/-1; }
+  #month-left { font-size:12px; }
+  .month-details { padding:0 12px 14px; }
+}
 #traffic-panel {
   margin-top:16px; border:1px solid #41617a; border-radius:14px; padding:0 18px;
   background:#102136; font-variant-numeric:tabular-nums; color:#d4e4f4;

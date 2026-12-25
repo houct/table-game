@@ -3,7 +3,7 @@
 // to one socket and channel. Never apply a partial update across a gap.
 (function (root) {
   'use strict';
-  const version = 1;
+  const version = 2;
   const clone = data => JSON.parse(JSON.stringify(data));
 
   // Operations: [path, value], [path] (delete), [path, index, count, items].

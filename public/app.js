@@ -13,7 +13,14 @@ const socket = io({
   ...(localGm ? { transports: ['websocket', 'polling'], tryAllTransports: true } : {}),
   auth: { syncVersion: RoomSync.version, syncAck: true, hostPortal, boardPortal: IS_GM_PORTAL && !IS_STUDIO },
 });
-window.MinigameUI?.bindShadowPings(socket);
+let boundMissions = false;
+async function prepareMission(type) {
+  await MissionAssets.prepare(type);
+  if (!boundMissions && !studioTrial?.side) {
+    window.MinigameUI.bindShadowPings(socket);
+    boundMissions = true;
+  }
+}
 const IS_LINE_BROWSER = /\bLine\//i.test(navigator.userAgent || '');
 
 // 同步實際可視高度給 CSS (--app-vh)，修正 LINE 內建瀏覽器對 100dvh 的高度誤判
@@ -923,7 +930,12 @@ async function init() {
       const slot = document.createElement('main');
       slot.className = 'pv-minigame-wrap';
       document.body.append(slot);
-      studioTrial.mount(slot);
+      try {
+        await prepareMission(studioTrial.game);
+        studioTrial.mount(slot);
+      } catch {
+        studioTrial.failed('機關下載失敗，請關閉後再試。');
+      }
       return;
     }
     if (studioTrial?.host) {
@@ -1307,7 +1319,7 @@ async function sendGmPreviewMinigame(card, mode = 'init', variantIndex = 0, acti
     card.clues = ownClues;
   }
   if ((mode === 'reset' || mode === 'switch') && gmPreviewCards.includes(card)) {
-    window.MinigameUI.resetCard(card);
+    window.MinigameUI?.resetCard(card);
     GameHealth.record(mode === 'switch' ? '換題' : '重置', card);
   }
   if (currentState?.myCards?.[selectedHandIndex] === card) {
@@ -1372,7 +1384,7 @@ async function launchGmPlayerPreview(onlyMissions, development, saved, deck, sel
     }
     await Promise.all(Array.from({ length: Math.min(4, pending.length) }, loadCards));
     if (failed) throw new Error('盤面載入失敗');
-    window.MinigameUI.resetSession();
+    window.MinigameUI?.resetSession();
     isGmPreviewMode = true;
     previewDevelopment = development;
     currentState = next;
@@ -1423,7 +1435,7 @@ function exitGmPlayerPreview(enterRoom = false) {
 
   closePropViewer();
   closePuzzleModal();
-  window.MinigameUI.resetSession();
+  window.MinigameUI?.resetSession();
   isGmPreviewMode = false;
   gmPreviewCards = [];
   currentState = null;
@@ -2453,6 +2465,7 @@ function setupPvSlide() {
   const isVirtualFourHole = vTool === 'four-hole-card';
   const isVirtualSB = vTool === 'shadow-blocks';
   const isVirtualMg = vTool === 'minigame';
+  if (!isVirtualMg) watchShared(null);
   const isVirtual = isVirtualFib || isVirtualFourHole || isVirtualSB || isVirtualMg;
 
   const toolbarEl = document.getElementById('pv-toolbar');
@@ -2836,6 +2849,7 @@ function setHandReturn(button, solved) {
 }
 
 function closePropViewer() {
+  watchShared(null);
   SteleViewer.close();
   disposeView(document.getElementById('pv-virtual-minigame'));
   clearMinigameVictoryOverlay();
@@ -3642,7 +3656,7 @@ function completionDelay(card, fallback) {
   if (card?.minigame === 'dial-lock' || card?.minigame === 'chemistry-lab') return 1550;
   if (card?.minigame === 'prism-relay') return 1550;
   if (card?.minigame === 'hanoi-tower') return 1950;
-  if (card?.minigame === 'laser-array') return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
+  if (card?.minigame === 'laser-array' && window.MinigameUI) return window.MinigameUI.laserTravelMs(st?.lastTrace) + 500;
   if(['magnet-twins','portal-box','deep-dive','balance-scale','twin-lift','twin-screw','duck-home'].includes(card?.minigame))return 1150;
   if(card?.minigame==='forbidden-alchemy'&&st?.ticks)return st.ticks*430+320;
   if(card?.minigame==='silent-symphony'&&st?.plans?.B?.line)
@@ -3949,6 +3963,14 @@ const syncedMission = RoomSync.bind(socket, 'room', (state, changes, author) => 
     window.MinigameUI?.resetSession();
   }
   currentState = state;
+  if (!changes && watchedCode && !state.sharedCards.some(c => c.code === watchedCode && c.minigameState)) {
+    watchedCode = null;
+  }
+  // Use the opening countdown and clue exchange to warm this hand only.
+  if (state.status === 'playing') {
+    const game = state.myCards.find(c => c.minigame)?.minigame;
+    if (game && !MissionAssets.ready(game)) prepareMission(game).catch(() => {});
+  }
   if (!changes && pendingInk.size) {
     for (const pad of pendingInk.values()) {
       if (state.status === 'playing' && pad.paper === paperKey(state)) sendDrawing(pad.details, pad.strokes, true);
@@ -5091,7 +5113,7 @@ function renderSharedCards(state) {
           <div class="card-actions">
             ${
               !card.solved && !isGM
-                ? `<button class="btn btn-primary btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">${isPokemonDeck(state) ? '🕹️ 挑戰任務' : '🔍 展開解謎'}</button>`
+                ? `<button class="btn btn-primary btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">${card.minigame && card.ownerId !== state.me.id ? '觀看盤面' : isPokemonDeck(state) ? '🕹️ 挑戰任務' : '🔍 展開解謎'}</button>`
                 : `<button class="btn btn-ghost btn-xs" onclick="openPuzzleModal('${escapeHtml(card.code)}')">📜 檢視詳情</button>`
             }
             ${
@@ -5846,7 +5868,9 @@ function renderLaserMiss(container, card, action, result, canOperate, runAction,
 
 // A response can arrive after close, reset, transfer or even reopening the same card.
 const missionViews = new WeakMap();
+const pendingViews = new WeakMap();
 function disposeView(slot) {
+  pendingViews.delete(slot);
   missionViews.delete(slot);
   window.MinigameUI?.disposeSlot(slot);
 }
@@ -5882,19 +5906,61 @@ function sendMissionAction(card, action, payload, active, done) {
   });
 }
 
+// A shared card remains visible in the list without streaming the board
+// until its reader opens it. Rejoining or showing a hidden tab fetches it anew.
+let watchedCode = null;
+socket.on('disconnect', () => { watchedCode = null; });
+function watchShared(code) {
+  if (!socket.connected || currentState?.isPreview || !currentState || watchedCode === code) return;
+  watchedCode = code;
+  socket.timeout(10000).emit('sync:watchShared', { cardCode:code, startedAt:currentState.startedAt }, (err,res) => {
+    if (code && watchedCode === code && (err || !res?.ok)) {
+      closePropViewer();
+      showToast(res?.error || '暫時無法觀看，請重新開啟共享卡。', 'error');
+    }
+  });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) watchShared(null);
+  else if (currentState && !el.modalPropViewer.classList.contains('hidden')) refreshOpenMission(currentState);
+});
+
 function renderMinigameIntoContainer(containerEl, cardCode) {
   if (!containerEl || !currentState) return;
   const myCard = (currentState.myCards || []).find((c) => c.code === cardCode);
   const sharedCard = (currentState.sharedCards || []).find((c) => c.code === cardCode);
   const card = myCard || sharedCard;
   if (!card) {
+    watchShared(null);
     disposeView(containerEl);
     containerEl.textContent = '這張牌已不在手上或共享區。';
     return;
   }
-  if (!window.MinigameUI) {
-    containerEl.classList.remove('hidden');
-    containerEl.textContent = '互動機關載入失敗，請重新整理頁面後再開啟。';
+  const watching = !myCard && !currentState.isPreview;
+  watchShared(watching && !document.hidden ? cardCode : null);
+  if (!MissionAssets.ready(card.minigame)) {
+    if (pendingViews.get(containerEl)?.cardCode === cardCode) return;
+    const view = { cardCode };
+    pendingViews.set(containerEl, view);
+    containerEl.textContent = '正在準備機關…';
+    prepareMission(card.minigame).then(() => {
+      if (pendingViews.get(containerEl) !== view) return;
+      pendingViews.delete(containerEl);
+      renderMinigameIntoContainer(containerEl, cardCode);
+    }, () => {
+      if (pendingViews.get(containerEl) !== view) return;
+      pendingViews.delete(containerEl);
+      const retry = document.createElement('button');
+      retry.className = 'btn btn-primary';
+      retry.textContent = '下載失敗，點此重試';
+      retry.onclick = () => renderMinigameIntoContainer(containerEl, cardCode);
+      containerEl.replaceChildren(retry);
+    });
+    return;
+  }
+  if (watching && !card.minigameState) {
+    disposeView(containerEl);
+    containerEl.textContent = '正在同步共享盤面…';
     return;
   }
 

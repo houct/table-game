@@ -165,11 +165,45 @@ async function measure(url, modern, full) {
       assert(!board.st.authorized && !board.st.live && !board.st.gmCards);
       await request(single,'game:toggleShare',{cardCode:card(single).code});
       await until(() => players.every(p => p.st.sharedCards.length === 1));
+      const watch = (s, code) => request(s,'sync:watchShared',{cardCode:code, startedAt:s.st.startedAt});
+      const shared = s => s.st.sharedCards[0]?.minigameState;
+      assert(players.every(p => !shared(p)));
+      assert((await b.emitWithAck('sync:watchShared',{cardCode:card(a).code,startedAt:b.st.startedAt})).error);
+      assert((await b.emitWithAck('sync:watchShared',{cardCode:card(single).code,startedAt:0})).error);
+      await watch(b,card(single).code);
+      assert.deepEqual(shared(b),state(single));
       await laser();
-      await until(() => players.every(p =>
-        JSON.stringify(p.st.sharedCards[0].minigameState) === JSON.stringify(state(single))));
+      await until(() => JSON.stringify(shared(b)) === JSON.stringify(state(single)));
+      assert(players.every(p => p === b || !shared(p)));
+      await watch(b,null);
+      assert(!shared(b));
+      await laser();
+      await watch(b,card(single).code);
+      assert.deepEqual(shared(b),state(single));
       await request(single,'game:toggleShare',{cardCode:card(single).code});
       await until(() => players.every(p => !p.st.sharedCards.length));
+      const readers = players.filter(p=>p!==a && p!==b).slice(0,3);
+      const sharedRuns = {};
+      for (const n of [0,3,36]) {
+        await request(a,'game:toggleShare',{cardCode:card(a).code});
+        await until(()=>players.every(p=>p.st.sharedCards.length === 1));
+        const viewers = n === 36 ? players.filter(p=>p!==a && p!==b) : readers.slice(0,n);
+        await Promise.all(viewers.map(p=>watch(p,card(a).code)));
+        await delay(50);
+        const start = bytes;
+        const seen = players.map(p=>p.frames);
+        for(let i=0;i<60;i++) await sofa();
+        await until(()=>viewers.every(p=>shared(p)?.revision === state(a).revision));
+        await delay(50);
+        sharedRuns[n] = bytes - start;
+        for (const [i,p] of players.entries()) {
+          if (![a,b,...viewers].includes(p)) assert.equal(p.frames,seen[i]);
+        }
+        await request(a,'game:toggleShare',{cardCode:card(a).code});
+        await until(()=>players.every(p=>!p.st.sharedCards.length));
+      }
+      console.log('Shared board (60 moves), bytes by reader count',sharedRuns);
+      assert(sharedRuns[3] < sharedRuns[36] * 0.25);
       for (const content of ['觀測位置 A3', '觀測位置 B3', '']) {
         b.emit('notes:update',{content});
         await until(() => players.every(p => p.st.sharedNotes === content));
@@ -246,12 +280,32 @@ async function main() {
   await once(probe,'listening');
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
+  const meterFile = require('node:path').join(require('node:os').tmpdir(), 'traffic-' + require('node:crypto').randomUUID() + '.json');
   const child = spawn(process.execPath,['server.js'],{cwd:require('node:path').join(__dirname,'..'),
-    env:{...process.env,PORT:String(port),SIM_KEY:key},windowsHide:true,stdio:['ignore','pipe','inherit']});
+    env:{...process.env,PORT:String(port),SIM_KEY:key,MONTHLY_BANDWIDTH_GB:'5',BANDWIDTH_FILE:meterFile},
+    windowsHide:true,stdio:['ignore','pipe','inherit']});
   try {
     await once(child.stdout,'data');
     const url = 'http://127.0.0.1:' + port;
+    for (const path of ['/','/gm','/sim','/sim/play']) {
+      const page = await fetch(url + path,{headers:{'accept-encoding':'br'}});
+      assert.equal(page.status,200);
+      assert.equal(page.headers.get('content-encoding'),'br');
+      assert.equal(page.headers.get('cache-control'),path==='/gm' ? 'no-store' : 'no-cache');
+      assert.equal(page.headers.has('set-cookie'),path==='/gm');
+      if (path==='/sim/play') assert.equal(page.headers.get('content-security-policy'),"frame-ancestors 'self'");
+      assert.match(await page.text(), /<!doctype html>/i);
+    }
     assert.equal((await fetch(url + '/api/sim/status?traffic=auto')).status,401);
+    const calibrate = (body, headers) => fetch(url + '/api/sim/bandwidth', {
+      method:'POST', headers:{'content-type':'application/json', ...headers}, body:JSON.stringify(body),
+    });
+    assert.equal((await calibrate({})).status,401);
+    const headers = {'x-sim-key':key};
+    const {monthly} = await (await fetch(url + '/api/sim/status?compact=1', {headers})).json();
+    const {month,id} = monthly;
+    assert.equal((await calibrate({month,id,usedGB:-1},headers)).status,400);
+    assert.equal((await (await calibrate({month,id,usedGB:4.25},headers)).json()).level,85);
     for (const full of [false,true]) {
       const legacy = await measure(url,false,full);
       const delta = await measure(url,true,full);
@@ -260,6 +314,13 @@ async function main() {
       assert(delta.onAir < legacy.onAir * 0.05);
       assert(delta.chat < legacy.chat * 0.1);
     }
-  } finally { child.kill(); }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const ended = once(child,'exit');
+      child.kill();
+      await ended;
+    }
+    require('node:fs').rmSync(meterFile,{force:true});
+  }
 }
 main().catch(err => { console.error(err); process.exitCode = 1; });

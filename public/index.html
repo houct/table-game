@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>線上共同協力解謎桌遊</title>
   <link rel="stylesheet" href="/style.css?v=28" />
-  <link rel="stylesheet" href="/expeditions.css?v=20261213b">
-  <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
-  <link rel="stylesheet" href="/field-games.css?v=4">
-  <link rel="stylesheet" href="/workshop.css?v=1">
-  <link rel="stylesheet" href="/mission-kit.css?v=26i">
-  <link rel="stylesheet" href="/twin-lift.css?v=2">
-  <link rel="stylesheet" href="/twin-screw.css?v=2">
-  <link rel="stylesheet" href="/duck-home.css?v=2">
-  <link rel="stylesheet" href="/riverside.css?v=26e">
-  <link rel="stylesheet" href="/trail.css?v=26f">
-  <link rel="stylesheet" href="/stage.css?v=26g">
-  <link rel="stylesheet" href="/relics.css?v=26h">
   <link rel="stylesheet" href="/workbench.css?v=29">
-  <link rel="stylesheet" href="/instruments.css?v=26c">
+  <template id="mission-styles">
+    <link rel="stylesheet" href="/expeditions.css?v=20261213b">
+    <link rel="stylesheet" href="/coop-boards.css?v=20261213c">
+    <link rel="stylesheet" href="/field-games.css?v=4" data-games="moving-day suntrail sandwich-flip">
+    <link rel="stylesheet" href="/workshop.css?v=1" data-games="borrow-floor sleepy-dog spray-studio">
+    <link rel="stylesheet" href="/mission-kit.css?v=26i">
+    <link rel="stylesheet" href="/twin-lift.css?v=2" data-games="twin-lift">
+    <link rel="stylesheet" href="/twin-screw.css?v=2" data-games="twin-screw">
+    <link rel="stylesheet" href="/duck-home.css?v=2" data-games="duck-home">
+    <link rel="stylesheet" href="/riverside.css?v=26e" data-games="bridge-path river-crossing dorm-assign">
+    <link rel="stylesheet" href="/trail.css?v=26f" data-games="rune-fifteen blind-maze backpack-pack">
+    <link rel="stylesheet" href="/stage.css?v=26g" data-games="symbol-lock star-chart curtain-call">
+    <link rel="stylesheet" href="/relics.css?v=26h" data-games="balance-scale hanoi-tower laser-array">
+    <link rel="stylesheet" href="/instruments.css?v=26c" data-games="prism-relay shadow-maze seismic-locator">
+  </template>
   <link rel="stylesheet" href="/hall.css?v=31">
   <link rel="stylesheet" href="/party-stage.css?v=3">
   <link rel="stylesheet" href="/atlas-hand.css?v=2">
@@ -1012,38 +1014,41 @@
   <script src="/party-photo.js?v=1"></script>
   <script src="/party-stage.js?v=4"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script data-camera src="/astrolabe-scene.js?v=20261214m"></script>
-  <script data-camera src="/hanoi-scene.js?v=26h"></script>
-  <script data-camera src="/folded-realm-ui.js?v=20261214j"></script>
-  <script data-camera src="/cube-geometry.js?v=20261213b"></script>
-  <script data-camera src="/cube-scene.js?v=20261213b"></script>
-  <script data-camera src="/coop-boards.js?v=20261213g"></script>
-  <script data-camera src="/sofa-geometry.js?v=1"></script>
-  <script data-camera src="/field-rules.js?v=3"></script>
-  <script data-camera src="/field-games.js?v=4"></script>
-  <script data-camera src="/workshop-rules.js?v=1"></script>
-  <script data-camera src="/workshop-art.js?v=1"></script>
-  <script data-camera src="/workshop-ui.js?v=1"></script>
-  <script data-camera src="/mission-kit.js?v=20261213h"></script>
-  <script data-camera src="/twin-lift-ui.js?v=2"></script>
-  <script data-camera src="/twin-screw-ui.js?v=2"></script>
-  <script data-camera src="/duck-home-ui.js?v=2"></script>
-  <script data-camera src="/duo-ui.js?v=20261225ws"></script>
-  <script data-camera src="/solo-ui.js?v=20261214k"></script>
-  <script data-camera src="/moon-circus-ui.js?v=29"></script>
-  <script data-camera src="/glassware.js?v=29"></script>
+  <script data-camera src="/duo-ui.js?v=37"></script>
   <script data-camera src="/workbench.js?v=29r"></script>
-  <script data-camera src="/riverside.js?v=29r"></script>
-  <script data-camera src="/rune-board.js?v=26fr"></script>
-  <script src="/board-edits.js?v=1"></script>
-  <script src="/instant-moves.js?v=3"></script>
-  <script data-camera src="/minigames-ui.js?v=35ws"></script>
+  <template id="mission-scripts">
+    <script data-camera src="/astrolabe-scene.js?v=20261214m" data-games="gravity-astrolabe"></script>
+    <script data-camera src="/hanoi-scene.js?v=26h" data-games="hanoi-tower"></script>
+    <script data-camera src="/folded-realm-ui.js?v=20261214j" data-games="folded-realm"></script>
+    <script data-camera src="/cube-geometry.js?v=20261213b" data-games="twin-cube"></script>
+    <script data-camera data-requires="cube-geometry" src="/cube-scene.js?v=20261213b" data-games="twin-cube"></script>
+    <script data-camera src="/coop-boards.js?v=20261213g"></script>
+    <script data-camera src="/sofa-geometry.js?v=1" data-games="moving-day suntrail sandwich-flip"></script>
+    <script data-camera data-requires="sofa-geometry" src="/field-rules.js?v=3" data-games="moving-day suntrail sandwich-flip"></script>
+    <script data-camera src="/field-games.js?v=4" data-games="moving-day suntrail sandwich-flip"></script>
+    <script data-camera src="/workshop-rules.js?v=1" data-games="borrow-floor sleepy-dog spray-studio"></script>
+    <script data-camera data-requires="workshop-rules" src="/workshop-art.js?v=1" data-games="borrow-floor sleepy-dog spray-studio"></script>
+    <script data-camera data-requires="workshop-art" src="/workshop-ui.js?v=1" data-games="borrow-floor sleepy-dog spray-studio"></script>
+    <script data-camera src="/mission-kit.js?v=20261213h"></script>
+    <script data-camera src="/twin-lift-ui.js?v=2" data-games="twin-lift"></script>
+    <script data-camera src="/twin-screw-ui.js?v=2" data-games="twin-screw"></script>
+    <script data-camera src="/duck-home-ui.js?v=2" data-games="duck-home"></script>
+    <script data-camera src="/solo-ui.js?v=37-20261214k" data-games="clockwork crystal-mine lost-gallery sandwich-flip"></script>
+    <script data-camera src="/moon-circus-ui.js?v=29" data-games="moon-circus"></script>
+    <script data-camera src="/glassware.js?v=29" data-games="chemistry-lab dial-lock water-jugs"></script>
+    <script data-camera src="/riverside.js?v=29r" data-games="bridge-path river-crossing dorm-assign"></script>
+    <script data-camera src="/rune-board.js?v=26fr" data-games="rune-fifteen"></script>
+    <script src="/board-edits.js?v=1" data-games="parallel-mosaic seal-boundary"></script>
+    <script src="/instant-moves.js?v=4" data-games="dorm-assign moon-circus lost-gallery moving-day suntrail sandwich-flip borrow-floor sleepy-dog spray-studio river-crossing water-jugs parallel-mosaic seal-boundary"></script>
+    <script data-camera src="/minigames-ui.js?v=37"></script>
+  </template>
   <script src="/stele.js?v=26i"></script>
   <script src="/atlas-hand.js?v=3"></script>
-  <script src="/live-relay.js?v=7"></script>
+  <script src="/mission-assets.js?v=1"></script>
+  <script src="/live-relay.js?v=8"></script>
   <script src="/role-wall.js?v=1"></script>
   <script src="/clue-exchange.js?v=1"></script>
-  <script src="/room-sync.js?v=1"></script>
-  <script src="/app.js?v=36sync"></script>
+  <script src="/room-sync.js?v=2"></script>
+  <script src="/app.js?v=37load"></script>
 </body>
 </html>

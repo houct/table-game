@@ -34,7 +34,7 @@ window.DuoUI=(()=>{
       'twin-screw':window.TwinScrewUI,
       'duck-home':window.DuckHomeUI,
       'borrow-floor':window.WorkshopUI,'sleepy-dog':window.WorkshopUI,'spray-studio':window.WorkshopUI,
-      'moving-day':FieldGames.duo,'suntrail':FieldGames.duo,
+      'moving-day':window.FieldGames?.duo,'suntrail':window.FieldGames?.duo,
       'twin-cube':cube,'deep-dive':ctx=>CoopBoards.dive(ctx,planning(ctx)),'twin-water':water,'forbidden-alchemy':alchemy,'energy-cores':cores,'silent-symphony':symphony}[st.type]({st,a,role,other,disabled,send,changed,playSfx,previous,helpers,ui});
     const reset=st.resetBy===role?'撤回重置':st.resetBy?'同意重置':'提議重置';
     const resetBtn=`<button class="ex-btn" data-duo-reset aria-label="${reset}" ${disabled}>
