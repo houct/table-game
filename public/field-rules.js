@@ -14,7 +14,8 @@
     }else return {error:'搬運員平移，領班選端轉向。'};
     if(result.wall)return {...result,error:op==='turn'?'轉彎擦到牆了。':'前面是牆。'};
     st.seats=result.seats;
-    return {cleared:sofa.fits(st.seats,st.goal)};
+    // A client can predict the motion, but only the server has the owner's plan.
+    return {cleared:!!st.goal && sofa.fits(st.seats,st.goal)};
   }
 
   function offset(pos,[dx,dy],distance){

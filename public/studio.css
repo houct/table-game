@@ -104,6 +104,12 @@ body:has(#studio-trial[open]) {overflow:hidden;}
   min-height:40px;padding:6px 12px;font:600 14px system-ui;
 }
 #pair-tools {max-width:100%;}
+#pair-plan {color:#ffe1a6;border-color:#c8a76f;}
+#pair-plan[hidden] {display:none;}
+#owner-plan {border:0;background:#153752;border-radius:10px;padding:0;max-height:94dvh;}
+#owner-plan::backdrop {background:#070e1acf;}
+#owner-plan button {display:block;background:transparent;color:#ffdf9f;padding:0 0 12px;border:0;cursor:pointer;font:600 16px system-ui;}
+#owner-plan img {display:block;width:min(92vw,62dvh,540px);height:auto;}
 .trial-bar :is(button,select):disabled {opacity:.45;cursor:default;}
 .trial-bar :is(button,select):enabled:hover {border-color:#8ee5db;}
 #pair-mission {background:#183e47;color:#a6f6e1;}

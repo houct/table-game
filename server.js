@@ -353,7 +353,8 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       if (!cards.has(sessionKey) && cards.size >= gmPreviewStore.maxCards) {
         return res.status(409).json({ error: '此預覽已達卡片上限，請重開預覽。' });
       }
-      const st = createMinigameState(type, null, { variantIndex: normIdx });
+      const prior = type === 'moving-day' && mode !== 'init' ? entry?.state : null;
+      const st = createMinigameState(type, prior, { variantIndex: normIdx });
       if (!st) return res.status(400).json({ error: '不支援的小遊戲類型' });
       entry = { state: st, variantIndex: normIdx, variantCount: count, solved: false };
       cards.set(sessionKey, entry);
@@ -559,11 +560,17 @@ function dealCodesSeparatingLinked(room, codes, players) {
   }
 }
 
+function cluesForCard(card, state) {
+  if (!Array.isArray(state?.clues)) return card.requiredClues || [];
+  return state.clues.filter(clue => !clue?.forRole || clue.forRole === card.twinRole);
+}
+
 // 防斷鏈核心：開局或重發時，將每張已選卡牌的 0~3 條 requiredClues 動態分散掛載到「其他玩家、不同牌卡」上
-function mountCluesForActiveCards(room) {
+function mountCluesForActiveCards(room, {redeal=false} = {}) {
   room.clueCalls = new Map();
   const activeCards = getActiveCards(room);
   const runtimeClues = {};
+  const previous = redeal ? room.minigameStates : null;
   room.minigameStates = {};
   room.cardRoles = {};
   const allRoles =
@@ -631,7 +638,9 @@ function mountCluesForActiveCards(room) {
       if (c.linkedGroup && linkedMinigameStates.has(c.linkedGroup)) {
         room.minigameStates[c.code] = linkedMinigameStates.get(c.linkedGroup);
       } else {
-        const mgState = createMinigameState(c.minigame, null, {
+        // Re-dealing hands within a game must not invalidate the two paper plans.
+        const retained = c.minigame === 'moving-day' && previous?.[c.code];
+        const mgState = retained || createMinigameState(c.minigame, null, {
           wrongPolicy: c.wrongPolicy,
           maxRetries: c.maxRetries,
           answers: c.answers,
@@ -659,6 +668,7 @@ function mountCluesForActiveCards(room) {
   const shuffledCards = shuffle(activeCards).sort((a,b) => (b.fixedClues?.length || 0) - (a.fixedClues?.length || 0));
 
   const cardByCode = new Map(activeCards.map((c) => [c.code, c]));
+  const planRecipients = new Set();
 
   for (const card of shuffledCards) {
     if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
@@ -689,7 +699,7 @@ function mountCluesForActiveCards(room) {
     }
 
     const dynamicMg = room.minigameStates && room.minigameStates[card.code];
-    const cluesToMount = (dynamicMg && Array.isArray(dynamicMg.clues) ? dynamicMg.clues : card.requiredClues) || [];
+    const cluesToMount = cluesForCard(card,dynamicMg);
     const cardOwner = ownerByCard.get(card.code);
     const usedCarriersForCard = new Set();
     const usedOwnersForCard = new Set();
@@ -731,6 +741,20 @@ function mountCluesForActiveCards(room) {
         candidates = [card.code];
       }
 
+      // Keep both plans outside the moving crew, even when players hold
+      // several cards. In a two-player rehearsal they show each other the plans.
+      if (card.minigame === 'moving-day') {
+        const crew = activeCards.filter(c => c.linkedGroup === card.linkedGroup);
+        const owners = new Set(crew.map(c => ownerByCard.get(c.code)));
+        const others = candidates.filter(code => !owners.has(ownerByCard.get(code)));
+        const fresh = others.filter(code => !planRecipients.has(ownerByCard.get(code)));
+        if (others.length) candidates = fresh.length ? fresh : others;
+        else {
+          const partner = crew.find(c => c.code !== card.code);
+          if (partner) candidates = [partner.code];
+        }
+      }
+
       // 若場上有尚未拿到線索的純線索支援卡 (clue-only)，優先分配給它們（圖卡線索也優先給 clue-only）
       const clueOnlyCandidates = candidates.filter((code) => cardByCode.get(code)?.type === 'clue-only');
       const emptyClueOnly = clueOnlyCandidates.filter((code) => runtimeClues[code].length === 0);
@@ -750,6 +774,7 @@ function mountCluesForActiveCards(room) {
       const chosenCarrier = leastLoaded[Math.floor(Math.random() * leastLoaded.length)];
 
       usedCarriersForCard.add(chosenCarrier);
+      if (card.minigame === 'moving-day') planRecipients.add(ownerByCard.get(chosenCarrier));
       if (ownerByCard.has(chosenCarrier)) {
         usedOwnersForCard.add(ownerByCard.get(chosenCarrier));
       }
@@ -907,9 +932,7 @@ function buildClientState(room, playerToken, batch = {}) {
       const reqClueTotal =
         Array.isArray(c.fixedClues) && c.fixedClues.length > 0
           ? c.fixedClues.length
-          : dynamicMgState && Array.isArray(dynamicMgState.clues)
-            ? dynamicMgState.clues.length
-            : (c.requiredClues || []).length;
+          : cluesForCard(c,dynamicMgState).length;
       return {
         code: c.code,
         isBadge: false,
@@ -3061,7 +3084,7 @@ io.on('connection', (socket) => {
     // 重新掛載防斷鏈線索（僅 puzzle 模式）
     room.deliveredClues = {};
     if (room.deck.deckMode !== 'badge') {
-      mountCluesForActiveCards(room);
+      mountCluesForActiveCards(room, {redeal:true});
     }
 
     addSystemMessage(

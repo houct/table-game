@@ -47,7 +47,9 @@ window.DuoUI=(()=>{
     root.querySelector('#duo-ready')?.addEventListener('click',()=>send('readyNext'));
     root.querySelector('[data-duo-reset]')?.addEventListener('click',()=>send('restart'));
     board.bind(root, container);
-    if(changed&&(st.stageClear||st.completed)&&!previous.stageClear){
+    // A hidden goal may be confirmed at the same revision as the predicted move.
+    const confirmed=st.type==='moving-day'&&previous?.type===st.type&&previous.floorIdx===st.floorIdx&&previous.revision===st.revision;
+    if((changed||confirmed)&&(st.stageClear||st.completed)&&!previous.stageClear&&!previous.completed){
       if(sample)root.classList.add('cb-solved');
       playSfx('floor-up');
     }

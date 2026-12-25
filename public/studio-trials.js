@@ -7,6 +7,8 @@ window.StudioTrials = (() => {
   const level = el('pair-level');
   const message = el('trial-message');
   const solution = el('pair-solution');
+  const plan = el('owner-plan');
+  const planButton = el('pair-plan');
   const previewUrl = '/api/gm/preview-minigame';
   const post = (path, body, options = {}) => api(path, {method:'POST', body:JSON.stringify(body), ...options});
   let active = null;
@@ -47,6 +49,8 @@ window.StudioTrials = (() => {
     mission.replaceChildren();
     solution.replaceChildren();
     solution.hidden = true;
+    plan.close();
+    planButton.hidden = true;
     dialog.close();
     if (trial.key) {
       trial.pending.finally(() => post(previewUrl, {mode:'release', sessionKey:trial.key}, {keepalive:true}).catch(()=>{}));
@@ -209,7 +213,7 @@ window.StudioTrials = (() => {
     'gravity-astrolabe':{A:'W S', B:'← →'}, 'gear-vault':{B:movement.B}, 'deep-dive':{A:movement.A},
   };
   function routeKey(event) {
-    if (active?.kind !== 'pair' || event.defaultPrevented || event.altKey || event.ctrlKey ||
+    if (active?.kind !== 'pair' || plan.open || event.defaultPrevented || event.altKey || event.ctrlKey ||
         event.metaKey || event.target.closest?.('select,input,textarea,[contenteditable],.audio-settings')) return;
     if (event.key === 'Escape' && !event.target.ownerDocument?.querySelector('.mg-guide-overlay')) {
       event.preventDefault();
@@ -279,14 +283,16 @@ window.StudioTrials = (() => {
     el('pair-answer').textContent = open ? '收起提示' : '提示與解法';
   }
   el('pair-answer').onclick = () => toggleSolution(solution.hidden);
+  planButton.onclick = () => plan.showModal();
   el('pair-audio').onclick = () => document.querySelector('.audio-button').click();
   mission.onchange = () => startPair(active);
   level.onchange = () => changeLevel('switch',Number(level.value));
   el('pair-reset').onclick = () => changeLevel('reset',active.floor);
-  el('pair-restart').onclick = () => changeLevel('reset',0);
+  el('pair-restart').onclick = () => changeLevel(active.type==='moving-day'?'init':'reset',0);
 
   function changeLevel(mode, variantIndex) {
     toggleSolution(false);
+    planButton.hidden = true;
     setLoading(true);
     message.textContent = '正在同步兩側…';
     request(active,{mode,variantIndex});
@@ -298,6 +304,12 @@ window.StudioTrials = (() => {
       level.replaceChildren(...Array.from({length:result.variantCount},(_,i)=>new Option('第 '+(i+1)+' 層', i)));
     }
     level.value = String(trial.floor);
+    const drawing = trial.type === 'moving-day' && result.clues?.[trial.floor-1];
+    planButton.hidden = !drawing;
+    if (drawing) {
+      const image = plan.querySelector('img');
+      if (image.src !== drawing.imageUrl) image.src = drawing.imageUrl;
+    }
     const hints = trial.panes.map(({side,card}) => card.hint && side + ' · ' + card.hint);
     solution.textContent = [result.answerSummary, ...hints].filter(Boolean).join('\n') || '此關尚無提示。';
     message.textContent = result.solved ? '任務達成！可重新開始或切換關卡。' :

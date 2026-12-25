@@ -27,7 +27,7 @@ window.FieldGames=(()=>{
   function sofa(st){
     const {seats,map,goal}=st;
     const size=map.length*100;
-    const target=outlinePath(goal), shape=outlinePath(seats);
+    const target=goal&&outlinePath(goal), shape=outlinePath(seats);
     const [light,midtone,dark,piping]=[
       ['#90ebd2','#30aa96','#074a49','#66d9bf'],
       ['#8bdbf9','#348bc1','#183857','#6cd0ed'],
@@ -81,9 +81,9 @@ window.FieldGames=(()=>{
       <clipPath id="fg-upholstery"><path d="${shape}"/></clipPath>
     </defs>
     <rect width="${size}" height="${size}" fill="url(#oak)"/>${floor}
-    <path d="${target}" fill="#83501c" stroke="#74401e" stroke-width="7" stroke-linejoin="round"/>
+    ${target?`<path d="${target}" fill="#83501c" stroke="#74401e" stroke-width="7" stroke-linejoin="round"/>
     <path d="${target}" fill="#f6ab1d70" stroke="#fff09b" stroke-dasharray="15 8" stroke-width="6" stroke-linejoin="round"/>
-    ${goal.map(p=>`<g transform="${pose(p)}">${star}</g>`).join('')}
+    ${goal.map(p=>`<g transform="${pose(p)}">${star}</g>`).join('')}`:''}
     <g class="fg-sofa">
       <path d="${shape}" transform="translate(0 6)" fill="#301b21ad"/>
       <g clip-path="url(#fg-upholstery)">
@@ -205,18 +205,21 @@ window.FieldGames=(()=>{
       const [x,y]=boardPoint(SofaGeometry.grip(st.seats,i));
       return `<button class="fg-grip" style="left:${100*x/size}%;top:${100*y/size}%;width:${100/st.map.length}%" data-end="${i}" aria-label="${i?'菱形':'圓點'}端" ${disabled}></button>`;
     }).join('');
-    const icon=room?'▭':'✦';
-    const help=room?'移進金框':'踩影子進光門';
+    const planned=room&&st.floorIdx>0;
+    const icon=planned?'▤':room?'▭':'✦';
+    const help=planned?'找隊友看圖':room?'移進金框':'踩影子進光門';
+    const axes=planned?`<div class="fg-cols" aria-hidden="true">${st.map.map((_,i)=>`<span>${String.fromCharCode(65+i)}</span>`).join('')}</div>
+      <div class="fg-rows" aria-hidden="true">${st.map.map((_,i)=>`<span>${i+1}</span>`).join('')}</div>`:'';
     const buttons=pivot?`<div class="fg-controls">
       <span>① 選支點</span><span>② 轉向</span>
       <div><button data-end="0" class="ex-btn" ${disabled}>● 圓</button><button data-end="1" class="ex-btn" ${disabled}>◆ 菱</button></div>
       <div><button data-turn="-1" class="ex-btn" aria-label="逆時針" ${disabled}>↶</button><button data-turn="1" class="ex-btn" aria-label="順時針" ${disabled}>↷</button></div>
-      <small role="status" data-contact-note>選一端固定，另一端繞著轉</small></div>`:
-      pad()+(a?`<div class="fg-caption"><b>${icon} ${help}</b><span>${room?'滑動平移':'滑動走路'}</span><span role="status" data-contact-note>${room?'請領班轉彎':'頂住石柱推'}</span></div>`:
+      <small role="status" data-contact-note>${planned?'找隊友看屋主配置圖，對齊 ● 和 ◆':'選一端固定，另一端繞著轉'}</small></div>`:
+      pad()+(a?`<div class="fg-caption"><b>${icon} ${help}</b><span>${room?'滑動平移':'滑動走路'}</span><span role="status" data-contact-note>${planned?'對齊 ● 和 ◆':room?'請領班轉彎':'頂住石柱推'}</span></div>`:
       `<div class="fg-altitude"><b>太陽方位 ${arrow[st.sun]}</b>${['高日','低日'].map((l,i)=>
         `<button class="ex-btn" data-low="${i}" aria-pressed="${st.low===!!i}" ${disabled}>${l}<i>${i?'▰▰':'▰'}</i></button>`).join('')}</div>`);
     return {
-      body:`<div class="fg-field">
+      body:`<div class="fg-field${planned?' fg-planned':''}">${axes}
         <svg class="fg-map" viewBox="0 0 ${size} ${size}" role="img" aria-label="${help}">${room?sofa(st):trail(st)}</svg>
         ${pivot?grips():''}<span class="fg-hint" role="status"></span></div>`,
       foot:buttons,

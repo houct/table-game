@@ -1795,7 +1795,7 @@ function createMinigameState(type, prevState = null, options = {}) {
   if (game) {
     const index = Number.isInteger(options.variantIndex) ? options.variantIndex : 0;
     const count = game.FLOORS.length;
-    return game.createState((index % count + count) % count, (prevState?.revision ?? -1) + 1);
+    return game.createState((index % count + count) % count, (prevState?.revision ?? -1) + 1, prevState);
   }
   const {wrongPolicy, maxRetries} = getDefaultWrongConfig(type);
 

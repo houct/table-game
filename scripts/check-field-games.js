@@ -56,8 +56,19 @@ function solve(game,initial,allowed=()=>true){
   return null;
 }
 
-for(const game of [moving,trail]){
-  const state=game.createState();
+const deals=moving.FLOORS[1].options.flatMap((_,i)=>moving.FLOORS[2].options.map((_,j)=>[0,i,j]));
+assert.equal(deals.length,9);
+for(const f of moving.FLOORS.slice(1)){
+  assert.equal(new Set(f.options.map(o=>JSON.stringify(o.goal))).size,3);
+  assert.equal(new Set(f.options.map(o=>o.clue.imageUrl)).size,3);
+}
+const headings=f=>new Set(f.options.map(({goal})=>goal.at(-1).map((x,i)=>x-goal.at(-3)[i]).join()));
+assert.equal(headings(moving.FLOORS[1]).size,1);
+assert(headings(moving.FLOORS[2]).size>1);
+for(const plans of [...deals,null]){
+  const game=plans?moving:trail;
+  const state=game.createState(0,0,plans?{plans}:undefined);
+  const opening=state.clues;
   const lengths=[];
   for(let n=0;n<3;n++){
     assert.equal(state.floorIdx,n);
@@ -71,10 +82,26 @@ for(const game of [moving,trail]){
     if(game===moving){
       assert.equal(state.seats.length,n+3);
       assert.equal(state.map.length,n===2?7:6);
-      assert(plan.length>=[6,10,14][n]&&plan.length<=[8,14,20][n]);
-      const demo=moving.createState(n);
+      assert(plan.length>=[7,13,15][n]&&plan.length<=[7,13,18][n]);
+      assert.deepEqual(state.plans,plans);
+      assert.deepEqual(state.clues,opening);
+      for(const role of ['A','B','spectator']){
+        const view=moving.clientState(state,role);
+        assert.equal('goal' in view,n===0);
+        assert(!('plans' in view || 'clues' in view || 'solution' in view));
+        if(n)assert.deepEqual(view,moving.clientState(moving.createState(n,state.revision,{plans:[0,0,0]}),role));
+      }
+      if(n){
+        const clue=opening[n-1];
+        assert.equal(clue.forRole,n===1?'A':'B');
+        const svg=Buffer.from(clue.imageUrl.split(',')[1],'base64').toString();
+        for(const [id,[x,y]] of [state.goal[0],state.goal.at(-1)].entries()){
+          assert(svg.includes(`href="#pin${id}" x="${64*x+32}" y="${64*y+32}"`));
+        }
+      }
+      const demo=moving.createState(n,0,state);
       const directions={'←':'left','→':'right','↑':'up','↓':'down'};
-      const steps=moving.FLOORS[n].solution.split(' ');
+      const steps=moving.answerSummary(demo).split('從起點走 ')[1].split(' ');
       assert.equal(steps.length,plan.length,'teacher route is shortest');
       for(const step of steps){
         const result=directions[step]
@@ -83,6 +110,7 @@ for(const game of [moving,trail]){
         assert(!result.error,result.error);
       }
       assert(demo.stageClear||demo.completed);
+      assert.deepEqual(demo.seats,state.goal);
       if(n>0)for(const end of [0,1]){
         assert.equal(solve(game,state,(_a,_b,op,p)=>op!=='turn'||p.end===end),null,'must switch grip');
         assert.equal(solve(game,state,(_a,_b,op,p)=>op!=='turn'||p.turn===2*end-1),null,'must change turn direction');

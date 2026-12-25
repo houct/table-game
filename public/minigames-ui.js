@@ -2330,10 +2330,10 @@
       footnote:'數字是周圍六格的水晶數。再點一次取消標記，標滿後開採。',
     },
     'moving-day': {
-      icon:'🛋', title:'搬家大作戰', subtitle:'把沙發搬進金色虛線框',
+      icon:'🛋', title:'搬家大作戰', subtitle:'第一層對準金框，之後照屋主配置圖擺放',
       diagram:'hand 平移一格|● 選轉軸|↻ 轉四分之一圈',
       roles:[{name:'搬運員',desc:'滑動或按方向鍵'},{name:'領班',desc:'選一端，再按轉向'}],
-      footnote:'轉彎時整張沙發都要避開牆。卡住就換一端，或先挪出空間。',
+      footnote:'轉彎也要避開牆。第 2、3 層找隊友看圖，對齊沙發兩端的 ● 和 ◆。',
     },
     'sandwich-flip': {
       icon:'🥪', title:'三明治翻翻樂', subtitle:'照訂單把食材疊成一份',
@@ -2433,7 +2433,7 @@
       : [{ sections: guide.sections || [], roles: guide.roles || null }];
     const crewRole=container.querySelector(".expedition")?.dataset.role ||
       localSelections.get(card?.code)?.previewRole || card?.twinRole;
-    const storageKey = `mg_guide_${type==='moving-day'?'v9':guide.diagram?"v8":crewRole?"v7":"v5"}_${type}`;
+    const storageKey = `mg_guide_${type==='moving-day'?'v10':guide.diagram?"v8":crewRole?"v7":"v5"}_${type}`;
     if (!force) {
       try {
         if (localStorage.getItem(storageKey) === '1') return;

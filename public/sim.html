@@ -296,7 +296,7 @@
     .hidden { display: none !important; }
   </style>
   <link rel="stylesheet" href="/hall.css?v=26a">
-  <link rel="stylesheet" href="/studio.css?v=27">
+  <link rel="stylesheet" href="/studio.css?v=28">
 </head>
 <body class="studio"><div class="sky-map" aria-hidden="true"></div>
   <div class="wrap">
@@ -545,6 +545,7 @@
         <select id="pair-level" aria-label="切換樓層"></select>
         <button id="pair-reset">重置本層</button>
         <button id="pair-restart">重新開始</button>
+        <button id="pair-plan" hidden aria-haspopup="dialog">屋主配置圖</button>
         <button id="pair-answer" aria-expanded="false" aria-controls="pair-solution">提示與解法</button>
         <button id="pair-audio">聲音</button>
       </div>
@@ -562,6 +563,9 @@
     <div id="trial-frames"></div>
   </dialog>
 
+  <dialog id="owner-plan" aria-label="屋主配置圖">
+    <form method="dialog"><button aria-label="收起配置圖"><img alt="沙發位置與朝向">收起配置圖</button></form>
+  </dialog>
   <template id="trial-tools">
     <div id="gm-preview-bar" class="debug-hand-bar hidden">
       <span id="gm-preview-label" class="tag tag-host">試玩</span>
@@ -584,7 +588,7 @@
   </template>
   <dialog id="play-shell"><div id="play-loading">正在準備牌面…</div><button id="close-studio-game" class="btn btn-ghost">返回工作室</button></dialog>
   <script src="/sound-desk.js?v=28"></script>
-  <script src="/studio-trials.js?v=2"></script>
+  <script src="/studio-trials.js?v=3"></script>
   <script src="/studio.js?v=27"></script>
   <script>
     const KEY_STORAGE = 'table_game_sim_key';

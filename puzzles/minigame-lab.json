@@ -1255,10 +1255,10 @@
       "linkedGroup": "moving-day-1",
       "twinRole": "A",
       "releaseStatus": "released",
-      "puzzle": "合力搬動沙發，對準金色虛線框。",
-      "detailRule": "滑動或按方向鍵平移整張沙發。請領班轉向，讓直排、小 L、大 L 依序入框。",
-      "hint": "看哪一端要繞過牆角。卡住就換個支點，或先往回挪。",
-      "requiredClues": []
+      "puzzle": "和領班搬沙發，先入金框，再照圖擺放。",
+      "detailRule": "滑動或按方向鍵平移，請領班轉向。第 2、3 層找隊友看屋主配置圖，對齊 ● 和 ◆。",
+      "hint": "先找圖上紅點的位置。轉不過去就往空地挪，讓領班換個支點。",
+      "requiredClues": ["第 2 層・屋主配置圖（開局抽選）"]
     },
     {
       "code": "MG85",
@@ -1270,10 +1270,10 @@
       "linkedGroup": "moving-day-1",
       "twinRole": "B",
       "releaseStatus": "released",
-      "puzzle": "合力搬動沙發，對準金色虛線框。",
-      "detailRule": "點圓點端或菱形端，再按彎箭頭轉 90°。轉動途中也不能碰牆。",
-      "hint": "看哪一端要繞過牆角。卡住就換個支點，或先往回挪。",
-      "requiredClues": []
+      "puzzle": "和搬運員轉沙發，先入金框，再照圖擺放。",
+      "detailRule": "選 ● 或 ◆ 當支點，按彎箭頭轉 90°。途中不能碰牆。第 2、3 層向隊友確認屋主配置圖。",
+      "hint": "看圖上藍菱在哪一側。沙發轉彎會掃過牆角，試著固定另一端。",
+      "requiredClues": ["第 3 層・屋主配置圖（開局抽選）"]
     },
     {
       "code": "MG87",

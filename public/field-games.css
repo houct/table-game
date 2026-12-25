@@ -45,6 +45,13 @@
 .moving-day .fg-caption { width:9em; }
 .moving-day .fg-grip { min-width:38px; min-height:38px; }
 .moving-day .fg-sofa { transform-box:view-box; }
+.moving-day .fg-planned { max-width:calc(100% - 36px); margin-top:16px; }
+.fg-cols,.fg-rows {
+  position:absolute; display:flex; align-items:center; justify-content:space-around;
+  color:#ffe6b2; font:bold 13px/1 system-ui; pointer-events:none;
+}
+.fg-cols { bottom:calc(100% + 7px); width:100%; }
+.fg-rows { right:calc(100% + 8px); height:100%; flex-direction:column; }
 
 /* A clipped kitchen ticket, enamel plates and a serving board. */
 .mg-apparatus.expedition.sandwich-flip {

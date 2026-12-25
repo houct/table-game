@@ -136,6 +136,20 @@ async function previews(url, key) {
   assert.deepEqual((await post({...paired, mode:'reset'})).sides, initial.sides);
   console.log('Paired preview: shared moves and reset OK');
 
+  const movePreview={sessionKey:seed+'_plans',type:'moving-day',paired:true};
+  const order=await post({...movePreview,mode:'init',variantIndex:0});
+  assert.deepEqual(order.clues.map(c=>c.forRole),['A','B']);
+  for(const variantIndex of [1,2]){
+    for(const mode of ['switch','reset','resume']){
+      const result=await post({...movePreview,mode,variantIndex});
+      assert.deepEqual(result.clues,order.clues);
+      for(const side of Object.values(result.sides)){
+        assert.equal(side.floorIdx,variantIndex);
+        assert(!('goal' in side || 'plans' in side || 'clues' in side));
+      }
+    }
+  }
+
   // Reconstruct each position from the public readings and the two manuals.
   const quake = { sessionKey:seed + '_' + cards.find(c => c.minigame === 'seismic-locator').code,
     type:'seismic-locator' };
@@ -382,6 +396,17 @@ async function multiplayer(url, clients, key, traits) {
     if (cards.length === 2) assert.deepEqual(cards.map(c=>c.twinRole).sort(), ['A','B']);
     else assert.equal(hands().filter(c=>c.clues.some(cl=>cl.targetCode===cards[0].code)).length, 2);
   }
+  const movingPlans=cards=>cards.flatMap(c=>c.clues
+    .filter(cl=>['MG84','MG85'].includes(cl.targetCode))
+    .map(cl=>({carrier:c.code,...cl}))).sort((a,b)=>a.targetCode.localeCompare(b.targetCode));
+  const drawings=movingPlans(hands());
+  assert.deepEqual(drawings.map(c=>c.targetCode),['MG84','MG85']);
+  assert.equal(new Set(drawings.map(c=>c.carrier)).size,2);
+  assert(drawings.every(c=>!['MG84','MG85'].includes(c.carrier)&&c.imageUrl.startsWith('data:image/svg+xml;base64,')));
+  for(const c of hands().filter(c=>c.minigame==='moving-day')){
+    assert(c.canRequestClue && c.requiredClueCount===1);
+    assert(!c.minigameState.plans&&!c.minigameState.clues);
+  }
   console.log('Official deck: 30 players, 30 unique roles, 12 solos and 9 pairs OK');
   const reader = players.find(p => p.state.myCards[0].code === 'MG02');
   const featured = reader.state.myCards[0];
@@ -469,6 +494,30 @@ async function multiplayer(url, clients, key, traits) {
   await until(()=>screenA.board.live===null && screenA.board.page==='rank','remote returns to standings');
   screenA.disconnect();
   await direction('revoke',{number});
+
+  // Short tables still get both drawings. A re-deal moves the clues, not
+  // the furniture or the destination the crew has already discussed.
+  for(const count of [2,3]){
+    const host=client();
+    const {roomId}=await request(host,'room:create',{playerName:'Host',gmMode:true,deckId:'minigame-lab'});
+    const party=Array.from({length:count},()=>client());
+    await Promise.all(party.map((p,i)=>request(p,'room:join',{roomId,playerName:'Mover'+i})));
+    await request(host,'room:selectCards',{cardCodes:['MG84','MG85','MG03'].slice(0,count)});
+    await request(host,'room:setDealConfig',{exchangeSeconds:0});
+    await request(host,'game:start');
+    await until(()=>party.every(p=>p.state?.status==='playing'),'small moving crew');
+    const plans=()=>movingPlans(party.flatMap(p=>p.state.myCards));
+    const original=plans();
+    assert.deepEqual(original.map(c=>c.carrier),count===2?['MG85','MG84']:['MG03','MG03']);
+    const mover=party.find(p=>p.state.myCards[0].code==='MG84');
+    await request(mover,'game:minigameAction',{cardCode:'MG84',action:'move',payload:{floorIdx:0,revision:0,dir:'left'}});
+    await request(host,'room:redistributeAll');
+    await until(()=>party.every(p=>p.state.dealRevision===1),'plans re-dealt');
+    assert.deepEqual(plans(),original);
+    for(const p of party)if(p.state.myCards[0].twinRole)assert.equal(p.state.myCards[0].minigameState.revision,1);
+    for(const p of [...party,host])p.disconnect();
+  }
+  console.log('Moving day: plans on two, three and full tables, re-deal and privacy OK');
 
   async function startDraft(code, count) {
     const gm = client();
