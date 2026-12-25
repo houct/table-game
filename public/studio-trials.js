@@ -9,6 +9,7 @@ window.StudioTrials = (() => {
   const solution = el('pair-solution');
   const plan = el('owner-plan');
   const planButton = el('pair-plan');
+  const planNames = {'moving-day':'屋主配置圖','borrow-floor':'卸貨圖','sleepy-dog':'乳酪櫃圖','spray-studio':'彩蛋樣圖'};
   const previewUrl = '/api/gm/preview-minigame';
   const post = (path, body, options = {}) => api(path, {method:'POST', body:JSON.stringify(body), ...options});
   let active = null;
@@ -209,7 +210,7 @@ window.StudioTrials = (() => {
   const movement = {A:'W A S D', B:'↑ ← ↓ →'};
   const keyboardGames = {
     'magnet-twins':movement, 'portal-box':movement, 'shadow-maze':movement, 'phase-bridge':movement,
-    'time-echo':movement, 'moving-day':movement, suntrail:movement,
+    'time-echo':movement, 'borrow-floor':{A:movement.A}, 'sleepy-dog':movement, 'moving-day':movement, suntrail:movement,
     'gravity-astrolabe':{A:'W S', B:'← →'}, 'gear-vault':{B:movement.B}, 'deep-dive':{A:movement.A},
   };
   function routeKey(event) {
@@ -288,7 +289,7 @@ window.StudioTrials = (() => {
   mission.onchange = () => startPair(active);
   level.onchange = () => changeLevel('switch',Number(level.value));
   el('pair-reset').onclick = () => changeLevel('reset',active.floor);
-  el('pair-restart').onclick = () => changeLevel(active.type==='moving-day'?'init':'reset',0);
+  el('pair-restart').onclick = () => changeLevel(planNames[active.type]?'init':'reset',0);
 
   function changeLevel(mode, variantIndex) {
     toggleSolution(false);
@@ -304,10 +305,12 @@ window.StudioTrials = (() => {
       level.replaceChildren(...Array.from({length:result.variantCount},(_,i)=>new Option('第 '+(i+1)+' 層', i)));
     }
     level.value = String(trial.floor);
-    const drawing = trial.type === 'moving-day' && result.clues?.[trial.floor-1];
+    const drawing = planNames[trial.type] && result.clues?.[trial.floor-1];
     planButton.hidden = !drawing;
     if (drawing) {
       const image = plan.querySelector('img');
+      planButton.textContent = image.alt = planNames[trial.type];
+      plan.setAttribute('aria-label',image.alt);
       if (image.src !== drawing.imageUrl) image.src = drawing.imageUrl;
     }
     const hints = trial.panes.map(({side,card}) => card.hint && side + ' · ' + card.hint);
@@ -334,7 +337,7 @@ window.StudioTrials = (() => {
         conflictSide:result.conflictSide,
       } : null;
       ui.renderIntoSlot(slot,card,true,!!card.solved,send,feedback,false);
-      if (result.solved && ['twin-lift','twin-screw'].includes(trial.type)) {
+      if (result.solved && ['twin-lift','twin-screw','borrow-floor','sleepy-dog','spray-studio'].includes(trial.type)) {
         const board=slot.querySelector('.'+trial.type);
         const message=trial.type==='twin-lift'?'兩梯到站，貨物已送齊。':'雙面板件全數卸下，螺絲已歸位！';
         const win=pane.frame.contentWindow;

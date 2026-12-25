@@ -3,6 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
+const planGames = new Set(['moving-day','borrow-floor','sleepy-dog','spray-studio']);
 const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { registerSimulator } = require('./simulator');
@@ -353,7 +354,7 @@ app.post('/api/gm/preview-minigame', (req, res) => {
       if (!cards.has(sessionKey) && cards.size >= gmPreviewStore.maxCards) {
         return res.status(409).json({ error: '此預覽已達卡片上限，請重開預覽。' });
       }
-      const prior = type === 'moving-day' && mode !== 'init' ? entry?.state : null;
+      const prior = planGames.has(type) && mode !== 'init' ? entry?.state : null;
       const st = createMinigameState(type, prior, { variantIndex: normIdx });
       if (!st) return res.status(400).json({ error: '不支援的小遊戲類型' });
       entry = { state: st, variantIndex: normIdx, variantCount: count, solved: false };
@@ -639,7 +640,7 @@ function mountCluesForActiveCards(room, {redeal=false} = {}) {
         room.minigameStates[c.code] = linkedMinigameStates.get(c.linkedGroup);
       } else {
         // Re-dealing hands within a game must not invalidate the two paper plans.
-        const retained = c.minigame === 'moving-day' && previous?.[c.code];
+        const retained = planGames.has(c.minigame) && previous?.[c.code];
         const mgState = retained || createMinigameState(c.minigame, null, {
           wrongPolicy: c.wrongPolicy,
           maxRetries: c.maxRetries,
@@ -668,7 +669,7 @@ function mountCluesForActiveCards(room, {redeal=false} = {}) {
   const shuffledCards = shuffle(activeCards).sort((a,b) => (b.fixedClues?.length || 0) - (a.fixedClues?.length || 0));
 
   const cardByCode = new Map(activeCards.map((c) => [c.code, c]));
-  const planRecipients = new Set();
+  const planRecipients = new Map();
 
   for (const card of shuffledCards) {
     if (Array.isArray(card.fixedClues) && card.fixedClues.length > 0) {
@@ -741,13 +742,14 @@ function mountCluesForActiveCards(room, {redeal=false} = {}) {
         candidates = [card.code];
       }
 
-      // Keep both plans outside the moving crew, even when players hold
+      // Keep both plans outside each pair, even when players hold
       // several cards. In a two-player rehearsal they show each other the plans.
-      if (card.minigame === 'moving-day') {
+      if (planGames.has(card.minigame)) {
+        if (!planRecipients.has(card.linkedGroup)) planRecipients.set(card.linkedGroup,new Set());
         const crew = activeCards.filter(c => c.linkedGroup === card.linkedGroup);
         const owners = new Set(crew.map(c => ownerByCard.get(c.code)));
         const others = candidates.filter(code => !owners.has(ownerByCard.get(code)));
-        const fresh = others.filter(code => !planRecipients.has(ownerByCard.get(code)));
+        const fresh = others.filter(code => !planRecipients.get(card.linkedGroup).has(ownerByCard.get(code)));
         if (others.length) candidates = fresh.length ? fresh : others;
         else {
           const partner = crew.find(c => c.code !== card.code);
@@ -774,7 +776,7 @@ function mountCluesForActiveCards(room, {redeal=false} = {}) {
       const chosenCarrier = leastLoaded[Math.floor(Math.random() * leastLoaded.length)];
 
       usedCarriersForCard.add(chosenCarrier);
-      if (card.minigame === 'moving-day') planRecipients.add(ownerByCard.get(chosenCarrier));
+      planRecipients.get(card.linkedGroup)?.add(ownerByCard.get(chosenCarrier));
       if (ownerByCard.has(chosenCarrier)) {
         usedOwnersForCard.add(ownerByCard.get(chosenCarrier));
       }
@@ -2557,7 +2559,7 @@ io.on('connection', (socket) => {
       return callback?.({ error: `冷卻中，請稍候 ${waitSec} 秒再試！`, cooldownMs: remMs });
     }
 
-    if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony', 'moving-day', 'suntrail', 'twin-lift', 'twin-screw'].includes(minigameState.type)) {
+    if (['magnet-twins', 'shadow-maze', 'portal-box', 'phase-bridge', 'prism-relay', 'seal-boundary', 'star-chart', 'parallel-mosaic', 'time-echo', 'twin-cube', 'deep-dive', 'twin-water', 'forbidden-alchemy', 'energy-cores', 'silent-symphony', ...planGames, 'suntrail', 'twin-lift', 'twin-screw'].includes(minigameState.type)) {
       payload = { ...payload, role: cardDef?.twinRole, previewAll: false };
     }
     const res = runMissionAction(minigameState, action, payload);

@@ -5,12 +5,16 @@
   'use strict';
   const rules = typeof module !== 'undefined' ? require('./board-edits') : window.BoardEdits;
   const field = typeof module !== 'undefined' ? require('./field-rules') : window.FieldRules;
+  const workshop = typeof module !== 'undefined' ? require('./workshop-rules') : window.WorkshopRules;
   const flows = new WeakMap();
   const edits = {
     'dorm-assign': ['place','remove','clear'],
     'moon-circus': ['place','reset'],
     'lost-gallery': ['place','zoom','reset'],
     'moving-day': ['move','turn'],
+    'borrow-floor': ['place','move'],
+    'sleepy-dog': ['move','toss'],
+    'spray-studio': ['mask','turn','spray'],
     'suntrail': ['walk','sun'],
     'sandwich-flip': ['flip','undo'],
     'river-crossing': ['board'],
@@ -29,11 +33,14 @@
     if (!edits[base.type]?.includes(op) || base.completed || base.stageClear) return null;
     const next=structuredClone(base);
     switch (next.type) {
+      case 'borrow-floor':
+      case 'sleepy-dog':
+      case 'spray-studio':
       case 'moving-day':
       case 'suntrail':
       case 'sandwich-flip': {
         if (next.revision!==p.revision || next.floorIdx!==p.floorIdx) return null;
-        const apply={'moving-day':field.moving, suntrail:field.trail, 'sandwich-flip':field.sandwich}[next.type];
+        const apply={'moving-day':field.moving, suntrail:field.trail, 'sandwich-flip':field.sandwich}[next.type]||workshop.action;
         const result=apply(next,op,p);
         // Only the server may judge the finished order or promote the team.
         if (result.error || result.finished || result.cleared) return null;

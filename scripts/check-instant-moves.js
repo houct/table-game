@@ -33,6 +33,16 @@ function session(type) {
 }
 
 const cases={
+  'borrow-floor':[
+    ['place',{role:'B',index:0,at:22,turn:1}],['move',{role:'A',dir:'right'}],
+    ['place',{role:'B',index:1,at:24,turn:1}],
+  ],
+  'sleepy-dog':[
+    ['toss',{role:'B',dir:'right'}],['move',{role:'A',dir:'right'}],['move',{role:'A',dir:'right'}],
+  ],
+  'spray-studio':[
+    ['spray',{role:'B',index:1}],['mask',{role:'A',index:0}],['spray',{role:'B',index:2}],
+  ],
   'moving-day':[
     ['move',{role:'A',dir:'left'}],['move',{role:'A',dir:'left'}],
     ['turn',{role:'B',end:1,turn:1}],

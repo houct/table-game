@@ -86,7 +86,8 @@ async function previews(url, key) {
   const cards = deck.cards.filter(c => c.minigame);
   const dev = await get('development-cards');
   assert.ok(dev.enabled);
-  assert.equal(dev.missions.length, 23);
+  assert.equal(dev.missions.length, 26);
+  for (const i of [93,95,97]) assert.deepEqual(dev.missions.find(m=>m.code==='MG'+i)?.cardCodes,['MG'+i,'MG'+(i+1)]);
   assert.deepEqual(dev.missions.find(m=>m.code==='MG89')?.cardCodes,['MG89','MG90']);
   assert.deepEqual(dev.missions.find(m=>m.code==='MG91')?.cardCodes,['MG91','MG92']);
   assert.equal(dev.deckId, DEVELOPMENT_DECK_ID);
@@ -806,6 +807,46 @@ async function multiplayer(url, clients, key, traits) {
   }
   await until(()=>screwRoom.gm.state.status==='finished'&&team.every(p=>screwCard(p).solved),'joint screw completion');
   console.log('Twin screw: enforced roles, 28 synchronized moves and joint completion OK');
+  const routes=require('./check-workshops');
+  for (const [i,game] of require('../workshop-missions').entries()) {
+    const room=await startDraft('MG'+(93+i*2),2);
+    const card=p=>p.state.myCards.find(c=>c.minigame===game.TYPE);
+    const pair=['A','B'].map(role=>room.players.find(p=>card(p)?.twinRole===role));
+    assert(pair.every(Boolean)&&pair[0]!==pair[1]);
+    const drawings=pair.flatMap(p=>{
+      const c=card(p);
+      assert.equal(c.clues.length,1);
+      assert(c.clues[0].targetCode!==c.code && c.requiredClueCount===1);
+      return c.clues.map(cl=>cl.imageUrl);
+    });
+    const state=()=>card(pair[0]).minigameState;
+    const act=({role,op,...data})=>{
+      const p=pair[role==='A'?0:1];
+      const {revision,floorIdx}=state();
+      return p.timeout(5000).emitWithAck('game:minigameAction',{
+        cardCode:card(p).code,action:op,payload:{...data,floorIdx,revision,role:role==='A'?'B':'A'},
+      });
+    };
+    for (const [level,f] of game.FLOORS.entries()) {
+      const opt=level?f.options.find(o=>drawings.includes(o.clue.imageUrl)):f.options[0];
+      assert(opt && (!level || !('goal' in state())));
+      assert(!state().plans&&!state().clues);
+      for (const cmd of routes[game.TYPE](level,opt.goal)) {
+        const revision=state().revision;
+        const result=await act(cmd);
+        assert(result.ok,result.error);
+        await until(()=>pair.every(p=>card(p).minigameState.revision===revision+1),game.TYPE);
+        assert.deepEqual(state(),card(pair[1]).minigameState);
+      }
+      if (level<2) {
+        await Promise.all(['A','B'].map(role=>act({role,op:'readyNext'})));
+        await until(()=>pair.every(p=>card(p).minigameState.floorIdx===level+1),'workshop high five');
+      }
+    }
+    await until(()=>room.gm.state.status==='finished'&&pair.every(p=>card(p).solved),game.TYPE+' shared victory');
+    for (const p of [...pair,room.gm]) p.disconnect();
+  }
+  console.log('Workshop pairs: distributed plans, role checks, sync and shared victories OK');
   const starRoom = await startDraft('MG60', 2);
   const starBoard = client();
   await request(starBoard, 'board:join', {roomId:starRoom.roomId});

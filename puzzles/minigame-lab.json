@@ -1372,6 +1372,114 @@
       "requiredClues": []
     },
     {
+      "code": "MG93",
+      "story": "貨船提早到港，碼頭卻只剩兩塊可以拆的木板。阿渡抱著箱子，在岸邊等木匠。",
+      "title": "借我一塊地板・搬運工",
+      "fixedCharacter": "水獺阿渡",
+      "trait": "運費收魚，過橋另計。",
+      "type": "minigame",
+      "minigame": "borrow-floor",
+      "linkedGroup": "borrow-floor-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "接力過橋，把貨箱推到卸貨點。",
+      "detailRule": "滑動或按方向走。走向箱子就能推，不能拉。第一層走到金鑽，之後找隊友看卸貨圖。",
+      "hint": "箱子到底後，留一塊板繞到側面。",
+      "requiredClues": [
+        "第 2 層・卸貨圖（開局抽選）"
+      ]
+    },
+    {
+      "code": "MG94",
+      "story": "鉋鉋拆下自家陽台趕來救場。兩塊木板，得一路搭到對岸去。",
+      "title": "借我一塊地板・木匠",
+      "fixedCharacter": "河狸鉋鉋",
+      "trait": "假日也在幫河流加蓋。",
+      "type": "minigame",
+      "minigame": "borrow-floor",
+      "linkedGroup": "borrow-floor-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "接力過橋，把貨箱推到卸貨點。",
+      "detailRule": "選木板和轉向，點水面放下圓點，也可直接拖板。人或箱子在上面時，木板不能移。",
+      "hint": "搬運工一離開，就能把身後的板移到前面。",
+      "requiredClues": [
+        "第 3 層・卸貨圖（開局抽選）"
+      ]
+    },
+    {
+      "code": "MG95",
+      "story": "午夜的廚房傳來陣陣乳酪香。糯米鼠探出頭，地毯上躺著幾個會打呼的麻煩。",
+      "title": "別吵醒大狗狗・小老鼠",
+      "fixedCharacter": "糯米鼠",
+      "trait": "宵夜永遠有第二個胃。",
+      "type": "minigame",
+      "minigame": "sleepy-dog",
+      "linkedGroup": "sleepy-dog-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "避開狗的視線，帶乳酪回鼠洞。",
+      "detailRule": "滑動或按方向走，碰到櫃子就能取乳酪。避開紅格和矮欄，被發現就回洞重試。",
+      "hint": "後兩層拿到乳酪時狗會回頭，等貓再引開牠。",
+      "requiredClues": [
+        "第 2 層・乳酪櫃圖（開局抽選）"
+      ]
+    },
+    {
+      "code": "MG96",
+      "story": "線球橘叼著一團毛線溜進廚房。這次打翻東西，倒是幫上朋友的忙了。",
+      "title": "別吵醒大狗狗・搗蛋貓",
+      "fixedCharacter": "線球橘",
+      "trait": "出事前總在假裝洗臉。",
+      "type": "minigame",
+      "minigame": "sleepy-dog",
+      "linkedGroup": "sleepy-dog-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "避開狗的視線，帶乳酪回鼠洞。",
+      "detailRule": "可穿過矮欄。先走位，按撥毛線球，再選方向。球最多滾三格，附近的狗會看向落點。",
+      "hint": "牆能隔音，換個角度就能只引開一隻。",
+      "requiredClues": [
+        "第 3 層・乳酪櫃圖（開局抽選）"
+      ]
+    },
+    {
+      "code": "MG97",
+      "story": "花邊兔接到一張彩蛋訂單。圖紙送錯了地方，工作臺上只有幾片裁好的模板。",
+      "title": "神奇噴漆工坊・模板師",
+      "fixedCharacter": "花邊兔",
+      "trait": "連早餐也要對準花紋。",
+      "type": "minigame",
+      "minigame": "spray-studio",
+      "linkedGroup": "spray-studio-1",
+      "twinRole": "A",
+      "releaseStatus": "draft",
+      "puzzle": "配合模板噴出樣圖，揭膜驗收。",
+      "detailRule": "選模板保護圖案。左右轉動彩蛋，模板留在原位。完成後按揭膜。",
+      "hint": "先看哪些部分需要保留最早的顏色。",
+      "requiredClues": [
+        "第 2 層・彩蛋樣圖（開局抽選）"
+      ]
+    },
+    {
+      "code": "MG98",
+      "story": "顏料鼬把噴槍擦得亮晶晶。隔壁傳來撕膠帶的聲音，新一批彩蛋要開工了。",
+      "title": "神奇噴漆工坊・噴漆師",
+      "fixedCharacter": "顏料鼬",
+      "trait": "洗完澡浴室多了彩虹。",
+      "type": "minigame",
+      "minigame": "spray-studio",
+      "linkedGroup": "spray-studio-1",
+      "twinRole": "B",
+      "releaseStatus": "draft",
+      "puzzle": "配合模板噴出樣圖，揭膜驗收。",
+      "detailRule": "選顏色再噴，只有露出的地方會變色。選清洗可洗回蛋殼色，後兩層找隊友看樣圖。",
+      "hint": "同一種顏色可以噴好幾次。",
+      "requiredClues": [
+        "第 3 層・彩蛋樣圖（開局抽選）"
+      ]
+    },
+    {
       "code": "MG14",
       "title": "協力情報卡",
       "type": "clue-only",

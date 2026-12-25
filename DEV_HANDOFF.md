@@ -304,6 +304,13 @@ node server.js
 - 分段配重、逆向貨運、中央交換站的步數上限是 6、8、12。第三層 A 限 4 kg、B 限 5 kg，各兩箱。綠件固定在 A 梯，黃綠同交。中央平台放一箱，兩梯也能直接交接。
 - `twin-lift.js` 驗證操作，`public/twin-lift-ui.js` 及 `public/twin-lift.css` 呈現機關。`node scripts/check-twin-lift.js` 窮舉各站可達的裝載配置，再反查所有能通關的升降路線。三層各有一種策略，最短 4、6、10 步。`node scripts/check-stability.js` 在獨立測試房用兩位持卡人重播解法。
 
+## 借我一塊地板、別吵醒大狗狗、神奇噴漆工坊
+
+- 這三組雙人卡 MG93～MG98 僅供教師在 `/sim` 的「開發測試」試玩或開房。第一層公開目標，後兩層由隊友提供圖卡。兩人測試房互持對方情報，若有其他玩家則優先交給組外不同的人。
+- `workshop-missions.js` 產生整場共用的兩張情報圖。選層、重置、換層和重新發牌沿用同一組，教師點「重新開始」才重抽。共用規則在 `public/workshop-rules.js`，畫面和圖卡共用 `public/workshop-art.js`。
+- 搬運工和木匠接力鋪板推箱，最後出手者可退回一步。小老鼠取乳酪回洞，貓撥球轉移狗的視線，牆會隔音。模板師旋轉蛋殼、固定遮罩，噴漆師只改動未遮住的部分，揭膜驗收。
+- `node scripts/check-workshops.js` 重播九層共 19 種配置。`node scripts/check-instant-moves.js` 驗證連續操作與回復。`node scripts/check-stability.js` 檢查兩人持圖、權限、換層及共同通關。
+
 ## 雙面螺絲機關
 
 - 開發卡 MG91 鋼芯雀、MG92 齒環貂共用 `twin-screw-1`。在教師工作室的開發測試可單卡切換或雙人並排試玩。正式牌組不變。
