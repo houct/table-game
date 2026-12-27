@@ -3513,10 +3513,10 @@
   }
 
   const RC_META = {
-    E: { name: '皮卡丘', img: '/images/rc/elec.jpg' },
-    F: { name: '小火龍', img: '/images/rc/fire.jpg' },
-    W: { name: '傑尼龜', img: '/images/rc/water.jpg' },
-    G: { name: '妙蛙種子', img: '/images/rc/grass.jpg' },
+    E: { name: '皮卡丘', img: '/images/rc/elec.webp' },
+    F: { name: '小火龍', img: '/images/rc/fire.webp' },
+    W: { name: '傑尼龜', img: '/images/rc/water.webp' },
+    G: { name: '妙蛙種子', img: '/images/rc/grass.webp' },
   };
 
   function renderRuneSymbolSvg(sym) {

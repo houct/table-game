@@ -55,7 +55,20 @@ async function serve(req, res, next, page = null) {
   }
 }
 
+// An open tab can still have an older, immutable script or stylesheet. Fall
+// through only on a static miss and share the new URL's browser cache.
+function legacyImage(req, res, next) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const match = /^\/images\/((?:props\/|rc\/)?[\w-]+)\.(?:png|jpg)$/.exec(req.path);
+  if (!match) return next();
+  const target = '/images/' + match[1] + '.webp';
+  fs.stat(path.join(root, target), (error, file) => {
+    if (error || !file.isFile()) return next();
+    res.redirect(302, target);
+  });
+}
+
 module.exports = {
-  middleware: [serve, express.static(root, {setHeaders:caching})],
+  middleware: [serve, express.static(root, {setHeaders:caching}), legacyImage],
   page: filename => (req, res, next) => serve(req, res, next, '/' + filename),
 };

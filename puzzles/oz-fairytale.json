@@ -220,7 +220,7 @@
         {
           "code": "P04",
           "label": "P04/P05 迷宮森林地圖",
-          "url": "/images/props/p04-maze.png"
+          "url": "/images/props/p04-maze.webp"
         }
       ],
       "notes": [],
@@ -246,7 +246,7 @@
         {
           "code": "P06",
           "label": "P06 魔法世界四色地圖",
-          "url": "/images/props/p06-four-color-map.png"
+          "url": "/images/props/p06-four-color-map.webp"
         }
       ],
       "notes": [
@@ -285,7 +285,7 @@
         {
           "code": "P07",
           "label": "P07 25 字卡+四洞卡",
-          "url": "/images/props/p07-25char-4hole.png"
+          "url": "/images/props/p07-25char-4hole.webp"
         },
         {
           "code": "P07_SIM",
@@ -340,7 +340,7 @@
         {
           "code": "P08",
           "label": "P08 錯置文字圖",
-          "url": "/images/props/p08-tortoise.png"
+          "url": "/images/props/p08-tortoise.webp"
         }
       ],
       "notes": [
@@ -390,7 +390,7 @@
         {
           "code": "P10",
           "label": "P10 小胖提示卡",
-          "url": "/images/props/p10-fatty.png"
+          "url": "/images/props/p10-fatty.webp"
         }
       ],
       "notes": [
@@ -419,12 +419,12 @@
         {
           "code": "P11",
           "label": "P11 費氏時鐘題目",
-          "url": "/images/props/p11-fib-clock.jpg"
+          "url": "/images/props/p11-fib-clock.webp"
         },
         {
           "code": "P12",
           "label": "P12 費氏時鐘提示卡",
-          "url": "/images/props/p12-fib-hint.png"
+          "url": "/images/props/p12-fib-hint.webp"
         },
         {
           "code": "FIB",
@@ -481,12 +481,12 @@
         {
           "code": "P13_1",
           "label": "P13-1 九宮格 (A~I)",
-          "url": "/images/props/p13-1-grid.png"
+          "url": "/images/props/p13-1-grid.webp"
         },
         {
           "code": "P13_2",
           "label": "P13-2 小豬密碼卡",
-          "url": "/images/props/p13-2-pigcipher.png"
+          "url": "/images/props/p13-2-pigcipher.webp"
         }
       ],
       "notes": [
@@ -547,17 +547,17 @@
         {
           "code": "P15_1",
           "label": "P15-1 前視圖",
-          "url": "/images/props/p15-1-front.png"
+          "url": "/images/props/p15-1-front.webp"
         },
         {
           "code": "P15_2",
           "label": "P15-2 上視圖",
-          "url": "/images/props/p15-2-top.png"
+          "url": "/images/props/p15-2-top.webp"
         },
         {
           "code": "P15_3",
           "label": "P15-3 左視圖",
-          "url": "/images/props/p15-3-left.png"
+          "url": "/images/props/p15-3-left.webp"
         }
       ],
       "notes": [
@@ -596,7 +596,7 @@
         {
           "code": "P16",
           "label": "P16 鐵皮人動物密碼圖",
-          "url": "/images/props/p16-heart-animals.jpg"
+          "url": "/images/props/p16-heart-animals.webp"
         }
       ],
       "notes": [
@@ -624,7 +624,7 @@
         {
           "code": "P17",
           "label": "P17 奧茲門口按鈕拓印圖",
-          "url": "/images/props/p17-king-buttons.png"
+          "url": "/images/props/p17-king-buttons.webp"
         }
       ],
       "notes": [
@@ -674,7 +674,7 @@
         {
           "code": "P18",
           "label": "P18 6 塊積木圖說",
-          "url": "/images/props/p18-blocks-spec.png"
+          "url": "/images/props/p18-blocks-spec.webp"
         },
         {
           "code": "P18_SIM",
@@ -706,7 +706,7 @@
         {
           "code": "P19",
           "label": "P19/P20 勇敢字卡與符號卡",
-          "url": "/images/props/p19-brave-cipher.png"
+          "url": "/images/props/p19-brave-cipher.webp"
         }
       ],
       "notes": [],

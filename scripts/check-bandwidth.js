@@ -56,11 +56,29 @@ async function test() {
     assert(!visible.includes('hanoi-scene.js'));
     assert(visible.includes('mission-assets.js'));
     const appUrl = visible.match(/src="(\/app\.js\?v=[^"]+)"/)[1];
-    for (const name of ['/images/rc/grass.jpg','/compass.svg','/expedition.mp3?v=1',appUrl]) {
+    const images = new Set();
+    for (const file of ['public/riverside.js','public/minigames-ui.js','public/style.css','public/stage.css',
+                         'puzzles/minigame-lab.json','puzzles/oz-fairytale.json']) {
+      const source = fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+      for (const name of source.match(/\/images\/[\w/-]+\.(?:webp|png|jpe?g)/g) || []) {
+        assert(name.endsWith('.webp'), 'Stale image URL in ' + file + ' ' + name);
+        images.add(name);
+      }
+    }
+    const ferry = [...images].filter(name => name.startsWith('/images/rc/'));
+    assert.equal(ferry.length,5);
+    let ferryBytes = 0;
+    for (const name of [...images,'/compass.svg','/expedition.mp3?v=1',appUrl]) {
       const before = usage.read().http;
-      const res = await fetch(url+name, {headers:{'accept-encoding':'gzip'}});
-      assert.equal(res.status,200);
-      await res.arrayBuffer();
+      const res = await fetch(url+name, {headers:{'accept-encoding':'gzip'}, redirect:'error'});
+      assert.equal(res.status,200,name);
+      const body = Buffer.from(await res.arrayBuffer());
+      if (images.has(name)) {
+        assert.equal(res.headers.get('content-type'),'image/webp',name);
+        assert.equal(body.toString('ascii',0,4),'RIFF',name);
+        assert.equal(body.toString('ascii',8,12),'WEBP',name);
+        if (ferry.includes(name)) ferryBytes += body.length;
+      }
       assert.match(res.headers.get('cache-control'),/max-age=[1-9]/);
       if (name.includes('.js')) assert.equal(res.headers.get('content-encoding'),'gzip');
       const actual = Number(res.headers.get('content-length'));
@@ -73,6 +91,15 @@ async function test() {
       assert.equal(status,304);
       assert.equal(usage.read().http - before,actual);
     }
+    assert(ferryBytes < 300000, 'Check ferry image sizes');
+    console.log(images.size, 'WebP assets OK, ferry bytes',ferryBytes);
+    for (const old of ['/images/rc/grass.jpg','/images/props/whale-stele.png']) {
+      const res = await fetch(url+old,{redirect:'manual'});
+      assert.equal(res.status,302);
+      assert.equal(res.headers.get('location'),old.replace(/\.[^.]+$/,'.webp'));
+    }
+    assert.equal((await fetch(url+'/images/missing.jpg')).status,404);
+    assert.equal((await fetch(url+'/assets/images/rc/grass.jpg')).status,404);
     const make = async internal => {
       const sock = io(url,{transports:['websocket'],forceNew:true,
         extraHeaders:internal ? {'x-local-simulation':botKey} : {}});

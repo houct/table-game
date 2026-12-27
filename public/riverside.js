@@ -202,7 +202,7 @@ window.Riverside = (() => {
         <div class="rs-channel">
           <div class="rs-ship ${north?'up':'down'}" data-rc-drop="boat">
             <div class="rs-hull" style="--load:${cargo.length}">
-              <span class="rs-prow"><img src="/images/rc/lapras.jpg" alt="拉普拉斯" draggable="false"></span>
+              <span class="rs-prow"><img src="/images/rc/lapras.webp" alt="拉普拉斯" draggable="false"></span>
               <div class="rs-seats">${seat(cargo[0])}${seat(cargo[1])}</div>
             </div>
           </div>

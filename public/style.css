@@ -3767,7 +3767,7 @@ body {
   position: absolute;
   inset: 6px;
   border-radius: 14px;
-  background-image: url('/images/bear-bg.jpg');
+  background-image: url('/images/bear-bg.webp');
   background-size: cover;
   background-position: center 55%;
   opacity: 0.12;
